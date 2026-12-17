@@ -4,7 +4,15 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmDiagram {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub dlgPasta: OpenDialog,
+    pub pnlTopo: Panel,
+    pub btnEscolher: Button,
+    pub btnVisaoGeral: Button,
+    pub lblPasta: Label,
+    pub pnlDetalhes: Panel,
+    pub lblDetalhes: Label,
+    pub memDetalhes: Memo,
+    pub grfDiagrama: NodeGraph,
     pub data: super::diagram_diagram::Data,
 }
 
@@ -13,7 +21,15 @@ pub struct FrmDiagram {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmDiagramComponents {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub dlgPasta: OpenDialog,
+    pub pnlTopo: Panel,
+    pub btnEscolher: Button,
+    pub btnVisaoGeral: Button,
+    pub lblPasta: Label,
+    pub pnlDetalhes: Panel,
+    pub lblDetalhes: Label,
+    pub memDetalhes: Memo,
+    pub grfDiagrama: NodeGraph,
 }
 
 impl std::ops::Deref for FrmDiagram {
@@ -31,7 +47,15 @@ impl FrmDiagram {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            lblTitulo: Label { id: handles::resolve(ui, root, "lblTitulo", "Label", &mut problems) },
+            dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
+            pnlTopo: Panel { id: handles::resolve(ui, root, "pnlTopo", "Panel", &mut problems) },
+            btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
+            btnVisaoGeral: Button { id: handles::resolve(ui, root, "btnVisaoGeral", "Button", &mut problems) },
+            lblPasta: Label { id: handles::resolve(ui, root, "lblPasta", "Label", &mut problems) },
+            pnlDetalhes: Panel { id: handles::resolve(ui, root, "pnlDetalhes", "Panel", &mut problems) },
+            lblDetalhes: Label { id: handles::resolve(ui, root, "lblDetalhes", "Label", &mut problems) },
+            memDetalhes: Memo { id: handles::resolve(ui, root, "memDetalhes", "Memo", &mut problems) },
+            grfDiagrama: NodeGraph { id: handles::resolve(ui, root, "grfDiagrama", "NodeGraph", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -39,7 +63,15 @@ impl FrmDiagram {
         }
         ui.set_form_components(root, Box::new(FrmDiagramComponents {
             form: instance.form,
-            lblTitulo: instance.lblTitulo,
+            dlgPasta: instance.dlgPasta,
+            pnlTopo: instance.pnlTopo,
+            btnEscolher: instance.btnEscolher,
+            btnVisaoGeral: instance.btnVisaoGeral,
+            lblPasta: instance.lblPasta,
+            pnlDetalhes: instance.pnlDetalhes,
+            lblDetalhes: instance.lblDetalhes,
+            memDetalhes: instance.memDetalhes,
+            grfDiagrama: instance.grfDiagrama,
         }));
         Ok(Box::new(instance))
     }
@@ -94,10 +126,25 @@ impl FrmDiagram {
         ui.form_instance_mut(form)
     }
 
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnEscolher" => Some(self.btnEscolher),
+            "btnVisaoGeral" => Some(self.btnVisaoGeral),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
-            "lblTitulo" => Some(self.lblTitulo),
+            "lblPasta" => Some(self.lblPasta),
+            "lblDetalhes" => Some(self.lblDetalhes),
             _ => None,
         }
     }
@@ -105,5 +152,58 @@ impl FrmDiagram {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
+    }
+
+    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
+    pub fn find_memo(&self, name: &str) -> Option<Memo> {
+        match name {
+            "memDetalhes" => Some(self.memDetalhes),
+            _ => None,
+        }
+    }
+
+    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
+    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
+        self.find_memo(ui.name(sender)?)
+    }
+
+    /// O NodeGraph deste form com o nome (`None` se não há um NodeGraph com ele).
+    pub fn find_node_graph(&self, name: &str) -> Option<NodeGraph> {
+        match name {
+            "grfDiagrama" => Some(self.grfDiagrama),
+            _ => None,
+        }
+    }
+
+    /// O NodeGraph que disparou o evento (`None` se o `sender` não é um NodeGraph deste form).
+    pub fn sender_as_node_graph(&self, ui: &Ui, sender: ComponentId) -> Option<NodeGraph> {
+        self.find_node_graph(ui.name(sender)?)
+    }
+
+    /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
+    pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
+        match name {
+            "dlgPasta" => Some(self.dlgPasta),
+            _ => None,
+        }
+    }
+
+    /// O OpenDialog que disparou o evento (`None` se o `sender` não é um OpenDialog deste form).
+    pub fn sender_as_open_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<OpenDialog> {
+        self.find_open_dialog(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlTopo" => Some(self.pnlTopo),
+            "pnlDetalhes" => Some(self.pnlDetalhes),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
     }
 }

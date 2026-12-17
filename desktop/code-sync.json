@@ -1,13 +1,37 @@
 {
   "revisions": {
+    "frmDiagram.btnEscolher_click": 1,
+    "frmDiagram.btnVisaoGeral_click": 1,
+    "frmDiagram.dlgPasta_select": 1,
+    "frmDiagram.grfDiagrama_node_click": 1,
     "frmPrincipal.navFerramentas_change": 1
   },
   "languages": {
     "rust": {
       "bindings": {
+        "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
+        "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
+        "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
+        "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change"
       },
       "handlers": {
+        "frmDiagram.btnEscolher_click": {
+          "hash": "v2:b372a4e10a5eb190",
+          "seen": 1
+        },
+        "frmDiagram.btnVisaoGeral_click": {
+          "hash": "v2:00f5584ab071c4be",
+          "seen": 1
+        },
+        "frmDiagram.dlgPasta_select": {
+          "hash": "v2:c83c5eb972af8957",
+          "seen": 1
+        },
+        "frmDiagram.grfDiagrama_node_click": {
+          "hash": "v2:2d544edf7d43fb2c",
+          "seen": 1
+        },
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:044487f456822210",
           "seen": 1
@@ -16,12 +40,21 @@
     }
   },
   "components": [
+    "btnEscolher",
+    "btnVisaoGeral",
+    "dlgPasta",
     "frmDiagram",
     "frmIngest",
     "frmPrincipal",
     "frmRtsp",
+    "grfDiagrama",
+    "lblDetalhes",
+    "lblPasta",
     "lblTitulo",
+    "memDetalhes",
     "navFerramentas",
-    "pilhaFerramentas"
+    "pilhaFerramentas",
+    "pnlDetalhes",
+    "pnlTopo"
   ]
 }

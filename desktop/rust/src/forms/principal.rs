@@ -15,7 +15,12 @@ pub struct Data {}
 impl FrmPrincipal {
     // #region Navegação
     // Mostra a ferramenta escolhida no trilho lateral
-    pub fn navFerramentas_change(&mut self, ui: &mut Ui, _sender: crate::generated::NavigationRail, value: i64) {
+    pub fn navFerramentas_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::NavigationRail,
+        value: i64,
+    ) {
         if value >= 0 {
             self.pilhaFerramentas.set_tab_index(ui, value);
         }

@@ -1,16 +1,187 @@
-//! Os eventos do form frmDiagram: o código é seu. A IDE só acrescenta, no fim do `impl`,
-//! os handlers novos (os componentes e o registro ficam em `generated/`).
+//! Tela do Diagram: escolhe uma pasta local e mostra o mapa da arquitetura, com as pastas
+//! e, ao clicar numa delas, os arquivos e as dependências.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
-use crate::generated::FrmDiagram;
+use crate::generated::{FrmDiagram, GraphCable, GraphNode};
+use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, Projeto, TipoNo};
 
-/// O estado do form: cada janela aberta dele tem o seu (`self.data`).
+// #region Estado
+/// O projeto analisado e a pasta aberta na visão de arquivos (`None`: visão geral).
 #[derive(Default)]
-pub struct Data {}
+pub struct Data {
+    projeto: Option<Projeto>,
+    pasta_aberta: Option<String>,
+}
+// #endregion
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmDiagram {
+    // #region Escolher a pasta
+    // Abre o diálogo de escolha de pasta
+    pub fn btnEscolher_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.dlgPasta.execute(ui);
+    }
+
+    // Analisa a pasta escolhida em segundo plano e mostra a visão geral no fim
+    pub fn dlgPasta_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::OpenDialog,
+        value: Vec<String>,
+    ) {
+        let Some(pasta) = value.into_iter().next() else {
+            return;
+        };
+        self.lblPasta.set_text(ui, format!("Analisando {pasta}…"));
+        self.btnEscolher.set_enabled(ui, false);
+        let dono = self.form.id();
+        let caminho = std::path::PathBuf::from(&pasta);
+        ui.background(
+            dono,
+            move || grafo::analisar(&caminho),
+            move |ui, resultado| {
+                ui.with_form::<FrmDiagram>(dono, move |form, ui| {
+                    form.receber_analise(ui, &pasta, resultado)
+                });
+            },
+        );
+    }
+    // #endregion
+
+    // #region Navegação no diagrama
+    // Volta para a visão das pastas
+    pub fn btnVisaoGeral_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.mostrar_visao_geral(ui);
+    }
+
+    // Clique num nó: pasta abre a visão de arquivos; arquivo mostra os detalhes (ou abre a pasta dele)
+    pub fn grfDiagrama_node_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::NodeGraph,
+        value: String,
+    ) {
+        let Some(projeto) = self.data.projeto.as_ref() else {
+            return;
+        };
+        match grafo::alvo_do_no(&value) {
+            Some(Alvo::Pasta(pasta)) => self.abrir_pasta(ui, &pasta),
+            Some(Alvo::Arquivo(arquivo)) => {
+                let pasta = crate::compartilhado::arquivos::pasta_de(&arquivo).to_string();
+                if self.data.pasta_aberta.as_deref() == Some(pasta.as_str()) {
+                    let texto = grafo::detalhes_arquivo(projeto, &arquivo);
+                    self.mostrar_detalhes(ui, "Arquivo", texto);
+                } else {
+                    self.abrir_pasta(ui, &pasta);
+                }
+            }
+            None => {}
+        }
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // Guarda o resultado da análise e mostra a visão geral (ou o erro)
+    fn receber_analise(&mut self, ui: &mut Ui, pasta: &str, resultado: Result<Projeto, String>) {
+        self.btnEscolher.set_enabled(ui, true);
+        match resultado {
+            Ok(projeto) => {
+                let resumo = format!(
+                    "{pasta} — {} arquivos, {} dependências",
+                    projeto.arquivos.len(),
+                    projeto.dependencias.len()
+                );
+                self.lblPasta.set_text(ui, resumo);
+                self.data.projeto = Some(projeto);
+                self.mostrar_visao_geral(ui);
+            }
+            Err(erro) => {
+                self.lblPasta
+                    .set_text(ui, "Não foi possível analisar a pasta.");
+                message_dlg(ui, &erro, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+            }
+        }
+    }
+
+    // Desenha as pastas do projeto
+    fn mostrar_visao_geral(&mut self, ui: &mut Ui) {
+        let Some(projeto) = self.data.projeto.as_ref() else {
+            return;
+        };
+        let diagrama = grafo::visao_pastas(projeto);
+        let texto = grafo::detalhes_pasta(projeto, ".");
+        self.data.pasta_aberta = None;
+        self.desenhar(ui, &diagrama);
+        self.btnVisaoGeral.set_enabled(ui, false);
+        self.mostrar_detalhes(ui, "Raiz do projeto", texto);
+    }
+
+    // Desenha os arquivos de uma pasta e os vizinhos dela
+    fn abrir_pasta(&mut self, ui: &mut Ui, pasta: &str) {
+        let Some(projeto) = self.data.projeto.as_ref() else {
+            return;
+        };
+        let diagrama = grafo::visao_arquivos(projeto, pasta);
+        let texto = grafo::detalhes_pasta(projeto, pasta);
+        self.data.pasta_aberta = Some(pasta.to_string());
+        self.desenhar(ui, &diagrama);
+        self.btnVisaoGeral.set_enabled(ui, true);
+        self.mostrar_detalhes(ui, "Pasta", texto);
+    }
+
+    // Passa o diagrama para o NodeGraph
+    fn desenhar(&self, ui: &mut Ui, diagrama: &Diagrama) {
+        let nos: Vec<GraphNode> = diagrama
+            .nos
+            .iter()
+            .map(|no| GraphNode {
+                id: no.id.clone(),
+                title: no.titulo.clone(),
+                subtitle: no.subtitulo.clone(),
+                icon: match no.tipo {
+                    TipoNo::Pasta => "folder".into(),
+                    TipoNo::Arquivo | TipoNo::Externo => "description".into(),
+                },
+                color: Color::from_hex(match no.tipo {
+                    TipoNo::Pasta => "#3B82F6",
+                    TipoNo::Arquivo => "#10B981",
+                    TipoNo::Externo => "#9CA3AF",
+                }),
+                x: no.x,
+                y: no.y,
+                width: Some(280.0),
+                ..GraphNode::default()
+            })
+            .collect();
+        let cabos: Vec<GraphCable> = diagrama
+            .ligacoes
+            .iter()
+            .enumerate()
+            .map(|(i, l)| GraphCable {
+                id: format!("c{i}"),
+                from: l.de.clone(),
+                to: l.para.clone(),
+                label: if l.quantidade > 1 {
+                    l.quantidade.to_string()
+                } else {
+                    String::new()
+                },
+                ..GraphCable::default()
+            })
+            .collect();
+        self.grfDiagrama.set_cables(ui, &[]);
+        self.grfDiagrama.set_nodes(ui, &nos);
+        self.grfDiagrama.set_cables(ui, &cabos);
+    }
+
+    // Escreve o painel de detalhes
+    fn mostrar_detalhes(&self, ui: &mut Ui, titulo: &str, texto: String) {
+        self.lblDetalhes.set_text(ui, titulo);
+        self.memDetalhes.set_text(ui, texto);
+    }
+    // #endregion
 }

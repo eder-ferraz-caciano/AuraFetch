@@ -1,0 +1,3 @@
+//! A lógica de cada ferramenta, sem tela (uma pasta por assunto).
+
+pub mod diagram;

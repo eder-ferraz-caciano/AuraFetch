@@ -17,6 +17,8 @@ path = "src/main.rs"
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
 [dependencies]
 aylis = { version = "0.26.0", default-features = false, features = ["ui"] }
+# Varre pastas respeitando o .gitignore (Diagram e Ingest)
+ignore = "0.4"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

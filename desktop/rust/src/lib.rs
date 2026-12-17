@@ -7,6 +7,12 @@
 #[path = "../generated/mod.rs"]
 pub mod generated;
 
+/// O que mais de uma ferramenta usa (varrer pasta, ler arquivos).
+pub mod compartilhado;
+
+/// A lógica de cada ferramenta, sem tela.
+pub mod modulos;
+
 /// Cria o aplicativo: tema, idioma, assets e os forms marcados como "criar no início",
 /// com os handlers de todos os forms registrados.
 ///

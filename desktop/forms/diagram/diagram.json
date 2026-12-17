@@ -3,18 +3,81 @@
   "root": {
     "class": "Form",
     "name": "frmDiagram",
-    "caption": "frmDiagram",
-    "width": 800,
-    "height": 600,
+    "caption": "Diagram",
+    "width": 1000,
+    "height": 700,
     "padding": 8,
     "children": [
       {
-        "class": "Label",
-        "name": "lblTitulo",
-        "text": "Diagram — mapa da arquitetura (em construção)",
-        "bold": true,
+        "class": "OpenDialog",
+        "name": "dlgPasta",
+        "title": "Escolha a pasta do projeto",
+        "kind": "folder",
+        "on_select": "dlgPasta_select"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlTopo",
         "align": "top",
-        "font_size": 20
+        "height": 44,
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnEscolher",
+            "text": "Escolher pasta…",
+            "align": "left",
+            "width": 160,
+            "on_click": "btnEscolher_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnVisaoGeral",
+            "text": "Visão geral",
+            "align": "left",
+            "width": 130,
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "on_click": "btnVisaoGeral_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblPasta",
+            "text": "Escolha a pasta de um projeto para ver o mapa da arquitetura.",
+            "align": "client",
+            "margins": [12, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlDetalhes",
+        "align": "right",
+        "width": 340,
+        "margins": [8, 8, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDetalhes",
+            "text": "Detalhes",
+            "bold": true,
+            "align": "top",
+            "height": 28
+          },
+          {
+            "class": "Memo",
+            "name": "memDetalhes",
+            "align": "client",
+            "read_only": true
+          }
+        ]
+      },
+      {
+        "class": "NodeGraph",
+        "name": "grfDiagrama",
+        "align": "client",
+        "margins": [0, 8, 0, 0],
+        "show_grid": true,
+        "on_node_click": "grfDiagrama_node_click"
       }
     ]
   }
