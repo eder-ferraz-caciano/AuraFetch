@@ -1,0 +1,21 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmRtsp",
+    "caption": "frmRtsp",
+    "width": 800,
+    "height": 600,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTitulo",
+        "text": "RTSP — teste de câmeras (em construção)",
+        "bold": true,
+        "align": "top",
+        "font_size": 20
+      }
+    ]
+  }
+}

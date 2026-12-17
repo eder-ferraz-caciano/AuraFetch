@@ -1,0 +1,57 @@
+[package]
+name = "aura_fetch"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# lib: o aplicativo (forms, handlers, entradas do Android e da web).
+# bin: o executável do desktop (e do iOS).
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "aura_fetch"
+path = "src/main.rs"
+
+# De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
+# (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
+[dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["ui"] }
+
+[features]
+# Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,
+# rastro). Fica fora do app publicado.
+dev = ["aylis/dev"]
+
+# Embute forms, temas e assets no executável (e o ícone no .exe do Windows).
+[build-dependencies]
+aylis-build = { version = "0.26.0" }
+
+# O Aylis e as outras dependências otimizados mesmo no modo de depuração: a rolagem e as
+# animações acompanham o monitor. O código do app continua depurável.
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# aylis:render: o renderizador de cada plataforma (Projeto → Opções; a IDE reescreve este bloco)
+# Windows: Direct2D
+[target.'cfg(windows)'.dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["d2d"] }
+
+# Linux: Automático (Skia GPU, senão CPU)
+[target.'cfg(target_os = "linux")'.dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+
+# macOS: Automático (Skia GPU, senão CPU)
+[target.'cfg(target_os = "macos")'.dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+
+# Android: Automático (Skia GPU, senão CPU)
+[target.'cfg(target_os = "android")'.dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+
+# iOS: Automático (Skia GPU, senão CPU)
+[target.'cfg(target_os = "ios")'.dependencies]
+aylis = { version = "0.26.0", default-features = false, features = ["skia-metal", "skia-cpu"] }
+
+# aylis:render-end

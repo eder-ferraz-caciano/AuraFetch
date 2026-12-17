@@ -1,0 +1,26 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmPrincipal",
+    "caption": "AuraFetch",
+    "width": 1200,
+    "height": 800,
+    "padding": 8,
+    "children": [
+      {
+        "class": "NavigationRail",
+        "name": "navFerramentas",
+        "items": "Diagram;Ingest;RTSP",
+        "icons": "account_tree;description;videocam",
+        "on_change": "navFerramentas_change"
+      },
+      {
+        "class": "FormStack",
+        "name": "pilhaFerramentas",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp",
+        "tab_index": 0
+      }
+    ]
+  }
+}

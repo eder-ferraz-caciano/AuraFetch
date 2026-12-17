@@ -1,0 +1,21 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmIngest",
+    "caption": "frmIngest",
+    "width": 800,
+    "height": 600,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTitulo",
+        "text": "Ingest — código em texto para LLM (em construção)",
+        "bold": true,
+        "align": "top",
+        "font_size": 20
+      }
+    ]
+  }
+}

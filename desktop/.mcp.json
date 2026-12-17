@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "aylis": {
+      "command": "/home/ederferrazcaciano/.local/share/aylis-ide/bin/aylis-tool",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

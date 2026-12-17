@@ -1,0 +1,27 @@
+{
+  "revisions": {
+    "frmPrincipal.navFerramentas_change": 1
+  },
+  "languages": {
+    "rust": {
+      "bindings": {
+        "frmPrincipal/navFerramentas.on_change": "navFerramentas_change"
+      },
+      "handlers": {
+        "frmPrincipal.navFerramentas_change": {
+          "hash": "v2:044487f456822210",
+          "seen": 1
+        }
+      }
+    }
+  },
+  "components": [
+    "frmDiagram",
+    "frmIngest",
+    "frmPrincipal",
+    "frmRtsp",
+    "lblTitulo",
+    "navFerramentas",
+    "pilhaFerramentas"
+  ]
+}

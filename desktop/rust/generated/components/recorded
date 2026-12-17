@@ -1,0 +1,18 @@
+{
+  "rust/frmDiagram": {
+    "nanos": 1797549859208445827,
+    "len": 470
+  },
+  "rust/frmIngest": {
+    "nanos": 1797549869625435568,
+    "len": 467
+  },
+  "rust/frmPrincipal": {
+    "nanos": 1797549881540423834,
+    "len": 790
+  },
+  "rust/frmRtsp": {
+    "nanos": 1797549869738435457,
+    "len": 461
+  }
+}

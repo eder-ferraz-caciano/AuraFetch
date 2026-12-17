@@ -1,0 +1,46 @@
+{
+  "aylis_project": 1,
+  "name": "AuraFetch",
+  "language": "rust",
+  "main_form": "frmPrincipal",
+  "forms": [
+    {
+      "name": "frmPrincipal",
+      "file": "forms/principal.json",
+      "auto_create": true
+    },
+    {
+      "name": "frmDiagram",
+      "file": "forms/diagram/diagram.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmIngest",
+      "file": "forms/ingest/ingest.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmRtsp",
+      "file": "forms/rtsp/rtsp.json",
+      "auto_create": false
+    }
+  ],
+  "font": "Inter",
+  "locale": "pt-BR",
+  "render": {
+    "windows": "d2d",
+    "linux": "auto",
+    "macos": "auto",
+    "android": "auto",
+    "ios": "auto"
+  },
+  "text": {
+    "windows": "core",
+    "linux": "core",
+    "macos": "core",
+    "android": "core",
+    "ios": "core",
+    "web": "layout"
+  },
+  "sdk": "crates.io"
+}

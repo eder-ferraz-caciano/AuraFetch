@@ -1,0 +1,21 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmDiagram",
+    "caption": "frmDiagram",
+    "width": 800,
+    "height": 600,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Label",
+        "name": "lblTitulo",
+        "text": "Diagram — mapa da arquitetura (em construção)",
+        "bold": true,
+        "align": "top",
+        "font_size": 20
+      }
+    ]
+  }
+}
