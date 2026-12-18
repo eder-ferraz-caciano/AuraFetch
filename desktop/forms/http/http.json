@@ -1226,21 +1226,6 @@
                                 "on_click": "btnRodarRunner_click"
                               },
                               {
-                                "class": "ComboBox",
-                                "name": "cmbRunnerPasso",
-                                "align": "left",
-                                "width": 220,
-                                "margins": [
-                                  8,
-                                  0,
-                                  0,
-                                  0
-                                ],
-                                "placeholder": "＋ Inserir passo…",
-                                "hint": "Escolha uma requisição desta pasta para virar um passo",
-                                "on_change": "cmbRunnerPasso_change"
-                              },
-                              {
                                 "class": "Button",
                                 "name": "btnRelatorio",
                                 "text": "Relatório",
@@ -1253,19 +1238,34 @@
                                 "on_click": "btnRelatorio_click"
                               },
                               {
-                                "class": "Label",
-                                "name": "lblRunner",
+                                "class": "ComboBox",
+                                "name": "cmbRunnerPasso",
                                 "align": "client",
                                 "margins": [
-                                  12,
+                                  8,
                                   0,
-                                  0,
+                                  8,
                                   0
                                 ],
-                                "text": "Passos declarativos: requisições, extrações e asserções. Nada de código.",
-                                "show_mnemonic": false
+                                "placeholder": "＋ Inserir passo…",
+                                "hint": "Escolha uma requisição desta pasta para virar um passo",
+                                "on_change": "cmbRunnerPasso_change"
                               }
                             ]
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblRunner",
+                            "align": "top",
+                            "margins": [
+                              0,
+                              6,
+                              0,
+                              0
+                            ],
+                            "text": "Passos declarativos: requisições, extrações e asserções. Nada de código.",
+                            "show_mnemonic": false,
+                            "height": 22
                           },
                           {
                             "class": "Label",
@@ -1297,7 +1297,8 @@
                               0,
                               0
                             ],
-                            "placeholder": "O relatório aparece aqui: cada passo com o status, o tempo, as asserções (✔/✖) e as variáveis gravadas."
+                            "placeholder": "O relatório aparece aqui: cada passo com o status, o tempo, as asserções (✔/✖) e as variáveis gravadas.",
+                            "font_family": "Liberation Mono"
                           },
                           {
                             "class": "CodeEditor",
@@ -1312,7 +1313,8 @@
                               0
                             ],
                             "placeholder": "# Um passo por requisição desta pasta, na ordem\nrepetir 1\nintervalo 0ms\nparar na falha\n\npasso Login\n  token = json $.token -> ambiente\n  espera status = 200\n  espera tempo < 800ms\n\npasso Listar pedidos\n  espera json data.items[0].id = 7",
-                            "on_change": "memRunner_change"
+                            "on_change": "memRunner_change",
+                            "font_family": "Liberation Mono"
                           }
                         ]
                       }

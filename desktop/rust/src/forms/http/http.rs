@@ -80,6 +80,11 @@ struct Execucao {
     eventos: std::sync::mpsc::Receiver<runner::Evento>,
     linhas: Vec<String>,
     repeticoes: u32,
+    /// Passos a rodar (todas as repetições) e já rodados, para o "Rodando… 3/20".
+    total: usize,
+    feitos: usize,
+    /// Quando começou: um clique duplo em Rodar não vira Parar na hora.
+    inicio: std::time::Instant,
 }
 
 /// O último relatório (do nó dono), para mostrar e exportar.
@@ -1604,19 +1609,38 @@ impl FrmHttp {
 
     // Escolhe o arquivo para importar
     pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        if let Some(caminho) = self.caminho_qa(ui) {
-            return self.importar_arquivo(ui, &caminho);
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => return self.importar_arquivo(ui, &caminho),
+            Some(None) => return,
+            None => {}
         }
         self.dlgImportar.execute(ui);
     }
 
     // Modo QA (AURAFETCH_QA_TOKEN): o campo de caminho troca os diálogos nativos, que o MCP
     // não alcança; fora do modo QA o campo nem aparece
-    fn caminho_qa(&self, ui: &mut Ui) -> Option<String> {
+    // None: abre o diálogo; Some(None): caminho recusado (já avisado); Some(Some(c)): usa c
+    fn caminho_qa(&mut self, ui: &mut Ui) -> Option<Option<String>> {
         if !modo_qa() {
             return None;
         }
-        Some(self.edtQaCaminho.text(ui).trim().to_string()).filter(|c| !c.is_empty())
+        let caminho = self.edtQaCaminho.text(ui).trim().to_string();
+        if caminho.is_empty() {
+            // Vazio: o diálogo abre, e o aviso antigo ("✔ … salvo em") não fica parecendo o novo
+            self.aviso_colecao(
+                ui,
+                "Campo de QA vazio: escolha o arquivo na janela que abriu.",
+            );
+            return None;
+        }
+        if !std::path::Path::new(&caminho).is_absolute() {
+            self.aviso_colecao(
+                ui,
+                "✖ O caminho de QA precisa ser absoluto (começar com /): relativo gravaria na pasta de trabalho do app.",
+            );
+            return Some(None);
+        }
+        Some(Some(caminho))
     }
 
     // Lê o arquivo e junta os workspaces dele à coleção (nada é apagado)
@@ -1695,8 +1719,12 @@ impl FrmHttp {
 
     // Escolhe onde exportar (o workspace do nó aberto, ou tudo)
     pub fn btnExportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        if let Some(caminho) = self.caminho_qa(ui) {
-            return self.dlgExportar_select(ui, self.dlgExportar, vec![caminho]);
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => {
+                return self.dlgExportar_select(ui, self.dlgExportar, vec![caminho]);
+            }
+            Some(None) => return,
+            None => {}
         }
         let nome = self
             .workspace_atual()
@@ -1842,9 +1870,18 @@ impl FrmHttp {
         // Desconectar vale em qualquer estado (conectando, conectado ou travado): fecha e libera já
         if let Some(c) = self.data.ws.take() {
             let _ = c.comandos.send(websocket::Comando::Fechar);
-            self.log(ui, "WebSocket: Desconectado.");
-            self.anotar_ws(ui, "info", "Desconectado.");
             let era_esta = self.ws_aberto();
+            // A conexão era de outra requisição: o histórico dela diz por que fechou
+            let motivo = if era_esta {
+                "Desconectado.".to_string()
+            } else {
+                format!(
+                    "Desconectado: a requisição \"{}\" conectou (uma conexão WebSocket por vez).",
+                    crate::compartilhado::texto::valor(&r.name)
+                )
+            };
+            self.log(ui, &format!("WebSocket: {motivo}"));
+            self.anotar_ws(ui, "info", &motivo);
             self.ws_terminou(ui, "Desconectado");
             // Era a conexão de outra requisição (uma por vez): fecha aquela e conecta esta
             if era_esta {
@@ -1873,6 +1910,8 @@ impl FrmHttp {
                 crate::compartilhado::texto::valor(&url)
             ),
         );
+        // A requisição dona primeiro: a anotação vai para ela, não para a conexão anterior
+        self.data.ws_req = Some(id.clone());
         self.anotar_ws(ui, "info", &format!("Conectando em {url}…"));
         self.data.ws = Some(websocket::conectar(
             &url,
@@ -2112,7 +2151,8 @@ impl FrmHttp {
         } else {
             no.workspace_config.as_ref().and_then(|c| c.runner.clone())
         };
-        self.memRunner.set_text(ui, texto.unwrap_or_default());
+        self.memRunner
+            .set_text(ui, texto.clone().unwrap_or_default());
         // O primeiro item é o rótulo; os outros, as requisições daqui de dentro
         let nomes: Vec<String> = std::iter::once(ROTULO_INSERIR_PASSO.to_string())
             .chain(runner::nomes_de_requisicoes(&self.data.banco, &no.id))
@@ -2120,15 +2160,19 @@ impl FrmHttp {
         self.cmbRunnerPasso.set_items(ui, &nomes);
         self.cmbRunnerPasso.set_item_index(ui, 0);
         // Script antigo guardado: não roda mais, precisa virar passos
+        // Script antigo guardado na pasta, ou linhas que a conversão deixou comentadas
         let antigo = no
             .folder_config
             .as_ref()
             .and_then(|c| c.setup_script.as_deref())
-            .is_some_and(|t| !t.trim().is_empty());
+            .is_some_and(|t| !t.trim().is_empty())
+            || texto
+                .as_deref()
+                .is_some_and(|t| t.contains("# não convertido:"));
         self.lblRunnerAviso.set_text(
             ui,
             if antigo {
-                "⚠ Esta pasta tem um script JavaScript antigo, guardado sem executar: o script precisa ser refeito como passos do Runner."
+                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), guardado sem executar: o que ficou como \"# não convertido\" precisa ser refeito como passos do Runner."
             } else {
                 ""
             },
@@ -2157,7 +2201,8 @@ impl FrmHttp {
         if let Some(e) = self.data.execucao.as_ref().filter(|e| e.dono == atual) {
             let texto = e.linhas.join("\n");
             self.memRelatorio.set_text(ui, texto);
-            self.lblRunner.set_text(ui, "Rodando…");
+            let progresso = format!("Rodando… {}/{}", e.feitos, e.total);
+            self.lblRunner.set_text(ui, progresso);
             self.btnRelatorio.set_enabled(ui, false);
             return;
         }
@@ -2285,10 +2330,25 @@ impl FrmHttp {
         };
         if let Some(e) = self.data.execucao.as_ref() {
             if e.dono == dono {
+                // Clique duplo em Rodar: o segundo clique não para o que acabou de começar
+                if e.inicio.elapsed() < std::time::Duration::from_millis(500) {
+                    return;
+                }
                 e.parar.store(true, std::sync::atomic::Ordering::SeqCst);
                 self.lblRunner
                     .set_text(ui, "Parando (depois do passo em andamento)…");
+                return;
             }
+            // Outro Runner rodando: diz qual, em vez de não fazer nada
+            let outro = modelo::achar(&self.data.banco.collection, &e.dono)
+                .map(|n| n.name.clone())
+                .unwrap_or_default();
+            let aviso = format!(
+                "Já há um Runner rodando em \"{}\": pare ou espere ele terminar.",
+                crate::compartilhado::texto::valor(&outro)
+            );
+            self.lblRunner.set_text(ui, aviso.clone());
+            crate::compartilhado::avisos::erro(ui, "Runner ocupado", &aviso);
             return;
         }
         let texto = self.memRunner.text(ui);
@@ -2319,6 +2379,9 @@ impl FrmHttp {
             eventos: rx,
             linhas: vec![cabecalho, String::new()],
             repeticoes: plano.repetir,
+            total: passos.len() * plano.repetir as usize,
+            feitos: 0,
+            inicio: std::time::Instant::now(),
         });
         let banco = self.data.banco.clone();
         std::thread::spawn(move || {
@@ -2363,7 +2426,11 @@ impl FrmHttp {
         let mut novas = Vec::new();
         while let Ok(evento) = e.eventos.try_recv() {
             match evento {
-                runner::Evento::Passo(r) => novas.extend(runner::linhas_do_passo(&r, e.repeticoes)),
+                runner::Evento::Passo(r) => {
+                    e.feitos += 1;
+                    novas.extend(runner::linhas_do_passo(&r, e.repeticoes));
+                }
+                runner::Evento::Definicoes(d) => novas.extend(runner::linhas_das_definicoes(&d)),
                 runner::Evento::Fim(relatorio, gravacoes) => {
                     fim = Some((relatorio, gravacoes));
                     break;
@@ -2428,8 +2495,12 @@ impl FrmHttp {
 
     // Exportar o último relatório (JSON); no modo QA, pelo campo de caminho
     pub fn btnRelatorio_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        if let Some(caminho) = self.caminho_qa(ui) {
-            return self.dlgRelatorio_select(ui, self.dlgRelatorio, vec![caminho]);
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => {
+                return self.dlgRelatorio_select(ui, self.dlgRelatorio, vec![caminho]);
+            }
+            Some(None) => return,
+            None => {}
         }
         self.dlgRelatorio.execute(ui);
     }
@@ -2462,10 +2533,16 @@ impl FrmHttp {
 
     // Grava o relatório em JSON (0600: pode ter tokens extraídos)
     fn gravar_relatorio(&mut self, ui: &mut Ui, destino: &str) {
-        let Some(r) = self.data.relatorio.as_ref() else {
+        // Só o relatório da pasta (ou workspace) aberta: nunca o de outra
+        let Some(r) = self
+            .data
+            .relatorio
+            .as_ref()
+            .filter(|r| Some(&r.dono) == self.data.atual.as_ref())
+        else {
             return self.aviso_colecao(
                 ui,
-                "✖ Não há relatório para exportar: rode o Runner primeiro.",
+                "✖ Não há relatório desta pasta para exportar: rode o Runner dela primeiro.",
             );
         };
         let resultado = serde_json::to_string_pretty(&r.relatorio)

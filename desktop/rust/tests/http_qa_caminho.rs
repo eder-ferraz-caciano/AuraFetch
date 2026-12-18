@@ -154,6 +154,23 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
         aviso(&h)
     );
 
+    // Caminho relativo: recusado (gravaria na pasta de trabalho do app), nada é criado
+    h.ui.set_prop(f.edtQaCaminho.id(), "text", "rel-qa-teste.json")
+        .unwrap();
+    assert!(h.ui.click(f.btnExportar.id()));
+    h.settle();
+    assert!(
+        aviso(&h).starts_with("✖ O caminho de QA precisa ser absoluto"),
+        "{}",
+        aviso(&h)
+    );
+    assert!(!std::path::Path::new("rel-qa-teste.json").exists());
+    // Vazio: o aviso antigo não fica parecendo o resultado novo
+    h.ui.set_prop(f.edtQaCaminho.id(), "text", "").unwrap();
+    assert!(h.ui.click(f.btnExportar.id()));
+    h.settle();
+    assert!(aviso(&h).starts_with("Campo de QA vazio"), "{}", aviso(&h));
+
     std::fs::remove_dir_all(&pasta).ok();
     std::fs::remove_dir_all(antes.parent().unwrap()).ok();
 }

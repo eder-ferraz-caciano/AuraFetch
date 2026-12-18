@@ -46,7 +46,12 @@ fn servidor() -> u16 {
                 let mut b = vec![0u8; 8192];
                 let n = c.read(&mut b).unwrap_or(0);
                 let pedido = String::from_utf8_lossy(&b[..n]).to_string();
-                let (status, corpo) = if pedido.starts_with("POST /login") {
+                let (status, corpo) = if pedido.starts_with("GET /erro") {
+                    (
+                        "500 Internal Server Error",
+                        r#"{"erro": "quebrou"}"#.to_string(),
+                    )
+                } else if pedido.starts_with("POST /login") {
                     (
                         "200 OK",
                         r#"{"token": "t-9", "data": {"items": [{"id": 7}]}}"#.to_string(),
@@ -65,6 +70,23 @@ fn servidor() -> u16 {
         }
     });
     porta
+}
+
+// Abre o workspace (topo da árvore) na aba Runner
+fn abrir_workspace(h: &mut Headless, f: &FrmHttpComponents) {
+    assert!(h.ui.set_focus(f.trvColecao.id()));
+    for _ in 0..12 {
+        h.press(Key::Up);
+        h.settle();
+    }
+    assert_eq!(
+        h.ui.get_prop(f.pnlWorkspace.id(), "visible").unwrap(),
+        PropValue::Bool(true)
+    );
+    f.tabWorkspace.set_tab_index(&mut h.ui, 3);
+    h.settle();
+    h.advance(0.2);
+    let _ = h.render_rgba();
 }
 
 // O texto de um CodeEditor/Memo
@@ -115,20 +137,7 @@ fn runner_extrai_confere_e_exporta() {
     );
     digitar(&mut h, f.memHeaders.id(), "Authorization: Bearer {{token}}");
 
-    // Abre o workspace (topo da árvore) e a aba Runner
-    assert!(h.ui.set_focus(f.trvColecao.id()));
-    for _ in 0..6 {
-        h.press(Key::Up);
-        h.settle();
-    }
-    assert_eq!(
-        h.ui.get_prop(f.pnlWorkspace.id(), "visible").unwrap(),
-        PropValue::Bool(true)
-    );
-    f.tabWorkspace.set_tab_index(&mut h.ui, 3);
-    h.settle();
-    h.advance(0.2);
-    let _ = h.render_rgba();
+    abrir_workspace(&mut h, &f);
     // O combo lista as requisições; escolher uma insere o passo
     assert!(
         h.ui.set_prop(f.cmbRunnerPasso.id(), "item_index", 2i64)
@@ -141,7 +150,7 @@ fn runner_extrai_confere_e_exporta() {
         conteudo(&h, f.memRunner.id())
     );
 
-    let plano = "repetir 2\nparar na falha\n\npasso Login\n  token = json $.token -> ambiente\n  primeiro = json data.items[0].id -> global\n  espera status = 200\n  espera json $.token = t-9\n  espera tempo < 5s\n\npasso Perfil\n  espera status = 200\n  espera json $.nome contém maria\n  espera header content-type contém json\n";
+    let plano = "repetir 2\nparar na falha\n\npasso Login\n  token = json $.token -> ambiente\n  primeiro = json data.items[0].id -> global\n  espera status = 200\n  espera json $.token = t-9\n  espera tempo < 5s\n\npasso Perfil\n  espera status = 200\n  espera json $.nome contém maria\n  espera json $.nome != x\n  espera header content-type contém json\n";
     digitar(&mut h, f.memRunner.id(), plano);
     assert!(
         texto(&h, f.lblRunner.id()).starts_with("✔ 2 passos, 2 vezes"),
@@ -156,7 +165,7 @@ fn runner_extrai_confere_e_exporta() {
     });
     let resumo = texto(&h, f.lblRunner.id());
     assert!(
-        resumo.starts_with("✔ 4 de 4 passos ok, 12 de 12 asserções ok"),
+        resumo.starts_with("✔ 4 de 4 passos ok, 14 de 14 asserções ok"),
         "{resumo}\n{}",
         conteudo(&h, f.memRelatorio.id())
     );
@@ -252,6 +261,111 @@ fn runner_extrai_confere_e_exporta() {
         esperar(&mut h, |h| texto(h, f.lblRunner.id()).starts_with('✔'));
         h.save_png(pasta.join("runner.png")).unwrap();
     }
+
+    // 500 sem "espera status": falha, com o motivo
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtNome.id(), "Quebra");
+    digitar(
+        &mut h,
+        f.edtUrl.id(),
+        &format!("http://127.0.0.1:{porta}/erro"),
+    );
+    abrir_workspace(&mut h, &f);
+    digitar(
+        &mut h,
+        f.memRunner.id(),
+        "continuar\npasso Quebra\npasso Login\n",
+    );
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    esperar(&mut h, |h| texto(h, f.lblRunner.id()).starts_with('✖'));
+    let relatorio = conteudo(&h, f.memRelatorio.id());
+    assert!(
+        relatorio.contains("⚠ status 500 sem \"espera status\": conta como falha"),
+        "{relatorio}"
+    );
+    assert!(
+        texto(&h, f.lblRunner.id()).starts_with("✖ 1 de 2 passos ok"),
+        "{}",
+        texto(&h, f.lblRunner.id())
+    );
+
+    // Parar na falha diz quantos passos ficaram sem rodar
+    digitar(
+        &mut h,
+        f.memRunner.id(),
+        "repetir 2\npasso Quebra\npasso Login\n",
+    );
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    esperar(&mut h, |h| texto(h, f.lblRunner.id()).starts_with('✖'));
+    assert!(
+        texto(&h, f.lblRunner.id()).starts_with("✖ Parou na falha: 0 de 1 passos ok"),
+        "{}",
+        texto(&h, f.lblRunner.id())
+    );
+    assert!(
+        texto(&h, f.lblRunner.id()).contains("(3 passos não rodaram)"),
+        "{}",
+        texto(&h, f.lblRunner.id())
+    );
+
+    // Com um Runner rodando no workspace, Rodar numa pasta diz por quê; clique duplo não para
+    digitar(
+        &mut h,
+        f.memRunner.id(),
+        "definir fixo = 1\nrepetir 6\nintervalo 200ms\npasso Login\n",
+    );
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    h.advance(0.3);
+    assert!(
+        texto(&h, f.lblRunner.id()).starts_with("Rodando… "),
+        "{}",
+        texto(&h, f.lblRunner.id())
+    );
+    assert!(
+        conteudo(&h, f.memRelatorio.id()).contains("→ fixo = 1 ("),
+        "{}",
+        conteudo(&h, f.memRelatorio.id())
+    );
+    assert!(h.ui.click(f.btnNovaPasta.id()));
+    h.settle();
+    f.tabPasta.set_tab_index(&mut h.ui, 3);
+    h.settle();
+    digitar(&mut h, f.memRunner.id(), "passo Login\n");
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    assert!(
+        texto(&h, f.lblRunner.id()).starts_with("Já há um Runner rodando em \"Meu workspace\""),
+        "{}",
+        texto(&h, f.lblRunner.id())
+    );
+    // O Relatório da pasta não exporta o do workspace
+    let outro = std::env::temp_dir().join(format!("af-rel-outro-{}.json", std::process::id()));
+    let caminho = outro.to_string_lossy().to_string();
+    h.ui.with_form::<FrmHttp>(f.form.id(), move |form, ui| {
+        form.dlgRelatorio_select(ui, form.dlgRelatorio, vec![caminho]);
+    });
+    h.settle();
+    assert!(!outro.exists(), "exportou o relatório de outro Runner");
+    assert!(texto(&h, f.lblColecaoAviso.id()).contains("Não há relatório desta pasta"));
+    esperar(&mut h, |h| texto(h, f.memConsole.id()).contains("Runner: "));
+
+    // 760×640: a barra não se sobrepõe e o resumo tem largura
+    h.resize(760.0, 640.0);
+    h.settle();
+    let _ = h.render_rgba();
+    let cmb = h.ui.absolute_rect(f.cmbRunnerPasso.id()).unwrap();
+    let rel = h.ui.absolute_rect(f.btnRelatorio.id()).unwrap();
+    let rotulo = h.ui.absolute_rect(f.lblRunner.id()).unwrap();
+    assert!(
+        cmb.x + cmb.width <= rel.x,
+        "combo {cmb:?} cobre o Relatório {rel:?}"
+    );
+    assert!(rotulo.width > 200.0, "resumo com {} px", rotulo.width);
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }

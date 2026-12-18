@@ -70,6 +70,8 @@ pub enum Alvo {
     Json(String),
     Header(String),
     Tempo,
+    /// O corpo inteiro como texto (`espera corpo contém ok`).
+    Corpo,
 }
 
 /// A comparação.
@@ -157,8 +159,13 @@ pub fn analisar(texto: &str) -> Result<Plano, Vec<String>> {
                 } else if plano.passos.len() >= MAX_PASSOS {
                     Err(format!("no máximo {MAX_PASSOS} passos"))
                 } else {
+                    // Comentário no fim da linha do passo: "passo Login  # entra"
+                    let nome = match resto.find(" #") {
+                        Some(i) => resto[..i].trim_end(),
+                        None => resto,
+                    };
                     plano.passos.push(Passo {
-                        requisicao: resto.to_string(),
+                        requisicao: nome.to_string(),
                         linha: n,
                         ..Default::default()
                     });
@@ -315,6 +322,7 @@ fn assercao(resto: &str, linha: &str) -> Result<Assercao, String> {
     let (alvo, comparacao) = match tipo.to_lowercase().as_str() {
         "status" => (Alvo::Status, depois),
         "tempo" => (Alvo::Tempo, depois),
+        "corpo" | "texto" => (Alvo::Corpo, depois),
         "json" => {
             let (caminho, c) = separar(depois);
             (Alvo::Json(caminho_valido(caminho)?), c)
@@ -327,7 +335,9 @@ fn assercao(resto: &str, linha: &str) -> Result<Assercao, String> {
             (Alvo::Header(nome.into()), c)
         }
         _ => {
-            return Err("a asserção confere status, json <caminho>, header <nome> ou tempo".into());
+            return Err(
+                "a asserção confere status, json <caminho>, header <nome>, corpo ou tempo".into(),
+            );
         }
     };
     let (op, valor) = separar(comparacao);
@@ -396,6 +406,12 @@ enum Parte {
 // Quebra "$.data.items[0]['id']" em partes
 fn partes(caminho: &str) -> Result<Vec<Parte>, String> {
     let c = caminho.trim();
+    if c.contains("..") {
+        return Err(format!(
+            "caminho {}: a descida recursiva ($..) não é suportada; escreva o caminho inteiro, como $.data.token",
+            v(caminho)
+        ));
+    }
     let c = c.strip_prefix('$').unwrap_or(c);
     let mut saida = Vec::new();
     let mut atual = String::new();
@@ -507,12 +523,20 @@ pub struct Relatorio {
     pub assercoes: usize,
     pub assercoes_com_falha: usize,
     pub interrompido: bool,
+    /// Parou no primeiro passo que falhou ("parar na falha").
+    pub parou_na_falha: bool,
+    /// Passos que não chegaram a rodar (parada ou falha).
+    pub passos_nao_executados: usize,
+    /// As variáveis do "definir" fora dos passos (a cada repetição).
+    pub definicoes: Vec<Gravacao>,
     pub resultados: Vec<ResultadoPasso>,
 }
 
 /// O que a execução manda para a tela.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Evento {
+    /// As variáveis do "definir" de fora dos passos, gravadas no começo.
+    Definicoes(Vec<Gravacao>),
     Passo(ResultadoPasso),
     Fim(Relatorio, Vec<Gravacao>),
 }
@@ -539,25 +563,49 @@ fn requisicoes<'a>(no: &'a No, pai: &str, saida: &mut Vec<(String, &'a No)>) {
     }
 }
 
-// Os nomes das requisições do dono (para o combo "Inserir passo")
+// "Login [2]" → ("Login", Some(2)): a 2ª requisição com esse nome, na ordem da árvore
+fn com_indice(alvo: &str) -> (&str, Option<usize>) {
+    if let Some(sem) = alvo.strip_suffix(']')
+        && let Some((nome, n)) = sem.rsplit_once('[')
+        && let Ok(i) = n.trim().parse::<usize>()
+    {
+        return (nome.trim_end(), Some(i));
+    }
+    (alvo, None)
+}
+
+// Os nomes das requisições do dono (para o combo "Inserir passo"), cada um achando só uma
 pub fn nomes_de_requisicoes(banco: &Banco, dono: &str) -> Vec<String> {
     let Some(no) = modelo::achar(&banco.collection, dono) else {
         return Vec::new();
     };
     let mut lista = Vec::new();
     requisicoes(no, "", &mut lista);
-    let nomes: Vec<String> = lista.iter().map(|(_, n)| n.name.clone()).collect();
-    lista
-        .into_iter()
-        .map(|(caminho, n)| {
-            // Nome repetido na pasta: usa o caminho para não ficar ambíguo
-            if nomes.iter().filter(|x| **x == n.name).count() > 1 {
-                caminho
-            } else {
-                n.name.clone()
-            }
-        })
-        .collect()
+    let iguais = |alvo: &str| {
+        lista
+            .iter()
+            .filter(|(c, n)| c.eq_ignore_ascii_case(alvo) || n.name.eq_ignore_ascii_case(alvo))
+            .count()
+    };
+    let mut saida = Vec::new();
+    for (i, (caminho, n)) in lista.iter().enumerate() {
+        // Nome único: o nome; repetido: o caminho; ainda repetido: o nome com [n]
+        let texto = if iguais(&n.name) == 1 {
+            n.name.clone()
+        } else if iguais(caminho) == 1 {
+            caminho.clone()
+        } else {
+            let ordem = lista[..=i]
+                .iter()
+                .filter(|(c, m)| {
+                    c.eq_ignore_ascii_case(&n.name) || m.name.eq_ignore_ascii_case(&n.name)
+                })
+                .count();
+            format!("{} [{ordem}]", n.name)
+        };
+        saida.push(texto);
+    }
+    saida
 }
 
 // Acha a requisição de cada passo (pelo nome ou pelo caminho "Pasta / Nome")
@@ -571,13 +619,26 @@ pub fn preparar(banco: &Banco, dono: &str, plano: &Plano) -> Result<Vec<PassoPro
     let mut erros = Vec::new();
     let mut prontos = Vec::new();
     for p in &plano.passos {
-        let alvo = p.requisicao.trim();
+        let (alvo, indice) = com_indice(p.requisicao.trim());
         let achados: Vec<&(String, &No)> = lista
             .iter()
             .filter(|(caminho, n)| {
                 caminho.eq_ignore_ascii_case(alvo) || n.name.eq_ignore_ascii_case(alvo)
             })
             .collect();
+        let achados: Vec<&(String, &No)> = match indice {
+            Some(i) if i >= 1 && i <= achados.len() => vec![achados[i - 1]],
+            Some(i) => {
+                erros.push(format!(
+                    "Linha {}: {} tem {} requisições com esse nome; [{i}] não existe.",
+                    p.linha,
+                    v(alvo),
+                    achados.len()
+                ));
+                continue;
+            }
+            None => achados,
+        };
         match achados.as_slice() {
             [] => erros.push(format!(
                 "Linha {}: não achei a requisição {} aqui dentro.",
@@ -589,11 +650,11 @@ pub fn preparar(banco: &Banco, dono: &str, plano: &Plano) -> Result<Vec<PassoPro
                 id: n.id.clone(),
             }),
             varios => erros.push(format!(
-                "Linha {}: {} é ambíguo ({} requisições); use o caminho, como {}.",
+                "Linha {}: {} é ambíguo ({} requisições com esse nome); diga qual, como {}.",
                 p.linha,
                 v(alvo),
                 varios.len(),
-                v(&varios[0].0)
+                v(&format!("{alvo} [2]"))
             )),
         }
         if !eh_pasta {
@@ -697,6 +758,7 @@ fn conferir(a: &Assercao, r: &Resposta, json: Option<&Value>) -> ResultadoAsserc
                 .map(|(_, v)| v.clone());
             comparar_texto(a, valor)
         }
+        Alvo::Corpo => comparar_texto(a, Some(String::from_utf8_lossy(&r.corpo).into_owned())),
         Alvo::Json(caminho) => match json {
             None => (false, "a resposta não é JSON".into()),
             Some(raiz) => match no_caminho(raiz, caminho) {
@@ -735,7 +797,10 @@ fn comparar_texto(a: &Assercao, valor: Option<String>) -> (bool, String) {
     };
     (
         ok,
-        format!("veio {}", crate::compartilhado::texto::valor(&v)),
+        format!(
+            "veio {}",
+            crate::compartilhado::texto::valor(&cortar(&v, 120))
+        ),
     )
 }
 
@@ -751,7 +816,8 @@ fn comparar_json(a: &Assercao, v: &Value) -> (bool, String) {
     let ok = match a.operador {
         Operador::Igual => igual(),
         Operador::Diferente => !igual(),
-        Operador::Existe => !v.is_null(),
+        // A chave existe, mesmo com null
+        Operador::Existe => true,
         Operador::Menor => v
             .as_f64()
             .zip(a.valor.parse::<f64>().ok())
@@ -794,16 +860,25 @@ pub fn executar(
     let mut gravacoes = Vec::new();
     let mut resultados = Vec::new();
     let mut interrompido = false;
+    let mut parou_na_falha = false;
+    let mut definicoes = Vec::new();
     'iteracoes: for iteracao in 1..=plano.repetir {
         for d in &plano.definicoes {
             let valor = montagem::escopo(&banco, &dono).aplicar(&d.valor);
             let onde = gravar(&mut banco, &dono, &d.variavel, &valor, d.escopo);
-            gravacoes.push(Gravacao {
+            let g = Gravacao {
                 variavel: d.variavel.clone(),
                 valor,
                 escopo: d.escopo,
                 onde,
-            });
+            };
+            if iteracao == 1 {
+                definicoes.push(g.clone());
+            }
+            gravacoes.push(g);
+        }
+        if iteracao == 1 && !definicoes.is_empty() {
+            let _ = eventos.send(Evento::Definicoes(definicoes.clone()));
         }
         for (i, pronto) in passos.iter().enumerate() {
             if parar.load(Ordering::SeqCst) {
@@ -822,6 +897,7 @@ pub fn executar(
             let _ = eventos.send(Evento::Passo(resultado.clone()));
             resultados.push(resultado);
             if falhou && plano.parar_na_falha {
+                parou_na_falha = true;
                 break 'iteracoes;
             }
         }
@@ -841,6 +917,10 @@ pub fn executar(
         assercoes,
         assercoes_com_falha: falhas_assercao,
         interrompido,
+        parou_na_falha,
+        passos_nao_executados: (passos.len() * plano.repetir as usize)
+            .saturating_sub(resultados.len()),
+        definicoes,
         resultados,
     };
     let _ = eventos.send(Evento::Fim(relatorio, gravacoes));
@@ -967,6 +1047,15 @@ fn rodar_passo(
         }
     }
     resultado.passou = resultado.assercoes.iter().all(|a| a.passou);
+    // 4xx/5xx sem "espera status": falha (como na tela da requisição), dizendo como aceitar
+    let confere_status = p.assercoes.iter().any(|a| a.alvo == Alvo::Status);
+    if resposta.status >= 400 && !confere_status {
+        resultado.passou = false;
+        resultado.avisos.push(format!(
+            "status {} sem \"espera status\": conta como falha (escreva espera status = {} se for o esperado)",
+            resposta.status, resposta.status
+        ));
+    }
     resultado
 }
 
@@ -1019,7 +1108,38 @@ pub fn linhas_do_passo(r: &ResultadoPasso, repeticoes: u32) -> Vec<String> {
     for aviso in &r.avisos {
         linhas.push(format!("    ⚠ {aviso}"));
     }
-    linhas
+    linhas.into_iter().map(|l| sem_controles(&l)).collect()
+}
+
+// As linhas do "definir" de fora dos passos
+pub fn linhas_das_definicoes(definicoes: &[Gravacao]) -> Vec<String> {
+    definicoes
+        .iter()
+        .map(|g| {
+            sem_controles(&format!(
+                "→ {} = {} ({}, definir)",
+                g.variavel,
+                cortar(&g.valor, 60),
+                g.onde
+            ))
+        })
+        .collect()
+}
+
+// Marcas de direção (RLO e afins) e controles à mostra: no relatório não invertem a linha
+pub fn sem_controles(texto: &str) -> String {
+    texto
+        .chars()
+        .map(|c| {
+            let invisivel = matches!(c, '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{061C}')
+                || (c.is_control() && c != '\t');
+            if invisivel {
+                format!("<U+{:04X}>", c as u32)
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
 }
 
 // O resumo de uma linha
@@ -1034,8 +1154,15 @@ pub fn resumo(r: &Relatorio) -> String {
         segundos
     )
     .replace('.', ",");
+    let faltou = match r.passos_nao_executados {
+        0 => String::new(),
+        1 => " (1 passo não rodou)".into(),
+        n => format!(" ({n} passos não rodaram)"),
+    };
     if r.interrompido {
-        format!("■ Parado: {base}.")
+        format!("■ Parado: {base}{faltou}.")
+    } else if r.parou_na_falha {
+        format!("✖ Parou na falha: {base}{faltou}.")
     } else if r.passos_com_falha == 0 {
         format!("✔ {base}.")
     } else {
@@ -1200,6 +1327,9 @@ fn origem_js(expr: &str, apelidos: &[String]) -> Option<String> {
     let e = expr.trim();
     if e == "pm.response.code" || e == "pm.response.status" {
         return Some("status".into());
+    }
+    if e == "pm.response.text()" || e == "responseBody" {
+        return Some("corpo".into());
     }
     if let Some(h) = e
         .strip_prefix("pm.response.headers.get(")
@@ -1373,5 +1503,72 @@ mod testes {
         assert!(caso("espera header content-type contém JSON"));
         assert!(caso("espera tempo < 1s"));
         assert!(!caso("espera tempo < 10ms"));
+    }
+
+    #[test]
+    fn ajustes_da_r14() {
+        // existe com null passa (a chave existe); corpo como texto
+        let r = Resposta {
+            status: 200,
+            status_texto: "OK".into(),
+            tempo_ms: 1,
+            headers: vec![],
+            content_type: "application/json".into(),
+            corpo: br#"{"user": {"nulo": null}, "msg": "tudo ok"}"#.to_vec(),
+            tipo: "json",
+            cortado: false,
+        };
+        let j: Value = serde_json::from_slice(&r.corpo).unwrap();
+        let caso = |linha: &str| {
+            let a = assercao(linha.strip_prefix("espera ").unwrap(), linha).unwrap();
+            conferir(&a, &r, Some(&j)).passou
+        };
+        assert!(caso("espera json $.user.nulo existe"));
+        assert!(!caso("espera json $.user.outro existe"));
+        assert!(caso("espera corpo contém tudo ok"));
+        // $.. recusado com mensagem; comentário no fim do passo; [n] para nomes repetidos
+        let e = analisar("passo A\n  x = json $..token -> ambiente").unwrap_err();
+        assert!(
+            e[0].contains("descida recursiva ($..) não é suportada"),
+            "{e:?}"
+        );
+        let p = analisar("passo Login   # entra\npasso Login [2]").unwrap();
+        assert_eq!(p.passos[0].requisicao, "Login");
+        assert_eq!(com_indice(&p.passos[1].requisicao), ("Login", Some(2)));
+        // Marcas de direção à mostra no relatório
+        assert_eq!(sem_controles("a\u{202E}b"), "a<U+202E>b");
+        // pm.response.text() vira corpo
+        let c = converter_script("pm.expect(pm.response.text()).to.include(\"ok\");");
+        assert_eq!(c.linhas, vec!["espera corpo contém \"ok\"".to_string()]);
+    }
+
+    #[test]
+    fn nomes_repetidos_tem_referencia_unica() {
+        use crate::modulos::http::modelo::{self, Banco};
+        let mut pasta = modelo::nova_pasta("Fluxo");
+        pasta.children = Some(vec![
+            modelo::nova_requisicao("Login"),
+            modelo::nova_requisicao("Login"),
+            modelo::nova_requisicao("Perfil"),
+        ]);
+        let id = pasta.id.clone();
+        let banco = Banco {
+            collection: vec![pasta],
+            globals: Vec::new(),
+        };
+        let nomes = nomes_de_requisicoes(&banco, &id);
+        assert_eq!(nomes, vec!["Login [1]", "Login [2]", "Perfil"]);
+        // Cada nome do combo acha exatamente uma requisição
+        let texto: String = nomes.iter().map(|n| format!("passo {n}\n")).collect();
+        let prontos = preparar(&banco, &id, &analisar(&texto).unwrap()).unwrap();
+        assert_eq!(prontos.len(), 3);
+        assert_ne!(prontos[0].id, prontos[1].id);
+        let erro = preparar(&banco, &id, &analisar("passo Login").unwrap()).unwrap_err();
+        assert!(
+            erro[0].contains("diga qual, como \"Login [2]\""),
+            "{erro:?}"
+        );
+        let erro = preparar(&banco, &id, &analisar("passo Login [3]").unwrap()).unwrap_err();
+        assert!(erro[0].contains("[3] não existe"), "{erro:?}");
     }
 }

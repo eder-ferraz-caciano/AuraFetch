@@ -56,15 +56,15 @@
     "frmHttp.btnEnviar_click": 8,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
-    "frmHttp.btnExportar_click": 2,
-    "frmHttp.btnImportar_click": 2,
+    "frmHttp.btnExportar_click": 4,
+    "frmHttp.btnImportar_click": 3,
     "frmHttp.btnLimparConsole_click": 1,
     "frmHttp.btnLimparHistorico_click": 2,
     "frmHttp.btnNovaPasta_click": 1,
     "frmHttp.btnNovaRequisicao_click": 1,
     "frmHttp.btnNovoAmbiente_click": 2,
-    "frmHttp.btnRelatorio_click": 1,
-    "frmHttp.btnRodarRunner_click": 2,
+    "frmHttp.btnRelatorio_click": 3,
+    "frmHttp.btnRodarRunner_click": 3,
     "frmHttp.btnSalvarResposta_click": 4,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
@@ -106,7 +106,7 @@
     "frmHttp.memVariaveisPasta_change": 1,
     "frmHttp.tabResposta_change": 1,
     "frmHttp.tmrGravar_timer": 1,
-    "frmHttp.tmrRunner_timer": 3,
+    "frmHttp.tmrRunner_timer": 4,
     "frmHttp.tmrWs_timer": 2,
     "frmHttp.trvColecao_change": 1,
     "frmHttp.trvColecao_collapse": 1,
@@ -141,7 +141,7 @@
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
     "frmPrincipal.tmrErros_timer": 1,
-    "frmPrincipal.tmrJanela_timer": 3,
+    "frmPrincipal.tmrJanela_timer": 4,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 2,
@@ -658,12 +658,12 @@
           "seen": 5
         },
         "frmHttp.btnExportar_click": {
-          "hash": "v2:5c6966609c5d957f",
-          "seen": 2
+          "hash": "v2:12089a4329e426b8",
+          "seen": 4
         },
         "frmHttp.btnImportar_click": {
-          "hash": "v2:aa60a00cb9b14eaa",
-          "seen": 2
+          "hash": "v2:e11e900766ffbab8",
+          "seen": 3
         },
         "frmHttp.btnLimparConsole_click": {
           "hash": "v2:219731972badf859",
@@ -686,12 +686,12 @@
           "seen": 2
         },
         "frmHttp.btnRelatorio_click": {
-          "hash": "v2:b533734410ad3883",
-          "seen": 1
+          "hash": "v2:3925286e7344e598",
+          "seen": 3
         },
         "frmHttp.btnRodarRunner_click": {
-          "hash": "v2:09808f0a012bb612",
-          "seen": 2
+          "hash": "v2:f1feb9d546e1971b",
+          "seen": 3
         },
         "frmHttp.btnSalvarResposta_click": {
           "hash": "v2:57c533e12f4195a0",
@@ -858,8 +858,8 @@
           "seen": 1
         },
         "frmHttp.tmrRunner_timer": {
-          "hash": "v2:4bc7a7b0efc83097",
-          "seen": 3
+          "hash": "v2:b73b32b0917a748c",
+          "seen": 4
         },
         "frmHttp.tmrWs_timer": {
           "hash": "v2:0156d2479a3d01e5",
@@ -998,8 +998,8 @@
           "seen": 1
         },
         "frmPrincipal.tmrJanela_timer": {
-          "hash": "v2:eb0cf16f88047a53",
-          "seen": 3
+          "hash": "v2:5418dcf53a4edb13",
+          "seen": 4
         },
         "frmRede.btnDns_click": {
           "hash": "v2:bb5e61cacee5c3cc",
