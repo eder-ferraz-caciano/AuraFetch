@@ -3,6 +3,7 @@
 pub mod diagram;
 pub mod etiquetas;
 pub mod geradores;
+pub mod http;
 pub mod ingest;
 pub mod rede;
 pub mod rtsp;

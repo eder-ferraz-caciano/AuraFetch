@@ -45,6 +45,7 @@ base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+serde = { version = "1.0.230", features = ["derive"] }
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

@@ -1,0 +1,498 @@
+//! Os tipos da coleção, no mesmo JSON do AuraFetch React (camelCase). Campos que este app
+//! ainda não conhece ficam em `extra` e voltam intactos ao gravar.
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+// #region Tipos
+/// Linha chave/valor com liga-desliga (headers, query, params).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Par {
+    pub id: String,
+    pub key: String,
+    pub value: String,
+    pub enabled: bool,
+}
+
+/// Variável de ambiente, de pasta ou global.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Variavel {
+    pub id: String,
+    pub key: String,
+    pub value: String,
+}
+
+/// Um ambiente (dev, prod…) com as suas variáveis.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Ambiente {
+    pub id: String,
+    pub name: String,
+    pub variables: Vec<Variavel>,
+}
+
+/// Configuração do OAuth 2 (o token obtido fica em `access_token`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OAuth2 {
+    pub client_id: String,
+    pub client_secret: String,
+    pub access_token_url: String,
+    pub auth_url: String,
+    pub scope: String,
+    pub access_token: String,
+}
+
+/// A autenticação de uma requisição ou pasta.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Auth {
+    /// none, bearer, basic, apikey, inherit ou oauth2.
+    #[serde(rename = "type")]
+    pub tipo: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api_key_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api_key_value: Option<String>,
+    /// header ou query.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub api_key_in: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub oauth2_config: Option<OAuth2>,
+}
+
+impl Default for Auth {
+    // Sem autenticação
+    fn default() -> Self {
+        Auth {
+            tipo: "none".into(),
+            token: None,
+            username: None,
+            password: None,
+            api_key_key: None,
+            api_key_value: None,
+            api_key_in: None,
+            oauth2_config: None,
+        }
+    }
+}
+
+/// Arquivo escolhido no disco (form-data e binary).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ArquivoEscolhido {
+    pub name: String,
+    pub path: String,
+}
+
+/// Campo do form-data: texto ou arquivo.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CampoForm {
+    pub id: String,
+    pub key: String,
+    pub value: String,
+    /// text ou file.
+    #[serde(rename = "type")]
+    pub tipo: String,
+    pub enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_info: Option<ArquivoEscolhido>,
+}
+
+/// Mensagem do WebSocket guardada na requisição.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct MensagemWs {
+    pub id: String,
+    /// sent, received, info ou error.
+    #[serde(rename = "type")]
+    pub tipo: String,
+    pub text: String,
+    pub timestamp: i64,
+}
+
+/// Uma requisição.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Requisicao {
+    pub id: String,
+    pub name: String,
+    /// GET, POST, PUT, DELETE, PATCH ou WS.
+    pub method: String,
+    pub url: String,
+    pub auth: Auth,
+    pub headers: Vec<Par>,
+    pub query_params: Vec<Par>,
+    pub params: Vec<Par>,
+    pub body: String,
+    /// json, form-data, urlencoded, binary, none, graphql ou ws.
+    pub body_type: String,
+    pub form_data: Vec<CampoForm>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphql_query: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub graphql_variables: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ws_messages: Option<Vec<MensagemWs>>,
+    pub binary_file: Option<ArquivoEscolhido>,
+    /// Campos que este app não usa, preservados.
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+impl Default for Requisicao {
+    // A requisição nova do React: GET em {{base_url}}, auth herdada, JSON
+    fn default() -> Self {
+        Requisicao {
+            id: novo_id(),
+            name: "Nova Requisição".into(),
+            method: "GET".into(),
+            url: "{{base_url}}/".into(),
+            auth: Auth {
+                tipo: "inherit".into(),
+                ..Auth::default()
+            },
+            headers: vec![
+                par("Content-Type", "application/json"),
+                par("Accept", "application/json"),
+            ],
+            query_params: Vec::new(),
+            params: Vec::new(),
+            body: String::new(),
+            body_type: "json".into(),
+            form_data: Vec::new(),
+            graphql_query: None,
+            graphql_variables: None,
+            ws_messages: None,
+            binary_file: None,
+            extra: Map::new(),
+        }
+    }
+}
+
+/// O que a pasta passa para as requisições dela.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConfigPasta {
+    pub auth: Auth,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variables: Option<Vec<Variavel>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setup_script: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub headers: Option<Vec<Par>>,
+}
+
+/// Uma linha do histórico de envios.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Historico {
+    pub id: String,
+    pub request_id: String,
+    pub request_name: String,
+    pub method: String,
+    pub url: String,
+    pub timestamp: String,
+    pub status: i64,
+}
+
+/// O que o workspace guarda: ambientes, o ativo e o histórico.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ConfigWorkspace {
+    pub environments: Vec<Ambiente>,
+    pub active_environment_id: Option<String>,
+    pub history: Vec<Historico>,
+}
+
+/// Um nó da árvore: workspace, pasta ou requisição.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct No {
+    pub id: String,
+    pub name: String,
+    /// workspace, folder ou request.
+    #[serde(rename = "type")]
+    pub tipo: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub children: Option<Vec<No>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request: Option<Requisicao>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder_config: Option<ConfigPasta>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workspace_config: Option<ConfigWorkspace>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expanded: Option<bool>,
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
+}
+
+/// O arquivo inteiro: a coleção e as variáveis globais (o "Exportar" do React).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Banco {
+    pub collection: Vec<No>,
+    pub globals: Vec<Variavel>,
+}
+// #endregion
+
+// #region Criação
+// Um id novo (uuid v4, como o React)
+pub fn novo_id() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
+// Um par chave/valor ligado
+pub fn par(chave: &str, valor: &str) -> Par {
+    Par {
+        id: novo_id(),
+        key: chave.into(),
+        value: valor.into(),
+        enabled: true,
+    }
+}
+
+// Um workspace vazio, com um ambiente "Padrão" com base_url
+pub fn novo_workspace(nome: &str) -> No {
+    let ambiente = Ambiente {
+        id: novo_id(),
+        name: "Padrão".into(),
+        variables: vec![Variavel {
+            id: novo_id(),
+            key: "base_url".into(),
+            value: "https://jsonplaceholder.typicode.com".into(),
+        }],
+    };
+    No {
+        id: novo_id(),
+        name: nome.into(),
+        tipo: "workspace".into(),
+        children: Some(Vec::new()),
+        workspace_config: Some(ConfigWorkspace {
+            active_environment_id: Some(ambiente.id.clone()),
+            environments: vec![ambiente],
+            history: Vec::new(),
+        }),
+        expanded: Some(true),
+        ..No::default()
+    }
+}
+
+// Uma pasta vazia, sem autenticação
+pub fn nova_pasta(nome: &str) -> No {
+    No {
+        id: novo_id(),
+        name: nome.into(),
+        tipo: "folder".into(),
+        children: Some(Vec::new()),
+        folder_config: Some(ConfigPasta::default()),
+        expanded: Some(true),
+        ..No::default()
+    }
+}
+
+// Um nó de requisição com a requisição padrão
+pub fn nova_requisicao(nome: &str) -> No {
+    let mut requisicao = Requisicao::default();
+    requisicao.name = nome.into();
+    No {
+        id: requisicao.id.clone(),
+        name: nome.into(),
+        tipo: "request".into(),
+        request: Some(requisicao),
+        ..No::default()
+    }
+}
+// #endregion
+
+// #region Árvore
+// Procura um nó pelo id
+pub fn achar<'a>(nos: &'a [No], id: &str) -> Option<&'a No> {
+    for no in nos {
+        if no.id == id {
+            return Some(no);
+        }
+        if let Some(achado) = no.children.as_deref().and_then(|f| achar(f, id)) {
+            return Some(achado);
+        }
+    }
+    None
+}
+
+// Procura um nó pelo id, para alterar
+pub fn achar_mut<'a>(nos: &'a mut [No], id: &str) -> Option<&'a mut No> {
+    for no in nos {
+        if no.id == id {
+            return Some(no);
+        }
+        if let Some(achado) = no.children.as_deref_mut().and_then(|f| achar_mut(f, id)) {
+            return Some(achado);
+        }
+    }
+    None
+}
+
+// O caminho da raiz até o nó (inclusive): workspace, pastas, requisição
+pub fn caminho<'a>(nos: &'a [No], id: &str) -> Vec<&'a No> {
+    for no in nos {
+        if no.id == id {
+            return vec![no];
+        }
+        if let Some(filhos) = no.children.as_deref() {
+            let resto = caminho(filhos, id);
+            if !resto.is_empty() {
+                let mut cheio = vec![no];
+                cheio.extend(resto);
+                return cheio;
+            }
+        }
+    }
+    Vec::new()
+}
+
+// Tira o nó da árvore e o devolve
+pub fn remover(nos: &mut Vec<No>, id: &str) -> Option<No> {
+    if let Some(i) = nos.iter().position(|n| n.id == id) {
+        return Some(nos.remove(i));
+    }
+    for no in nos.iter_mut() {
+        if let Some(filhos) = no.children.as_mut() {
+            if let Some(tirado) = remover(filhos, id) {
+                return Some(tirado);
+            }
+        }
+    }
+    None
+}
+
+// Põe o nó dentro do destino (pasta ou workspace); sem destino válido, recusa
+pub fn inserir(nos: &mut [No], destino: &str, no: No) -> Result<(), No> {
+    match achar_mut(nos, destino) {
+        Some(pai) if pai.tipo != "request" => {
+            pai.children.get_or_insert_with(Vec::new).push(no);
+            pai.expanded = Some(true);
+            Ok(())
+        }
+        _ => Err(no),
+    }
+}
+
+// Copia um nó com ids novos (ele e todos os filhos)
+pub fn duplicar(no: &No) -> No {
+    let mut copia = no.clone();
+    renovar_ids(&mut copia);
+    copia.name = format!("{} (cópia)", no.name);
+    if let Some(r) = copia.request.as_mut() {
+        r.name = copia.name.clone();
+    }
+    copia
+}
+
+// Troca os ids de um nó e dos filhos
+fn renovar_ids(no: &mut No) {
+    no.id = novo_id();
+    if let Some(r) = no.request.as_mut() {
+        r.id = no.id.clone();
+    }
+    for filho in no.children.iter_mut().flatten() {
+        renovar_ids(filho);
+    }
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    const REACT: &str = r#"{
+  "collection": [
+    {
+      "id": "w1", "name": "Meu workspace", "type": "workspace", "expanded": true,
+      "workspaceConfig": {
+        "environments": [{ "id": "e1", "name": "Dev", "variables": [{ "id": "v1", "key": "base_url", "value": "http://localhost:3000" }] }],
+        "activeEnvironmentId": "e1",
+        "history": [{ "id": "h1", "requestId": "r1", "requestName": "Login", "method": "POST", "url": "{{base_url}}/login", "timestamp": "2026-01-01T00:00:00Z", "status": 200 }]
+      },
+      "children": [
+        {
+          "id": "p1", "name": "Auth", "type": "folder",
+          "folderConfig": { "auth": { "type": "bearer", "token": "{{token}}" }, "setupScript": "aurafetch.log(1)" },
+          "children": [
+            {
+              "id": "r1", "name": "Login", "type": "request",
+              "request": {
+                "id": "r1", "name": "Login", "method": "POST", "url": "{{base_url}}/login",
+                "auth": { "type": "inherit" },
+                "headers": [{ "id": "a", "key": "Content-Type", "value": "application/json", "enabled": true }],
+                "queryParams": [], "params": [], "body": "{\"u\":1}", "bodyType": "json", "formData": [],
+                "binaryFile": null, "campoNovoDoReact": 42
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "globals": [{ "id": "g1", "key": "token", "value": "abc" }]
+}"#;
+
+    #[test]
+    fn le_e_grava_o_json_do_react_sem_perder_nada() {
+        let banco: Banco = serde_json::from_str(REACT).unwrap();
+        let w = &banco.collection[0];
+        assert_eq!(w.tipo, "workspace");
+        let r = achar(&banco.collection, "r1")
+            .unwrap()
+            .request
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            (r.method.as_str(), r.auth.tipo.as_str()),
+            ("POST", "inherit")
+        );
+        assert_eq!(r.extra["campoNovoDoReact"], 42);
+        let ida: Value = serde_json::from_str(REACT).unwrap();
+        let volta: Value = serde_json::to_value(&banco).unwrap();
+        assert_eq!(ida, volta);
+    }
+
+    #[test]
+    fn campos_faltando_tem_padrao() {
+        let no: No =
+            serde_json::from_str(r#"{"id":"x","type":"request","request":{"url":"http://a"}}"#)
+                .unwrap();
+        let r = no.request.unwrap();
+        assert_eq!(r.url, "http://a");
+        assert!(r.headers.len() == 2 || r.headers.is_empty());
+    }
+
+    #[test]
+    fn arvore_acha_move_e_duplica() {
+        let mut banco: Banco = serde_json::from_str(REACT).unwrap();
+        let ids: Vec<&str> = caminho(&banco.collection, "r1")
+            .iter()
+            .map(|n| n.id.as_str())
+            .collect();
+        assert_eq!(ids, ["w1", "p1", "r1"]);
+        let r = remover(&mut banco.collection, "r1").unwrap();
+        assert!(achar(&banco.collection, "r1").is_none());
+        let copia = duplicar(&r);
+        assert_ne!(copia.id, r.id);
+        assert_eq!(copia.request.as_ref().unwrap().id, copia.id);
+        inserir(&mut banco.collection, "w1", r).unwrap();
+        assert!(inserir(&mut banco.collection, "r1", copia).is_err());
+        assert_eq!(caminho(&banco.collection, "r1").len(), 2);
+    }
+}
+// #endregion

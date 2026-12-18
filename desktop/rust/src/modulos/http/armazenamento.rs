@@ -1,0 +1,132 @@
+//! Onde a coleção fica: `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/…`),
+//! só para o usuário (0600), gravado por inteiro de uma vez (arquivo temporário + rename).
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use super::modelo::{Banco, novo_workspace};
+
+// #region Caminho
+// A pasta de dados do app
+pub fn pasta_dados() -> PathBuf {
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("aurafetch")
+}
+
+// O arquivo da coleção
+pub fn arquivo_padrao() -> PathBuf {
+    pasta_dados().join("workspace.json")
+}
+// #endregion
+
+// #region Leitura e escrita
+// Lê a coleção; sem arquivo, começa com um workspace de exemplo
+pub fn carregar(arquivo: &Path) -> Result<Banco, String> {
+    match std::fs::read_to_string(arquivo) {
+        Ok(texto) => ler_texto(&texto),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Banco {
+            collection: vec![novo_workspace("Meu workspace")],
+            globals: Vec::new(),
+        }),
+        Err(e) => Err(format!(
+            "Não consegui ler {}: {}",
+            arquivo.display(),
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )),
+    }
+}
+
+// Lê o JSON da coleção (o arquivo do app ou o "Exportar" do React)
+pub fn ler_texto(texto: &str) -> Result<Banco, String> {
+    // O React também aceitava só a lista de nós
+    if texto.trim_start().starts_with('[') {
+        return serde_json::from_str(texto)
+            .map(|collection| Banco {
+                collection,
+                globals: Vec::new(),
+            })
+            .map_err(|e| erro_json(&e));
+    }
+    serde_json::from_str(texto).map_err(|e| erro_json(&e))
+}
+
+// Grava a coleção inteira, sem deixar o arquivo pela metade se algo falhar
+pub fn gravar(arquivo: &Path, banco: &Banco) -> Result<(), String> {
+    let texto = serde_json::to_string_pretty(banco).map_err(|e| e.to_string())?;
+    let pasta = arquivo.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(pasta).map_err(|e| erro_io(pasta, &e))?;
+    let temporario = arquivo.with_extension("json.tmp");
+    {
+        let mut opcoes = std::fs::OpenOptions::new();
+        opcoes.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opcoes.mode(0o600);
+        }
+        let mut saida = opcoes
+            .open(&temporario)
+            .map_err(|e| erro_io(&temporario, &e))?;
+        saida
+            .write_all(texto.as_bytes())
+            .and_then(|_| saida.sync_all())
+            .map_err(|e| erro_io(&temporario, &e))?;
+    }
+    std::fs::rename(&temporario, arquivo).map_err(|e| erro_io(arquivo, &e))
+}
+// #endregion
+
+// #region Auxiliares
+// Erro de arquivo em português
+fn erro_io(caminho: &Path, erro: &std::io::Error) -> String {
+    format!(
+        "Não consegui gravar {}: {}",
+        caminho.display(),
+        crate::compartilhado::rede::erro_pt(&erro.to_string())
+    )
+}
+
+// Erro de JSON em português, com linha e coluna
+fn erro_json(erro: &serde_json::Error) -> String {
+    format!(
+        "O arquivo não é uma coleção do AuraFetch (JSON inválido na linha {}, coluna {}).",
+        erro.line(),
+        erro.column()
+    )
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn grava_le_e_comeca_com_exemplo() {
+        let pasta = std::env::temp_dir().join(format!("aurafetch-teste-{}", std::process::id()));
+        let arquivo = pasta.join("workspace.json");
+        let banco = carregar(&arquivo).unwrap();
+        assert_eq!(banco.collection[0].tipo, "workspace");
+        gravar(&arquivo, &banco).unwrap();
+        assert_eq!(carregar(&arquivo).unwrap(), banco);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let modo = std::fs::metadata(&arquivo).unwrap().permissions().mode();
+            assert_eq!(modo & 0o777, 0o600);
+        }
+        std::fs::remove_dir_all(pasta).ok();
+    }
+
+    #[test]
+    fn json_invalido_em_portugues() {
+        let erro = ler_texto("{ nada").unwrap_err();
+        assert!(erro.contains("linha 1"));
+        assert_eq!(ler_texto("[]").unwrap().collection.len(), 0);
+    }
+}
+// #endregion
