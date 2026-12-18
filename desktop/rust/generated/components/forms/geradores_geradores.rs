@@ -7,6 +7,8 @@ pub struct FrmGeradores {
     pub tabFerramentas: TabControl,
     pub tabUuid: TabItem,
     pub frmUuidQuadro: Frame,
+    pub tabSenha: TabItem,
+    pub frmSenhaQuadro: Frame,
     pub data: super::geradores_geradores::Data,
 }
 
@@ -18,6 +20,8 @@ pub struct FrmGeradoresComponents {
     pub tabFerramentas: TabControl,
     pub tabUuid: TabItem,
     pub frmUuidQuadro: Frame,
+    pub tabSenha: TabItem,
+    pub frmSenhaQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmGeradores {
@@ -38,6 +42,8 @@ impl FrmGeradores {
             tabFerramentas: TabControl { id: handles::resolve(ui, root, "tabFerramentas", "TabControl", &mut problems) },
             tabUuid: TabItem { id: handles::resolve(ui, root, "tabUuid", "TabItem", &mut problems) },
             frmUuidQuadro: Frame { id: handles::resolve(ui, root, "frmUuidQuadro", "Frame", &mut problems) },
+            tabSenha: TabItem { id: handles::resolve(ui, root, "tabSenha", "TabItem", &mut problems) },
+            frmSenhaQuadro: Frame { id: handles::resolve(ui, root, "frmSenhaQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -48,6 +54,8 @@ impl FrmGeradores {
             tabFerramentas: instance.tabFerramentas,
             tabUuid: instance.tabUuid,
             frmUuidQuadro: instance.frmUuidQuadro,
+            tabSenha: instance.tabSenha,
+            frmSenhaQuadro: instance.frmSenhaQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -106,6 +114,7 @@ impl FrmGeradores {
     pub fn find_frame(&self, name: &str) -> Option<Frame> {
         match name {
             "frmUuidQuadro" => Some(self.frmUuidQuadro),
+            "frmSenhaQuadro" => Some(self.frmSenhaQuadro),
             _ => None,
         }
     }
@@ -132,6 +141,7 @@ impl FrmGeradores {
     pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
         match name {
             "tabUuid" => Some(self.tabUuid),
+            "tabSenha" => Some(self.tabSenha),
             _ => None,
         }
     }

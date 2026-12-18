@@ -46,6 +46,9 @@ pub mod geradores_geradores;
 #[path = "../src/forms/geradores/uuid.rs"]
 pub mod geradores_uuid;
 
+#[path = "../src/forms/geradores/senha.rs"]
+pub mod geradores_senha;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -113,4 +116,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("frmUuid", FrmUuid::bind);
     ui.register_handler("frmUuid.btnGerar_click", aylis::prelude::instances::form_handler(FrmUuid::btnGerar_click));
     ui.register_handler("frmUuid.btnCopiar_click", aylis::prelude::instances::form_handler(FrmUuid::btnCopiar_click));
+    ui.register_form_class("frmSenha", FrmSenha::bind);
+    ui.register_handler("frmSenha.opcao_change", aylis::prelude::instances::form_handler(FrmSenha::opcao_change));
+    ui.register_handler("frmSenha.nbxTamanho_change", aylis::prelude::instances::form_handler(FrmSenha::nbxTamanho_change));
+    ui.register_handler("frmSenha.btnGerar_click", aylis::prelude::instances::form_handler(FrmSenha::btnGerar_click));
+    ui.register_handler("frmSenha.btnCopiar_click", aylis::prelude::instances::form_handler(FrmSenha::btnCopiar_click));
 }

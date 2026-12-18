@@ -36,4 +36,5 @@ fn geradores_montam() {
     let mut app = aura_fetch::app().expect("app");
     FrmGeradores::create(&mut app.ui).expect("geradores");
     assert!(FrmUuid::components(&app.ui).is_some(), "o Frame não criou o frmUuid");
+    assert!(FrmSenha::components(&app.ui).is_some(), "o Frame não criou o frmSenha");
 }

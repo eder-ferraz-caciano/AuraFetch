@@ -25,6 +25,19 @@
                 "form": "frmUuid"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabSenha",
+            "caption": "Senha",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmSenhaQuadro",
+                "align": "client",
+                "form": "frmSenha"
+              }
+            ]
           }
         ]
       }

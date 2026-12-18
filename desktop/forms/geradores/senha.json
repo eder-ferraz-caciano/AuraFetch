@@ -1,0 +1,173 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmSenha",
+    "caption": "Senha",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlGrupos",
+        "align": "top",
+        "height": 36,
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkMinusculas",
+            "text": "a-z",
+            "align": "left",
+            "width": 80,
+            "checked": true,
+            "on_change": "opcao_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkMaiusculas",
+            "text": "A-Z",
+            "align": "left",
+            "width": 80,
+            "checked": true,
+            "on_change": "opcao_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkNumeros",
+            "text": "0-9",
+            "align": "left",
+            "width": 80,
+            "checked": true,
+            "on_change": "opcao_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSimbolos",
+            "text": "Símbolos",
+            "align": "left",
+            "width": 110,
+            "checked": true,
+            "on_change": "opcao_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSemAmbiguos",
+            "text": "Sem ambíguos (Il1O0o)",
+            "align": "left",
+            "width": 210,
+            "on_change": "opcao_change"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlTamanho",
+        "align": "top",
+        "height": 44,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblTamanho",
+            "text": "Tamanho",
+            "align": "left",
+            "width": 70
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbxTamanho",
+            "align": "left",
+            "width": 100,
+            "min": 4,
+            "max": 256,
+            "value": 20,
+            "on_change": "nbxTamanho_change"
+          },
+          {
+            "class": "Label",
+            "name": "lblQuantidade",
+            "text": "Quantidade",
+            "align": "left",
+            "width": 90,
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbxQuantidade",
+            "align": "left",
+            "width": 100,
+            "min": 1,
+            "max": 100,
+            "value": 1
+          },
+          {
+            "class": "Button",
+            "name": "btnGerar",
+            "text": "Gerar",
+            "align": "left",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnGerar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar",
+            "align": "left",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblForca",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memSenhas",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,85 @@
+//! Tela Senha: gera senhas com os grupos escolhidos e mostra a força pela entropia.
+
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::generated::FrmSenha;
+use crate::modulos::geradores::senha::{self, Grupos};
+
+// #region Estado
+/// A tela não guarda estado: tudo vem dos campos.
+#[derive(Default)]
+pub struct Data {}
+// #endregion
+
+// Os handlers têm o nome do componente (`btnSalvar_click`).
+#[allow(non_snake_case)]
+impl FrmSenha {
+    // #region Opções
+    // Um grupo de caracteres mudou: atualiza a força
+    pub fn opcao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, _value: bool) {
+        self.mostrar_forca(ui);
+    }
+
+    // O tamanho mudou: atualiza a força
+    pub fn nbxTamanho_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::NumberBox,
+        _value: f64,
+    ) {
+        self.mostrar_forca(ui);
+    }
+    // #endregion
+
+    // #region Geração
+    // Gera as senhas
+    pub fn btnGerar_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let quantidade = self.nbxQuantidade.value(ui).max(1.0) as usize;
+        let senhas = senha::gerar(self.grupos(ui), self.tamanho(ui), quantidade)?;
+        self.memSenhas.set_text(ui, senhas.join("\n"));
+        self.mostrar_forca(ui);
+        Ok(())
+    }
+
+    // Copia as senhas
+    pub fn btnCopiar_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let texto = self.memSenhas.text(ui);
+        self.clpArea.copy_text(ui, &texto)?;
+        Ok(())
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // Os grupos ligados nas caixas
+    fn grupos(&self, ui: &Ui) -> Grupos {
+        Grupos {
+            minusculas: self.chkMinusculas.checked(ui),
+            maiusculas: self.chkMaiusculas.checked(ui),
+            numeros: self.chkNumeros.checked(ui),
+            simbolos: self.chkSimbolos.checked(ui),
+            sem_ambiguos: self.chkSemAmbiguos.checked(ui),
+        }
+    }
+
+    // O tamanho pedido
+    fn tamanho(&self, ui: &Ui) -> usize {
+        self.nbxTamanho.value(ui).max(4.0) as usize
+    }
+
+    // Escreve a entropia e a força
+    fn mostrar_forca(&self, ui: &mut Ui) {
+        let (bits, rotulo) = senha::forca(self.grupos(ui), self.tamanho(ui));
+        self.lblForca
+            .set_text(ui, format!("{bits} bits — {rotulo}"));
+    }
+    // #endregion
+}

@@ -68,6 +68,11 @@
       "name": "frmUuid",
       "file": "forms/geradores/uuid.json",
       "auto_create": false
+    },
+    {
+      "name": "frmSenha",
+      "file": "forms/geradores/senha.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",
