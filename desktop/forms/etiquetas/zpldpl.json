@@ -44,7 +44,8 @@
             "name": "edtImpressora",
             "width": 170,
             "placeholder": "IP da impressora",
-            "height": 36
+            "height": 36,
+            "on_key_down": "edtImpressora_keyDown"
           },
           {
             "class": "NumberBox",

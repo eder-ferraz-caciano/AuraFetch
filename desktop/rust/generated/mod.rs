@@ -203,6 +203,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmZplDpl.cmbLinguagem_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbLinguagem_change));
     ui.register_handler("frmZplDpl.cmbTamanho_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbTamanho_change));
     ui.register_handler("frmZplDpl.btnModelo_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnModelo_click));
+    ui.register_handler("frmZplDpl.edtImpressora_keyDown", aylis::prelude::instances::form_handler(FrmZplDpl::edtImpressora_keyDown));
     ui.register_handler("frmZplDpl.btnImprimir_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnImprimir_click));
     ui.register_handler("frmZplDpl.memCodigo_change", aylis::prelude::instances::form_handler(FrmZplDpl::memCodigo_change));
     ui.register_handler("frmZplDpl.lstElementos_change", aylis::prelude::instances::form_handler(FrmZplDpl::lstElementos_change));

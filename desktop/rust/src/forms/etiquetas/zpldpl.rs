@@ -7,7 +7,7 @@ use aylis::prelude::*;
 
 use crate::generated::{Button, FrmZplDpl, Label};
 use crate::modulos::etiquetas::elementos::{self, Elemento, Linguagem, Tipo};
-use crate::modulos::etiquetas::{dpl, impressao, modelos, previa, zpl};
+use crate::modulos::etiquetas::{conversao, dpl, impressao, modelos, previa, zpl};
 
 // #region Estado
 /// Os elementos lidos do código e o escolhido na lista.
@@ -18,6 +18,8 @@ pub struct Data {
     /// O último código que a própria tela escreveu: o change dele chega depois (adiado) e não
     /// deve ler de novo.
     escrito: String,
+    /// A linguagem em que a lista foi lida (para converter ao trocar).
+    lida_em: Option<Linguagem>,
 }
 
 /// O lugar de um elemento que sobrevive a reler o código: se é configuração e a posição entre
@@ -49,19 +51,40 @@ fn indice_do_lugar(lista: &[Elemento], (config, ordem): Lugar) -> Option<usize> 
 #[allow(non_snake_case)]
 impl FrmZplDpl {
     // #region Código
-    // Trocar a linguagem mostra a referência dela e lê o código de novo
+    // Trocar a linguagem mostra a referência dela e converte a etiqueta que estava no editor
     pub fn cmbLinguagem_change(
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        self.memReferencia
-            .set_text(ui, modelos::referencia(self.linguagem(ui)));
-        self.btnLabelary
-            .set_enabled(ui, self.linguagem(ui) == Linguagem::Zpl);
+        let nova = self.linguagem(ui);
+        self.memReferencia.set_text(ui, modelos::referencia(nova));
+        self.btnLabelary.set_enabled(ui, nova == Linguagem::Zpl);
         self.esquecer_escolha(ui);
+        let antiga = self.data.lida_em;
+        let codigo = self.memCodigo.text(ui);
+        let converter = antiga.is_some_and(|a| a != nova) && conversao::parece(&codigo) == antiga;
+        if !converter {
+            self.ler(ui);
+            return;
+        }
+        let (largura, altura) = self.tamanho_cm(ui);
+        let feito = conversao::converter(&self.data.lista, nova, largura, altura);
+        self.data.escrito = feito.codigo.clone();
+        self.memCodigo.set_text(ui, feito.codigo);
         self.ler(ui);
+        let nomes = |l: Linguagem| if l == Linguagem::Zpl { "ZPL" } else { "DPL" };
+        let mut situacao = format!(
+            "✔ Convertido de {} para {} ({} elementos)",
+            antiga.map_or("", nomes),
+            nomes(nova),
+            self.data.lista.len()
+        );
+        for aviso in feito.avisos {
+            situacao.push_str(&format!(" · ⚠ {aviso}"));
+        }
+        self.lblSituacao.set_text(ui, situacao);
     }
 
     // A tela mudou de tamanho: as três colunas dividem a largura (código 32%, elementos 26%,
@@ -127,6 +150,7 @@ impl FrmZplDpl {
             .map(|e| e.dado.clone())
             .unwrap_or_default();
         self.edtDado.set_text(ui, dado);
+        self.liberar_dado(ui);
         self.desenhar(ui);
     }
 
@@ -135,6 +159,24 @@ impl FrmZplDpl {
         let Some(e) = self.data.escolhido.and_then(|i| self.data.lista.get_mut(i)) else {
             return;
         };
+        // Code 128 só codifica ASCII: o caractere que não entra vira erro, não some
+        if e.tipo == Tipo::Barras {
+            if let Some(c) = value
+                .chars()
+                .find(|c| !c.is_ascii() || c.is_ascii_control())
+            {
+                let mostrar = if c.is_control() {
+                    format!("U+{:04X}", c as u32)
+                } else {
+                    c.to_string()
+                };
+                self.lblSituacao.set_text(
+                    ui,
+                    format!("✖ O código de barras (Code 128) aceita só letras sem acento, números e símbolos ASCII: \"{mostrar}\" não entra."),
+                );
+                return;
+            }
+        }
         if matches!(e.tipo, Tipo::Texto | Tipo::Barras | Tipo::Qr) && e.dado != value {
             e.dado = value;
             self.reescrever(ui);
@@ -163,6 +205,16 @@ impl FrmZplDpl {
     // #endregion
 
     // #region Rede
+    // Enter no campo da impressora imprime
+    pub fn edtImpressora_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: KeyEvent,
+    ) {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnImprimir.id());
+    }
+
     // Envia o código para a impressora (TCP, em segundo plano)
     pub fn btnImprimir_click(&mut self, ui: &mut Ui, sender: Button) {
         let (host, porta, codigo) = (
@@ -219,6 +271,7 @@ impl FrmZplDpl {
     fn ler(&mut self, ui: &mut Ui) {
         let codigo = self.memCodigo.text(ui);
         let antes = self.data.escolhido.and_then(|i| lugar(&self.data.lista, i));
+        self.data.lida_em = Some(self.linguagem(ui));
         self.data.lista = match self.linguagem(ui) {
             Linguagem::Zpl => zpl::ler(&codigo),
             Linguagem::Dpl => dpl::ler(&codigo),
@@ -233,6 +286,17 @@ impl FrmZplDpl {
         self.data.escolhido = None;
         self.lstElementos.set_item_index(ui, -1);
         self.edtDado.set_text(ui, "");
+        self.liberar_dado(ui);
+    }
+
+    // O campo do dado só aceita texto quando o escolhido tem dado (texto, barras ou QR)
+    fn liberar_dado(&self, ui: &mut Ui) {
+        let tem_dado = self
+            .data
+            .escolhido
+            .and_then(|i| self.data.lista.get(i))
+            .is_some_and(|e| matches!(e.tipo, Tipo::Texto | Tipo::Barras | Tipo::Qr));
+        self.edtDado.set_enabled(ui, tem_dado);
     }
 
     // Monta o código a partir dos elementos editados
@@ -263,8 +327,22 @@ impl FrmZplDpl {
         if let Some(i) = self.data.escolhido {
             self.lstElementos.set_item_index(ui, i as i64);
         }
-        self.lblSituacao
-            .set_text(ui, format!("{} elementos", itens.len()));
+        // Código da outra linguagem não é lido como "? ^XA": avisa em vez de contar elementos
+        let atual = self.linguagem(ui);
+        let situacao = match conversao::parece(&self.memCodigo.text(ui)) {
+            Some(outra) if outra != atual => {
+                let (de, para) = if outra == Linguagem::Zpl {
+                    ("ZPL", "DPL")
+                } else {
+                    ("DPL", "ZPL")
+                };
+                format!(
+                    "⚠ O código está em {de}, não em {para}: escolha {de} para editar, ou Inserir modelo para começar em {para}."
+                )
+            }
+            _ => format!("{} elementos", itens.len()),
+        };
+        self.lblSituacao.set_text(ui, situacao);
         self.desenhar(ui);
     }
 
