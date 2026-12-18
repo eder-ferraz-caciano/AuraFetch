@@ -16,7 +16,7 @@
     "frmCron.btnCopiar_click": 2,
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 1,
-    "frmDiagram.btnAbrirCaminho_click": 1,
+    "frmDiagram.btnAbrirCaminho_click": 2,
     "frmDiagram.btnCancelar_click": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
@@ -36,7 +36,7 @@
     "frmHash.dlgArquivo_select": 1,
     "frmHash.edtSalt_change": 1,
     "frmHash.memTexto_change": 1,
-    "frmIngest.btnAbrirCaminho_click": 1,
+    "frmIngest.btnAbrirCaminho_click": 2,
     "frmIngest.btnCancelar_click": 1,
     "frmIngest.btnCopiar_click": 2,
     "frmIngest.btnEscolher_click": 1,
@@ -316,8 +316,8 @@
           "seen": 1
         },
         "frmDiagram.btnAbrirCaminho_click": {
-          "hash": "v2:024830d83f55cec7",
-          "seen": 1
+          "hash": "v2:39eec8f1af8189f3",
+          "seen": 2
         },
         "frmDiagram.btnCancelar_click": {
           "hash": "v2:6cb4ae834ed5beb5",
@@ -396,8 +396,8 @@
           "seen": 1
         },
         "frmIngest.btnAbrirCaminho_click": {
-          "hash": "v2:466137333b2e16b9",
-          "seen": 1
+          "hash": "v2:f354467991d2fd1f",
+          "seen": 2
         },
         "frmIngest.btnCancelar_click": {
           "hash": "v2:496d533e38953e4f",

@@ -75,8 +75,21 @@ impl FrmJsonYaml {
         }
         match json_yaml::converter(&entrada, operacao) {
             Ok(saida) => {
-                self.lblInfo
-                    .set_text(ui, format!("✔ {} válido", de.to_uppercase()));
+                let repetidas = if de == "yaml" {
+                    json_yaml::chaves_repetidas_yaml(&entrada)
+                } else {
+                    json_yaml::chaves_repetidas_json(&entrada)
+                };
+                let info = if repetidas.is_empty() {
+                    format!("✔ {} válido", de.to_uppercase())
+                } else {
+                    format!(
+                        "⚠ {} válido, mas com chave repetida ({}): só o último valor foi mantido",
+                        de.to_uppercase(),
+                        repetidas.join(", ")
+                    )
+                };
+                self.lblInfo.set_text(ui, info);
                 self.memSaida.set_text(ui, saida);
                 self.btnCopiar.set_enabled(ui, true);
             }

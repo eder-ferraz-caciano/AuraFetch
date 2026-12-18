@@ -41,13 +41,153 @@ pub fn converter(entrada: &str, operacao: Operacao) -> Result<String, String> {
             })?;
             serde_json::to_string_pretty(&valor).map_err(|e| e.to_string())
         }
+        // Valida pelo serde, mas reescreve o texto original: os números saem como foram escritos
         Operacao::FormatarJson => {
-            serde_json::to_string_pretty(&ler_json(entrada)?).map_err(|e| e.to_string())
+            ler_json(entrada)?;
+            Ok(reformatar(entrada, true))
         }
         Operacao::MinificarJson => {
-            serde_json::to_string(&ler_json(entrada)?).map_err(|e| e.to_string())
+            ler_json(entrada)?;
+            Ok(reformatar(entrada, false))
         }
     }
+}
+
+// Reescreve o JSON (já validado) com recuo de 2 espaços ou sem espaço nenhum, sem tocar no
+// texto de números e strings
+fn reformatar(entrada: &str, bonito: bool) -> String {
+    let mut saida = String::with_capacity(entrada.len());
+    let mut nivel = 0usize;
+    let mut chars = entrada.chars().peekable();
+    let quebra = |saida: &mut String, nivel: usize| {
+        saida.push('\n');
+        saida.push_str(&"  ".repeat(nivel));
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                saida.push(c);
+                while let Some(d) = chars.next() {
+                    saida.push(d);
+                    match d {
+                        '\\' => saida.extend(chars.next()),
+                        '"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            '{' | '[' => {
+                saida.push(c);
+                while chars.peek().is_some_and(|d| d.is_whitespace()) {
+                    chars.next();
+                }
+                // Vazio fica junto: {} e []
+                if matches!(chars.peek(), Some('}') | Some(']')) {
+                    saida.extend(chars.next());
+                } else {
+                    nivel += 1;
+                    if bonito {
+                        quebra(&mut saida, nivel);
+                    }
+                }
+            }
+            '}' | ']' => {
+                nivel = nivel.saturating_sub(1);
+                if bonito {
+                    quebra(&mut saida, nivel);
+                }
+                saida.push(c);
+            }
+            ',' => {
+                saida.push(c);
+                if bonito {
+                    quebra(&mut saida, nivel);
+                }
+            }
+            ':' => saida.push_str(if bonito { ": " } else { ":" }),
+            c if c.is_whitespace() => {}
+            c => saida.push(c),
+        }
+    }
+    saida
+}
+
+// As chaves que aparecem mais de uma vez no mesmo objeto (o leitor guarda só a última)
+pub fn chaves_repetidas_json(entrada: &str) -> Vec<String> {
+    // (é objeto, chaves já vistas, a próxima string é chave)
+    let mut pilha: Vec<(bool, std::collections::HashSet<String>, bool)> = Vec::new();
+    let mut repetidas = Vec::new();
+    let mut chars = entrada.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => {
+                let mut texto = String::new();
+                while let Some(d) = chars.next() {
+                    match d {
+                        '\\' => texto.extend(chars.next()),
+                        '"' => break,
+                        _ => texto.push(d),
+                    }
+                }
+                if let Some((true, vistas, chave @ true)) = pilha.last_mut() {
+                    *chave = false;
+                    if !vistas.insert(texto.clone()) && !repetidas.contains(&texto) {
+                        repetidas.push(texto);
+                    }
+                }
+            }
+            '{' => pilha.push((true, Default::default(), true)),
+            '[' => pilha.push((false, Default::default(), false)),
+            '}' | ']' => {
+                pilha.pop();
+            }
+            ',' => {
+                if let Some((true, _, chave)) = pilha.last_mut() {
+                    *chave = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    repetidas
+}
+
+// O mesmo no YAML de blocos: chave repetida no mesmo recuo e no mesmo mapa
+pub fn chaves_repetidas_yaml(entrada: &str) -> Vec<String> {
+    // (recuo, chaves do mapa nesse recuo)
+    let mut mapas: Vec<(usize, std::collections::HashSet<String>)> = Vec::new();
+    let mut repetidas = Vec::new();
+    for linha in entrada.lines() {
+        let conteudo = linha.trim_start();
+        if conteudo.is_empty() || conteudo.starts_with('#') || conteudo.starts_with("---") {
+            continue;
+        }
+        let mut recuo = linha.len() - conteudo.len();
+        let mut resto = conteudo;
+        // "- chave: valor" abre um mapa novo dentro do item da lista
+        let item = resto.starts_with("- ");
+        if item {
+            resto = resto[2..].trim_start();
+            recuo += 2;
+        }
+        mapas.retain(|(r, _)| *r < recuo || (*r == recuo && !item));
+        let Some((chave, _)) = resto.split_once(':').filter(|(c, v)| {
+            !c.is_empty()
+                && !c.starts_with(['"', '\'', '[', '{'])
+                && (v.is_empty() || v.starts_with(' '))
+        }) else {
+            continue;
+        };
+        let chave = chave.trim().to_string();
+        if mapas.last().is_none_or(|(r, _)| *r != recuo) {
+            mapas.push((recuo, Default::default()));
+        }
+        let (_, vistas) = mapas.last_mut().expect("mapa");
+        if !vistas.insert(chave.clone()) && !repetidas.contains(&chave) {
+            repetidas.push(chave);
+        }
+    }
+    repetidas
 }
 
 // Lê o JSON com a linha e a coluna do erro
@@ -173,6 +313,28 @@ mod testes {
         assert!(yaml.contains("ok: true"), "{yaml}");
         let erro = converter("{\"a\": }", Operacao::FormatarJson).unwrap_err();
         assert!(erro.contains("esperava um valor"), "{erro}");
+    }
+
+    #[test]
+    fn numeros_ficam_como_escritos() {
+        let grande = r#"{"n": 12345678901234567890123, "e": 1.0e2, "v": [], "o": {}}"#;
+        assert_eq!(
+            converter(grande, Operacao::MinificarJson).unwrap(),
+            r#"{"n":12345678901234567890123,"e":1.0e2,"v":[],"o":{}}"#
+        );
+        let bonito = converter(r#"{"a":[1,{"b":"x, y: {"}]}"#, Operacao::FormatarJson).unwrap();
+        assert_eq!(
+            bonito,
+            "{\n  \"a\": [\n    1,\n    {\n      \"b\": \"x, y: {\"\n    }\n  ]\n}"
+        );
+    }
+
+    #[test]
+    fn acha_chaves_repetidas() {
+        assert_eq!(chaves_repetidas_json(r#"{"a":1,"a":2,"b":{"a":3}}"#), ["a"]);
+        assert!(chaves_repetidas_json(r#"[{"a":1},{"a":2}]"#).is_empty());
+        assert_eq!(chaves_repetidas_yaml("a: 1\nb:\n  a: 2\na: 3\n"), ["a"]);
+        assert!(chaves_repetidas_yaml("- a: 1\n- a: 2\n").is_empty());
     }
 }
 // #endregion
