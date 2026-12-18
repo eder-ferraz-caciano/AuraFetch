@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::tokens::contar_tokens;
-use crate::compartilhado::arquivos::{ArquivoProjeto, listar_arquivos};
+use crate::compartilhado::arquivos::{ArquivoProjeto, Varredura, listar_arquivos_com};
 
 // #region Tipos
 /// O resultado do Ingest.
@@ -39,7 +39,12 @@ const SEPARADOR: &str = "================================================";
 // #region Geração
 // Lê a pasta e monta o texto completo (árvore + arquivos) com a contagem de tokens
 pub fn gerar(raiz: &Path) -> Result<Ingest, String> {
-    let arquivos = listar_arquivos(raiz)?;
+    gerar_com(raiz, &Varredura::default())
+}
+
+// Gera com o controle da tela (progresso e cancelar)
+pub fn gerar_com(raiz: &Path, controle: &Varredura) -> Result<Ingest, String> {
+    let arquivos = listar_arquivos_com(raiz, controle)?;
     let nome = raiz.file_name().map_or_else(
         || raiz.display().to_string(),
         |n| n.to_string_lossy().to_string(),

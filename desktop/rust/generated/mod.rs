@@ -83,13 +83,16 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.btnTema_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTema_click));
     ui.register_handler("frmPrincipal.cmdPaleta_select", aylis::prelude::instances::form_handler(FrmPrincipal::cmdPaleta_select));
     ui.register_form_class("frmDiagram", FrmDiagram::bind);
+    ui.register_handler("frmDiagram.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmDiagram::tmrProgresso_timer));
     ui.register_handler("frmDiagram.dlgPasta_select", aylis::prelude::instances::form_handler(FrmDiagram::dlgPasta_select));
     ui.register_handler("frmDiagram.btnEscolher_click", aylis::prelude::instances::form_handler(FrmDiagram::btnEscolher_click));
     ui.register_handler("frmDiagram.btnVisaoGeral_click", aylis::prelude::instances::form_handler(FrmDiagram::btnVisaoGeral_click));
     ui.register_handler("frmDiagram.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FrmDiagram::btnAbrirCaminho_click));
+    ui.register_handler("frmDiagram.btnCancelar_click", aylis::prelude::instances::form_handler(FrmDiagram::btnCancelar_click));
     ui.register_handler("frmDiagram.estVazio_action", aylis::prelude::instances::form_handler(FrmDiagram::estVazio_action));
     ui.register_handler("frmDiagram.grfDiagrama_node_click", aylis::prelude::instances::form_handler(FrmDiagram::grfDiagrama_node_click));
     ui.register_form_class("frmIngest", FrmIngest::bind);
+    ui.register_handler("frmIngest.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmIngest::tmrProgresso_timer));
     ui.register_handler("frmIngest.dlgPasta_select", aylis::prelude::instances::form_handler(FrmIngest::dlgPasta_select));
     ui.register_handler("frmIngest.dlgSalvarTexto_select", aylis::prelude::instances::form_handler(FrmIngest::dlgSalvarTexto_select));
     ui.register_handler("frmIngest.dlgSalvarResumo_select", aylis::prelude::instances::form_handler(FrmIngest::dlgSalvarResumo_select));
@@ -98,6 +101,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmIngest.btnSalvarTexto_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarTexto_click));
     ui.register_handler("frmIngest.btnSalvarResumo_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarResumo_click));
     ui.register_handler("frmIngest.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FrmIngest::btnAbrirCaminho_click));
+    ui.register_handler("frmIngest.btnCancelar_click", aylis::prelude::instances::form_handler(FrmIngest::btnCancelar_click));
     ui.register_handler("frmIngest.estVazio_action", aylis::prelude::instances::form_handler(FrmIngest::estVazio_action));
     ui.register_form_class("frmRtsp", FrmRtsp::bind);
     ui.register_handler("frmRtsp.frmRtsp_show", aylis::prelude::instances::form_handler(FrmRtsp::frmRtsp_show));

@@ -5,6 +5,7 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::arquivos::Varredura;
 use crate::compartilhado::estados::{self, Estado};
 
 use crate::generated::FrmIngest;
@@ -19,6 +20,12 @@ pub struct Data {
     pasta: String,
     ingest: Option<Ingest>,
     resumo: String,
+    /// O número da leitura atual: o resultado de uma leitura antiga é descartado.
+    geracao: u64,
+    /// O controle da leitura em andamento (progresso e cancelar).
+    varredura: Option<Varredura>,
+    /// O verbo do progresso ("Lendo").
+    acao: &'static str,
 }
 
 /// O Memo mostra até este tamanho; copiar e salvar usam o texto inteiro.
@@ -60,18 +67,23 @@ impl FrmIngest {
         self.lblSituacao.set_text(ui, format!("Lendo {pasta}…"));
         self.estado(ui, Estado::Carregando(&pasta));
         self.habilitar(ui, false);
-        self.btnEscolher.set_enabled(ui, false);
-        self.btnAbrirCaminho.set_enabled(ui, false);
+        self.data.acao = "Lendo";
+        let (geracao, varredura) = self.inicio_da_leitura(ui);
         let dono = self.form.id();
         let caminho = std::path::PathBuf::from(&pasta);
         let trabalho = move || {
-            texto::gerar(&caminho).map(|ingest| {
+            texto::gerar_com(&caminho, &varredura).map(|ingest| {
                 let resumo = gerar_resumo(&caminho, &ingest.nome, &ingest.arquivos, ingest.tokens);
                 (ingest, resumo)
             })
         };
         ui.background(dono, trabalho, move |ui, resultado| {
-            ui.with_form::<FrmIngest>(dono, move |form, ui| form.receber(ui, pasta, resultado));
+            ui.with_form::<FrmIngest>(dono, move |form, ui| {
+                // Uma leitura mais nova (ou o Cancelar) passou na frente: descarta
+                if form.data.geracao == geracao {
+                    form.receber(ui, pasta, resultado);
+                }
+            });
         });
     }
     // #endregion
@@ -156,11 +168,16 @@ impl FrmIngest {
     // #region Auxiliares
     // Mostra o resultado da geração (ou o erro)
     fn receber(&mut self, ui: &mut Ui, pasta: String, resultado: Result<(Ingest, String), String>) {
-        self.btnEscolher.set_enabled(ui, true);
-        self.btnAbrirCaminho.set_enabled(ui, true);
+        self.fim_da_leitura(ui);
         let (ingest, resumo) = match resultado {
             Ok(par) => par,
             Err(erro) => {
+                // Nada da pasta anterior fica na tela (nem para copiar) depois de um erro
+                self.data.ingest = None;
+                self.data.resumo.clear();
+                self.memTexto.set_text(ui, "");
+                self.memResumo.set_text(ui, "");
+                self.habilitar(ui, false);
                 self.lblSituacao
                     .set_text(ui, "Não foi possível ler a pasta.");
                 self.estado(ui, Estado::Erro(&erro));
@@ -179,11 +196,9 @@ impl FrmIngest {
         self.memTexto.set_text(ui, para_tela(&ingest.texto));
         self.estado(ui, Estado::Pronto);
         self.memResumo.set_text(ui, resumo.clone());
-        self.data = Data {
-            pasta,
-            ingest: Some(ingest),
-            resumo,
-        };
+        self.data.pasta = pasta;
+        self.data.ingest = Some(ingest);
+        self.data.resumo = resumo;
         self.habilitar(ui, true);
     }
 
@@ -203,6 +218,51 @@ impl FrmIngest {
     // Troca o estado vazio, carregando ou erro pelo conteúdo e vice-versa
     fn estado(&self, ui: &mut Ui, estado: Estado) {
         estados::mostrar(ui, self.estVazio.id(), self.memTexto.id(), estado);
+    }
+
+    // Progresso da leitura em segundo plano (quantos arquivos já passaram)
+    pub fn tmrProgresso_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        if let Some(varredura) = self.data.varredura.as_ref() {
+            let vistos = varredura.vistos();
+            self.lblSituacao
+                .set_text(ui, format!("{} {} arquivos…", self.data.acao, vistos));
+        }
+    }
+
+    // Cancela a leitura em andamento (o resultado dela é descartado)
+    pub fn btnCancelar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(varredura) = self.data.varredura.take() {
+            varredura.cancelar();
+        }
+        self.data.geracao += 1;
+        self.fim_da_leitura(ui);
+        self.lblSituacao.set_text(ui, "Cancelado.");
+        self.estado(
+            ui,
+            Estado::Erro("Leitura cancelada. Escolha outra pasta ou tente de novo."),
+        );
+    }
+
+    // Começa uma leitura: cancela a anterior e devolve o número e o controle desta
+    fn inicio_da_leitura(&mut self, ui: &mut Ui) -> (u64, Varredura) {
+        if let Some(anterior) = self.data.varredura.take() {
+            anterior.cancelar();
+        }
+        self.data.geracao += 1;
+        let varredura = Varredura::default();
+        self.data.varredura = Some(varredura.clone());
+        self.btnCancelar.set_visible(ui, true);
+        self.tmrProgresso.set_enabled(ui, true);
+        (self.data.geracao, varredura)
+    }
+
+    // Terminou (ou foi cancelada): esconde o Cancelar e para o progresso
+    fn fim_da_leitura(&mut self, ui: &mut Ui) {
+        self.data.varredura = None;
+        self.btnCancelar.set_visible(ui, false);
+        self.tmrProgresso.set_enabled(ui, false);
+        self.btnEscolher.set_enabled(ui, true);
+        self.btnAbrirCaminho.set_enabled(ui, true);
     }
 }
 

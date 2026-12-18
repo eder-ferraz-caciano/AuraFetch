@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::dependencias::Resolvedor;
-use crate::compartilhado::arquivos::{listar_arquivos, pasta_de};
+use crate::compartilhado::arquivos::{Varredura, listar_arquivos_com, pasta_de};
 
 // #region Tipos
 /// O projeto analisado: os arquivos (relativos) e quem importa quem (índices em `arquivos`).
@@ -64,7 +64,12 @@ const ALTURA_LINHA: f64 = 110.0;
 // #region Análise
 // Varre a pasta e monta o projeto com as dependências entre os arquivos
 pub fn analisar(raiz: &Path) -> Result<Projeto, String> {
-    let lista = listar_arquivos(raiz)?;
+    analisar_com(raiz, &Varredura::default())
+}
+
+// Analisa com o controle da tela (progresso e cancelar)
+pub fn analisar_com(raiz: &Path, controle: &Varredura) -> Result<Projeto, String> {
+    let lista = listar_arquivos_com(raiz, controle)?;
     let arquivos: Vec<String> = lista.iter().map(|a| a.relativo.clone()).collect();
     let indices: BTreeMap<&str, usize> = arquivos
         .iter()

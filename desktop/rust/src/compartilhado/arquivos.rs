@@ -40,6 +40,47 @@ pub fn ler_pasta(texto: &str) -> Result<std::path::PathBuf, String> {
 // #region Varredura
 // Lista os arquivos de texto da pasta, ordenados pelo caminho
 pub fn listar_arquivos(raiz: &Path) -> Result<Vec<ArquivoProjeto>, String> {
+    listar_arquivos_com(raiz, &Varredura::default())
+}
+
+/// O máximo de arquivos de texto numa varredura: acima disso não é a pasta de um projeto
+/// (a home inteira, a raiz do disco) e a memória não aguentaria o resultado.
+pub const MAX_ARQUIVOS: usize = 20_000;
+
+/// Controle de uma varredura em segundo plano: quantos arquivos já passaram (para o progresso)
+/// e o pedido de cancelar, vindos da tela.
+#[derive(Clone, Default)]
+pub struct Varredura {
+    pub vistos: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    pub cancelar: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Varredura {
+    // Quantos arquivos a varredura já viu
+    pub fn vistos(&self) -> usize {
+        self.vistos.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    // Pede para a varredura parar no próximo arquivo
+    pub fn cancelar(&self) {
+        self.cancelar
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    // A tela pediu para parar?
+    pub fn cancelada(&self) -> bool {
+        self.cancelar.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+/// O erro de uma varredura cancelada (a tela não mostra como erro).
+pub const CANCELADA: &str = "Cancelado.";
+
+// Lista os arquivos de texto, com progresso, cancelar e o teto de MAX_ARQUIVOS
+pub fn listar_arquivos_com(
+    raiz: &Path,
+    controle: &Varredura,
+) -> Result<Vec<ArquivoProjeto>, String> {
     if !raiz.is_dir() {
         return Err(format!("{} não é uma pasta", raiz.display()));
     }
@@ -52,9 +93,26 @@ pub fn listar_arquivos(raiz: &Path) -> Result<Vec<ArquivoProjeto>, String> {
         .follow_links(false)
         .build();
     let mut lista = Vec::new();
-    for entrada in andador.flatten() {
+    let mut sem_acesso = 0usize;
+    for entrada in andador {
+        if controle.cancelada() {
+            return Err(CANCELADA.into());
+        }
+        let Ok(entrada) = entrada else {
+            sem_acesso += 1;
+            continue;
+        };
         if !entrada.file_type().is_some_and(|t| t.is_file()) {
             continue;
+        }
+        controle
+            .vistos
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if lista.len() >= MAX_ARQUIVOS {
+            return Err(format!(
+                "A pasta tem mais de {} mil arquivos de texto: escolha a pasta de um projeto, não a home ou o disco inteiro.",
+                MAX_ARQUIVOS / 1000
+            ));
         }
         let caminho = entrada.path();
         let Ok(relativo) = caminho.strip_prefix(raiz) else {
@@ -69,6 +127,12 @@ pub fn listar_arquivos(raiz: &Path) -> Result<Vec<ArquivoProjeto>, String> {
             absoluto: caminho.to_path_buf(),
             bytes,
         });
+    }
+    if lista.is_empty() && sem_acesso > 0 {
+        return Err(format!(
+            "Sem permissão para ler {} (nenhum arquivo acessível).",
+            raiz.display()
+        ));
     }
     lista.sort_by(|a, b| a.relativo.cmp(&b.relativo));
     Ok(lista)
@@ -128,6 +192,14 @@ mod testes {
                 .unwrap_err()
                 .contains("é um arquivo")
         );
+    }
+
+    #[test]
+    fn varredura_cancelada_para() {
+        let controle = Varredura::default();
+        controle.cancelar();
+        let erro = listar_arquivos_com(&std::env::temp_dir(), &controle).unwrap_err();
+        assert_eq!(erro, CANCELADA);
     }
 }
 // #endregion

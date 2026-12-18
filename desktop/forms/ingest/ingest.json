@@ -9,6 +9,14 @@
     "padding": 8,
     "children": [
       {
+        "class": "Timer",
+        "name": "tmrProgresso",
+        "interval": 300,
+        "enabled": false,
+        "run_hidden": true,
+        "on_timer": "tmrProgresso_timer"
+      },
+      {
         "class": "OpenDialog",
         "name": "dlgPasta",
         "title": "Escolha a pasta do projeto",
@@ -142,6 +150,22 @@
               0
             ],
             "on_click": "btnAbrirCaminho_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelar",
+            "text": "Cancelar",
+            "style": "secondary",
+            "align": "right",
+            "width": 110,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "visible": false,
+            "on_click": "btnCancelar_click"
           }
         ]
       },

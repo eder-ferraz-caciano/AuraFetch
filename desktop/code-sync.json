@@ -17,11 +17,13 @@
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 1,
     "frmDiagram.btnAbrirCaminho_click": 1,
+    "frmDiagram.btnCancelar_click": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 2,
     "frmDiagram.estVazio_action": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
+    "frmDiagram.tmrProgresso_timer": 1,
     "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
     "frmDiff.memTexto_change": 1,
@@ -35,6 +37,7 @@
     "frmHash.edtSalt_change": 1,
     "frmHash.memTexto_change": 1,
     "frmIngest.btnAbrirCaminho_click": 1,
+    "frmIngest.btnCancelar_click": 1,
     "frmIngest.btnCopiar_click": 2,
     "frmIngest.btnEscolher_click": 1,
     "frmIngest.btnSalvarResumo_click": 1,
@@ -43,6 +46,7 @@
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
     "frmIngest.estVazio_action": 1,
+    "frmIngest.tmrProgresso_timer": 1,
     "frmJsonYaml.btnCopiar_click": 2,
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.memEntrada_change": 1,
@@ -126,11 +130,13 @@
         "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
         "frmCron/edtExpressao.on_change": "edtExpressao_change",
         "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
+        "frmDiagram/btnCancelar.on_click": "btnCancelar_click",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/estVazio.on_action": "estVazio_action",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
+        "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
         "frmDiff/btnCopiar.on_click": "btnCopiar_click",
         "frmDiff/chkEspacos.on_change": "chkEspacos_change",
         "frmDiff/memAntigo.on_change": "memTexto_change",
@@ -145,6 +151,7 @@
         "frmHash/edtSalt.on_change": "edtSalt_change",
         "frmHash/memTexto.on_change": "memTexto_change",
         "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
+        "frmIngest/btnCancelar.on_click": "btnCancelar_click",
         "frmIngest/btnCopiar.on_click": "btnCopiar_click",
         "frmIngest/btnEscolher.on_click": "btnEscolher_click",
         "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
@@ -153,6 +160,7 @@
         "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
         "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
         "frmIngest/estVazio.on_action": "estVazio_action",
+        "frmIngest/tmrProgresso.on_timer": "tmrProgresso_timer",
         "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
         "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
         "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
@@ -309,6 +317,10 @@
           "hash": "v2:024830d83f55cec7",
           "seen": 1
         },
+        "frmDiagram.btnCancelar_click": {
+          "hash": "v2:6cb4ae834ed5beb5",
+          "seen": 1
+        },
         "frmDiagram.btnEscolher_click": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
@@ -327,6 +339,10 @@
         },
         "frmDiagram.grfDiagrama_node_click": {
           "hash": "v2:2d544edf7d43fb2c",
+          "seen": 1
+        },
+        "frmDiagram.tmrProgresso_timer": {
+          "hash": "v2:a686d6e11f006c40",
           "seen": 1
         },
         "frmDiff.btnCopiar_click": {
@@ -381,6 +397,10 @@
           "hash": "v2:466137333b2e16b9",
           "seen": 1
         },
+        "frmIngest.btnCancelar_click": {
+          "hash": "v2:496d533e38953e4f",
+          "seen": 1
+        },
         "frmIngest.btnCopiar_click": {
           "hash": "v2:643e30deb6ba32e3",
           "seen": 2
@@ -411,6 +431,10 @@
         },
         "frmIngest.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
+          "seen": 1
+        },
+        "frmIngest.tmrProgresso_timer": {
+          "hash": "v2:479e443407f64aaa",
           "seen": 1
         },
         "frmJsonYaml.btnCopiar_click": {
@@ -671,6 +695,7 @@
     "btnArquivo",
     "btnAssinar",
     "btnBaixo",
+    "btnCancelar",
     "btnCima",
     "btnCopiar",
     "btnDescobrir",
@@ -903,6 +928,7 @@
     "tabZplDpl",
     "tmrErros",
     "tmrFilaPosts",
+    "tmrProgresso",
     "trkPanX",
     "trkPanY",
     "trkVelocidade",

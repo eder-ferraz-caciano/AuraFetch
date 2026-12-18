@@ -10,20 +10,36 @@ fn senders_batem_com_os_componentes() {
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut erros = Vec::new();
     for form in arquivos(&raiz.join("forms")) {
-        let json: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&form).unwrap()).unwrap();
-        let relativo = form.strip_prefix(raiz.join("forms")).unwrap().with_extension("rs");
-        let Ok(codigo) = std::fs::read_to_string(raiz.join("rust/src/forms").join(&relativo)) else {
+        let json: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&form).unwrap()).unwrap();
+        let relativo = form
+            .strip_prefix(raiz.join("forms"))
+            .unwrap()
+            .with_extension("rs");
+        let Ok(codigo) = std::fs::read_to_string(raiz.join("rust/src/forms").join(&relativo))
+        else {
             continue;
         };
         let mut eventos = Vec::new();
         coletar(&json["root"], &mut eventos);
         for (classe, handler) in eventos {
-            let Some(inicio) = codigo.find(&format!("pub fn {handler}(")) else { continue };
-            let assinatura = &codigo[inicio..codigo[inicio..].find('{').map_or(codigo.len(), |f| inicio + f)];
+            let Some(inicio) = codigo.find(&format!("pub fn {handler}(")) else {
+                continue;
+            };
+            let assinatura = &codigo[inicio
+                ..codigo[inicio..]
+                    .find('{')
+                    .map_or(codigo.len(), |f| inicio + f)];
             if let Some(pos) = assinatura.find("sender: crate::generated::") {
-                let tipo: String = assinatura[pos + 26..].chars().take_while(|c| c.is_alphanumeric()).collect();
+                let tipo: String = assinatura[pos + 26..]
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric())
+                    .collect();
                 if tipo != classe {
-                    erros.push(format!("{}: {handler} declara {tipo}, o componente é {classe}", relativo.display()));
+                    erros.push(format!(
+                        "{}: {handler} declara {tipo}, o componente é {classe}",
+                        relativo.display()
+                    ));
                 }
             }
         }
@@ -52,7 +68,9 @@ fn coletar(no: &serde_json::Value, saida: &mut Vec<(String, String)>) {
     for filho in no["children"].as_array().into_iter().flatten() {
         let classe = filho["class"].as_str().unwrap_or("").to_string();
         for (chave, valor) in filho.as_object().into_iter().flatten() {
-            if chave.starts_with("on_") && let Some(h) = valor.as_str() {
+            if chave.starts_with("on_")
+                && let Some(h) = valor.as_str()
+            {
                 saida.push((classe.clone(), h.to_string()));
             }
         }

@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmIngest {
     pub form: Form,
+    pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
     pub dlgSalvarTexto: SaveDialog,
     pub dlgSalvarResumo: SaveDialog,
@@ -17,6 +18,7 @@ pub struct FrmIngest {
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
     pub btnAbrirCaminho: Button,
+    pub btnCancelar: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: CodeEditor,
@@ -30,6 +32,7 @@ pub struct FrmIngest {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmIngestComponents {
     pub form: Form,
+    pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
     pub dlgSalvarTexto: SaveDialog,
     pub dlgSalvarResumo: SaveDialog,
@@ -43,6 +46,7 @@ pub struct FrmIngestComponents {
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
     pub btnAbrirCaminho: Button,
+    pub btnCancelar: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: CodeEditor,
@@ -65,6 +69,7 @@ impl FrmIngest {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
             dlgSalvarTexto: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarTexto", "SaveDialog", &mut problems) },
             dlgSalvarResumo: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarResumo", "SaveDialog", &mut problems) },
@@ -78,6 +83,7 @@ impl FrmIngest {
             pnlCaminho: Panel { id: handles::resolve(ui, root, "pnlCaminho", "Panel", &mut problems) },
             edtCaminho: Edit { id: handles::resolve(ui, root, "edtCaminho", "Edit", &mut problems) },
             btnAbrirCaminho: Button { id: handles::resolve(ui, root, "btnAbrirCaminho", "Button", &mut problems) },
+            btnCancelar: Button { id: handles::resolve(ui, root, "btnCancelar", "Button", &mut problems) },
             pnlResumo: Panel { id: handles::resolve(ui, root, "pnlResumo", "Panel", &mut problems) },
             lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
             memResumo: CodeEditor { id: handles::resolve(ui, root, "memResumo", "CodeEditor", &mut problems) },
@@ -90,6 +96,7 @@ impl FrmIngest {
         }
         ui.set_form_components(root, Box::new(FrmIngestComponents {
             form: instance.form,
+            tmrProgresso: instance.tmrProgresso,
             dlgPasta: instance.dlgPasta,
             dlgSalvarTexto: instance.dlgSalvarTexto,
             dlgSalvarResumo: instance.dlgSalvarResumo,
@@ -103,6 +110,7 @@ impl FrmIngest {
             pnlCaminho: instance.pnlCaminho,
             edtCaminho: instance.edtCaminho,
             btnAbrirCaminho: instance.btnAbrirCaminho,
+            btnCancelar: instance.btnCancelar,
             pnlResumo: instance.pnlResumo,
             lblResumo: instance.lblResumo,
             memResumo: instance.memResumo,
@@ -170,6 +178,7 @@ impl FrmIngest {
             "btnSalvarTexto" => Some(self.btnSalvarTexto),
             "btnSalvarResumo" => Some(self.btnSalvarResumo),
             "btnAbrirCaminho" => Some(self.btnAbrirCaminho),
+            "btnCancelar" => Some(self.btnCancelar),
             _ => None,
         }
     }
@@ -286,5 +295,18 @@ impl FrmIngest {
     /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
     pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
         self.find_save_dialog(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrProgresso" => Some(self.tmrProgresso),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
     }
 }

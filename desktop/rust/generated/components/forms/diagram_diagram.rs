@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmDiagram {
     pub form: Form,
+    pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
     pub pnlTopo: Panel,
     pub btnEscolher: Button,
@@ -12,6 +13,7 @@ pub struct FrmDiagram {
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
     pub btnAbrirCaminho: Button,
+    pub btnCancelar: Button,
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
@@ -25,6 +27,7 @@ pub struct FrmDiagram {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmDiagramComponents {
     pub form: Form,
+    pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
     pub pnlTopo: Panel,
     pub btnEscolher: Button,
@@ -33,6 +36,7 @@ pub struct FrmDiagramComponents {
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
     pub btnAbrirCaminho: Button,
+    pub btnCancelar: Button,
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
@@ -55,6 +59,7 @@ impl FrmDiagram {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
             pnlTopo: Panel { id: handles::resolve(ui, root, "pnlTopo", "Panel", &mut problems) },
             btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
@@ -63,6 +68,7 @@ impl FrmDiagram {
             pnlCaminho: Panel { id: handles::resolve(ui, root, "pnlCaminho", "Panel", &mut problems) },
             edtCaminho: Edit { id: handles::resolve(ui, root, "edtCaminho", "Edit", &mut problems) },
             btnAbrirCaminho: Button { id: handles::resolve(ui, root, "btnAbrirCaminho", "Button", &mut problems) },
+            btnCancelar: Button { id: handles::resolve(ui, root, "btnCancelar", "Button", &mut problems) },
             pnlDetalhes: Panel { id: handles::resolve(ui, root, "pnlDetalhes", "Panel", &mut problems) },
             lblDetalhes: Label { id: handles::resolve(ui, root, "lblDetalhes", "Label", &mut problems) },
             memDetalhes: Memo { id: handles::resolve(ui, root, "memDetalhes", "Memo", &mut problems) },
@@ -75,6 +81,7 @@ impl FrmDiagram {
         }
         ui.set_form_components(root, Box::new(FrmDiagramComponents {
             form: instance.form,
+            tmrProgresso: instance.tmrProgresso,
             dlgPasta: instance.dlgPasta,
             pnlTopo: instance.pnlTopo,
             btnEscolher: instance.btnEscolher,
@@ -83,6 +90,7 @@ impl FrmDiagram {
             pnlCaminho: instance.pnlCaminho,
             edtCaminho: instance.edtCaminho,
             btnAbrirCaminho: instance.btnAbrirCaminho,
+            btnCancelar: instance.btnCancelar,
             pnlDetalhes: instance.pnlDetalhes,
             lblDetalhes: instance.lblDetalhes,
             memDetalhes: instance.memDetalhes,
@@ -148,6 +156,7 @@ impl FrmDiagram {
             "btnEscolher" => Some(self.btnEscolher),
             "btnVisaoGeral" => Some(self.btnVisaoGeral),
             "btnAbrirCaminho" => Some(self.btnAbrirCaminho),
+            "btnCancelar" => Some(self.btnCancelar),
             _ => None,
         }
     }
@@ -249,5 +258,18 @@ impl FrmDiagram {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrProgresso" => Some(self.tmrProgresso),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
     }
 }
