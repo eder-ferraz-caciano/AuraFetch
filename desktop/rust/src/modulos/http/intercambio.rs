@@ -413,6 +413,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
         if let Some(filhos) = w.children.as_mut() {
             sanear_auths(filhos, "", &mut avisos);
         }
+        scripts_para_runner(std::slice::from_mut(&mut w), "", &mut avisos);
         return Ok(Importado {
             workspaces: vec![w],
             globais: Vec::new(),
@@ -441,6 +442,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     }
     let mut avisos = Vec::new();
     sanear_auths(&mut workspaces, "", &mut avisos);
+    scripts_para_runner(&mut workspaces, "", &mut avisos);
     Ok(Importado {
         workspaces,
         globais: banco.globals,
@@ -495,6 +497,144 @@ pub fn exportar(banco: &Banco, so_workspace: Option<&str>) -> Result<String, Str
     .map_err(|e| e.to_string())
 }
 
+// O teste de pasta/coleção do Postman (roda depois de cada requisição): fica como comentário
+fn comentar_teste(onde: &str, codigo: &str, avisos: &mut Vec<String>) -> String {
+    avisos.push(format!(
+        "Script de teste de \"{onde}\" guardado como comentário no Runner (sem executar): o script precisa ser refeito como passos do Runner."
+    ));
+    let mut texto = String::from("# Script de teste da pasta (Postman), guardado sem executar:\n");
+    for linha in codigo.lines() {
+        texto.push_str(&format!("# {linha}\n"));
+    }
+    texto
+}
+
+// Comentário com as linhas que não deram para converter
+fn comentar_restantes(linhas: &[String], recuo: &str) -> String {
+    linhas
+        .iter()
+        .map(|l| format!("{recuo}# não convertido: {l}\n"))
+        .collect()
+}
+
+// Converte os scripts guardados em passos do Runner da pasta (ou do workspace): os eventos
+// das requisições do Postman viram extrações e asserções; o pre-request/setupScript da
+// pasta vira "definir". Nada é executado; o texto original continua guardado.
+fn scripts_para_runner(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
+    for no in nos.iter_mut() {
+        if no.tipo == "request" {
+            continue;
+        }
+        let caminho = if pai.is_empty() {
+            no.name.clone()
+        } else {
+            format!("{pai} / {}", no.name)
+        };
+        // Abaixo do workspace o caminho começa do zero (como nos outros avisos)
+        let caminho_filhos = if no.tipo == "workspace" {
+            String::new()
+        } else {
+            caminho.clone()
+        };
+        if let Some(filhos) = no.children.as_mut() {
+            scripts_para_runner(filhos, &caminho_filhos, avisos);
+        }
+        // Pre-request/setupScript da pasta: só "definir" vale fora de um passo
+        let mut topo = String::new();
+        let antigo = no
+            .folder_config
+            .as_ref()
+            .and_then(|c| c.setup_script.clone())
+            .filter(|t| !t.trim().is_empty());
+        if let Some(codigo) = &antigo {
+            let c = super::runner::converter_script(codigo);
+            let (definir, resto): (Vec<String>, Vec<String>) = c
+                .linhas
+                .into_iter()
+                .partition(|l| l.starts_with("definir "));
+            let mut nao = c.nao_convertidas;
+            nao.extend(resto);
+            for l in &definir {
+                topo.push_str(l);
+                topo.push('\n');
+            }
+            topo.push_str(&comentar_restantes(&nao, ""));
+            avisos.push(if nao.is_empty() {
+                format!("Script da pasta \"{caminho}\" convertido em {} no Runner (guardado sem executar).", crate::compartilhado::texto::plural(definir.len(), "linha", "linhas"))
+            } else {
+                format!("Script da pasta \"{caminho}\": {} de {} linhas convertidas; o script precisa ser refeito como passos do Runner (o resto ficou comentado e guardado, sem executar).", definir.len(), definir.len() + nao.len())
+            });
+        }
+        // Eventos das requisições diretas: um passo por requisição, na ordem
+        let mut passos = String::new();
+        let mut algum = false;
+        for filho in no.children.as_deref().unwrap_or(&[]) {
+            let Some(r) = filho.request.as_ref().filter(|_| filho.tipo == "request") else {
+                continue;
+            };
+            let mut corpo = String::new();
+            if let Some(eventos) = r.extra.get("postmanEvent") {
+                for (ouvir, titulo) in [("prerequest", "pre-request"), ("test", "teste")] {
+                    let Some(codigo) =
+                        evento_postman(&serde_json::json!({ "event": eventos }), ouvir)
+                    else {
+                        continue;
+                    };
+                    algum = true;
+                    let c = super::runner::converter_script(&codigo);
+                    // No pre-request só "definir" faz sentido (ainda não há resposta)
+                    let (validas, nao): (Vec<String>, Vec<String>) = if ouvir == "prerequest" {
+                        let (d, resto): (Vec<String>, Vec<String>) = c
+                            .linhas
+                            .into_iter()
+                            .partition(|l| l.starts_with("definir "));
+                        let mut n = c.nao_convertidas;
+                        n.extend(resto);
+                        (d, n)
+                    } else {
+                        (c.linhas, c.nao_convertidas)
+                    };
+                    for l in &validas {
+                        corpo.push_str(&format!("  {l}\n"));
+                    }
+                    corpo.push_str(&comentar_restantes(&nao, "  "));
+                    let onde = if caminho_filhos.is_empty() {
+                        filho.name.clone()
+                    } else {
+                        format!("{caminho_filhos} / {}", filho.name)
+                    };
+                    avisos.push(if nao.is_empty() {
+                        format!("Script de {titulo} de \"{onde}\" convertido em passos do Runner ({}).", crate::compartilhado::texto::plural(validas.len(), "linha", "linhas"))
+                    } else {
+                        format!("Script de {titulo} de \"{onde}\": {} de {} linhas convertidas; o script precisa ser refeito como passos do Runner (o resto ficou comentado, sem executar).", validas.len(), validas.len() + nao.len())
+                    });
+                }
+            }
+            passos.push_str(&format!("\npasso {}\n{corpo}", filho.name));
+        }
+        if !algum && topo.is_empty() {
+            continue;
+        }
+        let existente = match no.tipo.as_str() {
+            "folder" => no.folder_config.as_ref().and_then(|c| c.runner.clone()),
+            _ => no.workspace_config.as_ref().and_then(|c| c.runner.clone()),
+        }
+        .unwrap_or_default();
+        let texto = format!(
+            "# Convertido dos scripts antigos (nada foi executado). Revise os passos;\n# o que não deu para converter ficou comentado.\n{existente}{topo}{}",
+            if algum { passos } else { String::new() }
+        );
+        match no.tipo.as_str() {
+            "folder" => no.folder_config.get_or_insert_with(Default::default).runner = Some(texto),
+            _ => {
+                no.workspace_config
+                    .get_or_insert_with(Default::default)
+                    .runner = Some(texto)
+            }
+        }
+    }
+}
+
 // Auth que o AuraFetch não monta vira "Nenhuma" com aviso (nunca "Herdar": herdaria o
 // token de outro lugar sem o usuário escolher)
 fn sanear_auths(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
@@ -538,33 +678,6 @@ fn sanear_auths(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
     }
 }
 
-// Avisa dos scripts do Postman que o AuraFetch não roda (test, e o prerequest de requisição)
-fn avisar_eventos(v: &Value, onde: &str, de_requisicao: bool, avisos: &mut Vec<String>) {
-    for e in v
-        .get("event")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let tem_codigo = match e.pointer("/script/exec") {
-            Some(Value::Array(l)) => l
-                .iter()
-                .any(|x| x.as_str().is_some_and(|t| !t.trim().is_empty())),
-            Some(Value::String(t)) => !t.trim().is_empty(),
-            _ => false,
-        };
-        if !tem_codigo {
-            continue;
-        }
-        match e.get("listen").and_then(Value::as_str) {
-            Some("test") => avisos.push(format!("Script de teste (test) de \"{onde}\" descartado: o AuraFetch não roda testes depois da resposta.")),
-            Some("prerequest") if de_requisicao => avisos.push(format!("Pre-request de \"{onde}\" guardado, mas não roda: o AuraFetch só roda o script das pastas.")),
-            Some("prerequest") => avisos.push(format!("Pre-request de \"{onde}\" virou o script da pasta: roda pelo botão Rodar script, não a cada envio.")),
-            _ => {}
-        }
-    }
-}
-
 // As variáveis (key/value) de uma coleção ou pasta do Postman
 fn variaveis_postman(v: &Value) -> Vec<Variavel> {
     v.get("variable")
@@ -602,7 +715,7 @@ fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, String> {
         ..Default::default()
     });
     // Auth e script da coleção ficam numa pasta com tudo dentro (a pasta passa às requisições)
-    avisar_eventos(v, nome, false, avisos);
+    let teste = evento_postman(v, "test").map(|t| comentar_teste(nome, &t, avisos));
     let filhos = itens_postman(v.get("item"), nome, avisos)?;
     let auth = v.get("auth").map(auth_postman);
     let script = script_postman(v);
@@ -612,11 +725,15 @@ fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, String> {
         pasta.folder_config = Some(ConfigPasta {
             auth: auth.unwrap_or_default(),
             setup_script: script,
+            runner: teste,
             ..Default::default()
         });
         w.children = Some(vec![pasta]);
     } else {
         w.children = Some(filhos);
+        if let Some(c) = w.workspace_config.as_mut() {
+            c.runner = teste;
+        }
     }
     Ok(w)
 }
@@ -635,7 +752,7 @@ fn itens_postman(
             .unwrap_or("Sem nome");
         let caminho = format!("{pai} / {nome}");
         if item.get("item").is_some() {
-            avisar_eventos(item, &caminho, false, avisos);
+            let teste = evento_postman(item, "test").map(|t| comentar_teste(&caminho, &t, avisos));
             let mut pasta = modelo::nova_pasta(nome);
             pasta.children = Some(itens_postman(item.get("item"), &caminho, avisos)?);
             let variaveis = variaveis_postman(item);
@@ -646,12 +763,12 @@ fn itens_postman(
                     ..Default::default()
                 }),
                 setup_script: script_postman(item),
+                runner: teste,
                 variables: (!variaveis.is_empty()).then_some(variaveis),
                 ..Default::default()
             });
             saida.push(pasta);
         } else if let Some(req) = item.get("request") {
-            avisar_eventos(item, &caminho, true, avisos);
             saida.push(requisicao_postman(nome, req, item));
         }
     }
@@ -848,10 +965,15 @@ fn auth_postman(v: &Value) -> Auth {
 
 // O script "prerequest" de uma coleção ou pasta do Postman
 fn script_postman(v: &Value) -> Option<String> {
+    evento_postman(v, "prerequest")
+}
+
+// O código de um evento do Postman ("prerequest" ou "test"), se tiver alguma linha
+fn evento_postman(v: &Value, ouvir: &str) -> Option<String> {
     let eventos = v.get("event")?.as_array()?;
     let pre = eventos
         .iter()
-        .find(|e| e.get("listen").and_then(Value::as_str) == Some("prerequest"))?;
+        .find(|e| e.get("listen").and_then(Value::as_str) == Some(ouvir))?;
     let linhas = pre.pointer("/script/exec")?;
     let texto = match linhas {
         Value::Array(l) => l
@@ -980,6 +1102,75 @@ mod testes {
     }
 
     #[test]
+    fn scripts_viram_passos_do_runner() {
+        let texto = r#"{
+          "info": {"name": "Loja", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+          "item": [
+            {"name": "Login", "request": {"method": "POST", "url": "http://h/login"},
+             "event": [{"listen": "test", "script": {"exec": [
+                "pm.test('ok', function () {",
+                "  pm.expect(pm.response.code).to.equal(200);",
+                "});",
+                "pm.environment.set(\"token\", pm.response.json().token);",
+                "console.log('oi');"
+             ]}}]},
+            {"name": "Perfil", "request": {"method": "GET", "url": "http://h/me"}}
+          ]
+        }"#;
+        let i = importar(texto).unwrap();
+        let runner = i.workspaces[0]
+            .workspace_config
+            .as_ref()
+            .unwrap()
+            .runner
+            .clone()
+            .unwrap();
+        assert!(runner.contains("passo Login\n  espera status = 200\n  token = json $.token -> ambiente\n  # não convertido: console.log('oi');\n"), "{runner}");
+        assert!(runner.contains("\npasso Perfil\n"), "{runner}");
+        // O texto gerado é um Runner válido
+        assert!(
+            crate::modulos::http::runner::analisar(&runner).is_ok(),
+            "{:?}",
+            crate::modulos::http::runner::analisar(&runner)
+        );
+        let avisos = i.avisos.join("\n");
+        assert!(avisos.contains("Script de teste de \"Login\": 2 de 3 linhas convertidas; o script precisa ser refeito como passos do Runner"), "{avisos}");
+        // O texto original continua guardado na requisição (sem executar)
+        let login = &i.workspaces[0].children.as_ref().unwrap()[0];
+        assert!(
+            login
+                .request
+                .as_ref()
+                .unwrap()
+                .extra
+                .contains_key("postmanEvent")
+        );
+        // React: setupScript da pasta vira "definir" + comentário
+        let react = r#"{"collection": [{"id": "w", "name": "W", "type": "workspace", "children": [
+            {"id": "p", "name": "Auth", "type": "folder", "folderConfig": {"auth": {"type": "none"},
+             "setupScript": "aurafetch.setEnv('base', 'http://x');\nconst r = await fetch('{{base}}/login');"}, "children": []}]}]}"#;
+        let i = importar(react).unwrap();
+        let pasta = &i.workspaces[0].children.as_ref().unwrap()[0];
+        let runner = pasta
+            .folder_config
+            .as_ref()
+            .unwrap()
+            .runner
+            .clone()
+            .unwrap();
+        assert!(runner.contains("definir base = \"http://x\" -> ambiente\n# não convertido: const r = await fetch('{{base}}/login');"), "{runner}");
+        assert!(
+            pasta.folder_config.as_ref().unwrap().setup_script.is_some(),
+            "o script antigo fica guardado"
+        );
+        assert!(
+            i.avisos[0].starts_with("Script da pasta \"Auth\": 1 de 2 linhas convertidas"),
+            "{:?}",
+            i.avisos
+        );
+    }
+
+    #[test]
     fn bom_metodo_e_nome_repetido() {
         let json = "\u{feff}{\"collection\": [{\"id\": \"w\", \"name\": \"W\", \"type\": \"workspace\", \"children\": [{\"id\": \"r\", \"name\": \"R\", \"type\": \"request\", \"request\": {\"id\": \"r\", \"name\": \"R\", \"method\": \"foo\", \"url\": \"http://h\"}}]}]}";
         let i = importar(json).expect("BOM aceito");
@@ -1054,11 +1245,11 @@ mod testes {
             "{avisos}"
         );
         assert!(
-            avisos.contains("Script de teste (test) de \"C\" descartado"),
+            avisos.contains("Script de teste de \"C\" guardado como comentário no Runner"),
             "{avisos}"
         );
         assert!(
-            avisos.contains("Script de teste (test) de \"C / Pasta A / Digest\""),
+            avisos.contains("Script de teste de \"C / Pasta A / Digest\": 0 de 1 linhas convertidas; o script precisa ser refeito como passos do Runner"),
             "{avisos}"
         );
         // Workspace JSON com auth hawk: Nenhuma com aviso

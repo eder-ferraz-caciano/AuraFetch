@@ -183,8 +183,12 @@ pub struct ConfigPasta {
     pub auth: Auth,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variables: Option<Vec<Variavel>>,
+    /// Script antigo (JavaScript do React/Postman): guardado, mas não roda mais.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub setup_script: Option<String>,
+    /// O Runner declarativo da pasta (texto; veja modulos::http::runner).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headers: Option<Vec<Par>>,
 }
@@ -209,6 +213,9 @@ pub struct ConfigWorkspace {
     pub environments: Vec<Ambiente>,
     pub active_environment_id: Option<String>,
     pub history: Vec<Historico>,
+    /// O Runner declarativo da coleção inteira.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runner: Option<String>,
 }
 
 /// Um nó da árvore: workspace, pasta ou requisição.
@@ -284,6 +291,7 @@ pub fn novo_workspace(nome: &str) -> No {
             active_environment_id: Some(ambiente.id.clone()),
             environments: vec![ambiente],
             history: Vec::new(),
+            runner: None,
         }),
         expanded: Some(true),
         ..No::default()

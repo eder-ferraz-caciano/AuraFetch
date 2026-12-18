@@ -277,6 +277,28 @@ fn nenhuma_funcao_pura_da_panic() {
             drop(intercambio::de_curl(&t))
         });
         sem_panico(e, "http::importar", &t, || drop(intercambio::importar(&t)));
+        let runner_texto = format!(
+            "passo {t}\n  x = json {u}\n  espera json {t} contém {u}\n  espera tempo < {u}"
+        );
+        sem_panico(e, "http::runner::analisar", &t, || {
+            drop(aura_fetch::modulos::http::runner::analisar(&runner_texto))
+        });
+        sem_panico(e, "http::runner::analisar_cru", &t, || {
+            drop(aura_fetch::modulos::http::runner::analisar(&t))
+        });
+        sem_panico(e, "http::runner::converter", &t, || {
+            drop(aura_fetch::modulos::http::runner::converter_script(
+                &format!(
+                    "pm.environment.set({t}, pm.response.json(){u});\npm.expect({u}).to.equal({t})"
+                ),
+            ))
+        });
+        sem_panico(e, "http::runner::caminho", &t, || {
+            drop(aura_fetch::modulos::http::runner::no_caminho(
+                &serde_json::json!({"a": [1]}),
+                &t,
+            ))
+        });
         sem_panico(e, "http::pares", &t, || {
             drop(pares::ler(&t, ':', &[]));
             let (q, c) = pares::ler_params(&t, &[], &[]);
@@ -306,6 +328,14 @@ fn nenhuma_funcao_pura_da_panic() {
             "http::de_curl",
             &t,
             intercambio::de_curl(&curl).map(|_| ()),
+        );
+        erro_sujo(
+            e,
+            "http::runner::analisar",
+            &t,
+            aura_fetch::modulos::http::runner::analisar(&t)
+                .map(|_| ())
+                .map_err(|l| l.join(" ")),
         );
         erro_sujo(
             e,

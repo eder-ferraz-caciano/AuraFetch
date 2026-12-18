@@ -16,11 +16,11 @@ repositório (que continua lá, sem mudanças).
 | **Geradores** (Ctrl+6) | UUID, Senha, Códigos (QR, EAN-13/8, UPC-A, Code 39/128) |
 | **Validação** (Ctrl+7) | Documentos (CPF/CNPJ…), JWT (ler e assinar), Cron |
 | **Etiquetas** (Ctrl+8) | Editor ZPL/DPL com prévia, conversão entre as linguagens, Labelary e impressão |
-| **HTTP** (Ctrl+9) | Cliente de API: coleções (workspace › pasta › requisição), ambientes e globais, auth herdada da pasta, JSON/form/multipart/binário/GraphQL, WebSocket, histórico, console, cURL ↔ requisição, snippet (cURL, fetch, Python), importar AuraFetch/React e Postman v2, scripts de pasta em JavaScript |
+| **HTTP** (Ctrl+9) | Cliente de API: coleções (workspace › pasta › requisição), ambientes e globais, auth herdada da pasta, JSON/form/multipart/binário/GraphQL, WebSocket, histórico, console, cURL ↔ requisição, snippet (cURL, fetch, Python), importar AuraFetch/React e Postman v2, Runner declarativo (passos, extrações e asserções) |
 
 Ctrl+Shift+L alterna o tema claro/escuro.
 
-### HTTP: dados e scripts
+### HTTP: dados e Runner
 
 - A coleção fica em `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/...`), com
   permissão 0600, no mesmo formato do AuraFetch React (importa e exporta sem conversão).
@@ -29,12 +29,32 @@ Ctrl+Shift+L alterna o tema claro/escuro.
   substituir e grava só para o dono (0600), porque o arquivo pode ter tokens e senhas.
 - Variáveis `{{x}}`: como no Postman, o ambiente ativo vence as variáveis das pastas (da mais
   funda para a raiz), que vencem as globais. `usuário:senha@` na URL vira auth Basic.
-- Os scripts de pasta rodam no motor boa_engine num processo filho (o próprio executável com
-  `AURAFETCH_SCRIPT=1`), sem variáveis de ambiente do app, sem arquivo nem processo, com
-  512 MB de memória, 10 s de CPU e 60 s de relógio. A rede é só `fetch`/`pm.sendRequest`, que
-  passam pelo mesmo envio das requisições (prazo de 30 s). APIs: `aurafetch.setEnv/getEnv/
-  setVar/getVar/setGlobal/getGlobal/log/test/expect`, `pm.environment/globals/variables/
-  collectionVariables/test/expect/sendRequest` e `console.*`. Erros em português.
+- **Runner** (aba Runner da pasta ou do workspace): roda as requisições de dentro como passos,
+  na ordem, sem executar código. Uma instrução por linha:
+
+  ```text
+  repetir 2              # 1 a 1000 vezes
+  intervalo 500ms        # espera entre passos (ms ou s, até 600 s)
+  parar na falha         # ou: continuar
+  definir usuario = admin -> ambiente
+
+  passo Login            # nome da requisição (ou "Pasta / Nome" se repetir)
+    token = json $.token -> ambiente      # json <caminho>, header <nome> ou status
+    id = json data.items[0].id -> global  # -> ambiente | global | pasta
+    espera status = 200                   # =, !=, <
+    espera json $.nome contém Ana         # =, !=, contém, <, existe
+    espera header Content-Type contém json
+    espera tempo < 800ms
+  ```
+
+  As variáveis extraídas valem nos passos seguintes e ficam gravadas no fim. O relatório mostra
+  cada passo (status, tempo, ✔/✖ de cada asserção, variáveis) e é exportado em JSON (0600).
+  Sem ambiente ativo, "-> ambiente" grava nas Globais (o relatório diz onde ficou).
+- Scripts antigos (setupScript do React, eventos do Postman) não rodam mais: a importação
+  guarda o texto sem executar e converte os casos simples (`pm.environment.set("x",
+  pm.response.json().token)`, `pm.expect(pm.response.code).to.equal(200)`,
+  `pm.response.to.have.status(201)`, `to.include`, `responseTime` e afins) em passos do Runner.
+  O que não converte fica comentado no Runner, e o aviso diz que o script precisa ser refeito.
 
 ## Dependências (Fedora)
 
@@ -86,8 +106,7 @@ cd desktop/rust && cargo test
   mostra caractere invisível cru.
 - `tests/apos_erro.rs`, `etiquetas.rs`, `fotos.rs` — fluxos de tela de ponta a ponta (sem janela).
 - `tests/http*.rs` — HTTP de ponta a ponta contra servidores locais: envio, ambiente e pasta,
-  cURL/código/importar/exportar, WebSocket e GraphQL, script de pasta.
-- `tests/script_processo.rs` — limites do processo do script (laço infinito, memória).
+  cURL/código/importar/exportar, WebSocket, wss e GraphQL, Runner (`http_runner.rs`).
 
 Os relatórios de QA ficam em `docs/qa/` (fora do Git); o histórico resumido está em
 `docs/qa/RESUMO.md`.

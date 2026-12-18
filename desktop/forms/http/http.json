@@ -1190,73 +1190,123 @@
                   },
                   {
                     "class": "TabItem",
-                    "name": "tabScriptPasta",
-                    "caption": "Script",
+                    "name": "tabRunnerPasta",
+                    "caption": "Runner",
                     "children": [
                       {
                         "class": "Panel",
-                        "name": "pnlScriptTopo",
-                        "align": "top",
-                        "height": 44,
-                        "margins": [
-                          0,
-                          8,
-                          0,
-                          0
-                        ],
+                        "name": "pnlRunner",
+                        "align": "client",
                         "children": [
                           {
-                            "class": "Button",
-                            "name": "btnRodarScript",
-                            "text": "Rodar script",
-                            "icon": "material:play_arrow",
-                            "align": "left",
-                            "width": 150,
-                            "on_click": "btnRodarScript_click"
-                          },
-                          {
-                            "class": "Label",
-                            "name": "lblScript",
-                            "align": "client",
+                            "class": "Panel",
+                            "name": "pnlRunnerTopo",
+                            "align": "top",
+                            "height": 44,
                             "margins": [
-                              12,
                               0,
+                              8,
                               0,
                               0
                             ],
-                            "text": "JavaScript isolado: aurafetch.setEnv/getEnv/setVar/log/test/expect, pm.* do Postman e fetch. Resultado no Console."
+                            "children": [
+                              {
+                                "class": "Button",
+                                "name": "btnRodarRunner",
+                                "text": "Rodar",
+                                "icon": "material:play_arrow",
+                                "align": "left",
+                                "width": 110,
+                                "on_click": "btnRodarRunner_click"
+                              },
+                              {
+                                "class": "ComboBox",
+                                "name": "cmbRunnerPasso",
+                                "align": "left",
+                                "width": 220,
+                                "margins": [
+                                  8,
+                                  0,
+                                  0,
+                                  0
+                                ],
+                                "placeholder": "＋ Inserir passo…",
+                                "hint": "Escolha uma requisição desta pasta para virar um passo",
+                                "on_change": "cmbRunnerPasso_change"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnRelatorio",
+                                "text": "Relatório",
+                                "icon": "material:download",
+                                "style": "secondary",
+                                "align": "right",
+                                "width": 130,
+                                "enabled": false,
+                                "hint": "Exportar o último relatório em JSON",
+                                "on_click": "btnRelatorio_click"
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblRunner",
+                                "align": "client",
+                                "margins": [
+                                  12,
+                                  0,
+                                  0,
+                                  0
+                                ],
+                                "text": "Passos declarativos: requisições, extrações e asserções. Nada de código."
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblRunnerAviso",
+                            "align": "top",
+                            "height": 44,
+                            "wrap": true,
+                            "visible": false,
+                            "margins": [
+                              0,
+                              8,
+                              0,
+                              0
+                            ],
+                            "text": ""
+                          },
+                          {
+                            "class": "CodeEditor",
+                            "name": "memRelatorio",
+                            "align": "bottom",
+                            "height": 180,
+                            "read_only": true,
+                            "line_numbers": false,
+                            "minimap": false,
+                            "margins": [
+                              0,
+                              8,
+                              0,
+                              0
+                            ],
+                            "placeholder": "O relatório aparece aqui: cada passo com o status, o tempo, as asserções (✔/✖) e as variáveis gravadas."
+                          },
+                          {
+                            "class": "CodeEditor",
+                            "name": "memRunner",
+                            "align": "client",
+                            "line_numbers": true,
+                            "minimap": false,
+                            "margins": [
+                              0,
+                              8,
+                              0,
+                              0
+                            ],
+                            "placeholder": "# Um passo por requisição desta pasta, na ordem\nrepetir 1\nintervalo 0ms\nparar na falha\n\npasso Login\n  token = json $.token -> ambiente\n  espera status = 200\n  espera tempo < 800ms\n\npasso Listar pedidos\n  espera json data.items[0].id = 7",
+                            "on_change": "memRunner_change"
                           }
                         ]
-                      },
-                      {
-                        "class": "Memo",
-                        "name": "memSaidaScript",
-                        "align": "bottom",
-                        "height": 150,
-                        "read_only": true,
-                        "margins": [
-                          0,
-                          8,
-                          0,
-                          0
-                        ],
-                        "placeholder": "A saída do script (logs, variáveis salvas, testes) aparece aqui e no Console."
-                      },
-                      {
-                        "class": "CodeEditor",
-                        "name": "memScript",
-                        "align": "client",
-                        "syntax": "javascript",
-                        "line_numbers": true,
-                        "minimap": false,
-                        "margins": [
-                          0,
-                          8,
-                          0,
-                          0
-                        ],
-                        "placeholder": "const r = await fetch('{{base_url}}/auth/login', { method: 'POST', body: JSON.stringify({ email: 'admin' }) });\nconst d = await r.json();\naurafetch.setEnv('token', d.token);",
-                        "on_change": "memScript_change"
                       }
                     ]
                   }
@@ -1420,12 +1470,33 @@
                         "on_change": "lstHistorico_change"
                       }
                     ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabRunnerWorkspace",
+                    "caption": "Runner",
+                    "children": []
                   }
                 ]
               }
             ]
           }
         ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmrRunner",
+        "interval": 100,
+        "enabled": false,
+        "on_timer": "tmrRunner_timer"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgRelatorio",
+        "title": "Exportar o relatório do Runner",
+        "filter": "Relatório JSON|*.json",
+        "file_name": "relatorio_runner.json",
+        "on_select": "dlgRelatorio_select"
       }
     ]
   }
