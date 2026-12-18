@@ -9,6 +9,8 @@ pub struct FrmValidacao {
     pub frmDocumentosQuadro: Frame,
     pub tabJwt: TabItem,
     pub frmJwtQuadro: Frame,
+    pub tabCron: TabItem,
+    pub frmCronQuadro: Frame,
     pub data: super::validacao_validacao::Data,
 }
 
@@ -22,6 +24,8 @@ pub struct FrmValidacaoComponents {
     pub frmDocumentosQuadro: Frame,
     pub tabJwt: TabItem,
     pub frmJwtQuadro: Frame,
+    pub tabCron: TabItem,
+    pub frmCronQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmValidacao {
@@ -44,6 +48,8 @@ impl FrmValidacao {
             frmDocumentosQuadro: Frame { id: handles::resolve(ui, root, "frmDocumentosQuadro", "Frame", &mut problems) },
             tabJwt: TabItem { id: handles::resolve(ui, root, "tabJwt", "TabItem", &mut problems) },
             frmJwtQuadro: Frame { id: handles::resolve(ui, root, "frmJwtQuadro", "Frame", &mut problems) },
+            tabCron: TabItem { id: handles::resolve(ui, root, "tabCron", "TabItem", &mut problems) },
+            frmCronQuadro: Frame { id: handles::resolve(ui, root, "frmCronQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -56,6 +62,8 @@ impl FrmValidacao {
             frmDocumentosQuadro: instance.frmDocumentosQuadro,
             tabJwt: instance.tabJwt,
             frmJwtQuadro: instance.frmJwtQuadro,
+            tabCron: instance.tabCron,
+            frmCronQuadro: instance.frmCronQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -115,6 +123,7 @@ impl FrmValidacao {
         match name {
             "frmDocumentosQuadro" => Some(self.frmDocumentosQuadro),
             "frmJwtQuadro" => Some(self.frmJwtQuadro),
+            "frmCronQuadro" => Some(self.frmCronQuadro),
             _ => None,
         }
     }
@@ -142,6 +151,7 @@ impl FrmValidacao {
         match name {
             "tabDocumentos" => Some(self.tabDocumentos),
             "tabJwt" => Some(self.tabJwt),
+            "tabCron" => Some(self.tabCron),
             _ => None,
         }
     }

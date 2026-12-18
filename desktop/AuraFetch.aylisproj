@@ -93,6 +93,11 @@
       "name": "frmJwt",
       "file": "forms/validacao/jwt.json",
       "auto_create": false
+    },
+    {
+      "name": "frmCron",
+      "file": "forms/validacao/cron.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

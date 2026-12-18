@@ -38,6 +38,19 @@
                 "form": "frmJwt"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabCron",
+            "caption": "Cron",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmCronQuadro",
+                "align": "client",
+                "form": "frmCron"
+              }
+            ]
           }
         ]
       }

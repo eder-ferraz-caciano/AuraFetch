@@ -13,6 +13,9 @@
     "frmCodigos.dlgSalvar_select": 1,
     "frmCodigos.lstLinhas_change": 2,
     "frmCodigos.memLote_change": 1,
+    "frmCron.btnCopiar_click": 1,
+    "frmCron.cmbAtalhos_change": 1,
+    "frmCron.edtExpressao_change": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
@@ -88,6 +91,9 @@
         "frmCodigos/dlgSalvar.on_select": "dlgSalvar_select",
         "frmCodigos/lstLinhas.on_change": "lstLinhas_change",
         "frmCodigos/memLote.on_change": "memLote_change",
+        "frmCron/btnCopiar.on_click": "btnCopiar_click",
+        "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
+        "frmCron/edtExpressao.on_change": "edtExpressao_change",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
@@ -221,6 +227,18 @@
         },
         "frmCodigos.memLote_change": {
           "hash": "v2:96c8817a480c8006",
+          "seen": 1
+        },
+        "frmCron.btnCopiar_click": {
+          "hash": "v2:68cd6bf0d474dd9c",
+          "seen": 1
+        },
+        "frmCron.cmbAtalhos_change": {
+          "hash": "v2:3d09214fa5e48133",
+          "seen": 1
+        },
+        "frmCron.edtExpressao_change": {
+          "hash": "v2:36fbe6be5da16d2f",
           "seen": 1
         },
         "frmDiagram.btnEscolher_click": {
@@ -504,6 +522,7 @@
     "chkSom",
     "clpArea",
     "cmbAlgoritmo",
+    "cmbAtalhos",
     "cmbCorrecao",
     "cmbFormato",
     "cmbOperacao",
@@ -516,6 +535,7 @@
     "dlgSalvar",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
+    "edtExpressao",
     "edtHost",
     "edtPadrao",
     "edtPorta",
@@ -528,6 +548,8 @@
     "frmCodificarQuadro",
     "frmCodigos",
     "frmCodigosQuadro",
+    "frmCron",
+    "frmCronQuadro",
     "frmDiagram",
     "frmDiff",
     "frmDiffQuadro",
@@ -554,6 +576,7 @@
     "frmValidacao",
     "grdPtz",
     "grfDiagrama",
+    "lblDescricao",
     "lblDetalhes",
     "lblDiagnostico",
     "lblDica",
@@ -563,6 +586,7 @@
     "lblOrigem",
     "lblPasta",
     "lblPorta",
+    "lblProximas",
     "lblPtz",
     "lblQuantidade",
     "lblResumo",
@@ -584,6 +608,7 @@
     "memNovo",
     "memOcorrencias",
     "memPayload",
+    "memProximas",
     "memResultado",
     "memResumo",
     "memSaida",
@@ -599,6 +624,7 @@
     "pnlDetalhes",
     "pnlDns",
     "pnlEndereco",
+    "pnlExpressao",
     "pnlFlags",
     "pnlGrupos",
     "pnlHost",
@@ -622,6 +648,7 @@
     "stoCameras",
     "tabCodificar",
     "tabCodigos",
+    "tabCron",
     "tabDiff",
     "tabDocumentos",
     "tabFerramentas",

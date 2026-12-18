@@ -151,12 +151,13 @@ pub enum FormName {
     FrmValidacao,
     FrmDocumentos,
     FrmJwt,
+    FrmCron,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -927,3 +928,4 @@ include!("components/forms/geradores_codigos.rs");
 include!("components/forms/validacao_validacao.rs");
 include!("components/forms/validacao_documentos.rs");
 include!("components/forms/validacao_jwt.rs");
+include!("components/forms/validacao_cron.rs");
