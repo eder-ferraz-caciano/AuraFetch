@@ -111,7 +111,8 @@
             "text": "Detalhes",
             "bold": true,
             "align": "top",
-            "height": 28
+            "height": 28,
+            "style": "caption"
           },
           {
             "class": "Memo",

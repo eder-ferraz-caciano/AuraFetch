@@ -206,7 +206,8 @@
             "text": "Diagnóstico",
             "bold": true,
             "align": "top",
-            "height": 28
+            "height": 28,
+            "style": "caption"
           },
           {
             "class": "Memo",
@@ -232,7 +233,8 @@
                 "text": "PTZ — segure a seta",
                 "bold": true,
                 "align": "top",
-                "height": 28
+                "height": 28,
+                "style": "caption"
               },
               {
                 "class": "ComboBox",
@@ -466,6 +468,14 @@
         ]
       },
       {
+        "class": "EmptyState",
+        "name": "estVazio",
+        "align": "client",
+        "icon": "material:videocam",
+        "title": "Nenhuma câmera conectada",
+        "text": "Cole o endereço RTSP (ou escolha uma câmera salva) e clique em Ver ao vivo, Foto ou Ver MJPEG."
+      },
+      {
         "class": "Panel",
         "name": "pnlVideo",
         "align": "client",
@@ -498,7 +508,8 @@
             "zoomable": true,
             "visible": false
           }
-        ]
+        ],
+        "visible": false
       }
     ]
   }

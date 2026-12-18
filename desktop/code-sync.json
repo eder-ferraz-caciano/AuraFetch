@@ -61,12 +61,13 @@
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 1,
     "frmRede.btnPorta_click": 1,
+    "frmRede.memResultado_change": 1,
     "frmRegex.campo_change": 1,
     "frmRegex.flag_change": 1,
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAoVivo_click": 2,
     "frmRtsp.btnDescobrir_click": 2,
-    "frmRtsp.btnFoto_click": 2,
+    "frmRtsp.btnFoto_click": 3,
     "frmRtsp.btnMjpeg_click": 2,
     "frmRtsp.btnPtzParar_click": 2,
     "frmRtsp.btnPtz_pointer_down": 2,
@@ -169,6 +170,7 @@
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
         "frmRede/btnPing.on_click": "btnPing_click",
         "frmRede/btnPorta.on_click": "btnPorta_click",
+        "frmRede/memResultado.on_change": "memResultado_change",
         "frmRegex/chkCaixa.on_change": "flag_change",
         "frmRegex/chkGlobal.on_change": "flag_change",
         "frmRegex/chkMultilinha.on_change": "flag_change",
@@ -481,6 +483,10 @@
           "hash": "v2:d385deccfc25a9e2",
           "seen": 1
         },
+        "frmRede.memResultado_change": {
+          "hash": "v2:f1119206b74820fa",
+          "seen": 1
+        },
         "frmRegex.campo_change": {
           "hash": "v2:36fbe6be5da16d2f",
           "seen": 1
@@ -502,8 +508,8 @@
           "seen": 2
         },
         "frmRtsp.btnFoto_click": {
-          "hash": "v2:3f0ba8ce025c774b",
-          "seen": 2
+          "hash": "v2:810fe32f6efb5579",
+          "seen": 3
         },
         "frmRtsp.btnMjpeg_click": {
           "hash": "v2:792a299f5cb8007a",

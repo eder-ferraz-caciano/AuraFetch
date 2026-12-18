@@ -125,6 +125,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRede.btnPorta_click", aylis::prelude::instances::form_handler(FrmRede::btnPorta_click));
     ui.register_handler("frmRede.btnDns_click", aylis::prelude::instances::form_handler(FrmRede::btnDns_click));
     ui.register_handler("frmRede.btnMeuIp_click", aylis::prelude::instances::form_handler(FrmRede::btnMeuIp_click));
+    ui.register_handler("frmRede.memResultado_change", aylis::prelude::instances::form_handler(FrmRede::memResultado_change));
     ui.register_form_class("frmTexto", FrmTexto::bind);
     ui.register_form_class("frmCodificar", FrmCodificar::bind);
     ui.register_handler("frmCodificar.cmbFormato_change", aylis::prelude::instances::form_handler(FrmCodificar::cmbFormato_change));

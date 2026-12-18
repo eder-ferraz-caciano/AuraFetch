@@ -5,6 +5,8 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::estados::{self, Estado};
+
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
@@ -185,7 +187,10 @@ impl FrmRtsp {
                         imagem.set_visible(ui, true);
                         video.set_visible(ui, false);
                         salvar.set_enabled(ui, true);
-                        ui.with_form::<FrmRtsp>(dono, move |form, _| form.data.foto = bytes);
+                        ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                            form.mostrar_video(ui, true);
+                            form.data.foto = bytes;
+                        });
                         format!("Foto de {caminho}")
                     }
                     Err(erro) => erro,
@@ -419,6 +424,7 @@ impl FrmRtsp {
 
     // Toca o endereço no player (RTSP ou MJPEG) no lugar da foto
     fn tocar(&mut self, ui: &mut Ui, url: &str) {
+        self.mostrar_video(ui, true);
         self.imgFoto.set_visible(ui, false);
         self.vidCamera.set_visible(ui, true);
         self.vidCamera.set_file(ui, url);
@@ -434,6 +440,21 @@ impl FrmRtsp {
         self.data.ao_vivo = false;
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");
+        self.mostrar_video(ui, false);
+    }
+
+    // Mostra a área do vídeo/foto ou o aviso de nenhuma câmera conectada
+    fn mostrar_video(&self, ui: &mut Ui, mostrar: bool) {
+        let estado = if mostrar {
+            Estado::Pronto
+        } else {
+            Estado::Vazio {
+                titulo: "Nenhuma câmera conectada",
+                texto: "Cole o endereço RTSP (ou escolha uma câmera salva) e clique em Ver ao vivo, Foto ou Ver MJPEG.",
+                icone: "material:videocam",
+            }
+        };
+        estados::mostrar(ui, self.estVazio.id(), self.pnlVideo.id(), estado);
     }
 
     // Grava a lista e atualiza o combo

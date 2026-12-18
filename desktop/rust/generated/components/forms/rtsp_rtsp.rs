@@ -47,6 +47,7 @@ pub struct FrmRtsp {
     pub lblPan: Label,
     pub trkPanX: TrackBar,
     pub trkPanY: TrackBar,
+    pub estVazio: EmptyState,
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
@@ -101,6 +102,7 @@ pub struct FrmRtspComponents {
     pub lblPan: Label,
     pub trkPanX: TrackBar,
     pub trkPanY: TrackBar,
+    pub estVazio: EmptyState,
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
@@ -164,6 +166,7 @@ impl FrmRtsp {
             lblPan: Label { id: handles::resolve(ui, root, "lblPan", "Label", &mut problems) },
             trkPanX: TrackBar { id: handles::resolve(ui, root, "trkPanX", "TrackBar", &mut problems) },
             trkPanY: TrackBar { id: handles::resolve(ui, root, "trkPanY", "TrackBar", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             pnlVideo: Panel { id: handles::resolve(ui, root, "pnlVideo", "Panel", &mut problems) },
             vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
@@ -217,6 +220,7 @@ impl FrmRtsp {
             lblPan: instance.lblPan,
             trkPanX: instance.trkPanX,
             trkPanY: instance.trkPanY,
+            estVazio: instance.estVazio,
             pnlVideo: instance.pnlVideo,
             vidCamera: instance.vidCamera,
             imgFoto: instance.imgFoto,
@@ -342,6 +346,19 @@ impl FrmRtsp {
     /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
     pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
         self.find_edit(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
     }
 
     /// O GridLayout deste form com o nome (`None` se não há um GridLayout com ele).

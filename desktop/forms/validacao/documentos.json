@@ -38,7 +38,8 @@
               0,
               0
             ],
-            "on_click": "btnGerarCnpj_click"
+            "on_click": "btnGerarCnpj_click",
+            "style": "secondary"
           },
           {
             "class": "Button",

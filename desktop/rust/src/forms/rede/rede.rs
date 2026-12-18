@@ -5,6 +5,8 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::estados::{self, Estado};
+
 use crate::generated::{Button, FrmRede, Memo};
 use crate::modulos::rede::{consultas, ping};
 
@@ -85,4 +87,23 @@ impl FrmRede {
         });
     }
     // #endregion
+
+    // O resultado chegou: troca o estado vazio pelo texto (vazio de novo, volta o aviso)
+    pub fn memResultado_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Memo,
+        value: String,
+    ) {
+        let estado = if value.trim().is_empty() {
+            Estado::Vazio {
+                titulo: "Nenhum teste ainda",
+                texto: "Informe um host, IP ou URL acima e use Ping, Testar porta ou Consultar DNS.",
+                icone: "material:lan",
+            }
+        } else {
+            Estado::Pronto
+        };
+        estados::mostrar(ui, self.estVazio.id(), self.memResultado.id(), estado);
+    }
 }

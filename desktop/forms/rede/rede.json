@@ -138,6 +138,14 @@
         ]
       },
       {
+        "class": "EmptyState",
+        "name": "estVazio",
+        "align": "client",
+        "icon": "material:lan",
+        "title": "Nenhum teste ainda",
+        "text": "Informe um host, IP ou URL acima e use Ping, Testar porta ou Consultar DNS."
+      },
+      {
         "class": "Memo",
         "name": "memResultado",
         "align": "client",
@@ -147,7 +155,9 @@
           0,
           0
         ],
-        "read_only": true
+        "read_only": true,
+        "visible": false,
+        "on_change": "memResultado_change"
       }
     ]
   }

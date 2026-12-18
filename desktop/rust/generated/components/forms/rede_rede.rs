@@ -16,6 +16,7 @@ pub struct FrmRede {
     pub cmbTipoDns: ComboBox,
     pub btnDns: Button,
     pub btnMeuIp: Button,
+    pub estVazio: EmptyState,
     pub memResultado: Memo,
     pub data: super::rede_rede::Data,
 }
@@ -37,6 +38,7 @@ pub struct FrmRedeComponents {
     pub cmbTipoDns: ComboBox,
     pub btnDns: Button,
     pub btnMeuIp: Button,
+    pub estVazio: EmptyState,
     pub memResultado: Memo,
 }
 
@@ -67,6 +69,7 @@ impl FrmRede {
             cmbTipoDns: ComboBox { id: handles::resolve(ui, root, "cmbTipoDns", "ComboBox", &mut problems) },
             btnDns: Button { id: handles::resolve(ui, root, "btnDns", "Button", &mut problems) },
             btnMeuIp: Button { id: handles::resolve(ui, root, "btnMeuIp", "Button", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             memResultado: Memo { id: handles::resolve(ui, root, "memResultado", "Memo", &mut problems) },
             data: Default::default(),
         };
@@ -87,6 +90,7 @@ impl FrmRede {
             cmbTipoDns: instance.cmbTipoDns,
             btnDns: instance.btnDns,
             btnMeuIp: instance.btnMeuIp,
+            estVazio: instance.estVazio,
             memResultado: instance.memResultado,
         }));
         Ok(Box::new(instance))
@@ -183,6 +187,19 @@ impl FrmRede {
     /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
     pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
         self.find_edit(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).
