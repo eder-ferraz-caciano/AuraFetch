@@ -1,0 +1,230 @@
+//! Fuzz das funções puras: milhares de textos aleatórios (acentos, emoji, controles, os
+//! caracteres especiais de cada formato) passam por toda função que recebe o que o usuário
+//! digita, e nenhuma pode dar panic. Nasceu do Hex com "ação" (fatiava por bytes).
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use aura_fetch::compartilhado::{rede, texto};
+use aura_fetch::modulos::etiquetas::{conversao, dpl, elementos, elementos::Linguagem, zpl};
+use aura_fetch::modulos::geradores::{codigos, uuid};
+use aura_fetch::modulos::rede::ping;
+use aura_fetch::modulos::rtsp::{endereco, salvas};
+use aura_fetch::modulos::texto::{codificar, diff, hash, json_yaml, regex};
+use aura_fetch::modulos::validacao::{cron, documentos, jwt};
+use rand::rngs::StdRng;
+use rand::{Rng, SeedableRng};
+
+/// Quantos textos por rodada (cada um passa por todas as funções).
+const RODADAS: usize = 10_000;
+
+/// Os pedaços de que os textos são feitos: o que quebra fatiamento por byte e o que cada
+/// formato trata de um jeito especial.
+const PECAS: &[&str] = &[
+    "a",
+    "Z",
+    "0",
+    "9",
+    "f",
+    "F",
+    "x",
+    "0x",
+    "ç",
+    "ã",
+    "É",
+    "ß",
+    "🙂",
+    "👍🏽",
+    "漢",
+    "\u{301}",
+    "\u{200d}",
+    "\0",
+    "\t",
+    "\n",
+    "\r\n",
+    "\u{2}",
+    "\u{3}",
+    " ",
+    "  ",
+    "%",
+    "%2",
+    "%zz",
+    "+",
+    "/",
+    "=",
+    "-",
+    "_",
+    ".",
+    ",",
+    ":",
+    ": ",
+    ";",
+    "{",
+    "}",
+    "[",
+    "]",
+    "(",
+    ")",
+    "\"",
+    "'",
+    "\\",
+    "*",
+    "?",
+    "#",
+    "@",
+    "&",
+    "<",
+    ">",
+    "|",
+    "^",
+    "~",
+    "$",
+    "^XA",
+    "^FO1,2",
+    "^FD",
+    "^FS",
+    "^FH",
+    "_5E",
+    "1A1",
+    "1B1",
+    "LO",
+    "D11",
+    "H",
+    "c",
+    "E",
+    "*/",
+    "1-5",
+    "MON",
+    "JAN",
+    "@daily",
+    "eyJ",
+    "Bearer ",
+    "rtsp://",
+    "u:s@",
+    "[::1]",
+    ":554",
+    "12345678901234567890123",
+    "1e999",
+    "-",
+    "- ",
+    "a: ",
+    "{a: 1, a: 2}",
+    "(?<x>",
+    "{2,1}",
+    "\\d",
+    "\u{feff}",
+    "\u{fffd}",
+    "\u{10ffff}",
+];
+
+// Monta um texto aleatório com até `tamanho` peças
+fn texto_aleatorio(rng: &mut StdRng, tamanho: usize) -> String {
+    let n = rng.random_range(0..=tamanho);
+    (0..n)
+        .map(|_| PECAS[rng.random_range(0..PECAS.len())])
+        .collect()
+}
+
+// Roda a função e anota o panic com a entrada que o causou
+fn sem_panico(erros: &mut Vec<String>, nome: &str, entrada: &str, f: impl FnOnce()) {
+    let mesmo_nome = erros
+        .iter()
+        .filter(|e| e.starts_with(&format!("{nome}(")))
+        .count();
+    if catch_unwind(AssertUnwindSafe(f)).is_err() && mesmo_nome < 3 {
+        erros.push(format!("{nome}({entrada:?})"));
+    }
+}
+
+#[test]
+fn nenhuma_funcao_pura_da_panic() {
+    // Panics esperados viram falha do teste: o hook padrão só polui a saída
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut rng = StdRng::seed_from_u64(20261217);
+    let mut erros = Vec::new();
+    for _ in 0..RODADAS {
+        let longo = if rng.random_bool(0.2) { 40 } else { 12 };
+        let t = texto_aleatorio(&mut rng, longo);
+        let u = texto_aleatorio(&mut rng, 6);
+        let e = &mut erros;
+        for (_, f) in codificar::FORMATOS {
+            sem_panico(e, "codificar", &t, || drop(codificar::codificar(&t, f)));
+            sem_panico(e, "decodificar", &t, || drop(codificar::decodificar(&t, f)));
+        }
+        for (_, op) in json_yaml::OPERACOES {
+            sem_panico(e, "json_yaml", &t, || drop(json_yaml::converter(&t, op)));
+        }
+        sem_panico(e, "chaves_json", &t, || {
+            drop(json_yaml::chaves_repetidas_json(&t))
+        });
+        sem_panico(e, "chaves_yaml", &t, || {
+            drop(json_yaml::chaves_repetidas_yaml(&t))
+        });
+        let opcoes = regex::Opcoes {
+            global: true,
+            ignorar_caixa: true,
+            multilinha: true,
+            ponto_pega_quebra: false,
+        };
+        sem_panico(e, "regex", &t, || drop(regex::testar(&u, &t, opcoes)));
+        sem_panico(e, "diff", &t, || drop(diff::comparar(&t, &u, true)));
+        sem_panico(e, "hash", &t, || drop(hash::de_texto(&t, &u)));
+        for (_, f, _) in codigos::FORMATOS {
+            sem_panico(e, "codigos::validar_lote", &t, || {
+                drop(codigos::validar_lote(&t, f))
+            });
+        }
+        sem_panico(e, "codigos::nome_arquivo", &t, || {
+            drop(codigos::nome_arquivo(&t, 3))
+        });
+        let formato = uuid::Formato {
+            maiusculas: true,
+            sem_hifens: true,
+        };
+        sem_panico(e, "uuid::reformatar", &t, || {
+            drop(uuid::reformatar(&t, formato))
+        });
+        sem_panico(e, "documentos", &t, || drop(documentos::validar_lote(&t)));
+        sem_panico(e, "cron", &t, || {
+            if let Ok(c) = cron::ler(&t) {
+                drop(c.descrever());
+                drop(cron::proximas_locais(&c, 3));
+            }
+        });
+        sem_panico(e, "jwt", &t, || {
+            drop(jwt::decodificar(&t));
+            drop(jwt::conferir(&t, &u));
+            drop(jwt::assinar(&t, "HS256", &u));
+        });
+        sem_panico(e, "etiquetas", &t, || {
+            let mut z = zpl::ler(&t);
+            let mut d = dpl::ler(&t);
+            for x in z.iter_mut().chain(d.iter_mut()) {
+                drop(elementos::rotulo(x));
+                elementos::mover(x, -5, 7);
+                x.dado = u.clone();
+            }
+            drop(zpl::montar(&z));
+            drop(dpl::montar(&d));
+            drop(conversao::parece(&t));
+            drop(conversao::converter(&z, Linguagem::Dpl, 10.0, 5.0));
+            drop(conversao::converter(&d, Linguagem::Zpl, 10.0, 5.0));
+        });
+        sem_panico(e, "rtsp", &t, || {
+            drop(endereco::ler(&t));
+            drop(salvas::sem_senha(&t));
+            drop(salvas::incluir(&salvas::ler_lista(&u), &t));
+        });
+        sem_panico(e, "rede", &t, || {
+            drop(rede::ler_host(&t));
+            drop(rede::host_valido(&t));
+            drop(rede::erro_pt(&t));
+            drop(ping::ler_porta(&t));
+        });
+        sem_panico(e, "texto", &t, || {
+            drop(texto::encurtar(&t, 5));
+            drop(texto::largura_normal(&t));
+        });
+    }
+    let _ = std::panic::take_hook();
+    assert!(erros.is_empty(), "panics:\n{}", erros.join("\n"));
+}

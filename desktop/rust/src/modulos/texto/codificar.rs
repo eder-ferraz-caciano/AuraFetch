@@ -46,6 +46,26 @@ pub fn codificar(texto: &str, formato: Formato) -> String {
 // Decodifica para texto; bytes que não são UTF-8 viram erro
 pub fn decodificar(texto: &str, formato: Formato) -> Result<String, String> {
     let limpo: String = texto.chars().filter(|c| !c.is_whitespace()).collect();
+    // O caractere que não é Base64 aparece como foi digitado (o decodificador só vê bytes)
+    if matches!(formato, Formato::Base64 | Formato::Base64Url) {
+        let url = formato == Formato::Base64Url;
+        let aceito = |c: char| {
+            c.is_ascii_alphanumeric()
+                || c == '='
+                || if url {
+                    "-_".contains(c)
+                } else {
+                    "+/".contains(c)
+                }
+        };
+        if let Some((posicao, c)) = limpo.chars().enumerate().find(|(_, c)| !aceito(*c)) {
+            return Err(format!(
+                "Base64 inválido: o caractere \"{c}\" (posição {}) não existe em Base64{}.",
+                posicao + 1,
+                if url { " URL" } else { "" }
+            ));
+        }
+    }
     let bytes = match formato {
         Formato::Base64 => STANDARD.decode(
             limpo.trim_end_matches('=').to_string()
@@ -74,13 +94,17 @@ fn decodificar_url(texto: &str) -> Result<String, String> {
     while i < bytes.len() {
         match bytes[i] {
             b'%' => {
-                let hex = bytes
-                    .get(i + 1..i + 3)
-                    .and_then(|h| std::str::from_utf8(h).ok())
-                    .ok_or("% sem os dois dígitos no fim")?;
-                saida.push(
-                    u8::from_str_radix(hex, 16).map_err(|_| format!("%{hex} não é hexadecimal"))?,
-                );
+                // O % é ASCII: i está numa fronteira de caractere, e os 2 seguintes são lidos
+                // como caracteres (um "ç" depois do % não pode ser fatiado no meio)
+                let seguintes: String = texto[i + 1..].chars().take(2).collect();
+                let valido =
+                    seguintes.len() == 2 && seguintes.chars().all(|c| c.is_ascii_hexdigit());
+                if !valido {
+                    return Err(format!(
+                        "\"%{seguintes}\" não é um código %XX: depois do % vêm 2 dígitos hexadecimais (0-9, A-F)."
+                    ));
+                }
+                saida.push(u8::from_str_radix(&seguintes, 16).unwrap_or_default());
                 i += 3;
             }
             b'+' => {
@@ -96,18 +120,38 @@ fn decodificar_url(texto: &str) -> Result<String, String> {
     String::from_utf8(saida).map_err(|_| "O resultado não é texto UTF-8.".to_string())
 }
 
-// Hex em pares para texto
+// Hex em pares para texto (aceita o prefixo 0x no começo)
 fn decodificar_hex(texto: &str) -> Result<String, String> {
-    if texto.len() % 2 != 0 {
-        return Err("Hexadecimal com número ímpar de dígitos.".into());
+    let texto = texto
+        .strip_prefix("0x")
+        .or_else(|| texto.strip_prefix("0X"))
+        .unwrap_or(texto);
+    // Confere caractere a caractere antes de fatiar: só então os índices são de 1 byte
+    if let Some((posicao, c)) = texto
+        .chars()
+        .enumerate()
+        .find(|(_, c)| !c.is_ascii_hexdigit())
+    {
+        let dica = if c == 'x' || c == 'X' {
+            " (o 0x só vale no começo)"
+        } else {
+            ""
+        };
+        return Err(format!(
+            "\"{c}\" (posição {}) não é dígito hexadecimal (0-9, A-F){dica}.",
+            posicao + 1
+        ));
     }
-    let bytes = (0..texto.len())
+    if texto.len() % 2 != 0 {
+        return Err(format!(
+            "Hexadecimal com número ímpar de dígitos ({}): cada byte são 2.",
+            texto.len()
+        ));
+    }
+    let bytes: Vec<u8> = (0..texto.len())
         .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&texto[i..i + 2], 16)
-                .map_err(|_| format!("\"{}\" não é hexadecimal", &texto[i..i + 2]))
-        })
-        .collect::<Result<Vec<u8>, String>>()?;
+        .map(|i| u8::from_str_radix(&texto[i..i + 2], 16).unwrap_or_default())
+        .collect();
     String::from_utf8(bytes).map_err(|_| "O resultado não é texto UTF-8.".to_string())
 }
 // #endregion
@@ -160,6 +204,35 @@ mod testes {
         assert!(decodificar("%zz", Formato::Url).is_err());
         assert!(decodificar("abc", Formato::Hex).is_err());
         assert!(decodificar("/w==", Formato::Base64).is_err());
+    }
+
+    #[test]
+    fn erros_mostram_o_que_foi_digitado() {
+        assert_eq!(
+            decodificar("ação", Formato::Hex).unwrap_err(),
+            "\"ç\" (posição 2) não é dígito hexadecimal (0-9, A-F)."
+        );
+        assert!(
+            decodificar("4ç", Formato::Hex)
+                .unwrap_err()
+                .starts_with("\"ç\"")
+        );
+        assert_eq!(decodificar("0x41", Formato::Hex).unwrap(), "A");
+        assert!(
+            decodificar("ação", Formato::Base64)
+                .unwrap_err()
+                .contains("\"ç\" (posição 2)")
+        );
+        assert!(
+            decodificar("%%%zz", Formato::Url)
+                .unwrap_err()
+                .starts_with("\"%%%\"")
+        );
+        assert!(
+            decodificar("%ç1", Formato::Url)
+                .unwrap_err()
+                .starts_with("\"%ç1\"")
+        );
     }
 }
 // #endregion
