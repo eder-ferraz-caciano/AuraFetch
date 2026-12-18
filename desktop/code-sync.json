@@ -128,7 +128,7 @@
     "frmZplDpl.cmbTamanho_change": 2,
     "frmZplDpl.edtDado_change": 3,
     "frmZplDpl.edtImpressora_keyDown": 1,
-    "frmZplDpl.frmZplDpl_resize": 6,
+    "frmZplDpl.frmZplDpl_resize": 10,
     "frmZplDpl.lstElementos_change": 2,
     "frmZplDpl.memCodigo_change": 2
   },
@@ -808,8 +808,8 @@
           "seen": 1
         },
         "frmZplDpl.frmZplDpl_resize": {
-          "hash": "v2:5fd9895b55cdfa1e",
-          "seen": 6
+          "hash": "v2:9c5e69ff50173e55",
+          "seen": 10
         },
         "frmZplDpl.lstElementos_change": {
           "hash": "v2:eca1fe590432f834",

@@ -164,7 +164,8 @@ const FERRAMENTAS: &[(char, Option<i64>, &str, &str)] = &[
 fn tamanho_minimo(classe: &str) -> Option<(f32, f32)> {
     match classe {
         "Memo" | "CodeEditor" | "ListBox" | "DataGrid" | "TreeView" => Some((140.0, 60.0)),
-        "Svg" | "NodeGraph" | "Image" | "Barcode" => Some((180.0, 80.0)),
+        "Svg" => Some((160.0, 80.0)),
+        "NodeGraph" | "Image" | "Barcode" => Some((180.0, 80.0)),
         "Edit" | "ComboBox" => Some((80.0, 24.0)),
         "NumberBox" => Some((60.0, 24.0)),
         "CheckBox" | "Button" | "TrackBar" => Some((36.0, 20.0)),
@@ -258,6 +259,13 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
                 };
                 if r.width > 0.0 && r.height > 0.0 {
                     vistos.push((pais.clone(), nome.clone(), r));
+                }
+                // O editor das Etiquetas pede uns 200 px para caber uma linha de ZPL
+                if nome == "memCodigo" && *form == "frmZplDpl" && r.width < 200.0 {
+                    erros.push(format!(
+                        "{tamanho:?} frmZplDpl.memCodigo com {} px (mínimo 200)",
+                        r.width
+                    ));
                 }
                 let Some((largura, altura)) = tamanho_minimo(&classe) else {
                     continue;

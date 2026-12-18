@@ -175,7 +175,7 @@
                     "name": "btnEsquerda",
                     "text": "←",
                     "align": "left",
-                    "width": 40,
+                    "width": 36,
                     "on_click": "btnEsquerda_click",
                     "style": "secondary"
                   },
@@ -184,9 +184,9 @@
                     "name": "btnCima",
                     "text": "↑",
                     "align": "left",
-                    "width": 40,
+                    "width": 36,
                     "margins": [
-                      4,
+                      2,
                       0,
                       0,
                       0
@@ -199,9 +199,9 @@
                     "name": "btnBaixo",
                     "text": "↓",
                     "align": "left",
-                    "width": 40,
+                    "width": 36,
                     "margins": [
-                      4,
+                      2,
                       0,
                       0,
                       0
@@ -214,9 +214,9 @@
                     "name": "btnDireita",
                     "text": "→",
                     "align": "left",
-                    "width": 40,
+                    "width": 36,
                     "margins": [
-                      4,
+                      2,
                       0,
                       0,
                       0
