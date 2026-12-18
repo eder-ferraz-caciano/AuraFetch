@@ -294,10 +294,8 @@ fn nenhuma_funcao_pura_da_panic() {
             ))
         });
         sem_panico(e, "http::runner::caminho", &t, || {
-            let _ = aura_fetch::modulos::http::runner::no_caminho(
-                &serde_json::json!({"a": [1]}),
-                &t,
-            );
+            let _ =
+                aura_fetch::modulos::http::runner::no_caminho(&serde_json::json!({"a": [1]}), &t);
         });
         sem_panico(e, "http::pares", &t, || {
             drop(pares::ler(&t, ':', &[]));

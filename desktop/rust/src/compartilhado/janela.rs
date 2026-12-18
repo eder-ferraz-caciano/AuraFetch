@@ -187,6 +187,12 @@ pub fn dicas_x11(x: i32, y: i32) -> bool {
             .and_then(|c| c.reply().ok())
             .flatten()
             .unwrap_or_default();
+        // Só regrava se a posição das dicas estiver errada
+        if matches!(dicas.position, Some((WmSizeHintsSpecification::ProgramSpecified, px, py)) if (px, py) == (x, y))
+        {
+            feito = true;
+            continue;
+        }
         dicas.position = Some((WmSizeHintsSpecification::ProgramSpecified, x, y));
         feito |= dicas.set_normal_hints(&conexao, janela).is_ok();
     }
