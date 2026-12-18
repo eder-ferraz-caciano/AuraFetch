@@ -8,7 +8,7 @@ use aylis::prelude::*;
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
-use crate::modulos::rtsp::{salvas, sonda};
+use crate::modulos::rtsp::{salvas, sonda, yoosee};
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -154,6 +154,18 @@ impl FrmRtsp {
     // #endregion
 
     // #region PTZ
+    // ONVIF usa a porta do campo; Yoosee usa a do vídeo (o campo some)
+    pub fn cmbProtocoloPtz_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let onvif = !self.yoosee(ui);
+        self.pnlPortaOnvif.set_visible(ui, onvif);
+        self.trkVelocidade.set_visible(ui, onvif);
+    }
+
     // Procura a porta do ONVIF nas portas comuns
     pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let host = self.endereco(ui)?.host;
@@ -191,6 +203,19 @@ impl FrmRtsp {
         let Some((x, y)) = self.direcao(sender) else {
             return Ok(());
         };
+        if self.yoosee(ui) {
+            let endereco = self.endereco(ui)?;
+            let memo = self.memDiagnostico;
+            ui.background(
+                self.form.id(),
+                move || yoosee::mover(&endereco, x, y),
+                move |ui, resultado| match resultado {
+                    Ok(resposta) => memo.set_text(ui, format!("PTZ Yoosee: {resposta}")),
+                    Err(erro) => memo.set_text(ui, format!("✖ PTZ Yoosee: {erro}")),
+                },
+            );
+            return Ok(());
+        }
         let velocidade = self.trkVelocidade.value(ui);
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || {
@@ -206,6 +231,9 @@ impl FrmRtsp {
         _sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
+        if self.yoosee(ui) {
+            return Ok(());
+        }
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -213,6 +241,9 @@ impl FrmRtsp {
 
     // O botão do meio para o movimento
     pub fn btnPtzParar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        if self.yoosee(ui) {
+            return Ok(());
+        }
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -239,6 +270,11 @@ impl FrmRtsp {
             usuario: e.usuario,
             senha: e.senha,
         })
+    }
+
+    // O PTZ escolhido é o das Yoosee
+    fn yoosee(&self, ui: &Ui) -> bool {
+        self.cmbProtocoloPtz.item_index(ui) == 1
     }
 
     // A direção (x, y) de cada seta

@@ -137,7 +137,7 @@
             "class": "Panel",
             "name": "pnlPtz",
             "align": "bottom",
-            "height": 290,
+            "height": 330,
             "margins": [
               0,
               8,
@@ -148,10 +148,25 @@
               {
                 "class": "Label",
                 "name": "lblPtz",
-                "text": "PTZ (ONVIF) — segure a seta",
+                "text": "PTZ — segure a seta",
                 "bold": true,
                 "align": "top",
                 "height": 28
+              },
+              {
+                "class": "ComboBox",
+                "name": "cmbProtocoloPtz",
+                "align": "top",
+                "height": 36,
+                "margins": [
+                  0,
+                  0,
+                  0,
+                  4
+                ],
+                "items": "ONVIF;Yoosee (RTSP SET_PARAMETER)",
+                "item_index": 0,
+                "on_change": "cmbProtocoloPtz_change"
               },
               {
                 "class": "Panel",

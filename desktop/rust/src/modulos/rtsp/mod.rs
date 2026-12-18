@@ -4,3 +4,4 @@ pub mod endereco;
 pub mod onvif;
 pub mod salvas;
 pub mod sonda;
+pub mod yoosee;

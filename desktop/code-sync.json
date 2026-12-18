@@ -56,13 +56,14 @@
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAoVivo_click": 1,
     "frmRtsp.btnDescobrir_click": 2,
-    "frmRtsp.btnPtzParar_click": 1,
-    "frmRtsp.btnPtz_pointer_down": 1,
-    "frmRtsp.btnPtz_pointer_up": 1,
+    "frmRtsp.btnPtzParar_click": 2,
+    "frmRtsp.btnPtz_pointer_down": 2,
+    "frmRtsp.btnPtz_pointer_up": 2,
     "frmRtsp.btnRemover_click": 1,
     "frmRtsp.btnSalvar_click": 1,
     "frmRtsp.btnTestar_click": 1,
     "frmRtsp.chkSom_change": 1,
+    "frmRtsp.cmbProtocoloPtz_change": 1,
     "frmRtsp.cmbSalvas_change": 1,
     "frmRtsp.edtUrl_change": 1,
     "frmRtsp.frmRtsp_show": 1,
@@ -172,6 +173,7 @@
         "frmRtsp/btnSalvar.on_click": "btnSalvar_click",
         "frmRtsp/btnTestar.on_click": "btnTestar_click",
         "frmRtsp/chkSom.on_change": "chkSom_change",
+        "frmRtsp/cmbProtocoloPtz.on_change": "cmbProtocoloPtz_change",
         "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
@@ -426,16 +428,16 @@
           "seen": 2
         },
         "frmRtsp.btnPtzParar_click": {
-          "hash": "v2:25b90e140410f454",
-          "seen": 1
+          "hash": "v2:2e9bd19debadca8d",
+          "seen": 2
         },
         "frmRtsp.btnPtz_pointer_down": {
-          "hash": "v2:d82cabf7038b5b87",
-          "seen": 1
+          "hash": "v2:6f9ee4e09f710edb",
+          "seen": 2
         },
         "frmRtsp.btnPtz_pointer_up": {
-          "hash": "v2:25b90e140410f454",
-          "seen": 1
+          "hash": "v2:2e9bd19debadca8d",
+          "seen": 2
         },
         "frmRtsp.btnRemover_click": {
           "hash": "v2:b338972441589f4e",
@@ -451,6 +453,10 @@
         },
         "frmRtsp.chkSom_change": {
           "hash": "v2:09c16122933de209",
+          "seen": 1
+        },
+        "frmRtsp.cmbProtocoloPtz_change": {
+          "hash": "v2:72ff48266cb6dfd9",
           "seen": 1
         },
         "frmRtsp.cmbSalvas_change": {
@@ -606,6 +612,7 @@
     "cmbFormato",
     "cmbLinguagem",
     "cmbOperacao",
+    "cmbProtocoloPtz",
     "cmbSalvas",
     "cmbSentido",
     "cmbTamanho",
