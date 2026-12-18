@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmRtsp {
     pub form: Form,
+    pub tmrAoVivo: Timer,
     pub dlgSalvarFoto: SaveDialog,
     pub stoCameras: LocalStorage,
     pub pnlEndereco: Panel,
@@ -36,6 +37,8 @@ pub struct FrmRtsp {
     pub cmbSalvas: ComboBox,
     pub btnSalvar: Button,
     pub btnRemover: Button,
+    pub pnlSenha: Panel,
+    pub chkLembrarSenha: CheckBox,
     pub pnlHttp: FlowLayout,
     pub lblHttp: Label,
     pub nbxPortaHttp: NumberBox,
@@ -60,6 +63,7 @@ pub struct FrmRtsp {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmRtspComponents {
     pub form: Form,
+    pub tmrAoVivo: Timer,
     pub dlgSalvarFoto: SaveDialog,
     pub stoCameras: LocalStorage,
     pub pnlEndereco: Panel,
@@ -92,6 +96,8 @@ pub struct FrmRtspComponents {
     pub cmbSalvas: ComboBox,
     pub btnSalvar: Button,
     pub btnRemover: Button,
+    pub pnlSenha: Panel,
+    pub chkLembrarSenha: CheckBox,
     pub pnlHttp: FlowLayout,
     pub lblHttp: Label,
     pub nbxPortaHttp: NumberBox,
@@ -125,6 +131,7 @@ impl FrmRtsp {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrAoVivo: Timer { id: handles::resolve(ui, root, "tmrAoVivo", "Timer", &mut problems) },
             dlgSalvarFoto: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarFoto", "SaveDialog", &mut problems) },
             stoCameras: LocalStorage { id: handles::resolve(ui, root, "stoCameras", "LocalStorage", &mut problems) },
             pnlEndereco: Panel { id: handles::resolve(ui, root, "pnlEndereco", "Panel", &mut problems) },
@@ -157,6 +164,8 @@ impl FrmRtsp {
             cmbSalvas: ComboBox { id: handles::resolve(ui, root, "cmbSalvas", "ComboBox", &mut problems) },
             btnSalvar: Button { id: handles::resolve(ui, root, "btnSalvar", "Button", &mut problems) },
             btnRemover: Button { id: handles::resolve(ui, root, "btnRemover", "Button", &mut problems) },
+            pnlSenha: Panel { id: handles::resolve(ui, root, "pnlSenha", "Panel", &mut problems) },
+            chkLembrarSenha: CheckBox { id: handles::resolve(ui, root, "chkLembrarSenha", "CheckBox", &mut problems) },
             pnlHttp: FlowLayout { id: handles::resolve(ui, root, "pnlHttp", "FlowLayout", &mut problems) },
             lblHttp: Label { id: handles::resolve(ui, root, "lblHttp", "Label", &mut problems) },
             nbxPortaHttp: NumberBox { id: handles::resolve(ui, root, "nbxPortaHttp", "NumberBox", &mut problems) },
@@ -180,6 +189,7 @@ impl FrmRtsp {
         }
         ui.set_form_components(root, Box::new(FrmRtspComponents {
             form: instance.form,
+            tmrAoVivo: instance.tmrAoVivo,
             dlgSalvarFoto: instance.dlgSalvarFoto,
             stoCameras: instance.stoCameras,
             pnlEndereco: instance.pnlEndereco,
@@ -212,6 +222,8 @@ impl FrmRtsp {
             cmbSalvas: instance.cmbSalvas,
             btnSalvar: instance.btnSalvar,
             btnRemover: instance.btnRemover,
+            pnlSenha: instance.pnlSenha,
+            chkLembrarSenha: instance.chkLembrarSenha,
             pnlHttp: instance.pnlHttp,
             lblHttp: instance.lblHttp,
             nbxPortaHttp: instance.nbxPortaHttp,
@@ -315,6 +327,7 @@ impl FrmRtsp {
     pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
         match name {
             "chkSom" => Some(self.chkSom),
+            "chkLembrarSenha" => Some(self.chkLembrarSenha),
             _ => None,
         }
     }
@@ -470,6 +483,7 @@ impl FrmRtsp {
             "pnlPortaOnvif" => Some(self.pnlPortaOnvif),
             "pnlCorpo" => Some(self.pnlCorpo),
             "pnlSalvas" => Some(self.pnlSalvas),
+            "pnlSenha" => Some(self.pnlSenha),
             "pnlVideo" => Some(self.pnlVideo),
             _ => None,
         }
@@ -491,6 +505,19 @@ impl FrmRtsp {
     /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
     pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
         self.find_save_dialog(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrAoVivo" => Some(self.tmrAoVivo),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
     }
 
     /// O TrackBar deste form com o nome (`None` se não há um TrackBar com ele).

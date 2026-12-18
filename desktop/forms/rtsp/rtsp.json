@@ -10,6 +10,14 @@
     "on_show": "frmRtsp_show",
     "children": [
       {
+        "class": "Timer",
+        "name": "tmrAoVivo",
+        "interval": 15000,
+        "enabled": false,
+        "run_hidden": true,
+        "on_timer": "tmrAoVivo_timer"
+      },
+      {
         "class": "SaveDialog",
         "name": "dlgSalvarFoto",
         "title": "Salvar a foto da câmera",
@@ -336,6 +344,29 @@
                 ],
                 "on_click": "btnRemover_click",
                 "style": "secondary"
+              }
+            ]
+          },
+          {
+            "class": "Panel",
+            "name": "pnlSenha",
+            "align": "top",
+            "height": 30,
+            "children": [
+              {
+                "class": "CheckBox",
+                "name": "chkLembrarSenha",
+                "text": "Lembrar senha (no chaveiro do sistema)",
+                "align": "left",
+                "width": 300,
+                "margins": [
+                  0,
+                  4,
+                  0,
+                  0
+                ],
+                "checked": false,
+                "hint": "Guarda a senha no chaveiro do sistema (Secret Service), nunca em arquivo."
               }
             ]
           },

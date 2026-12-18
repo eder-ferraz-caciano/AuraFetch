@@ -112,6 +112,29 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
     }
     texto
 }
+
+// O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 é senha
+// recusada, e outro código (404…) é caminho ou pedido errado
+pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
+    match diagnostico.codigo_describe {
+        200..=299 => ("✔", "A câmera respondeu e descreveu o vídeo.".into()),
+        401 | 403 => (
+            "✖",
+            format!(
+                "A câmera recusou o acesso ({}): confira o usuário e a senha na URL.",
+                diagnostico.codigo_describe
+            ),
+        ),
+        404 => (
+            "⚠",
+            "A câmera respondeu, mas o caminho não existe (404): confira o /caminho da URL.".into(),
+        ),
+        codigo => (
+            "⚠",
+            format!("A câmera respondeu, mas o DESCRIBE falhou ({codigo})."),
+        ),
+    }
+}
 // #endregion
 
 // #region Rede

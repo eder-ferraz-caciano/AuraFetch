@@ -1,5 +1,6 @@
 //! RTSP: testar câmeras IP (endereço, conexão, codecs), ver ao vivo e mover (PTZ ONVIF).
 
+pub mod chaveiro;
 pub mod endereco;
 pub mod http;
 pub mod onvif;

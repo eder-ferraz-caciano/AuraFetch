@@ -10,7 +10,7 @@ use crate::compartilhado::estados::{self, Estado};
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
-use crate::modulos::rtsp::{http, salvas, sonda, yoosee, zoom};
+use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, yoosee, zoom};
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -18,6 +18,11 @@ use crate::modulos::rtsp::{http, salvas, sonda, yoosee, zoom};
 pub struct Data {
     salvas: Vec<String>,
     ao_vivo: bool,
+    /// O vídeo ao vivo já mandou a primeira imagem (senão o prazo encerra).
+    pronto: bool,
+    /// Um aviso para o endereço posto no campo pela lista (o change do campo vem depois
+    /// e reescreve o diagnóstico: o aviso vai junto).
+    aviso: Option<(String, String)>,
     /// A última foto capturada pelo HTTP (para salvar).
     foto: Vec<u8>,
 }
@@ -44,6 +49,10 @@ impl FrmRtsp {
 
     // Mostra o endereço separado em partes enquanto o usuário digita
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let aviso = match self.data.aviso.take() {
+            Some((url, aviso)) if url == value => format!("{aviso}\n\n"),
+            _ => String::new(),
+        };
         let texto = match endereco::ler(&value) {
             Ok(e) => format!(
                 "Host: {}\nPorta: {}\nUsuário: {}\nCaminho: {}\n",
@@ -60,7 +69,7 @@ impl FrmRtsp {
             }
             Err(erro) => erro,
         };
-        self.memDiagnostico.set_text(ui, texto);
+        self.memDiagnostico.set_text(ui, format!("{aviso}{texto}"));
     }
 
     // Enter no endereço: Testar
@@ -92,9 +101,12 @@ impl FrmRtsp {
             move |ui, resultado| {
                 botao.set_enabled(ui, true);
                 let texto = match resultado {
-                    Ok(diagnostico) => {
-                        format!("✔ {mascarado}\n\n{}", sonda::descrever(&diagnostico))
-                    }
+                    Ok(diagnostico) => format!(
+                        "{} {mascarado}\n{}\n\n{}",
+                        sonda::veredito(&diagnostico).0,
+                        sonda::veredito(&diagnostico).1,
+                        sonda::descrever(&diagnostico)
+                    ),
                     Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
                 };
                 memo.set_text(ui, texto);
@@ -106,6 +118,7 @@ impl FrmRtsp {
     pub fn btnAoVivo_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         if self.data.ao_vivo {
             self.parar_video(ui);
+            self.memDiagnostico.set_text(ui, "Vídeo parado.");
             return Ok(());
         }
         let Some(endereco) = self.endereco_ou_aviso(ui) else {
@@ -145,6 +158,24 @@ impl FrmRtsp {
     // O vídeo abriu
     pub fn vidCamera_ready(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer) {
         self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+        self.data.pronto = true;
+        self.tmrAoVivo.set_enabled(ui, false);
+        if let Ok(e) = self.endereco(ui) {
+            self.memDiagnostico
+                .set_text(ui, format!("✔ Ao vivo: {}", e.legivel()));
+        }
+    }
+
+    // O vídeo não mandou imagem no prazo: encerra e diz o porquê
+    pub fn tmrAoVivo_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.tmrAoVivo.set_enabled(ui, false);
+        if self.data.ao_vivo && !self.data.pronto {
+            self.parar_video(ui);
+            self.memDiagnostico.set_text(
+                ui,
+                "✖ O vídeo não começou em 15 s: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
+            );
+        }
     }
 
     // O vídeo falhou: fecha e mostra o motivo
@@ -173,16 +204,58 @@ impl FrmRtsp {
     // #endregion
 
     // #region Câmeras salvas
-    // Escolher uma salva põe o endereço no campo (a senha é digitada de novo)
+    // Escolher uma salva põe o endereço no campo, com a senha do chaveiro quando lembrada;
+    // sem ela, avisa para digitá-la (senão a câmera recusa)
     pub fn cmbSalvas_change(
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::ComboBox,
-        value: String,
+        _value: String,
     ) {
-        if !value.is_empty() {
-            self.edtUrl.set_text(ui, value);
+        let indice = self.cmbSalvas.item_index(ui);
+        let Some(salva) = usize::try_from(indice)
+            .ok()
+            .and_then(|i| self.data.salvas.get(i))
+            .cloned()
+        else {
+            return;
+        };
+        let Ok(mut endereco) = endereco::ler(&salva) else {
+            return;
+        };
+        let (url, aviso, lembrada) = if endereco.usuario.is_empty() {
+            (salva, None, false)
+        } else {
+            match chaveiro::ler(&salva) {
+                Ok(Some(senha)) => {
+                    endereco.senha = senha;
+                    (
+                        endereco.completo(),
+                        Some("🔑 Senha lida do chaveiro do sistema.".to_string()),
+                        true,
+                    )
+                }
+                Ok(None) => (
+                    salva,
+                    Some(format!(
+                        "⚠ Digite a senha: esta câmera foi salva sem ela. Escreva-a na URL ({}:SENHA@…) antes de Testar ou Ver ao vivo; marque Lembrar senha e Salvar para guardá-la no chaveiro.",
+                        crate::compartilhado::texto::valor(&endereco.usuario)
+                    )),
+                    false,
+                ),
+                Err(erro) => (
+                    salva,
+                    Some(format!("⚠ Digite a senha: não li o chaveiro ({erro})")),
+                    false,
+                ),
+            }
+        };
+        self.chkLembrarSenha.set_checked(ui, lembrada);
+        if let Some(aviso) = aviso {
+            self.data.aviso = Some((url.clone(), aviso));
         }
+        self.edtUrl.set_text(ui, url);
+        self.edtUrl.set_focus(ui);
     }
 
     // Guarda o endereço atual, sem a senha
@@ -195,8 +268,27 @@ impl FrmRtsp {
     // O trabalho do btnSalvar_click (o erro volta para o diagnóstico)
     fn btnSalvar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let url = self.edtUrl.text(ui);
+        let endereco = self.endereco(ui)?;
         self.data.salvas = salvas::incluir(&self.data.salvas, &url)?;
-        self.gravar_salvas(ui)
+        let chave = salvas::sem_senha(&url)?;
+        // A senha vai para o chaveiro do sistema só com Lembrar senha; desmarcado, sai de lá
+        let situacao = if self.chkLembrarSenha.checked(ui) {
+            if endereco.senha.is_empty() {
+                return Err("para lembrar a senha, escreva-a na URL (rtsp://usuário:senha@…) e salve de novo.".into());
+            }
+            chaveiro::guardar(&chave, &endereco.senha)?;
+            "✔ Câmera salva; a senha ficou no chaveiro do sistema."
+        } else {
+            chaveiro::esquecer(&chave).ok();
+            if endereco.senha.is_empty() {
+                "✔ Câmera salva."
+            } else {
+                "✔ Câmera salva sem a senha: ao escolhê-la, digite a senha de novo (ou marque Lembrar senha)."
+            }
+        };
+        self.gravar_salvas(ui)?;
+        self.memDiagnostico.set_text(ui, situacao);
+        Ok(())
     }
 
     // Tira o endereço escolhido da lista
@@ -217,6 +309,7 @@ impl FrmRtsp {
             return Ok(());
         };
         self.data.salvas = salvas::remover(&self.data.salvas, &url);
+        chaveiro::esquecer(&url).ok();
         self.gravar_salvas(ui)
     }
     // #endregion
@@ -562,11 +655,14 @@ impl FrmRtsp {
         self.vidCamera.set_file(ui, url);
         self.vidCamera.play(ui);
         self.data.ao_vivo = true;
+        self.data.pronto = false;
+        self.tmrAoVivo.set_enabled(ui, true);
         self.btnAoVivo.set_text(ui, "Parar");
     }
 
     // Fecha o vídeo e volta o botão
     fn parar_video(&mut self, ui: &mut Ui) {
+        self.tmrAoVivo.set_enabled(ui, false);
         self.vidCamera.stop(ui);
         self.vidCamera.set_file(ui, "");
         self.data.ao_vivo = false;
@@ -599,7 +695,18 @@ impl FrmRtsp {
 
     // Mostra a lista no combo
     fn atualizar_salvas(&self, ui: &mut Ui) {
-        self.cmbSalvas.set_items(ui, &self.data.salvas);
+        // A lista mostra o usuário decodificado (usuário, não usu%C3%A1rio)
+        let legiveis: Vec<String> = self
+            .data
+            .salvas
+            .iter()
+            .map(|u| {
+                endereco::ler(u)
+                    .map(|e| e.legivel())
+                    .unwrap_or_else(|_| u.clone())
+            })
+            .collect();
+        self.cmbSalvas.set_items(ui, &legiveis);
         self.btnRemover
             .set_enabled(ui, !self.data.salvas.is_empty());
     }
