@@ -4,7 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmCodificar {
     pub form: Form,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbFormato: ComboBox,
     pub cmbSentido: ComboBox,
     pub btnInverter: Button,
@@ -21,7 +21,7 @@ pub struct FrmCodificar {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmCodificarComponents {
     pub form: Form,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbFormato: ComboBox,
     pub cmbSentido: ComboBox,
     pub btnInverter: Button,
@@ -47,7 +47,7 @@ impl FrmCodificar {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            pnlOpcoes: Panel { id: handles::resolve(ui, root, "pnlOpcoes", "Panel", &mut problems) },
+            pnlOpcoes: FlowLayout { id: handles::resolve(ui, root, "pnlOpcoes", "FlowLayout", &mut problems) },
             cmbFormato: ComboBox { id: handles::resolve(ui, root, "cmbFormato", "ComboBox", &mut problems) },
             cmbSentido: ComboBox { id: handles::resolve(ui, root, "cmbSentido", "ComboBox", &mut problems) },
             btnInverter: Button { id: handles::resolve(ui, root, "btnInverter", "Button", &mut problems) },
@@ -181,6 +181,19 @@ impl FrmCodificar {
         self.find_combo_box(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlOpcoes" => Some(self.pnlOpcoes),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -192,18 +205,5 @@ impl FrmCodificar {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
-    }
-
-    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
-    pub fn find_panel(&self, name: &str) -> Option<Panel> {
-        match name {
-            "pnlOpcoes" => Some(self.pnlOpcoes),
-            _ => None,
-        }
-    }
-
-    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
-    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
-        self.find_panel(ui.name(sender)?)
     }
 }

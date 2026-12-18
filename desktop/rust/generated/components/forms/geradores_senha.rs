@@ -11,7 +11,7 @@ pub struct FrmSenha {
     pub chkNumeros: CheckBox,
     pub chkSimbolos: CheckBox,
     pub chkSemAmbiguos: CheckBox,
-    pub pnlTamanho: Panel,
+    pub pnlTamanho: FlowLayout,
     pub lblTamanho: Label,
     pub nbxTamanho: NumberBox,
     pub lblQuantidade: Label,
@@ -35,7 +35,7 @@ pub struct FrmSenhaComponents {
     pub chkNumeros: CheckBox,
     pub chkSimbolos: CheckBox,
     pub chkSemAmbiguos: CheckBox,
-    pub pnlTamanho: Panel,
+    pub pnlTamanho: FlowLayout,
     pub lblTamanho: Label,
     pub nbxTamanho: NumberBox,
     pub lblQuantidade: Label,
@@ -68,7 +68,7 @@ impl FrmSenha {
             chkNumeros: CheckBox { id: handles::resolve(ui, root, "chkNumeros", "CheckBox", &mut problems) },
             chkSimbolos: CheckBox { id: handles::resolve(ui, root, "chkSimbolos", "CheckBox", &mut problems) },
             chkSemAmbiguos: CheckBox { id: handles::resolve(ui, root, "chkSemAmbiguos", "CheckBox", &mut problems) },
-            pnlTamanho: Panel { id: handles::resolve(ui, root, "pnlTamanho", "Panel", &mut problems) },
+            pnlTamanho: FlowLayout { id: handles::resolve(ui, root, "pnlTamanho", "FlowLayout", &mut problems) },
             lblTamanho: Label { id: handles::resolve(ui, root, "lblTamanho", "Label", &mut problems) },
             nbxTamanho: NumberBox { id: handles::resolve(ui, root, "nbxTamanho", "NumberBox", &mut problems) },
             lblQuantidade: Label { id: handles::resolve(ui, root, "lblQuantidade", "Label", &mut problems) },
@@ -198,6 +198,19 @@ impl FrmSenha {
         self.find_clipboard(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlTamanho" => Some(self.pnlTamanho),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -244,7 +257,6 @@ impl FrmSenha {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlGrupos" => Some(self.pnlGrupos),
-            "pnlTamanho" => Some(self.pnlTamanho),
             _ => None,
         }
     }

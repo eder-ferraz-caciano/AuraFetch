@@ -9,77 +9,65 @@
     "padding": 8,
     "children": [
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlOpcoes",
         "align": "top",
-        "height": 44,
         "children": [
           {
             "class": "ComboBox",
             "name": "cmbFormato",
-            "align": "left",
             "width": 180,
             "items": "Base64;Base64 (URL);URL (percent);Hexadecimal",
             "item_index": 0,
-            "on_change": "cmbFormato_change"
+            "on_change": "cmbFormato_change",
+            "height": 36
           },
           {
             "class": "ComboBox",
             "name": "cmbSentido",
-            "align": "left",
             "width": 160,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "items": "Codificar;Decodificar",
             "item_index": 0,
-            "on_change": "cmbSentido_change"
+            "on_change": "cmbSentido_change",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnInverter",
             "text": "⇅ Inverter",
-            "align": "left",
             "width": 120,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnInverter_click",
-            "style": "secondary"
+            "style": "secondary",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnCopiar",
             "text": "Copiar resultado",
-            "align": "left",
             "width": 150,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnCopiar_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Label",
-            "name": "lblInfo",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "style": "secondary",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblInfo",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "Clipboard",

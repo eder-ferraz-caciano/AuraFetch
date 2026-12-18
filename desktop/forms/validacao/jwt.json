@@ -116,37 +116,44 @@
         ],
         "children": [
           {
-            "class": "CodeEditor",
-            "name": "memCabecalho",
-            "align": "left",
-            "width": 300,
-            "read_only": true,
-            "placeholder": "Cabeçalho",
-            "line_numbers": true,
-            "syntax": "json",
-            "minimap": false
-          },
-          {
-            "class": "Memo",
-            "name": "memDatas",
-            "align": "right",
-            "width": 300,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "read_only": true,
-            "placeholder": "Datas e validade"
+            "class": "Panel",
+            "name": "pnlCabecalhoDatas",
+            "align": "top",
+            "height": 110,
+            "children": [
+              {
+                "class": "Memo",
+                "name": "memDatas",
+                "align": "right",
+                "width": 300,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "read_only": true,
+                "placeholder": "Datas e validade"
+              },
+              {
+                "class": "CodeEditor",
+                "name": "memCabecalho",
+                "align": "client",
+                "read_only": true,
+                "placeholder": "Cabeçalho",
+                "line_numbers": true,
+                "syntax": "json",
+                "minimap": false
+              }
+            ]
           },
           {
             "class": "CodeEditor",
             "name": "memPayload",
             "align": "client",
             "margins": [
-              8,
               0,
+              8,
               0,
               0
             ],

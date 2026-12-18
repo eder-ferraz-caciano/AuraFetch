@@ -115,7 +115,7 @@
     "frmZplDpl.cmbLinguagem_change": 2,
     "frmZplDpl.cmbTamanho_change": 1,
     "frmZplDpl.edtDado_change": 1,
-    "frmZplDpl.frmZplDpl_resize": 2,
+    "frmZplDpl.frmZplDpl_resize": 3,
     "frmZplDpl.lstElementos_change": 1,
     "frmZplDpl.memCodigo_change": 2
   },
@@ -729,8 +729,8 @@
           "seen": 1
         },
         "frmZplDpl.frmZplDpl_resize": {
-          "hash": "v2:6ca72785192ebac7",
-          "seen": 2
+          "hash": "v2:41bb6aae9a2411bf",
+          "seen": 3
         },
         "frmZplDpl.lstElementos_change": {
           "hash": "v2:bfbcdb49146f0020",
@@ -930,6 +930,7 @@
     "pilhaFerramentas",
     "pnlBotoesPrevia",
     "pnlCabecalho",
+    "pnlCabecalhoDatas",
     "pnlCaminho",
     "pnlCodigo",
     "pnlCorpo",

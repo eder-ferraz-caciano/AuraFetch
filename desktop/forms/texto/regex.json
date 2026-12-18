@@ -24,10 +24,9 @@
         ]
       },
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlFlags",
         "align": "top",
-        "height": 36,
         "margins": [
           0,
           4,
@@ -39,47 +38,54 @@
             "class": "CheckBox",
             "name": "chkGlobal",
             "text": "g  todas",
-            "align": "left",
             "width": 110,
             "checked": true,
-            "on_change": "flag_change"
+            "on_change": "flag_change",
+            "height": 36
           },
           {
             "class": "CheckBox",
             "name": "chkCaixa",
             "text": "i  ignora caixa",
-            "align": "left",
             "width": 150,
-            "on_change": "flag_change"
+            "on_change": "flag_change",
+            "height": 36
           },
           {
             "class": "CheckBox",
             "name": "chkMultilinha",
             "text": "m  multilinha",
-            "align": "left",
             "width": 140,
-            "on_change": "flag_change"
+            "on_change": "flag_change",
+            "height": 36
           },
           {
             "class": "CheckBox",
             "name": "chkPonto",
             "text": "s  ponto pega quebra",
-            "align": "left",
             "width": 190,
-            "on_change": "flag_change"
-          },
-          {
-            "class": "Label",
-            "name": "lblTotal",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "on_change": "flag_change",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblTotal",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "CodeEditor",

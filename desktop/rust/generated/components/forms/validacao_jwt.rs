@@ -14,8 +14,9 @@ pub struct FrmJwt {
     pub btnCopiar: Button,
     pub lblSituacao: Label,
     pub pnlPartes: Panel,
-    pub memCabecalho: CodeEditor,
+    pub pnlCabecalhoDatas: Panel,
     pub memDatas: Memo,
+    pub memCabecalho: CodeEditor,
     pub memPayload: CodeEditor,
     pub data: super::validacao_jwt::Data,
 }
@@ -35,8 +36,9 @@ pub struct FrmJwtComponents {
     pub btnCopiar: Button,
     pub lblSituacao: Label,
     pub pnlPartes: Panel,
-    pub memCabecalho: CodeEditor,
+    pub pnlCabecalhoDatas: Panel,
     pub memDatas: Memo,
+    pub memCabecalho: CodeEditor,
     pub memPayload: CodeEditor,
 }
 
@@ -65,8 +67,9 @@ impl FrmJwt {
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             lblSituacao: Label { id: handles::resolve(ui, root, "lblSituacao", "Label", &mut problems) },
             pnlPartes: Panel { id: handles::resolve(ui, root, "pnlPartes", "Panel", &mut problems) },
-            memCabecalho: CodeEditor { id: handles::resolve(ui, root, "memCabecalho", "CodeEditor", &mut problems) },
+            pnlCabecalhoDatas: Panel { id: handles::resolve(ui, root, "pnlCabecalhoDatas", "Panel", &mut problems) },
             memDatas: Memo { id: handles::resolve(ui, root, "memDatas", "Memo", &mut problems) },
+            memCabecalho: CodeEditor { id: handles::resolve(ui, root, "memCabecalho", "CodeEditor", &mut problems) },
             memPayload: CodeEditor { id: handles::resolve(ui, root, "memPayload", "CodeEditor", &mut problems) },
             data: Default::default(),
         };
@@ -85,8 +88,9 @@ impl FrmJwt {
             btnCopiar: instance.btnCopiar,
             lblSituacao: instance.lblSituacao,
             pnlPartes: instance.pnlPartes,
-            memCabecalho: instance.memCabecalho,
+            pnlCabecalhoDatas: instance.pnlCabecalhoDatas,
             memDatas: instance.memDatas,
+            memCabecalho: instance.memCabecalho,
             memPayload: instance.memPayload,
         }));
         Ok(Box::new(instance))
@@ -242,6 +246,7 @@ impl FrmJwt {
             "pnlToken" => Some(self.pnlToken),
             "pnlSegredo" => Some(self.pnlSegredo),
             "pnlPartes" => Some(self.pnlPartes),
+            "pnlCabecalhoDatas" => Some(self.pnlCabecalhoDatas),
             _ => None,
         }
     }

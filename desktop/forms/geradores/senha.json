@@ -65,10 +65,9 @@
         ]
       },
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlTamanho",
         "align": "top",
-        "height": 44,
         "margins": [
           0,
           8,
@@ -80,83 +79,72 @@
             "class": "Label",
             "name": "lblTamanho",
             "text": "Tamanho",
-            "align": "left",
-            "width": 70
+            "width": 70,
+            "height": 36
           },
           {
             "class": "NumberBox",
             "name": "nbxTamanho",
-            "align": "left",
             "width": 100,
             "min": 4,
             "max": 256,
             "value": 20,
-            "on_change": "nbxTamanho_change"
+            "on_change": "nbxTamanho_change",
+            "height": 36
           },
           {
             "class": "Label",
             "name": "lblQuantidade",
             "text": "Quantidade",
-            "align": "left",
             "width": 90,
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "height": 36
           },
           {
             "class": "NumberBox",
             "name": "nbxQuantidade",
-            "align": "left",
             "width": 100,
             "min": 1,
             "max": 100,
-            "value": 1
+            "value": 1,
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnGerar",
             "text": "Gerar",
-            "align": "left",
             "width": 100,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnGerar_click"
+            "on_click": "btnGerar_click",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnCopiar",
             "text": "Copiar",
-            "align": "left",
             "width": 100,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnCopiar_click",
             "style": "secondary",
-            "enabled": false
-          },
-          {
-            "class": "Label",
-            "name": "lblForca",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "enabled": false,
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblForca",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "Memo",

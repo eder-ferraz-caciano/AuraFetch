@@ -6,7 +6,7 @@ pub struct FrmRegex {
     pub form: Form,
     pub pnlPadrao: Panel,
     pub edtPadrao: Edit,
-    pub pnlFlags: Panel,
+    pub pnlFlags: FlowLayout,
     pub chkGlobal: CheckBox,
     pub chkCaixa: CheckBox,
     pub chkMultilinha: CheckBox,
@@ -27,7 +27,7 @@ pub struct FrmRegexComponents {
     pub form: Form,
     pub pnlPadrao: Panel,
     pub edtPadrao: Edit,
-    pub pnlFlags: Panel,
+    pub pnlFlags: FlowLayout,
     pub chkGlobal: CheckBox,
     pub chkCaixa: CheckBox,
     pub chkMultilinha: CheckBox,
@@ -57,7 +57,7 @@ impl FrmRegex {
             form: Form { id: root },
             pnlPadrao: Panel { id: handles::resolve(ui, root, "pnlPadrao", "Panel", &mut problems) },
             edtPadrao: Edit { id: handles::resolve(ui, root, "edtPadrao", "Edit", &mut problems) },
-            pnlFlags: Panel { id: handles::resolve(ui, root, "pnlFlags", "Panel", &mut problems) },
+            pnlFlags: FlowLayout { id: handles::resolve(ui, root, "pnlFlags", "FlowLayout", &mut problems) },
             chkGlobal: CheckBox { id: handles::resolve(ui, root, "chkGlobal", "CheckBox", &mut problems) },
             chkCaixa: CheckBox { id: handles::resolve(ui, root, "chkCaixa", "CheckBox", &mut problems) },
             chkMultilinha: CheckBox { id: handles::resolve(ui, root, "chkMultilinha", "CheckBox", &mut problems) },
@@ -185,6 +185,19 @@ impl FrmRegex {
         self.find_edit(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlFlags" => Some(self.pnlFlags),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -216,7 +229,6 @@ impl FrmRegex {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlPadrao" => Some(self.pnlPadrao),
-            "pnlFlags" => Some(self.pnlFlags),
             "pnlTroca" => Some(self.pnlTroca),
             _ => None,
         }
