@@ -75,7 +75,12 @@ pub fn montar_elemento(e: &Elemento) -> String {
     match e.tipo {
         Tipo::Texto => format!(
             "1A{}{}{:04}{:04}{:03}{}",
-            e.fonte, e.rotacao, e.x, e.y, e.altura, e.dado
+            e.fonte,
+            e.rotacao,
+            e.x,
+            e.y,
+            e.altura,
+            sem_controle(&e.dado)
         ),
         Tipo::Linha => format!(
             "LO{:04}{:04}{:04}{:0digitos$}",
@@ -87,13 +92,27 @@ pub fn montar_elemento(e: &Elemento) -> String {
         ),
         Tipo::Barras => format!(
             "1B{}{}{:04}{:04}{:03}{}{}",
-            e.rotacao, e.tipo_barras, e.x, e.y, e.altura, e.modulo, e.dado
+            e.rotacao,
+            e.tipo_barras,
+            e.x,
+            e.y,
+            e.altura,
+            e.modulo,
+            sem_controle(&e.dado)
         ),
         Tipo::Config if e.chave == "STX" => format!("{STX}L"),
         Tipo::Config if e.chave == "ETX" => "E".into(),
         Tipo::Config => format!("{}{}", e.chave, e.valor),
         Tipo::Qr | Tipo::Desconhecido => e.bruto.clone(),
     }
+}
+
+// O dado sem CR, LF nem outros controles: no DPL cada linha é um comando, e um <STX> ou "E"
+// numa linha nova virariam outra etiqueta
+fn sem_controle(dado: &str) -> String {
+    dado.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 // O código inteiro, na ordem da lista
@@ -138,6 +157,15 @@ mod testes {
             (30, 205, 80, 0, "7891234567890")
         );
         assert_eq!(montar(&l), codigo);
+    }
+
+    #[test]
+    fn dado_nao_injeta_comandos() {
+        let mut e = Elemento::novo(Tipo::Texto, "");
+        e.dado = "Ação\r\nE\u{2}L".into();
+        let codigo = montar_elemento(&e);
+        assert!(!codigo.contains(['\r', '\n', '\u{2}']), "{codigo:?}");
+        assert!(codigo.ends_with("Ação  E L"), "{codigo:?}");
     }
 }
 // #endregion

@@ -157,11 +157,11 @@ pub fn montar_elemento(e: &Elemento) -> String {
             campo_dado(&e.dado)
         ),
         Tipo::Qr => format!(
-            "^FO{},{}\n^BQN,2,{}\n^FDQA,{}^FS",
+            "^FO{},{}\n^BQN,2,{}\n{}^FS",
             e.x,
             e.y,
             e.modulo.max(1),
-            e.dado
+            campo_dado(&format!("QA,{}", e.dado))
         ),
         Tipo::Config => format!("^{}{}", e.chave, e.valor),
         Tipo::Desconhecido => e.bruto.clone(),
@@ -231,6 +231,19 @@ mod testes {
         assert!(codigo.starts_with("^XA\n^CI28\n"), "{codigo}");
         assert!(codigo.contains("^FH^FDa_5EXZ_7Eb_5Fc ção^FS"), "{codigo}");
         assert_eq!(ler(&codigo).last().unwrap().dado, "a^XZ~b_c ção");
+    }
+
+    #[test]
+    fn qr_e_barras_nao_injetam_comandos() {
+        for tipo in [Tipo::Qr, Tipo::Barras, Tipo::Texto] {
+            let mut e = Elemento::novo(tipo, "");
+            e.dado = "AB^XZ~ç".into();
+            e.modulo = 2;
+            let codigo = montar(&[e]);
+            assert_eq!(codigo.matches("^XZ").count(), 1, "{codigo}");
+            assert!(!codigo.contains("~ç"), "{codigo}");
+            assert_eq!(ler(&codigo).last().unwrap().dado, "AB^XZ~ç", "{codigo}");
+        }
     }
 }
 // #endregion
