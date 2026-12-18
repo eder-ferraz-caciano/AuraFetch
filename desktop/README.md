@@ -54,6 +54,12 @@ Ctrl+Shift+L alterna o tema claro/escuro.
   As variáveis extraídas valem nos passos seguintes e ficam gravadas no fim. O relatório mostra
   cada passo (status, tempo, ✔/✖ de cada asserção, variáveis) e é exportado em JSON (0600).
   Sem ambiente ativo, "-> ambiente" grava nas Globais (o relatório diz onde ficou).
+  O botão Parar solta na hora até um passo lento (a resposta é ignorada), e o resumo diz
+  "■ Parado em <passo> (passo interrompido)".
+- GraphQL: a query e as variáveis ficam lado a lado, e as variáveis precisam ser um objeto JSON.
+  `ws://` com método HTTP pede para escolher WS.
+- Memória: acima de 1 MB, só as 2 respostas mais novas guardam o corpo. As mais antigas mostram
+  um aviso com "Enviar de novo".
 - Scripts antigos (setupScript do React, eventos do Postman) não rodam mais: a importação
   guarda o texto sem executar e converte os casos simples (`pm.environment.set("x",
   pm.response.json().token)`, `pm.expect(pm.response.code).to.equal(200)`,
