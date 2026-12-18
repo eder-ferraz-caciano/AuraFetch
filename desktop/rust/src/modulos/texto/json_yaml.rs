@@ -28,17 +28,22 @@ pub fn converter(entrada: &str, operacao: Operacao) -> Result<String, String> {
         return Ok(String::new());
     }
     match operacao {
-        Operacao::JsonParaYaml => serde_yaml::to_string(&ler_json(entrada)?)
-            .map(|yaml| aspas_yaml11(&yaml))
-            .map_err(|e| format!("Falha ao gerar YAML: {e}")),
+        // O Value do serde_json (arbitrary_precision) guarda o texto de cada número
+        Operacao::JsonParaYaml => {
+            let mut yaml = String::new();
+            escrever_yaml(&ler_json(entrada)?, 0, &mut yaml);
+            Ok(yaml)
+        }
         Operacao::YamlParaJson => {
-            let valor: Value = serde_yaml::from_str(entrada).map_err(|e| {
+            let protegido = proteger_numeros_yaml(entrada);
+            let mut valor: Value = serde_yaml::from_str(&protegido).map_err(|e| {
                 let onde = e
                     .location()
                     .map(|l| format!(" na linha {}, coluna {}", l.line(), l.column()))
                     .unwrap_or_default();
                 format!("YAML inválido{onde}: {}", traduzir(&e.to_string()))
             })?;
+            restaurar_numeros(&mut valor);
             serde_json::to_string_pretty(&valor).map_err(|e| e.to_string())
         }
         // Valida pelo serde, mas reescreve o texto original: os números saem como foram escritos
@@ -205,7 +210,7 @@ fn ler_json(entrada: &str) -> Result<Value, String> {
 // O motivo do erro do leitor (em inglês) em português, sem o "at line X column Y" repetido
 fn traduzir(erro: &str) -> String {
     let motivo = erro.split(" at line ").next().unwrap_or(erro).trim();
-    const TRADUCOES: [(&str, &str); 14] = [
+    const TRADUCOES: &[(&str, &str)] = &[
         ("EOF while parsing", "o texto acabou antes de fechar"),
         ("expected value", "esperava um valor"),
         ("expected `,` or `}`", "esperava \",\" ou \"}\""),
@@ -239,42 +244,160 @@ fn traduzir(erro: &str) -> String {
         .map_or_else(|| motivo.to_string(), |(_, pt)| pt.to_string())
 }
 
-// Põe aspas em on/off/yes/no/y/n soltos: leitores YAML 1.1 os leriam como booleanos
-fn aspas_yaml11(yaml: &str) -> String {
-    const PALAVRAS: [&str; 6] = ["on", "off", "yes", "no", "y", "n"];
-    let e_palavra = |t: &str| PALAVRAS.iter().any(|p| p.eq_ignore_ascii_case(t));
-    let mut saida = String::new();
+// #endregion
+
+// #region YAML a partir do JSON
+// Escreve o valor em YAML de blocos (como o serde_yaml), mas com os números no texto original
+fn escrever_yaml(valor: &Value, recuo: usize, saida: &mut String) {
+    let margem = " ".repeat(recuo);
+    match valor {
+        Value::Object(mapa) if !mapa.is_empty() => {
+            for (chave, item) in mapa {
+                saida.push_str(&format!("{margem}{}:", escalar_texto(chave)));
+                escrever_filho(item, recuo, saida);
+            }
+        }
+        Value::Array(lista) if !lista.is_empty() => {
+            for item in lista {
+                saida.push_str(&format!("{margem}-"));
+                match item {
+                    // Mapa dentro de lista: a primeira chave na linha do traço
+                    Value::Object(mapa) if !mapa.is_empty() => {
+                        let mut dentro = String::new();
+                        escrever_yaml(item, recuo + 2, &mut dentro);
+                        saida.push(' ');
+                        saida.push_str(dentro.trim_start());
+                    }
+                    _ => escrever_filho(item, recuo, saida),
+                }
+            }
+        }
+        outro => {
+            saida.push_str(&margem);
+            saida.push_str(&escalar(outro));
+            saida.push('\n');
+        }
+    }
+}
+
+// O que vem depois de "chave:" ou "-": escalar na mesma linha, estrutura nas linhas de baixo
+fn escrever_filho(item: &Value, recuo: usize, saida: &mut String) {
+    match item {
+        Value::Object(m) if !m.is_empty() => {
+            saida.push('\n');
+            escrever_yaml(item, recuo + 2, saida);
+        }
+        // Lista sob uma chave fica no mesmo recuo da chave (o estilo do serde_yaml)
+        Value::Array(l) if !l.is_empty() => {
+            saida.push('\n');
+            escrever_yaml(item, recuo, saida);
+        }
+        _ => {
+            saida.push(' ');
+            saida.push_str(&escalar(item));
+            saida.push('\n');
+        }
+    }
+}
+
+// Um valor sem filhos em YAML
+fn escalar(valor: &Value) -> String {
+    match valor {
+        Value::Null => "null".into(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => escalar_texto(s),
+        Value::Object(_) => "{}".into(),
+        Value::Array(_) => "[]".into(),
+    }
+}
+
+// Uma string em YAML: sem aspas quando dá, entre '' quando ela seria lida como outra coisa
+// (on/no/yes viram booleanos em YAML 1.1, "12" vira número), entre "" com escapes se precisar
+fn escalar_texto(texto: &str) -> String {
+    const PALAVRAS: [&str; 11] = [
+        "on", "off", "yes", "no", "y", "n", "true", "false", "null", "~", "",
+    ];
+    let especial_no_inicio = texto.starts_with([
+        '-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '\'', '"', '%', '@',
+        '`', ' ',
+    ]);
+    let precisa_escape = texto.chars().any(|c| c.is_control()) || texto.contains('\\');
+    let parece_outra_coisa = PALAVRAS.iter().any(|p| p.eq_ignore_ascii_case(texto))
+        || texto.parse::<f64>().is_ok()
+        || texto.starts_with("0x")
+        || especial_no_inicio
+        || texto.ends_with(' ')
+        || texto.contains(": ")
+        || texto.contains(" #")
+        || texto.ends_with(':');
+    if precisa_escape {
+        serde_json::to_string(texto).unwrap_or_default()
+    } else if parece_outra_coisa {
+        format!("'{}'", texto.replace('\'', "''"))
+    } else {
+        texto.to_string()
+    }
+}
+// #endregion
+
+// #region Números do YAML
+/// Marca de um número protegido: o leitor de YAML não aguenta inteiros além de u64 e troca
+/// 1.0e2 por 100.0; o número passa como string marcada e volta como número no JSON.
+const MARCA: &str = "\u{E000}num:";
+
+// Põe aspas com a marca nos números soltos do YAML de blocos ("chave: 123", "- 1.5e3")
+fn proteger_numeros_yaml(yaml: &str) -> String {
+    let e_numero = |t: &str| {
+        let t = t.strip_prefix(['-', '+']).unwrap_or(t);
+        let (mantissa, expoente) = t.split_once(['e', 'E']).unwrap_or((t, "0"));
+        let expoente = expoente.strip_prefix(['-', '+']).unwrap_or(expoente);
+        let (inteira, fracao) = mantissa.split_once('.').unwrap_or((mantissa, "0"));
+        !inteira.is_empty()
+            && [inteira, fracao, expoente]
+                .iter()
+                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+    };
+    let mut saida = String::with_capacity(yaml.len() + 64);
     for linha in yaml.lines() {
-        let recuo = linha.len() - linha.trim_start().len();
-        let (prefixo, resto) = linha.split_at(recuo);
-        let (prefixo, resto) = match resto.strip_prefix("- ") {
-            Some(r) => (format!("{prefixo}- "), r),
-            None => (prefixo.to_string(), resto),
+        let (corpo, comentario) = match linha.find(" #") {
+            Some(i) => linha.split_at(i),
+            None => (linha, ""),
         };
-        let nova = match resto.split_once(": ") {
-            Some((chave, valor)) => {
-                let chave = if e_palavra(chave) {
-                    format!("'{chave}'")
-                } else {
-                    chave.to_string()
-                };
-                let valor = if e_palavra(valor) {
-                    format!("'{valor}'")
-                } else {
-                    valor.to_string()
-                };
-                format!("{prefixo}{chave}: {valor}")
+        let valor_inicio = corpo.rfind(": ").map(|i| i + 2).or_else(|| {
+            let recuo = corpo.len() - corpo.trim_start().len();
+            corpo[recuo..].starts_with("- ").then_some(recuo + 2)
+        });
+        match valor_inicio {
+            Some(i) if e_numero(corpo[i..].trim()) => {
+                saida.push_str(&corpo[..i]);
+                saida.push_str(&format!("\"{MARCA}{}\"", corpo[i..].trim()));
+                saida.push_str(comentario);
             }
-            None if resto.ends_with(':') && e_palavra(&resto[..resto.len() - 1]) => {
-                format!("{prefixo}'{}':", &resto[..resto.len() - 1])
-            }
-            None if e_palavra(resto) => format!("{prefixo}'{resto}'"),
-            None => format!("{prefixo}{resto}"),
-        };
-        saida.push_str(&nova);
+            _ => saida.push_str(linha),
+        }
         saida.push('\n');
     }
     saida
+}
+
+// Troca as strings marcadas pelos números com o texto original
+fn restaurar_numeros(valor: &mut Value) {
+    match valor {
+        Value::String(s) if s.starts_with(MARCA) => {
+            let texto = &s[MARCA.len()..];
+            // O JSON não aceita "+" no começo nem ".5": arruma só o que precisa
+            let texto = texto.strip_prefix('+').unwrap_or(texto);
+            if let Ok(numero) = texto.parse::<serde_json::Number>() {
+                *valor = Value::Number(numero);
+            } else {
+                *valor = Value::String(texto.to_string());
+            }
+        }
+        Value::Array(lista) => lista.iter_mut().for_each(restaurar_numeros),
+        Value::Object(mapa) => mapa.values_mut().for_each(restaurar_numeros),
+        _ => {}
+    }
 }
 // #endregion
 
@@ -335,6 +458,40 @@ mod testes {
         assert!(chaves_repetidas_json(r#"[{"a":1},{"a":2}]"#).is_empty());
         assert_eq!(chaves_repetidas_yaml("a: 1\nb:\n  a: 2\na: 3\n"), ["a"]);
         assert!(chaves_repetidas_yaml("- a: 1\n- a: 2\n").is_empty());
+    }
+
+    #[test]
+    fn numeros_grandes_nos_dois_sentidos() {
+        // O serde_json escreve 1.0e2 como 1.0e+2: o mesmo número, sem perder precisão
+        let yaml = converter(
+            r#"{"g": 12345678901234567890123, "e": 1.0e2, "l": [1, {"a": "x"}], "v": {}}"#,
+            Operacao::JsonParaYaml,
+        )
+        .unwrap();
+        assert_eq!(
+            yaml,
+            "g: 12345678901234567890123\ne: 1.0e+2\nl:\n- 1\n- a: x\nv: {}\n"
+        );
+        let json = converter(
+            "n: 12345678901234567890123\ne: 1.0e2\ns: '12'\nl:\n  - 3 # comentário\n",
+            Operacao::YamlParaJson,
+        )
+        .unwrap();
+        assert!(json.contains("\"n\": 12345678901234567890123"), "{json}");
+        assert!(
+            json.contains("\"e\": 1.0e+2") || json.contains("\"e\": 1.0e2"),
+            "{json}"
+        );
+        assert!(json.contains("\"s\": \"12\""), "{json}");
+        assert!(json.contains("3"), "{json}");
+        // E o YAML gerado volta igual
+        let ida = r#"{"a":"on","b":"12","c":"x: y","d":"linha\nnova","e":true,"f":null}"#;
+        let volta = converter(
+            &converter(ida, Operacao::JsonParaYaml).unwrap(),
+            Operacao::YamlParaJson,
+        )
+        .unwrap();
+        assert_eq!(converter(&volta, Operacao::MinificarJson).unwrap(), ida);
     }
 }
 // #endregion

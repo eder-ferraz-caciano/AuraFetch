@@ -22,7 +22,7 @@ ignore = "0.4"
 # Contagem de tokens do Ingest (vocabulário o200k)
 tiktoken-rs = "0.7"
 # Leitura do package.json no RESUMO.md
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 # JSON ↔ YAML
 serde_yaml = "0.9"
 # Diff de textos
