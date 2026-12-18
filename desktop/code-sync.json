@@ -28,7 +28,7 @@
     "frmDiagram.tmrProgresso_timer": 1,
     "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
-    "frmDiff.memDiferenca_change": 1,
+    "frmDiff.memDiferenca_change": 2,
     "frmDiff.memTexto_change": 1,
     "frmDocumentos.btnCopiar_click": 2,
     "frmDocumentos.btnGerarCnpj_click": 1,
@@ -408,8 +408,8 @@
           "seen": 1
         },
         "frmDiff.memDiferenca_change": {
-          "hash": "v2:5bcaebf959255879",
-          "seen": 1
+          "hash": "v2:942c02f28433c020",
+          "seen": 2
         },
         "frmDiff.memTexto_change": {
           "hash": "v2:8e292afb04afc52a",

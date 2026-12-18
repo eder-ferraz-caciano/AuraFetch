@@ -137,6 +137,20 @@ impl FrmDiagram {
     fn receber_analise(&mut self, ui: &mut Ui, pasta: &str, resultado: Result<Projeto, String>) {
         self.fim_da_leitura(ui);
         match resultado {
+            // Pasta sem arquivo de texto: estado vazio, como no Ingest
+            Ok(projeto) if projeto.arquivos.is_empty() => {
+                self.data.projeto = None;
+                self.lblPasta
+                    .set_text(ui, format!("{pasta} — nenhum arquivo de texto"));
+                self.estado(
+                    ui,
+                    Estado::Vazio {
+                        titulo: "Nenhum arquivo de texto",
+                        texto: "A pasta está vazia ou só tem binários (imagens, executáveis). Escolha a pasta de um projeto.",
+                        icone: "material:folder_off",
+                    },
+                );
+            }
             Ok(projeto) => {
                 let resumo = format!(
                     "{pasta} — {}, {}",

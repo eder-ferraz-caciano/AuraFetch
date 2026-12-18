@@ -69,7 +69,10 @@ impl FrmJsonYaml {
         let entrada = self.memEntrada.text(ui);
         sintaxe_segura(ui, self.memEntrada.id(), de, &entrada);
         if entrada.trim().is_empty() {
-            self.lblInfo.set_text(ui, "");
+            self.lblInfo.set_text(
+                ui,
+                "Cole ou digite o texto à esquerda (ou use Abrir…): a conversão aparece à direita.",
+            );
             self.memSaida.set_text(ui, "");
             self.btnCopiar.set_enabled(ui, false);
             return;

@@ -69,6 +69,9 @@ impl FrmDiff {
         _sender: crate::generated::Memo,
         value: String,
     ) {
-        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
+        // Textos iguais: não há diferença para copiar
+        let iguais = self.lblResumo.text(ui).starts_with("Textos iguais");
+        self.btnCopiar
+            .set_enabled(ui, !value.trim().is_empty() && !iguais);
     }
 }

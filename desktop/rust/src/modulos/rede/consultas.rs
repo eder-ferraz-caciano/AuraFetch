@@ -21,6 +21,19 @@ pub fn consultar_dns(texto: &str, tipo: &str) -> Result<String, String> {
     if !TIPOS_DNS.contains(&tipo) {
         return Err(format!("Tipo de registro desconhecido: {tipo}"));
     }
+    // Nome local (localhost, sem ponto, .local): o DNS público diria NXDOMAIN, o que confunde;
+    // vale só o que o sistema resolve, e nada sai para a internet
+    if nome_local(&dominio) {
+        let locais = resolver_no_sistema(&dominio, tipo == "AAAA");
+        return Ok(if locais.is_empty() {
+            format!("{dominio} é um nome local e o sistema não o resolveu ({tipo}).\n")
+        } else {
+            format!(
+                "{dominio} é um nome local (não existe no DNS público).\nResolvido pelo sistema (/etc/hosts, DNS local):\n  {}\n",
+                locais.join("\n  ")
+            )
+        });
+    }
     let json = buscar_json(
         ureq::get("https://cloudflare-dns.com/dns-query")
             .query("name", &dominio)
@@ -39,6 +52,17 @@ pub fn consultar_dns(texto: &str, tipo: &str) -> Result<String, String> {
         }
     }
     Ok(texto)
+}
+
+// Nomes que só existem na máquina ou na rede local
+fn nome_local(dominio: &str) -> bool {
+    let d = dominio.trim_end_matches('.').to_ascii_lowercase();
+    d == "localhost"
+        || d.ends_with(".localhost")
+        || d.ends_with(".local")
+        || d.ends_with(".lan")
+        || d.ends_with(".home.arpa")
+        || (!d.contains('.') && d.parse::<std::net::IpAddr>().is_err())
 }
 
 // Os endereços IPv4 (ou IPv6) que o resolvedor do sistema dá para o nome
@@ -143,6 +167,8 @@ mod testes {
     #[test]
     fn recusa_tipo_estranho() {
         assert!(consultar_dns("x.com", "ANY; rm").is_err());
+        let local = consultar_dns("localhost", "A").unwrap();
+        assert!(local.contains("nome local") && !local.contains("NXDOMAIN"));
     }
 }
 // #endregion
