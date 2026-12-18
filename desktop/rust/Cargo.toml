@@ -47,6 +47,8 @@ ureq = { version = "2", features = ["json"] }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 serde = { version = "1.0.230", features = ["derive"] }
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+boa_engine = "0.22"
+libc = "0.2.191"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

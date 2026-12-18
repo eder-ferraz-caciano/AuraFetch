@@ -8,4 +8,5 @@ pub mod intercambio;
 pub mod modelo;
 pub mod montagem;
 pub mod pares;
+pub mod script;
 pub mod websocket;

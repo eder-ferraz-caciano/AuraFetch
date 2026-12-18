@@ -17,7 +17,7 @@ use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
     self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
 };
-use crate::modulos::http::{armazenamento, intercambio, montagem, pares, websocket};
+use crate::modulos::http::{armazenamento, intercambio, montagem, pares, script, websocket};
 
 // #region Estado
 /// O estado da tela: a coleção carregada, o nó aberto, o envio em andamento e o console.
@@ -655,6 +655,9 @@ impl FrmHttp {
             ui,
             pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
         );
+        self.memScript
+            .set_text(ui, config.setup_script.clone().unwrap_or_default());
+        self.memSaidaScript.set_text(ui, "");
         self.memVariaveisPasta.set_text(
             ui,
             pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
@@ -1888,9 +1891,177 @@ impl FrmHttp {
         }
     }
     // #endregion
+
+    // #region Script da pasta
+    // O código do script da pasta
+    pub fn memScript_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let novo = (!value.is_empty()).then_some(value);
+        if self.alterar_pasta(|c| troca(&mut c.setup_script, novo)) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Roda o script da pasta num processo isolado; o resultado vai para o Console
+    pub fn btnRodarScript_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        let codigo = self
+            .pasta_atual()
+            .and_then(|c| c.setup_script.clone())
+            .unwrap_or_default();
+        if codigo.trim().is_empty() {
+            self.lblScript.set_text(ui, "Escreva o script primeiro.");
+            return;
+        }
+        let entrada = self.entrada_script(&id, codigo);
+        self.btnRodarScript.set_enabled(ui, false);
+        self.btnRodarScript.set_text(ui, "Rodando…");
+        self.lblScript.set_text(ui, "Rodando o script…");
+        let nome = modelo::achar(&self.data.banco.collection, &id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
+        self.log(ui, &format!("▶ Script da pasta \"{nome}\""));
+        let dono = self.form.id();
+        ui.background(
+            dono,
+            move || script::rodar(&entrada),
+            move |ui, saida| {
+                ui.with_form::<FrmHttp>(dono, move |form, ui| form.script_terminou(ui, &id, saida));
+            },
+        );
+    }
+
+    // Monta a entrada do script: variáveis da pasta, das pastas acima, ambiente e globais
+    fn entrada_script(&self, id: &str, codigo: String) -> script::Entrada {
+        let trilha = modelo::caminho(&self.data.banco.collection, id);
+        let vars = |n: &No| {
+            n.folder_config
+                .as_ref()
+                .and_then(|c| c.variables.clone())
+                .unwrap_or_default()
+        };
+        let pasta = trilha.last().map(|n| vars(n)).unwrap_or_default();
+        let pastas_acima = trilha
+            .iter()
+            .rev()
+            .skip(1)
+            .filter(|n| n.tipo == "folder")
+            .map(|n| vars(n))
+            .collect();
+        script::Entrada {
+            codigo,
+            pasta,
+            pastas_acima,
+            ambiente: trilha.first().and_then(|w| montagem::ambiente_ativo(w)),
+            globais: self.data.banco.globals.clone(),
+            prazo_rede_ms: envio::PRAZO_PADRAO.as_millis() as u64,
+        }
+    }
+
+    // Aplica o que o script mudou, escreve no Console e resume ao lado do botão
+    fn script_terminou(&mut self, ui: &mut Ui, id: &str, saida: script::Saida) {
+        self.btnRodarScript.set_enabled(ui, true);
+        self.btnRodarScript.set_text(ui, "Rodar script");
+        aplicar_mudancas_script(&mut self.data.banco, id, &saida);
+        let mut linhas: Vec<String> = Vec::new();
+        for l in &saida.logs {
+            let marca = match l.tipo.as_str() {
+                "error" => "✖ ",
+                "warn" => "⚠ ",
+                "success" => "✔ ",
+                _ => "",
+            };
+            linhas.push(format!("{marca}{}", l.texto));
+        }
+        for t in &saida.testes {
+            linhas.push(match &t.erro {
+                None => format!("✔ teste: {}", t.nome),
+                Some(e) => format!("✖ teste: {} — {e}", t.nome),
+            });
+        }
+        for linha in &linhas {
+            self.log(ui, &format!("  {linha}"));
+        }
+        let falhas = saida.testes.iter().filter(|t| !t.ok).count();
+        let resumo = match (&saida.erro, saida.testes.len()) {
+            (Some(e), _) => format!("✖ {e}"),
+            (None, 0) => format!("✔ Script rodou em {} ms.", saida.tempo_ms),
+            (None, n) if falhas == 0 => format!(
+                "✔ {} em {} ms.",
+                crate::compartilhado::texto::plural(n, "teste passou", "testes passaram"),
+                saida.tempo_ms
+            ),
+            (None, n) => format!("✖ {falhas} de {n} testes falharam ({} ms).", saida.tempo_ms),
+        };
+        self.log(ui, &resumo);
+        linhas.push(resumo.clone());
+        self.memSaidaScript.set_text(ui, linhas.join("\n"));
+        self.lblScript.set_text(ui, resumo);
+        self.tabResposta.set_tab_index(ui, 2);
+        // A pasta aberta mostra as variáveis novas
+        if self.data.atual.as_deref() == Some(id) {
+            if let Some(no) = modelo::achar(&self.data.banco.collection, id).cloned() {
+                let vars = no
+                    .folder_config
+                    .and_then(|c| c.variables)
+                    .unwrap_or_default();
+                self.memVariaveisPasta
+                    .set_text(ui, pares::escrever_variaveis(&vars));
+            }
+        }
+        self.mostrar_ambientes_do_workspace(ui);
+        self.gravar_agora(ui);
+    }
+    // #endregion
 }
 
 // #region Auxiliares sem tela
+// Põe na coleção o que o script mudou: ambiente ativo, globais e variáveis da pasta
+fn aplicar_mudancas_script(banco: &mut Banco, id: &str, saida: &script::Saida) {
+    let aplicar = |lista: &mut Vec<modelo::Variavel>, mudancas: &[script::Mudanca]| {
+        for (chave, valor) in mudancas {
+            match valor {
+                Some(v) => match lista.iter_mut().find(|x| &x.key == chave) {
+                    Some(x) => x.value = v.clone(),
+                    None => lista.push(modelo::Variavel {
+                        id: modelo::novo_id(),
+                        key: chave.clone(),
+                        value: v.clone(),
+                    }),
+                },
+                None => lista.retain(|x| &x.key != chave),
+            }
+        }
+    };
+    aplicar(&mut banco.globals, &saida.globais);
+    if let Some(pasta) = modelo::achar_mut(&mut banco.collection, id) {
+        let config = pasta.folder_config.get_or_insert_with(ConfigPasta::default);
+        aplicar(config.variables.get_or_insert_with(Vec::new), &saida.pasta);
+    }
+    let workspace = modelo::caminho(&banco.collection, id)
+        .first()
+        .map(|w| w.id.clone());
+    if let Some(config) = workspace
+        .and_then(|w| modelo::achar_mut(&mut banco.collection, &w))
+        .and_then(|w| w.workspace_config.as_mut())
+    {
+        let ativo = config.active_environment_id.clone();
+        if let Some(a) = config
+            .environments
+            .iter_mut()
+            .find(|a| Some(&a.id) == ativo.as_ref())
+        {
+            aplicar(&mut a.variables, &saida.ambiente);
+        }
+    }
+}
+
 // Mostra os campos e rótulos do tipo de auth nos controles dados
 fn mostrar_auth_em(ui: &mut Ui, c: ControlesAuth, a: &Auth, dica: &str) {
     let texto = |o: &Option<String>| o.clone().unwrap_or_default();

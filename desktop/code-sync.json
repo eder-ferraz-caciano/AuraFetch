@@ -62,6 +62,7 @@
     "frmHttp.btnNovaPasta_click": 1,
     "frmHttp.btnNovaRequisicao_click": 1,
     "frmHttp.btnNovoAmbiente_click": 2,
+    "frmHttp.btnRodarScript_click": 2,
     "frmHttp.btnSalvarResposta_click": 4,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
@@ -96,6 +97,7 @@
     "frmHttp.memHeadersPasta_change": 1,
     "frmHttp.memHeaders_change": 1,
     "frmHttp.memParams_change": 1,
+    "frmHttp.memScript_change": 1,
     "frmHttp.memVariaveisAmbiente_change": 1,
     "frmHttp.memVariaveisPasta_change": 1,
     "frmHttp.tabResposta_change": 1,
@@ -258,6 +260,7 @@
         "frmHttp/btnNovaPasta.on_click": "btnNovaPasta_click",
         "frmHttp/btnNovaRequisicao.on_click": "btnNovaRequisicao_click",
         "frmHttp/btnNovoAmbiente.on_click": "btnNovoAmbiente_click",
+        "frmHttp/btnRodarScript.on_click": "btnRodarScript_click",
         "frmHttp/btnSalvarResposta.on_click": "btnSalvarResposta_click",
         "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
         "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
@@ -292,6 +295,7 @@
         "frmHttp/memHeaders.on_change": "memHeaders_change",
         "frmHttp/memHeadersPasta.on_change": "memHeadersPasta_change",
         "frmHttp/memParams.on_change": "memParams_change",
+        "frmHttp/memScript.on_change": "memScript_change",
         "frmHttp/memVariaveisAmbiente.on_change": "memVariaveisAmbiente_change",
         "frmHttp/memVariaveisPasta.on_change": "memVariaveisPasta_change",
         "frmHttp/tabResposta.on_change": "tabResposta_change",
@@ -663,6 +667,10 @@
           "hash": "v2:4e618e3de214647a",
           "seen": 2
         },
+        "frmHttp.btnRodarScript_click": {
+          "hash": "v2:5e1aaa164100dec9",
+          "seen": 2
+        },
         "frmHttp.btnSalvarResposta_click": {
           "hash": "v2:57c533e12f4195a0",
           "seen": 4
@@ -797,6 +805,10 @@
         },
         "frmHttp.memParams_change": {
           "hash": "v2:4e36cf02413ae38f",
+          "seen": 1
+        },
+        "frmHttp.memScript_change": {
+          "hash": "v2:c28f6f100e624095",
           "seen": 1
         },
         "frmHttp.memVariaveisAmbiente_change": {
@@ -1235,6 +1247,7 @@
     "btnPtzSudEste",
     "btnPtzSudoEste",
     "btnRemover",
+    "btnRodarScript",
     "btnSalvar",
     "btnSalvarFoto",
     "btnSalvarLote",
@@ -1382,6 +1395,7 @@
     "lblPtz",
     "lblQuantidade",
     "lblResumo",
+    "lblScript",
     "lblSituacao",
     "lblStatus",
     "lblTamanho",
@@ -1423,6 +1437,8 @@
     "memResultado",
     "memResumo",
     "memSaida",
+    "memSaidaScript",
+    "memScript",
     "memSenhas",
     "memSubstituido",
     "memTexto",
@@ -1489,6 +1505,7 @@
     "pnlResultados",
     "pnlResumo",
     "pnlSalvas",
+    "pnlScriptTopo",
     "pnlSegredo",
     "pnlSenha",
     "pnlStatus",
@@ -1535,6 +1552,7 @@
     "tabRegex",
     "tabRequisicao",
     "tabResposta",
+    "tabScriptPasta",
     "tabSenha",
     "tabUuid",
     "tabVariaveisPasta",

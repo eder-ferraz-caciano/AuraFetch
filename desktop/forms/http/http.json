@@ -1114,6 +1114,78 @@
                         "on_change": "memVariaveisPasta_change"
                       }
                     ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabScriptPasta",
+                    "caption": "Script",
+                    "children": [
+                      {
+                        "class": "Panel",
+                        "name": "pnlScriptTopo",
+                        "align": "top",
+                        "height": 44,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnRodarScript",
+                            "text": "Rodar script",
+                            "icon": "material:play_arrow",
+                            "align": "left",
+                            "width": 150,
+                            "on_click": "btnRodarScript_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblScript",
+                            "align": "client",
+                            "margins": [
+                              12,
+                              0,
+                              0,
+                              0
+                            ],
+                            "text": "JavaScript isolado: aurafetch.setEnv/getEnv/setVar/log/test/expect, pm.* do Postman e fetch. Resultado no Console."
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Memo",
+                        "name": "memSaidaScript",
+                        "align": "bottom",
+                        "height": 150,
+                        "read_only": true,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "placeholder": "A saída do script (logs, variáveis salvas, testes) aparece aqui e no Console."
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memScript",
+                        "align": "client",
+                        "syntax": "javascript",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "placeholder": "const r = await fetch('{{base_url}}/auth/login', { method: 'POST', body: JSON.stringify({ email: 'admin' }) });\nconst d = await r.json();\naurafetch.setEnv('token', d.token);",
+                        "on_change": "memScript_change"
+                      }
+                    ]
                   }
                 ]
               }

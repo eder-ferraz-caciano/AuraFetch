@@ -266,6 +266,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.edtAuthPasta2_change", aylis::prelude::instances::form_handler(FrmHttp::edtAuthPasta2_change));
     ui.register_handler("frmHttp.memHeadersPasta_change", aylis::prelude::instances::form_handler(FrmHttp::memHeadersPasta_change));
     ui.register_handler("frmHttp.memVariaveisPasta_change", aylis::prelude::instances::form_handler(FrmHttp::memVariaveisPasta_change));
+    ui.register_handler("frmHttp.btnRodarScript_click", aylis::prelude::instances::form_handler(FrmHttp::btnRodarScript_click));
+    ui.register_handler("frmHttp.memScript_change", aylis::prelude::instances::form_handler(FrmHttp::memScript_change));
     ui.register_handler("frmHttp.cmbAmbienteEditar_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAmbienteEditar_change));
     ui.register_handler("frmHttp.edtNomeAmbiente_change", aylis::prelude::instances::form_handler(FrmHttp::edtNomeAmbiente_change));
     ui.register_handler("frmHttp.btnNovoAmbiente_click", aylis::prelude::instances::form_handler(FrmHttp::btnNovoAmbiente_click));
