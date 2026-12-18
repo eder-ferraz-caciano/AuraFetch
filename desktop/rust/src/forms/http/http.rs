@@ -57,6 +57,8 @@ pub struct Data {
     ws_req: Option<String>,
     /// A conexão que está fechando (para ler o último evento).
     ws_fechando: Option<websocket::Conexao>,
+    /// A conexão aberta já respondeu (Conectada); antes disso um erro encerra.
+    ws_conectada: bool,
 }
 
 /// O que espera confirmação na barra do topo.
@@ -334,18 +336,12 @@ impl FrmHttp {
     // #region Editor
     // Mostra o nó no editor do tipo dele (requisição, pasta, workspace) ou o estado vazio
     fn abrir(&mut self, ui: &mut Ui, id: Option<String>) {
-        if self.data.ws.is_some() && self.data.ws_req != id {
-            if let Some(c) = self.data.ws.take() {
-                let _ = c.comandos.send(websocket::Comando::Fechar);
-                self.data.ws_fechando = Some(c);
-            }
-        }
-        // Trocar de item não cancela o envio: a resposta fica guardada para a requisição dela
+        // Trocar de item não cancela o envio nem fecha o WebSocket: os dois ficam presos à
+        // requisição deles, e a resposta (ou a conversa) volta quando ela é reaberta
         self.data.atual = id.clone();
         self.fechar_confirmacao(ui);
         self.edtQaCaminho.set_visible(ui, modo_qa());
         self.mostrar_sem_resposta(ui);
-        self.restaurar_resposta(ui);
         let no = id
             .as_deref()
             .and_then(|i| modelo::achar(&self.data.banco.collection, i))
@@ -364,6 +360,10 @@ impl FrmHttp {
             _ => {
                 if let Some(r) = no.request.as_ref() {
                     self.abrir_requisicao(ui, r);
+                    // Depois do editor: preencher o método não pode apagar a resposta guardada
+                    if r.method != "WS" {
+                        self.restaurar_resposta(ui);
+                    }
                 }
             }
         }
@@ -424,12 +424,14 @@ impl FrmHttp {
         _sender: crate::generated::ComboBox,
         value: String,
     ) {
-        if self.alterar(|r| troca(&mut r.method, value.clone())) {
+        let mudou = self.alterar(|r| troca(&mut r.method, value.clone()));
+        if mudou {
             self.redesenhar_arvore(ui);
             self.agendar_gravacao(ui);
         }
         let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
-        if !ws {
+        // Só um método trocado de verdade limpa a resposta (abrir o item também passa aqui)
+        if !ws && mudou {
             self.mostrar_sem_resposta(ui);
         }
         self.modo_ws(ui, ws);
@@ -1116,7 +1118,7 @@ impl FrmHttp {
                 ),
             );
         }
-        if r.method == "WS" || self.data.ws.is_some() {
+        if r.method == "WS" || (self.data.ws.is_some() && self.ws_aberto()) {
             return self.alternar_ws(ui, id, r);
         }
         let pedido = match montagem::montar(&self.data.banco, &id, &r) {
@@ -1829,7 +1831,13 @@ impl FrmHttp {
             let _ = c.comandos.send(websocket::Comando::Fechar);
             self.log(ui, "WebSocket: Desconectado.");
             self.anotar_ws(ui, "info", "Desconectado.");
-            return self.ws_terminou(ui, "Desconectado");
+            let era_esta = self.ws_aberto();
+            self.ws_terminou(ui, "Desconectado");
+            // Era a conexão de outra requisição (uma por vez): fecha aquela e conecta esta
+            if era_esta {
+                return;
+            }
+            self.redesenhar_arvore(ui);
         }
         let pedido = match montagem::montar(
             &self.data.banco,
@@ -1864,6 +1872,11 @@ impl FrmHttp {
         self.tmrWs.set_enabled(ui, true);
     }
 
+    // A requisição do WebSocket é a que está aberta no editor
+    fn ws_aberto(&self) -> bool {
+        self.data.ws_req.is_some() && self.data.ws_req == self.data.atual
+    }
+
     // Lê os eventos da conexão (a cada 100 ms)
     pub fn tmrWs_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         let mut eventos = Vec::new();
@@ -1881,8 +1894,11 @@ impl FrmHttp {
         for evento in eventos {
             match evento {
                 websocket::Evento::Conectada(url) => {
-                    self.lblStatus.set_text(ui, "✔ Conectado");
-                    self.btnWsEnviar.set_enabled(ui, true);
+                    self.data.ws_conectada = true;
+                    if self.ws_aberto() {
+                        self.lblStatus.set_text(ui, "✔ Conectado");
+                        self.btnWsEnviar.set_enabled(ui, true);
+                    }
                     self.log(ui, &format!("✔ WebSocket conectado: {url}"));
                     self.anotar_ws(ui, "info", &format!("Conectado a {url}"));
                 }
@@ -1891,7 +1907,7 @@ impl FrmHttp {
                     self.log(ui, &format!("✖ WebSocket: {erro}"));
                     self.anotar_ws(ui, "error", &erro);
                     // Erro antes de conectar: a conexão já acabou
-                    if !self.btnWsEnviar.enabled(ui) {
+                    if !self.data.ws_conectada {
                         self.ws_terminou(ui, "✖ Não conectou");
                     }
                 }
@@ -1906,9 +1922,15 @@ impl FrmHttp {
 
     // A conexão acabou: volta os botões
     fn ws_terminou(&mut self, ui: &mut Ui, status: &str) {
+        let aberto = self.ws_aberto();
         self.data.ws = None;
         self.data.ws_fechando = None;
+        self.data.ws_conectada = false;
         self.tmrWs.set_enabled(ui, false);
+        // A requisição aberta é outra: o status e os botões dela não mudam
+        if !aberto {
+            return;
+        }
         self.btnWsEnviar.set_enabled(ui, false);
         self.lblStatus.set_text(ui, status);
         let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
@@ -2011,11 +2033,12 @@ impl FrmHttp {
     // Mostra o editor certo para WS (Params e Headers sim; Body e Auth não)
     fn modo_ws(&mut self, ui: &mut Ui, ws: bool) {
         self.pnlWs.set_visible(ui, ws);
-        let conectada = self.data.ws.is_some() && self.data.ws_req == self.data.atual;
+        let ligada = self.data.ws.is_some() && self.ws_aberto();
+        let conectada = ligada && self.data.ws_conectada;
         self.btnWsEnviar.set_enabled(ui, conectada);
         self.btnEnviar.set_text(
             ui,
-            if conectada {
+            if ligada {
                 "Desconectar"
             } else if self.data.em_voo.is_some() && self.data.em_voo == self.data.atual {
                 "Cancelar"
@@ -2037,6 +2060,8 @@ impl FrmHttp {
                 ui,
                 if conectada {
                     "✔ Conectado"
+                } else if ligada {
+                    "Conectando…"
                 } else {
                     "WebSocket"
                 },

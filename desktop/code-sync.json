@@ -53,7 +53,7 @@
     "frmHttp.btnCurlCriar_click": 2,
     "frmHttp.btnCurlFechar_click": 2,
     "frmHttp.btnDuplicar_click": 4,
-    "frmHttp.btnEnviar_click": 7,
+    "frmHttp.btnEnviar_click": 8,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 2,
@@ -76,7 +76,7 @@
     "frmHttp.cmbAuth_change": 2,
     "frmHttp.cmbCodigo_change": 1,
     "frmHttp.cmbCorpo_change": 2,
-    "frmHttp.cmbMetodo_change": 3,
+    "frmHttp.cmbMetodo_change": 4,
     "frmHttp.cmbRunnerPasso_change": 2,
     "frmHttp.dlgArquivo_select": 4,
     "frmHttp.dlgExportar_select": 4,
@@ -107,7 +107,7 @@
     "frmHttp.tabResposta_change": 1,
     "frmHttp.tmrGravar_timer": 1,
     "frmHttp.tmrRunner_timer": 3,
-    "frmHttp.tmrWs_timer": 1,
+    "frmHttp.tmrWs_timer": 2,
     "frmHttp.trvColecao_change": 1,
     "frmHttp.trvColecao_collapse": 1,
     "frmHttp.trvColecao_expand": 1,
@@ -646,8 +646,8 @@
           "seen": 4
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:6af6b0567d131eb9",
-          "seen": 7
+          "hash": "v2:a3f66c788cc43d95",
+          "seen": 8
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -738,8 +738,8 @@
           "seen": 2
         },
         "frmHttp.cmbMetodo_change": {
-          "hash": "v2:dc338578f2bde07c",
-          "seen": 3
+          "hash": "v2:a775fe04e8146217",
+          "seen": 4
         },
         "frmHttp.cmbRunnerPasso_change": {
           "hash": "v2:019ba0971a2bbe5f",
@@ -862,8 +862,8 @@
           "seen": 3
         },
         "frmHttp.tmrWs_timer": {
-          "hash": "v2:d1035cac624cd684",
-          "seen": 1
+          "hash": "v2:0156d2479a3d01e5",
+          "seen": 2
         },
         "frmHttp.trvColecao_change": {
           "hash": "v2:1f44c3a7ee7d74e0",
