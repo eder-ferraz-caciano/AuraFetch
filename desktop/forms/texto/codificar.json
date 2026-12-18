@@ -50,7 +50,8 @@
               0,
               0
             ],
-            "on_click": "btnInverter_click"
+            "on_click": "btnInverter_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -64,7 +65,8 @@
               0,
               0
             ],
-            "on_click": "btnCopiar_click"
+            "on_click": "btnCopiar_click",
+            "style": "secondary"
           },
           {
             "class": "Label",

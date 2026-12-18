@@ -31,9 +31,40 @@
         "class": "NavigationRail",
         "name": "navFerramentas",
         "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas",
-        "icons": "account_tree;description;videocam;lan;text_fields;auto_awesome;verified;print",
+        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print",
         "on_change": "navFerramentas_change",
-        "fab_icon": ""
+        "fab_icon": "",
+        "style": "sidebar"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCabecalho",
+        "align": "top",
+        "height": 64,
+        "padding": [
+          24,
+          12,
+          24,
+          8
+        ],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblTituloFerramenta",
+            "align": "top",
+            "height": 26,
+            "style": "title",
+            "text": "Diagram"
+          },
+          {
+            "class": "Label",
+            "name": "lblDescricaoFerramenta",
+            "align": "top",
+            "height": 18,
+            "style": "status",
+            "text": ""
+          }
+        ]
       },
       {
         "class": "FormStack",

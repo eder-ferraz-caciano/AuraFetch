@@ -38,7 +38,8 @@
               0,
               0
             ],
-            "on_click": "btnCopiar_click"
+            "on_click": "btnCopiar_click",
+            "style": "secondary"
           },
           {
             "class": "Label",

@@ -65,7 +65,8 @@
               0,
               0
             ],
-            "on_click": "btnSalvar_click"
+            "on_click": "btnSalvar_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -79,7 +80,8 @@
               0,
               0
             ],
-            "on_click": "btnSalvarLote_click"
+            "on_click": "btnSalvarLote_click",
+            "style": "secondary"
           },
           {
             "class": "Label",

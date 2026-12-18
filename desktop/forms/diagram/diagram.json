@@ -42,7 +42,8 @@
               0
             ],
             "enabled": false,
-            "on_click": "btnVisaoGeral_click"
+            "on_click": "btnVisaoGeral_click",
+            "style": "secondary"
           },
           {
             "class": "Label",

@@ -62,7 +62,8 @@
               0
             ],
             "enabled": false,
-            "on_click": "btnCopiar_click"
+            "on_click": "btnCopiar_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -77,7 +78,8 @@
               0
             ],
             "enabled": false,
-            "on_click": "btnSalvarTexto_click"
+            "on_click": "btnSalvarTexto_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -92,7 +94,8 @@
               0
             ],
             "enabled": false,
-            "on_click": "btnSalvarResumo_click"
+            "on_click": "btnSalvarResumo_click",
+            "style": "secondary"
           },
           {
             "class": "Label",

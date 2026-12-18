@@ -48,7 +48,8 @@
               0,
               0
             ],
-            "on_click": "btnTestar_click"
+            "on_click": "btnTestar_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -97,7 +98,8 @@
               0,
               0
             ],
-            "on_click": "btnSalvar_click"
+            "on_click": "btnSalvar_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -111,7 +113,8 @@
               0,
               0
             ],
-            "on_click": "btnRemover_click"
+            "on_click": "btnRemover_click",
+            "style": "secondary"
           }
         ]
       },
@@ -149,7 +152,8 @@
               0,
               0
             ],
-            "on_click": "btnFoto_click"
+            "on_click": "btnFoto_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -163,7 +167,8 @@
               0,
               0
             ],
-            "on_click": "btnMjpeg_click"
+            "on_click": "btnMjpeg_click",
+            "style": "secondary"
           },
           {
             "class": "Button",
@@ -178,7 +183,8 @@
               0
             ],
             "enabled": false,
-            "on_click": "btnSalvarFoto_click"
+            "on_click": "btnSalvarFoto_click",
+            "style": "secondary"
           }
         ]
       },
@@ -267,7 +273,8 @@
                       0,
                       0
                     ],
-                    "on_click": "btnDescobrir_click"
+                    "on_click": "btnDescobrir_click",
+                    "style": "secondary"
                   }
                 ]
               },
@@ -291,7 +298,8 @@
                     "text": "↖",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -299,7 +307,8 @@
                     "text": "↑",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -307,7 +316,8 @@
                     "text": "↗",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -315,14 +325,16 @@
                     "text": "←",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
                     "name": "btnPtzParar",
                     "text": "⏹",
                     "height": 44,
-                    "on_click": "btnPtzParar_click"
+                    "on_click": "btnPtzParar_click",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -330,7 +342,8 @@
                     "text": "→",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -338,7 +351,8 @@
                     "text": "↙",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -346,7 +360,8 @@
                     "text": "↓",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -354,7 +369,8 @@
                     "text": "↘",
                     "height": 44,
                     "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up"
+                    "on_pointer_up": "btnPtz_pointer_up",
+                    "style": "secondary"
                   }
                 ]
               },

@@ -74,7 +74,8 @@
               0,
               0
             ],
-            "on_click": "btnPorta_click"
+            "on_click": "btnPorta_click",
+            "style": "secondary"
           }
         ]
       },
@@ -131,7 +132,8 @@
               0,
               0
             ],
-            "on_click": "btnMeuIp_click"
+            "on_click": "btnMeuIp_click",
+            "style": "secondary"
           }
         ]
       },

@@ -196,7 +196,8 @@
                     "text": "←",
                     "align": "left",
                     "width": 44,
-                    "on_click": "btnEsquerda_click"
+                    "on_click": "btnEsquerda_click",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -210,7 +211,8 @@
                       0,
                       0
                     ],
-                    "on_click": "btnCima_click"
+                    "on_click": "btnCima_click",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -224,7 +226,8 @@
                       0,
                       0
                     ],
-                    "on_click": "btnBaixo_click"
+                    "on_click": "btnBaixo_click",
+                    "style": "secondary"
                   },
                   {
                     "class": "Button",
@@ -238,7 +241,8 @@
                       0,
                       0
                     ],
-                    "on_click": "btnDireita_click"
+                    "on_click": "btnDireita_click",
+                    "style": "secondary"
                   },
                   {
                     "class": "NumberBox",

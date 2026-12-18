@@ -7,6 +7,9 @@ pub struct FrmPrincipal {
     pub mcpQa: McpServer,
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
+    pub pnlCabecalho: Panel,
+    pub lblTituloFerramenta: Label,
+    pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
     pub data: super::principal::Data,
 }
@@ -19,6 +22,9 @@ pub struct FrmPrincipalComponents {
     pub mcpQa: McpServer,
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
+    pub pnlCabecalho: Panel,
+    pub lblTituloFerramenta: Label,
+    pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
 }
 
@@ -40,6 +46,9 @@ impl FrmPrincipal {
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
             tmrFilaPosts: Timer { id: handles::resolve(ui, root, "tmrFilaPosts", "Timer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
+            pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
+            lblTituloFerramenta: Label { id: handles::resolve(ui, root, "lblTituloFerramenta", "Label", &mut problems) },
+            lblDescricaoFerramenta: Label { id: handles::resolve(ui, root, "lblDescricaoFerramenta", "Label", &mut problems) },
             pilhaFerramentas: FormStack { id: handles::resolve(ui, root, "pilhaFerramentas", "FormStack", &mut problems) },
             data: Default::default(),
         };
@@ -51,6 +60,9 @@ impl FrmPrincipal {
             mcpQa: instance.mcpQa,
             tmrFilaPosts: instance.tmrFilaPosts,
             navFerramentas: instance.navFerramentas,
+            pnlCabecalho: instance.pnlCabecalho,
+            lblTituloFerramenta: instance.lblTituloFerramenta,
+            lblDescricaoFerramenta: instance.lblDescricaoFerramenta,
             pilhaFerramentas: instance.pilhaFerramentas,
         }));
         Ok(Box::new(instance))
@@ -119,6 +131,20 @@ impl FrmPrincipal {
         self.find_form_stack(ui.name(sender)?)
     }
 
+    /// O Label deste form com o nome (`None` se não há um Label com ele).
+    pub fn find_label(&self, name: &str) -> Option<Label> {
+        match name {
+            "lblTituloFerramenta" => Some(self.lblTituloFerramenta),
+            "lblDescricaoFerramenta" => Some(self.lblDescricaoFerramenta),
+            _ => None,
+        }
+    }
+
+    /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
+    pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
+        self.find_label(ui.name(sender)?)
+    }
+
     /// O McpServer deste form com o nome (`None` se não há um McpServer com ele).
     pub fn find_mcp_server(&self, name: &str) -> Option<McpServer> {
         match name {
@@ -143,6 +169,19 @@ impl FrmPrincipal {
     /// O NavigationRail que disparou o evento (`None` se o `sender` não é um NavigationRail deste form).
     pub fn sender_as_navigation_rail(&self, ui: &Ui, sender: ComponentId) -> Option<NavigationRail> {
         self.find_navigation_rail(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlCabecalho" => Some(self.pnlCabecalho),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
     }
 
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
