@@ -48,6 +48,8 @@
     "frmJwt.btnCopiar_click": 1,
     "frmJwt.edtSegredo_change": 2,
     "frmJwt.memToken_change": 1,
+    "frmPrincipal.cmdPaleta_select": 1,
+    "frmPrincipal.frmPrincipal_keyDown": 1,
     "frmPrincipal.frmPrincipal_show": 2,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.navFerramentas_change": 2,
@@ -151,6 +153,8 @@
         "frmJwt/btnCopiar.on_click": "btnCopiar_click",
         "frmJwt/edtSegredo.on_change": "edtSegredo_change",
         "frmJwt/memToken.on_change": "memToken_change",
+        "frmPrincipal/cmdPaleta.on_select": "cmdPaleta_select",
+        "frmPrincipal/frmPrincipal.on_key_down": "frmPrincipal_keyDown",
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
@@ -417,6 +421,14 @@
         },
         "frmJwt.memToken_change": {
           "hash": "v2:657310516d1aa649",
+          "seen": 1
+        },
+        "frmPrincipal.cmdPaleta_select": {
+          "hash": "v2:9941c06d911c7dce",
+          "seen": 1
+        },
+        "frmPrincipal.frmPrincipal_keyDown": {
+          "hash": "v2:f03b84b8e0b4135a",
           "seen": 1
         },
         "frmPrincipal.frmPrincipal_show": {
@@ -690,6 +702,7 @@
     "cmbTamanho",
     "cmbTipoDns",
     "cmbVersao",
+    "cmdPaleta",
     "dlgArquivo",
     "dlgPasta",
     "dlgSalvar",
@@ -822,6 +835,7 @@
     "pnlMover",
     "pnlOpcoes",
     "pnlPadrao",
+    "pnlPaleta",
     "pnlPartes",
     "pnlPorta",
     "pnlPortaOnvif",
@@ -858,6 +872,7 @@
     "trkPanY",
     "trkVelocidade",
     "trkZoom",
+    "tstAvisos",
     "vidCamera"
   ]
 }

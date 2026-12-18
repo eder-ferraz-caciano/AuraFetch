@@ -51,6 +51,20 @@ fn fotos_das_telas() {
         h.save_png(pasta.join(format!("{:02}-{nome}.png", n + 1)))
             .expect("png");
     }
+    // A paleta aberta com Ctrl+K e uma busca
+    let ctrl_k = aylis::prelude::KeyEvent {
+        key: aylis::prelude::Key::Char('k'),
+        modifiers: aylis::prelude::Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    h.press_with(ctrl_k);
+    h.settle();
+    h.type_text("jw");
+    h.advance(0.5);
+    h.save_png(pasta.join("17-paleta.png")).expect("png");
 }
 
 // Escolhe a aba da ferramenta dentro do form da categoria

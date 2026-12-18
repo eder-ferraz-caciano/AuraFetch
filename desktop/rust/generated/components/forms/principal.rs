@@ -11,6 +11,9 @@ pub struct FrmPrincipal {
     pub lblTituloFerramenta: Label,
     pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
+    pub tstAvisos: ToastStack,
+    pub pnlPaleta: Panel,
+    pub cmdPaleta: CommandPalette,
     pub data: super::principal::Data,
 }
 
@@ -26,6 +29,9 @@ pub struct FrmPrincipalComponents {
     pub lblTituloFerramenta: Label,
     pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
+    pub tstAvisos: ToastStack,
+    pub pnlPaleta: Panel,
+    pub cmdPaleta: CommandPalette,
 }
 
 impl std::ops::Deref for FrmPrincipal {
@@ -50,6 +56,9 @@ impl FrmPrincipal {
             lblTituloFerramenta: Label { id: handles::resolve(ui, root, "lblTituloFerramenta", "Label", &mut problems) },
             lblDescricaoFerramenta: Label { id: handles::resolve(ui, root, "lblDescricaoFerramenta", "Label", &mut problems) },
             pilhaFerramentas: FormStack { id: handles::resolve(ui, root, "pilhaFerramentas", "FormStack", &mut problems) },
+            tstAvisos: ToastStack { id: handles::resolve(ui, root, "tstAvisos", "ToastStack", &mut problems) },
+            pnlPaleta: Panel { id: handles::resolve(ui, root, "pnlPaleta", "Panel", &mut problems) },
+            cmdPaleta: CommandPalette { id: handles::resolve(ui, root, "cmdPaleta", "CommandPalette", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -64,6 +73,9 @@ impl FrmPrincipal {
             lblTituloFerramenta: instance.lblTituloFerramenta,
             lblDescricaoFerramenta: instance.lblDescricaoFerramenta,
             pilhaFerramentas: instance.pilhaFerramentas,
+            tstAvisos: instance.tstAvisos,
+            pnlPaleta: instance.pnlPaleta,
+            cmdPaleta: instance.cmdPaleta,
         }));
         Ok(Box::new(instance))
     }
@@ -116,6 +128,19 @@ impl FrmPrincipal {
     pub fn get_mut(ui: &mut Ui) -> Option<&mut FrmPrincipal> {
         let form = ui.find_path("frmPrincipal")?;
         ui.form_instance_mut(form)
+    }
+
+    /// O CommandPalette deste form com o nome (`None` se não há um CommandPalette com ele).
+    pub fn find_command_palette(&self, name: &str) -> Option<CommandPalette> {
+        match name {
+            "cmdPaleta" => Some(self.cmdPaleta),
+            _ => None,
+        }
+    }
+
+    /// O CommandPalette que disparou o evento (`None` se o `sender` não é um CommandPalette deste form).
+    pub fn sender_as_command_palette(&self, ui: &Ui, sender: ComponentId) -> Option<CommandPalette> {
+        self.find_command_palette(ui.name(sender)?)
     }
 
     /// O FormStack deste form com o nome (`None` se não há um FormStack com ele).
@@ -175,6 +200,7 @@ impl FrmPrincipal {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlCabecalho" => Some(self.pnlCabecalho),
+            "pnlPaleta" => Some(self.pnlPaleta),
             _ => None,
         }
     }
@@ -195,5 +221,18 @@ impl FrmPrincipal {
     /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
     pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
         self.find_timer(ui.name(sender)?)
+    }
+
+    /// O ToastStack deste form com o nome (`None` se não há um ToastStack com ele).
+    pub fn find_toast_stack(&self, name: &str) -> Option<ToastStack> {
+        match name {
+            "tstAvisos" => Some(self.tstAvisos),
+            _ => None,
+        }
+    }
+
+    /// O ToastStack que disparou o evento (`None` se o `sender` não é um ToastStack deste form).
+    pub fn sender_as_toast_stack(&self, ui: &Ui, sender: ComponentId) -> Option<ToastStack> {
+        self.find_toast_stack(ui.name(sender)?)
     }
 }

@@ -109,6 +109,23 @@ impl aylis::prelude::PropEnum for ComboBoxStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CommandPaletteStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for CommandPaletteStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum EditStyle {
     #[default]
     Default,
@@ -516,6 +533,23 @@ impl aylis::prelude::PropEnum for ThemeName {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ToastStackStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for ToastStackStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum TrackBarStyle {
     #[default]
     Default,
@@ -792,6 +826,59 @@ impl Default for OutputSpec {
 
 /// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
 #[derive(Clone, Debug, PartialEq)]
+pub struct PaletteCommand {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub description: String,
+    pub shortcut: String,
+    pub icon: String,
+}
+
+impl PaletteCommand {
+    /// O registro lido do JSON.
+    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
+        Self {
+            id: v.get("id").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            name: v.get("name").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            category: v.get("category").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            description: v.get("description").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            shortcut: v.get("shortcut").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            icon: v.get("icon").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+        }
+    }
+
+    /// O registro em JSON.
+    pub fn to_json(&self) -> aylis::json::serde_json::Value {
+        let mut m = aylis::json::serde_json::Map::new();
+        m.insert("id".into(), aylis::json::serde_json::Value::from(self.id.clone()));
+        m.insert("name".into(), aylis::json::serde_json::Value::from(self.name.clone()));
+        m.insert("category".into(), aylis::json::serde_json::Value::from(self.category.clone()));
+        m.insert("description".into(), aylis::json::serde_json::Value::from(self.description.clone()));
+        m.insert("shortcut".into(), aylis::json::serde_json::Value::from(self.shortcut.clone()));
+        m.insert("icon".into(), aylis::json::serde_json::Value::from(self.icon.clone()));
+        aylis::json::serde_json::Value::Object(m)
+    }
+
+    /// A lista em JSON, como a tela grava.
+    pub fn list_text(items: &[Self]) -> String {
+        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
+    }
+
+    /// A lista do texto com o JSON (vazia se não é uma lista).
+    pub fn list_from_text(text: &str) -> Vec<Self> {
+        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
+    }
+}
+
+impl Default for PaletteCommand {
+    fn default() -> Self {
+        Self::from_json(&aylis::json::serde_json::Value::Null)
+    }
+}
+
+/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
+#[derive(Clone, Debug, PartialEq)]
 pub struct Suggestion {
     pub label: String,
     pub detail: String,
@@ -931,6 +1018,7 @@ include!("components/classes/Button.rs");
 include!("components/classes/CheckBox.rs");
 include!("components/classes/Clipboard.rs");
 include!("components/classes/ComboBox.rs");
+include!("components/classes/CommandPalette.rs");
 include!("components/classes/Edit.rs");
 include!("components/classes/Form.rs");
 include!("components/classes/FormStack.rs");
@@ -953,6 +1041,7 @@ include!("components/classes/Svg.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/Timer.rs");
+include!("components/classes/ToastStack.rs");
 include!("components/classes/TrackBar.rs");
 include!("components/classes/VideoPlayer.rs");
 include!("components/forms/principal.rs");

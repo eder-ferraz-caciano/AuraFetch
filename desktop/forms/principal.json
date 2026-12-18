@@ -71,8 +71,35 @@
         "name": "pilhaFerramentas",
         "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas",
         "tab_index": 0
+      },
+      {
+        "class": "ToastStack",
+        "name": "tstAvisos",
+        "card_width": 340
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPaleta",
+        "style": "card",
+        "visible": false,
+        "width": 600,
+        "height": 420,
+        "padding": 8,
+        "children": [
+          {
+            "class": "CommandPalette",
+            "name": "cmdPaleta",
+            "align": "client",
+            "placeholder": "Buscar ferramenta ou comando…",
+            "filter": true,
+            "max_recent": 5,
+            "on_select": "cmdPaleta_select"
+          }
+        ]
       }
     ],
-    "on_show": "frmPrincipal_show"
+    "on_show": "frmPrincipal_show",
+    "key_preview": true,
+    "on_key_down": "frmPrincipal_keyDown"
   }
 }
