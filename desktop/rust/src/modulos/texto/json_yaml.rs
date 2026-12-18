@@ -162,11 +162,15 @@ fn chaves_repetidas_fluxo(trecho: &str, repetidas: &mut Vec<String>) {
     // (é mapa, chaves vistas, texto da chave atual, ainda na chave)
     let mut pilha: Vec<(bool, std::collections::HashSet<String>, String, bool)> = Vec::new();
     let mut aspas: Option<char> = None;
+    // Depois de "chave" entre aspas o ":" vale mesmo colado no valor ({"a":1})
+    let mut fechou_aspas = false;
     let mut letras = trecho.chars().peekable();
     while let Some(c) = letras.next() {
+        let depois_de_aspas = std::mem::take(&mut fechou_aspas);
         if let Some(q) = aspas {
             if c == q {
                 aspas = None;
+                fechou_aspas = true;
             } else if let Some(topo) = pilha.last_mut().filter(|t| t.3) {
                 topo.2.push(c);
             }
@@ -184,7 +188,7 @@ fn chaves_repetidas_fluxo(trecho: &str, repetidas: &mut Vec<String>) {
                     topo.3 = true;
                 }
             }
-            ':' if letras.peek().is_none_or(|p| [' ', ',', '}'].contains(p)) => {
+            ':' if depois_de_aspas || letras.peek().is_none_or(|p| [' ', ',', '}'].contains(p)) => {
                 if let Some(topo) = pilha.last_mut().filter(|t| t.0 && t.3) {
                     let chave = topo.2.trim().to_string();
                     topo.3 = false;
@@ -515,6 +519,7 @@ mod testes {
         assert_eq!(chaves_repetidas_yaml("a: 1\nb:\n  a: 2\na: 3\n"), ["a"]);
         assert!(chaves_repetidas_yaml("- a: 1\n- a: 2\n").is_empty());
         assert_eq!(chaves_repetidas_yaml("{a: 1, a: 2}\n"), ["a"]);
+        assert_eq!(chaves_repetidas_yaml("{\"a\":1,\"a\":2}"), ["a"]);
         assert_eq!(
             chaves_repetidas_yaml("x: {b: 1, 'b': 2, c: {d: 1}, e: [1, 2]}\n"),
             ["b"]

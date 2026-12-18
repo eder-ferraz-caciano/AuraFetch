@@ -15,6 +15,15 @@ pub struct Data {}
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmSenha {
+    // #region Abertura
+    // Ao abrir a aba já há senhas prontas (só na primeira vez: depois ficam as que estavam)
+    pub fn frmSenha_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if self.memSenhas.text(ui).is_empty() {
+            self.regenerar(ui);
+        }
+    }
+    // #endregion
+
     // #region Opções
     // Um grupo de caracteres mudou: atualiza a força
     pub fn opcao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, _value: bool) {
@@ -31,11 +40,10 @@ impl FrmSenha {
         self.regenerar(ui);
     }
 
-    // Opção nova: as senhas na tela são refeitas com ela (se já havia senhas e dá para gerar)
+    // Opção nova: as senhas na tela são refeitas com ela (quando há grupo marcado)
     fn regenerar(&mut self, ui: &mut Ui) {
         self.mostrar_forca(ui);
-        let havia = !self.memSenhas.text(ui).is_empty();
-        if havia && self.btnGerar.enabled(ui) {
+        if self.btnGerar.enabled(ui) {
             let _ = self.btnGerar_click(ui, self.btnGerar);
         }
     }

@@ -170,6 +170,7 @@
         ],
         "read_only": true
       }
-    ]
+    ],
+    "on_show": "frmSenha_show"
   }
 }

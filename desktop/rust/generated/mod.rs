@@ -167,6 +167,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmUuid.btnGerar_click", aylis::prelude::instances::form_handler(FrmUuid::btnGerar_click));
     ui.register_handler("frmUuid.btnCopiar_click", aylis::prelude::instances::form_handler(FrmUuid::btnCopiar_click));
     ui.register_form_class("frmSenha", FrmSenha::bind);
+    ui.register_handler("frmSenha.frmSenha_show", aylis::prelude::instances::form_handler(FrmSenha::frmSenha_show));
     ui.register_handler("frmSenha.opcao_change", aylis::prelude::instances::form_handler(FrmSenha::opcao_change));
     ui.register_handler("frmSenha.nbxTamanho_change", aylis::prelude::instances::form_handler(FrmSenha::nbxTamanho_change));
     ui.register_handler("frmSenha.btnGerar_click", aylis::prelude::instances::form_handler(FrmSenha::btnGerar_click));

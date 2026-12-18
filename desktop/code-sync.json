@@ -99,6 +99,7 @@
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 2,
     "frmSenha.btnGerar_click": 3,
+    "frmSenha.frmSenha_show": 1,
     "frmSenha.nbxTamanho_change": 2,
     "frmSenha.opcao_change": 2,
     "frmUuid.btnCopiar_click": 2,
@@ -246,6 +247,7 @@
         "frmSenha/chkNumeros.on_change": "opcao_change",
         "frmSenha/chkSemAmbiguos.on_change": "opcao_change",
         "frmSenha/chkSimbolos.on_change": "opcao_change",
+        "frmSenha/frmSenha.on_show": "frmSenha_show",
         "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
         "frmUuid/btnCopiar.on_click": "btnCopiar_click",
         "frmUuid/btnGerar.on_click": "btnGerar_click",
@@ -661,6 +663,10 @@
         "frmSenha.btnGerar_click": {
           "hash": "v2:86ade1da61fcaf5f",
           "seen": 3
+        },
+        "frmSenha.frmSenha_show": {
+          "hash": "v2:5687676c30c0b2d3",
+          "seen": 1
         },
         "frmSenha.nbxTamanho_change": {
           "hash": "v2:9e7f13bfa3692fde",

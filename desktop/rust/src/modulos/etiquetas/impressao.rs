@@ -17,19 +17,34 @@ pub fn imprimir(host: &str, porta: u16, codigo: &str) -> Result<usize, String> {
     }
     let endereco = (host.as_str(), porta)
         .to_socket_addrs()
-        .map_err(|e| format!("Não achei {host}: {e}"))?
+        .map_err(|e| {
+            format!(
+                "Não achei {host}: {}",
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?
         .next()
         .ok_or_else(|| format!("Não achei {host}"))?;
-    let mut conexao = TcpStream::connect_timeout(&endereco, Duration::from_secs(3))
-        .map_err(|e| format!("A impressora {host}:{porta} não respondeu: {e}"))?;
+    let mut conexao =
+        TcpStream::connect_timeout(&endereco, Duration::from_secs(3)).map_err(|e| {
+            format!(
+                "A impressora {host}:{porta} não respondeu: {}",
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?;
     conexao
         .set_write_timeout(Some(Duration::from_secs(5)))
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))?;
     let bytes = codigo.replace("\r\n", "\n").replace('\n', "\r\n");
+    conexao.write_all(bytes.as_bytes()).map_err(|e| {
+        format!(
+            "Falhou ao enviar: {}",
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })?;
     conexao
-        .write_all(bytes.as_bytes())
-        .map_err(|e| format!("Falhou ao enviar: {e}"))?;
-    conexao.flush().map_err(|e| e.to_string())?;
+        .flush()
+        .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))?;
     Ok(bytes.len())
 }
 // #endregion
@@ -53,7 +68,7 @@ pub fn previa_labelary(codigo: &str, largura_cm: f64, altura_cm: f64) -> Result<
         .into_reader()
         .take(10 * 1024 * 1024)
         .read_to_end(&mut png)
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))?;
     Ok(png)
 }
 // #endregion
