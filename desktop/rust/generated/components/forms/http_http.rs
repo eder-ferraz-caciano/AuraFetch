@@ -1,0 +1,598 @@
+
+/// O form frmHttp: os componentes (resolvidos ao abrir; os que só existem em algumas
+/// plataformas são `Option`) e o estado dele (`Data`, no arquivo do form). Cada janela
+/// aberta tem a sua; os handlers são métodos dela.
+pub struct FrmHttp {
+    pub form: Form,
+    pub tmrGravar: Timer,
+    pub clpArea: Clipboard,
+    pub dlgArquivo: OpenDialog,
+    pub dlgSalvarResposta: SaveDialog,
+    pub pnlColecao: Panel,
+    pub pnlAcoesColecao: FlowLayout,
+    pub btnNovaRequisicao: Button,
+    pub btnNovaPasta: Button,
+    pub btnDuplicar: Button,
+    pub btnExcluir: Button,
+    pub trvColecao: TreeView,
+    pub splColecao: Splitter,
+    pub pnlEditor: Panel,
+    pub estVazio: EmptyState,
+    pub pnlRequisicao: Panel,
+    pub pnlNome: Panel,
+    pub edtNome: Edit,
+    pub pnlUrl: Panel,
+    pub cmbMetodo: ComboBox,
+    pub edtUrl: Edit,
+    pub btnEnviar: Button,
+    pub btnCancelar: Button,
+    pub lblAviso: Label,
+    pub tabRequisicao: TabControl,
+    pub tabParams: TabItem,
+    pub memParams: CodeEditor,
+    pub tabHeaders: TabItem,
+    pub memHeaders: CodeEditor,
+    pub tabAuth: TabItem,
+    pub pnlAuth: FlowLayout,
+    pub cmbAuth: ComboBox,
+    pub cmbApiKeyOnde: ComboBox,
+    pub pnlAuth1: Panel,
+    pub lblAuth1: Label,
+    pub edtAuth1: Edit,
+    pub pnlAuth2: Panel,
+    pub lblAuth2: Label,
+    pub edtAuth2: Edit,
+    pub lblAuthHerdada: Label,
+    pub tabBody: TabItem,
+    pub pnlCorpoTipo: Panel,
+    pub cmbCorpo: ComboBox,
+    pub edtArquivo: Edit,
+    pub btnArquivo: Button,
+    pub memCorpo: CodeEditor,
+    pub splResposta: Splitter,
+    pub pnlResposta: Panel,
+    pub pnlStatus: Panel,
+    pub lblStatus: Label,
+    pub btnSalvarResposta: Button,
+    pub btnCopiarResposta: Button,
+    pub estResposta: EmptyState,
+    pub tabResposta: TabControl,
+    pub tabCorpoResposta: TabItem,
+    pub memResposta: CodeEditor,
+    pub imgResposta: Image,
+    pub tabHeadersResposta: TabItem,
+    pub memHeadersResposta: Memo,
+    pub data: super::http_http::Data,
+}
+
+/// Os componentes do frmHttp sem o estado, para o código fora dos handlers
+/// (`FrmHttp::components(ui)`): uma cópia, que se usa à vontade com o `ui`.
+#[derive(Clone, Copy, Debug)]
+pub struct FrmHttpComponents {
+    pub form: Form,
+    pub tmrGravar: Timer,
+    pub clpArea: Clipboard,
+    pub dlgArquivo: OpenDialog,
+    pub dlgSalvarResposta: SaveDialog,
+    pub pnlColecao: Panel,
+    pub pnlAcoesColecao: FlowLayout,
+    pub btnNovaRequisicao: Button,
+    pub btnNovaPasta: Button,
+    pub btnDuplicar: Button,
+    pub btnExcluir: Button,
+    pub trvColecao: TreeView,
+    pub splColecao: Splitter,
+    pub pnlEditor: Panel,
+    pub estVazio: EmptyState,
+    pub pnlRequisicao: Panel,
+    pub pnlNome: Panel,
+    pub edtNome: Edit,
+    pub pnlUrl: Panel,
+    pub cmbMetodo: ComboBox,
+    pub edtUrl: Edit,
+    pub btnEnviar: Button,
+    pub btnCancelar: Button,
+    pub lblAviso: Label,
+    pub tabRequisicao: TabControl,
+    pub tabParams: TabItem,
+    pub memParams: CodeEditor,
+    pub tabHeaders: TabItem,
+    pub memHeaders: CodeEditor,
+    pub tabAuth: TabItem,
+    pub pnlAuth: FlowLayout,
+    pub cmbAuth: ComboBox,
+    pub cmbApiKeyOnde: ComboBox,
+    pub pnlAuth1: Panel,
+    pub lblAuth1: Label,
+    pub edtAuth1: Edit,
+    pub pnlAuth2: Panel,
+    pub lblAuth2: Label,
+    pub edtAuth2: Edit,
+    pub lblAuthHerdada: Label,
+    pub tabBody: TabItem,
+    pub pnlCorpoTipo: Panel,
+    pub cmbCorpo: ComboBox,
+    pub edtArquivo: Edit,
+    pub btnArquivo: Button,
+    pub memCorpo: CodeEditor,
+    pub splResposta: Splitter,
+    pub pnlResposta: Panel,
+    pub pnlStatus: Panel,
+    pub lblStatus: Label,
+    pub btnSalvarResposta: Button,
+    pub btnCopiarResposta: Button,
+    pub estResposta: EmptyState,
+    pub tabResposta: TabControl,
+    pub tabCorpoResposta: TabItem,
+    pub memResposta: CodeEditor,
+    pub imgResposta: Image,
+    pub tabHeadersResposta: TabItem,
+    pub memHeadersResposta: Memo,
+}
+
+impl std::ops::Deref for FrmHttp {
+    type Target = Form;
+    fn deref(&self) -> &Form {
+        &self.form
+    }
+}
+
+impl FrmHttp {
+    /// Monta a instância de um frmHttp recém-criado (o `register` liga). Um componente que
+    /// sumiu do form ou mudou de classe impede o form de abrir, com a lista do que não bate.
+    pub fn bind(ui: &mut Ui, root: ComponentId) -> Result<Box<dyn std::any::Any>, String> {
+        #[allow(unused_mut)] // um form sem componentes não acrescenta nada
+        let mut problems: Vec<String> = Vec::new();
+        let instance = Self {
+            form: Form { id: root },
+            tmrGravar: Timer { id: handles::resolve(ui, root, "tmrGravar", "Timer", &mut problems) },
+            clpArea: Clipboard { id: handles::resolve(ui, root, "clpArea", "Clipboard", &mut problems) },
+            dlgArquivo: OpenDialog { id: handles::resolve(ui, root, "dlgArquivo", "OpenDialog", &mut problems) },
+            dlgSalvarResposta: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarResposta", "SaveDialog", &mut problems) },
+            pnlColecao: Panel { id: handles::resolve(ui, root, "pnlColecao", "Panel", &mut problems) },
+            pnlAcoesColecao: FlowLayout { id: handles::resolve(ui, root, "pnlAcoesColecao", "FlowLayout", &mut problems) },
+            btnNovaRequisicao: Button { id: handles::resolve(ui, root, "btnNovaRequisicao", "Button", &mut problems) },
+            btnNovaPasta: Button { id: handles::resolve(ui, root, "btnNovaPasta", "Button", &mut problems) },
+            btnDuplicar: Button { id: handles::resolve(ui, root, "btnDuplicar", "Button", &mut problems) },
+            btnExcluir: Button { id: handles::resolve(ui, root, "btnExcluir", "Button", &mut problems) },
+            trvColecao: TreeView { id: handles::resolve(ui, root, "trvColecao", "TreeView", &mut problems) },
+            splColecao: Splitter { id: handles::resolve(ui, root, "splColecao", "Splitter", &mut problems) },
+            pnlEditor: Panel { id: handles::resolve(ui, root, "pnlEditor", "Panel", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
+            pnlRequisicao: Panel { id: handles::resolve(ui, root, "pnlRequisicao", "Panel", &mut problems) },
+            pnlNome: Panel { id: handles::resolve(ui, root, "pnlNome", "Panel", &mut problems) },
+            edtNome: Edit { id: handles::resolve(ui, root, "edtNome", "Edit", &mut problems) },
+            pnlUrl: Panel { id: handles::resolve(ui, root, "pnlUrl", "Panel", &mut problems) },
+            cmbMetodo: ComboBox { id: handles::resolve(ui, root, "cmbMetodo", "ComboBox", &mut problems) },
+            edtUrl: Edit { id: handles::resolve(ui, root, "edtUrl", "Edit", &mut problems) },
+            btnEnviar: Button { id: handles::resolve(ui, root, "btnEnviar", "Button", &mut problems) },
+            btnCancelar: Button { id: handles::resolve(ui, root, "btnCancelar", "Button", &mut problems) },
+            lblAviso: Label { id: handles::resolve(ui, root, "lblAviso", "Label", &mut problems) },
+            tabRequisicao: TabControl { id: handles::resolve(ui, root, "tabRequisicao", "TabControl", &mut problems) },
+            tabParams: TabItem { id: handles::resolve(ui, root, "tabParams", "TabItem", &mut problems) },
+            memParams: CodeEditor { id: handles::resolve(ui, root, "memParams", "CodeEditor", &mut problems) },
+            tabHeaders: TabItem { id: handles::resolve(ui, root, "tabHeaders", "TabItem", &mut problems) },
+            memHeaders: CodeEditor { id: handles::resolve(ui, root, "memHeaders", "CodeEditor", &mut problems) },
+            tabAuth: TabItem { id: handles::resolve(ui, root, "tabAuth", "TabItem", &mut problems) },
+            pnlAuth: FlowLayout { id: handles::resolve(ui, root, "pnlAuth", "FlowLayout", &mut problems) },
+            cmbAuth: ComboBox { id: handles::resolve(ui, root, "cmbAuth", "ComboBox", &mut problems) },
+            cmbApiKeyOnde: ComboBox { id: handles::resolve(ui, root, "cmbApiKeyOnde", "ComboBox", &mut problems) },
+            pnlAuth1: Panel { id: handles::resolve(ui, root, "pnlAuth1", "Panel", &mut problems) },
+            lblAuth1: Label { id: handles::resolve(ui, root, "lblAuth1", "Label", &mut problems) },
+            edtAuth1: Edit { id: handles::resolve(ui, root, "edtAuth1", "Edit", &mut problems) },
+            pnlAuth2: Panel { id: handles::resolve(ui, root, "pnlAuth2", "Panel", &mut problems) },
+            lblAuth2: Label { id: handles::resolve(ui, root, "lblAuth2", "Label", &mut problems) },
+            edtAuth2: Edit { id: handles::resolve(ui, root, "edtAuth2", "Edit", &mut problems) },
+            lblAuthHerdada: Label { id: handles::resolve(ui, root, "lblAuthHerdada", "Label", &mut problems) },
+            tabBody: TabItem { id: handles::resolve(ui, root, "tabBody", "TabItem", &mut problems) },
+            pnlCorpoTipo: Panel { id: handles::resolve(ui, root, "pnlCorpoTipo", "Panel", &mut problems) },
+            cmbCorpo: ComboBox { id: handles::resolve(ui, root, "cmbCorpo", "ComboBox", &mut problems) },
+            edtArquivo: Edit { id: handles::resolve(ui, root, "edtArquivo", "Edit", &mut problems) },
+            btnArquivo: Button { id: handles::resolve(ui, root, "btnArquivo", "Button", &mut problems) },
+            memCorpo: CodeEditor { id: handles::resolve(ui, root, "memCorpo", "CodeEditor", &mut problems) },
+            splResposta: Splitter { id: handles::resolve(ui, root, "splResposta", "Splitter", &mut problems) },
+            pnlResposta: Panel { id: handles::resolve(ui, root, "pnlResposta", "Panel", &mut problems) },
+            pnlStatus: Panel { id: handles::resolve(ui, root, "pnlStatus", "Panel", &mut problems) },
+            lblStatus: Label { id: handles::resolve(ui, root, "lblStatus", "Label", &mut problems) },
+            btnSalvarResposta: Button { id: handles::resolve(ui, root, "btnSalvarResposta", "Button", &mut problems) },
+            btnCopiarResposta: Button { id: handles::resolve(ui, root, "btnCopiarResposta", "Button", &mut problems) },
+            estResposta: EmptyState { id: handles::resolve(ui, root, "estResposta", "EmptyState", &mut problems) },
+            tabResposta: TabControl { id: handles::resolve(ui, root, "tabResposta", "TabControl", &mut problems) },
+            tabCorpoResposta: TabItem { id: handles::resolve(ui, root, "tabCorpoResposta", "TabItem", &mut problems) },
+            memResposta: CodeEditor { id: handles::resolve(ui, root, "memResposta", "CodeEditor", &mut problems) },
+            imgResposta: Image { id: handles::resolve(ui, root, "imgResposta", "Image", &mut problems) },
+            tabHeadersResposta: TabItem { id: handles::resolve(ui, root, "tabHeadersResposta", "TabItem", &mut problems) },
+            memHeadersResposta: Memo { id: handles::resolve(ui, root, "memHeadersResposta", "Memo", &mut problems) },
+            data: Default::default(),
+        };
+        if !problems.is_empty() {
+            return Err(format!("o form frmHttp não bate com o código: {}", problems.join("; ")));
+        }
+        ui.set_form_components(root, Box::new(FrmHttpComponents {
+            form: instance.form,
+            tmrGravar: instance.tmrGravar,
+            clpArea: instance.clpArea,
+            dlgArquivo: instance.dlgArquivo,
+            dlgSalvarResposta: instance.dlgSalvarResposta,
+            pnlColecao: instance.pnlColecao,
+            pnlAcoesColecao: instance.pnlAcoesColecao,
+            btnNovaRequisicao: instance.btnNovaRequisicao,
+            btnNovaPasta: instance.btnNovaPasta,
+            btnDuplicar: instance.btnDuplicar,
+            btnExcluir: instance.btnExcluir,
+            trvColecao: instance.trvColecao,
+            splColecao: instance.splColecao,
+            pnlEditor: instance.pnlEditor,
+            estVazio: instance.estVazio,
+            pnlRequisicao: instance.pnlRequisicao,
+            pnlNome: instance.pnlNome,
+            edtNome: instance.edtNome,
+            pnlUrl: instance.pnlUrl,
+            cmbMetodo: instance.cmbMetodo,
+            edtUrl: instance.edtUrl,
+            btnEnviar: instance.btnEnviar,
+            btnCancelar: instance.btnCancelar,
+            lblAviso: instance.lblAviso,
+            tabRequisicao: instance.tabRequisicao,
+            tabParams: instance.tabParams,
+            memParams: instance.memParams,
+            tabHeaders: instance.tabHeaders,
+            memHeaders: instance.memHeaders,
+            tabAuth: instance.tabAuth,
+            pnlAuth: instance.pnlAuth,
+            cmbAuth: instance.cmbAuth,
+            cmbApiKeyOnde: instance.cmbApiKeyOnde,
+            pnlAuth1: instance.pnlAuth1,
+            lblAuth1: instance.lblAuth1,
+            edtAuth1: instance.edtAuth1,
+            pnlAuth2: instance.pnlAuth2,
+            lblAuth2: instance.lblAuth2,
+            edtAuth2: instance.edtAuth2,
+            lblAuthHerdada: instance.lblAuthHerdada,
+            tabBody: instance.tabBody,
+            pnlCorpoTipo: instance.pnlCorpoTipo,
+            cmbCorpo: instance.cmbCorpo,
+            edtArquivo: instance.edtArquivo,
+            btnArquivo: instance.btnArquivo,
+            memCorpo: instance.memCorpo,
+            splResposta: instance.splResposta,
+            pnlResposta: instance.pnlResposta,
+            pnlStatus: instance.pnlStatus,
+            lblStatus: instance.lblStatus,
+            btnSalvarResposta: instance.btnSalvarResposta,
+            btnCopiarResposta: instance.btnCopiarResposta,
+            estResposta: instance.estResposta,
+            tabResposta: instance.tabResposta,
+            tabCorpoResposta: instance.tabCorpoResposta,
+            memResposta: instance.memResposta,
+            imgResposta: instance.imgResposta,
+            tabHeadersResposta: instance.tabHeadersResposta,
+            memHeadersResposta: instance.memHeadersResposta,
+        }));
+        Ok(Box::new(instance))
+    }
+
+    /// Os componentes do frmHttp aberto (o primeiro, se houver dois), sem o estado: valem
+    /// também enquanto um handler dele roda, quando o `get` dá `None`. É o caminho no
+    /// código que um handler do próprio frmHttp chama (no handler mesmo, o `self`).
+    pub fn components(ui: &Ui) -> Option<FrmHttpComponents> {
+        ui.form_components(ui.find_path("frmHttp")?)
+    }
+
+    /// Cria o frmHttp (ou devolve o que já está criado); mostrar é com
+    /// `ui.show`.
+    pub fn create(ui: &mut Ui) -> Result<ComponentId, aylis::prelude::Error> {
+        ui.create_form("frmHttp")
+    }
+
+    /// Cria mais um frmHttp dentro de `parent` (uma linha, um cartão: cada um com a sua
+    /// instância e os handlers falando com ela) e devolve os componentes dele. O nome
+    /// segue livre no form de `parent` (`frmHttp`, `frmHttp2`...).
+    pub fn create_in(ui: &mut Ui, parent: ComponentId) -> Result<FrmHttpComponents, aylis::prelude::Error> {
+        let root = ui.create_form_instance("frmHttp")?;
+        let name = ui.free_name_in(parent, "frmHttp");
+        if let Err(e) = ui.set_name(root, &name).and_then(|_| ui.set_parent(root, Some(parent))) {
+            ui.free(root);
+            return Err(e);
+        }
+        // Como o componente Frame: sem `fill` próprio, transparente (G05).
+        if matches!(ui.get_prop(root, "fill"), Ok(aylis::prelude::PropValue::Null)) {
+            let _ = ui.set_prop(root, "fill", aylis::prelude::Color::TRANSPARENT);
+        }
+        ui.form_components(root).ok_or(aylis::prelude::Error::InvalidId)
+    }
+
+    /// Os componentes de uma instância do frmHttp (a raiz dela: o `form.id` de um
+    /// [`create_in`](Self::create_in)).
+    pub fn components_of(ui: &Ui, root: ComponentId) -> Option<FrmHttpComponents> {
+        ui.form_components(root)
+    }
+
+    /// O frmHttp aberto (o primeiro, se houver dois), para outro form ler ou mexer nele.
+    ///
+    /// Dentro de um handler do próprio frmHttp, dá `None`: a instância está emprestada ao
+    /// handler que roda. Ali, use o `self` do handler ou, no código chamado por ele,
+    /// [`components`](Self::components) (em debug, o `None` por empréstimo avisa no stderr).
+    pub fn get(ui: &Ui) -> Option<&FrmHttp> {
+        ui.form_instance(ui.find_path("frmHttp")?)
+    }
+
+    pub fn get_mut(ui: &mut Ui) -> Option<&mut FrmHttp> {
+        let form = ui.find_path("frmHttp")?;
+        ui.form_instance_mut(form)
+    }
+
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnNovaRequisicao" => Some(self.btnNovaRequisicao),
+            "btnNovaPasta" => Some(self.btnNovaPasta),
+            "btnDuplicar" => Some(self.btnDuplicar),
+            "btnExcluir" => Some(self.btnExcluir),
+            "btnEnviar" => Some(self.btnEnviar),
+            "btnCancelar" => Some(self.btnCancelar),
+            "btnArquivo" => Some(self.btnArquivo),
+            "btnSalvarResposta" => Some(self.btnSalvarResposta),
+            "btnCopiarResposta" => Some(self.btnCopiarResposta),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
+    /// O Clipboard deste form com o nome (`None` se não há um Clipboard com ele).
+    pub fn find_clipboard(&self, name: &str) -> Option<Clipboard> {
+        match name {
+            "clpArea" => Some(self.clpArea),
+            _ => None,
+        }
+    }
+
+    /// O Clipboard que disparou o evento (`None` se o `sender` não é um Clipboard deste form).
+    pub fn sender_as_clipboard(&self, ui: &Ui, sender: ComponentId) -> Option<Clipboard> {
+        self.find_clipboard(ui.name(sender)?)
+    }
+
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memParams" => Some(self.memParams),
+            "memHeaders" => Some(self.memHeaders),
+            "memCorpo" => Some(self.memCorpo),
+            "memResposta" => Some(self.memResposta),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
+    /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
+    pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
+        match name {
+            "cmbMetodo" => Some(self.cmbMetodo),
+            "cmbAuth" => Some(self.cmbAuth),
+            "cmbApiKeyOnde" => Some(self.cmbApiKeyOnde),
+            "cmbCorpo" => Some(self.cmbCorpo),
+            _ => None,
+        }
+    }
+
+    /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
+    pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
+        self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtNome" => Some(self.edtNome),
+            "edtUrl" => Some(self.edtUrl),
+            "edtAuth1" => Some(self.edtAuth1),
+            "edtAuth2" => Some(self.edtAuth2),
+            "edtArquivo" => Some(self.edtArquivo),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            "estResposta" => Some(self.estResposta),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
+    }
+
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlAcoesColecao" => Some(self.pnlAcoesColecao),
+            "pnlAuth" => Some(self.pnlAuth),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
+    /// O Image deste form com o nome (`None` se não há um Image com ele).
+    pub fn find_image(&self, name: &str) -> Option<Image> {
+        match name {
+            "imgResposta" => Some(self.imgResposta),
+            _ => None,
+        }
+    }
+
+    /// O Image que disparou o evento (`None` se o `sender` não é um Image deste form).
+    pub fn sender_as_image(&self, ui: &Ui, sender: ComponentId) -> Option<Image> {
+        self.find_image(ui.name(sender)?)
+    }
+
+    /// O Label deste form com o nome (`None` se não há um Label com ele).
+    pub fn find_label(&self, name: &str) -> Option<Label> {
+        match name {
+            "lblAviso" => Some(self.lblAviso),
+            "lblAuth1" => Some(self.lblAuth1),
+            "lblAuth2" => Some(self.lblAuth2),
+            "lblAuthHerdada" => Some(self.lblAuthHerdada),
+            "lblStatus" => Some(self.lblStatus),
+            _ => None,
+        }
+    }
+
+    /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
+    pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
+        self.find_label(ui.name(sender)?)
+    }
+
+    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
+    pub fn find_memo(&self, name: &str) -> Option<Memo> {
+        match name {
+            "memHeadersResposta" => Some(self.memHeadersResposta),
+            _ => None,
+        }
+    }
+
+    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
+    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
+        self.find_memo(ui.name(sender)?)
+    }
+
+    /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
+    pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
+        match name {
+            "dlgArquivo" => Some(self.dlgArquivo),
+            _ => None,
+        }
+    }
+
+    /// O OpenDialog que disparou o evento (`None` se o `sender` não é um OpenDialog deste form).
+    pub fn sender_as_open_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<OpenDialog> {
+        self.find_open_dialog(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlColecao" => Some(self.pnlColecao),
+            "pnlEditor" => Some(self.pnlEditor),
+            "pnlRequisicao" => Some(self.pnlRequisicao),
+            "pnlNome" => Some(self.pnlNome),
+            "pnlUrl" => Some(self.pnlUrl),
+            "pnlAuth1" => Some(self.pnlAuth1),
+            "pnlAuth2" => Some(self.pnlAuth2),
+            "pnlCorpoTipo" => Some(self.pnlCorpoTipo),
+            "pnlResposta" => Some(self.pnlResposta),
+            "pnlStatus" => Some(self.pnlStatus),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
+    }
+
+    /// O SaveDialog deste form com o nome (`None` se não há um SaveDialog com ele).
+    pub fn find_save_dialog(&self, name: &str) -> Option<SaveDialog> {
+        match name {
+            "dlgSalvarResposta" => Some(self.dlgSalvarResposta),
+            _ => None,
+        }
+    }
+
+    /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
+    pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
+        self.find_save_dialog(ui.name(sender)?)
+    }
+
+    /// O Splitter deste form com o nome (`None` se não há um Splitter com ele).
+    pub fn find_splitter(&self, name: &str) -> Option<Splitter> {
+        match name {
+            "splColecao" => Some(self.splColecao),
+            "splResposta" => Some(self.splResposta),
+            _ => None,
+        }
+    }
+
+    /// O Splitter que disparou o evento (`None` se o `sender` não é um Splitter deste form).
+    pub fn sender_as_splitter(&self, ui: &Ui, sender: ComponentId) -> Option<Splitter> {
+        self.find_splitter(ui.name(sender)?)
+    }
+
+    /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).
+    pub fn find_tab_control(&self, name: &str) -> Option<TabControl> {
+        match name {
+            "tabRequisicao" => Some(self.tabRequisicao),
+            "tabResposta" => Some(self.tabResposta),
+            _ => None,
+        }
+    }
+
+    /// O TabControl que disparou o evento (`None` se o `sender` não é um TabControl deste form).
+    pub fn sender_as_tab_control(&self, ui: &Ui, sender: ComponentId) -> Option<TabControl> {
+        self.find_tab_control(ui.name(sender)?)
+    }
+
+    /// O TabItem deste form com o nome (`None` se não há um TabItem com ele).
+    pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
+        match name {
+            "tabParams" => Some(self.tabParams),
+            "tabHeaders" => Some(self.tabHeaders),
+            "tabAuth" => Some(self.tabAuth),
+            "tabBody" => Some(self.tabBody),
+            "tabCorpoResposta" => Some(self.tabCorpoResposta),
+            "tabHeadersResposta" => Some(self.tabHeadersResposta),
+            _ => None,
+        }
+    }
+
+    /// O TabItem que disparou o evento (`None` se o `sender` não é um TabItem deste form).
+    pub fn sender_as_tab_item(&self, ui: &Ui, sender: ComponentId) -> Option<TabItem> {
+        self.find_tab_item(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrGravar" => Some(self.tmrGravar),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
+    }
+
+    /// O TreeView deste form com o nome (`None` se não há um TreeView com ele).
+    pub fn find_tree_view(&self, name: &str) -> Option<TreeView> {
+        match name {
+            "trvColecao" => Some(self.trvColecao),
+            _ => None,
+        }
+    }
+
+    /// O TreeView que disparou o evento (`None` se o `sender` não é um TreeView deste form).
+    pub fn sender_as_tree_view(&self, ui: &Ui, sender: ComponentId) -> Option<TreeView> {
+        self.find_tree_view(ui.name(sender)?)
+    }
+}

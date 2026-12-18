@@ -1,4 +1,4 @@
-//! Navega pelas 8 categorias de três jeitos (atalho Ctrl+1…8, paleta Ctrl+K e clique no
+//! Navega pelas 9 categorias de três jeitos (atalho Ctrl+1…9, paleta Ctrl+K e clique no
 //! trilho) e confere, depois de cada troca, que o app continua respondendo: a tela certa, o
 //! cabeçalho certo e um evento novo do frmPrincipal ainda roda (a paleta abre e fecha).
 
@@ -12,7 +12,7 @@ use aylis::prelude::{Key, KeyEvent, Modifiers};
 // #region Auxiliares
 // O app sem janela, já assentado
 fn abrir() -> Headless {
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
     h
@@ -64,11 +64,11 @@ fn conferir(h: &mut Headless, categoria: i64, como: &str) {
 // #endregion
 
 // #region Testes
-// Ctrl+1…8, ida e volta
+// Ctrl+1…9, ida e volta
 #[test]
 fn atalhos_navegam_e_o_app_responde() {
     let mut h = abrir();
-    for categoria in (0..8).chain((0..8).rev()) {
+    for categoria in (0..9).chain((0..9).rev()) {
         ctrl(&mut h, char::from(b'1' + categoria as u8));
         conferir(&mut h, categoria, &format!("Ctrl+{}", categoria + 1));
     }
@@ -98,7 +98,7 @@ fn trilho_navega_e_o_app_responde() {
         .navFerramentas
         .id();
     let area = h.ui.absolute_rect(trilho).expect("trilho na tela");
-    for categoria in (0..8).rev().chain(0..8) {
+    for categoria in (0..9).rev().chain(0..9) {
         // Cada destino ocupa 68 pt a partir do topo do trilho (ícone e rótulo)
         let y = area.y + 34.0 + 68.0 * categoria as f32;
         // O trilho calcula as áreas de clique ao pintar: pinta antes, como a janela faria

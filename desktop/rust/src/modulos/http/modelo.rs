@@ -273,11 +273,16 @@ pub fn novo_workspace(nome: &str) -> No {
             value: "https://jsonplaceholder.typicode.com".into(),
         }],
     };
+    // Uma requisição de exemplo, como no React (a API pública do JSONPlaceholder)
+    let mut exemplo = nova_requisicao("Exemplo: buscar um todo");
+    if let Some(r) = exemplo.request.as_mut() {
+        r.url = "{{base_url}}/todos/1".into();
+    }
     No {
         id: novo_id(),
         name: nome.into(),
         tipo: "workspace".into(),
-        children: Some(Vec::new()),
+        children: Some(vec![exemplo]),
         workspace_config: Some(ConfigWorkspace {
             active_environment_id: Some(ambiente.id.clone()),
             environments: vec![ambiente],

@@ -39,7 +39,7 @@ fn indice_do_item(h: &Headless, lista: aylis::prelude::ComponentId, prefixo: &st
 // Cada tecla digitada no dado vai para o código, mesmo com o ^CI28 entrando na primeira
 #[test]
 fn digitar_o_dado_aplica_todas_as_teclas() {
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1200.0, 800.0);
     h.settle();
     abrir_etiquetas(&mut h);

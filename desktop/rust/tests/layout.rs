@@ -101,7 +101,7 @@ fn controles_cabem_em_cada_tamanho() {
 // Abre cada ferramenta num tamanho de janela e anota o que não cabe
 #[allow(non_snake_case)]
 fn conferir(MINIMO: (f32, f32), erros: &mut Vec<String>) {
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(MINIMO.0, MINIMO.1);
     h.settle();
     let _ = h.render_rgba();
@@ -158,6 +158,7 @@ const FERRAMENTAS: &[(char, Option<i64>, &str, &str)] = &[
     ('7', Some(1), "frmJwt", "validacao/jwt.json"),
     ('7', Some(2), "frmCron", "validacao/cron.json"),
     ('8', None, "frmZplDpl", "etiquetas/zpldpl.json"),
+    ('9', None, "frmHttp", "http/http.json"),
 ];
 
 /// A largura e a altura mínimas úteis por classe de controle
@@ -221,7 +222,7 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
     let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../forms");
     let mut erros = Vec::new();
     for tamanho in TAMANHOS {
-        let mut h = aura_fetch::app().expect("app").headless();
+        let mut h = aura_fetch::app_de_teste().expect("app").headless();
         h.resize(tamanho.0, tamanho.1);
         h.settle();
         let _ = h.render_rgba();

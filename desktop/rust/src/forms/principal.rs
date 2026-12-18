@@ -101,7 +101,7 @@ impl FrmPrincipal {
                 self.mostrar_paleta(ui, false);
                 ui.suppress_key();
             }
-            Key::Char(c @ '1'..='8') if ctrl => {
+            Key::Char(c @ '1'..='9') if ctrl => {
                 agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
                 ui.suppress_key();
             }
@@ -194,7 +194,7 @@ pub fn agendar_navegacao(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
 
 // Abre a categoria do trilho (o on_change dele troca a pilha e o cabeçalho) e a aba, se veio
 pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
-    if !(0..8).contains(&categoria) {
+    if !(0..9).contains(&categoria) {
         return;
     }
     let Some(principal) = FrmPrincipal::components(ui) else {

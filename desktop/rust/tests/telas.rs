@@ -7,19 +7,20 @@ use aura_fetch::generated::*;
 // Cada tela de ferramenta e de categoria abre sem erro
 #[test]
 fn telas_abrem() {
-    let mut app = aura_fetch::app().expect("app");
+    let mut app = aura_fetch::app_de_teste().expect("app");
     let ui = &mut app.ui;
     FrmDiagram::create(ui).expect("diagram");
     FrmIngest::create(ui).expect("ingest");
     FrmRtsp::create(ui).expect("rtsp");
     FrmRede::create(ui).expect("rede");
+    FrmHttp::create(ui).expect("http");
     FrmTexto::create(ui).expect("texto");
 }
 
 // A aba de Texto e dados traz a ferramenta Codificar montada no Frame
 #[test]
 fn abas_montam_ferramentas() {
-    let mut app = aura_fetch::app().expect("app");
+    let mut app = aura_fetch::app_de_teste().expect("app");
     FrmTexto::create(&mut app.ui).expect("texto");
     assert!(
         FrmCodificar::components(&app.ui).is_some(),
@@ -47,7 +48,7 @@ fn abas_montam_ferramentas() {
 // A categoria Geradores monta as ferramentas dela
 #[test]
 fn geradores_montam() {
-    let mut app = aura_fetch::app().expect("app");
+    let mut app = aura_fetch::app_de_teste().expect("app");
     FrmGeradores::create(&mut app.ui).expect("geradores");
     assert!(
         FrmUuid::components(&app.ui).is_some(),
@@ -66,7 +67,7 @@ fn geradores_montam() {
 // A categoria Validação monta as ferramentas dela
 #[test]
 fn validacao_monta() {
-    let mut app = aura_fetch::app().expect("app");
+    let mut app = aura_fetch::app_de_teste().expect("app");
     FrmValidacao::create(&mut app.ui).expect("validacao");
     assert!(
         FrmDocumentos::components(&app.ui).is_some(),
@@ -81,7 +82,7 @@ fn validacao_monta() {
 // A categoria Etiquetas monta a ferramenta dela
 #[test]
 fn etiquetas_monta() {
-    let mut app = aura_fetch::app().expect("app");
+    let mut app = aura_fetch::app_de_teste().expect("app");
     FrmEtiquetas::create(&mut app.ui).expect("etiquetas");
     assert!(
         FrmZplDpl::components(&app.ui).is_some(),

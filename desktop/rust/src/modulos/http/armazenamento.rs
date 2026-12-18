@@ -7,8 +7,22 @@ use std::path::{Path, PathBuf};
 use super::modelo::{Banco, novo_workspace};
 
 // #region Caminho
-// A pasta de dados do app
+/// A pasta trocada pelos testes (nunca a do usuário).
+static PASTA_FIXA: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+// Fixa a pasta de dados deste processo (os testes usam uma pasta temporária)
+pub fn usar_pasta(pasta: PathBuf) {
+    let _ = PASTA_FIXA.set(pasta);
+}
+
+// A pasta de dados do app (AURAFETCH_DADOS troca, para QA)
 pub fn pasta_dados() -> PathBuf {
+    if let Some(pasta) = PASTA_FIXA.get() {
+        return pasta.clone();
+    }
+    if let Some(pasta) = std::env::var_os("AURAFETCH_DADOS").filter(|v| !v.is_empty()) {
+        return PathBuf::from(pasta);
+    }
     let base = std::env::var_os("XDG_DATA_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)

@@ -53,7 +53,7 @@ fn atalhos_respondem(h: &mut Headless, quando: &str) {
 // Os códigos em lote (o caso do QA da rodada 4), e depois os atalhos
 #[test]
 fn atalhos_seguem_depois_dos_codigos() {
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
     ctrl(&mut h, '6');
@@ -74,7 +74,7 @@ fn atalhos_seguem_depois_dos_codigos() {
 // Um panic de verdade num handler (o gatilho de teste do frmPrincipal), e depois os atalhos
 #[test]
 fn atalhos_seguem_depois_de_um_panic() {
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
     let principal = FrmPrincipal::components(&h.ui).expect("principal");

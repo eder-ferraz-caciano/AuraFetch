@@ -1,0 +1,621 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmHttp",
+    "caption": "HTTP",
+    "width": 1000,
+    "height": 700,
+    "padding": 8,
+    "on_show": "frmHttp_show",
+    "on_resize": "frmHttp_resize",
+    "children": [
+      {
+        "class": "Timer",
+        "name": "tmrGravar",
+        "interval": 800,
+        "enabled": false,
+        "run_hidden": true,
+        "on_timer": "tmrGravar_timer"
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgArquivo",
+        "title": "Escolha o arquivo do corpo",
+        "on_select": "dlgArquivo_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgSalvarResposta",
+        "title": "Salvar a resposta",
+        "file_name": "resposta",
+        "on_select": "dlgSalvarResposta_select"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlColecao",
+        "align": "left",
+        "width": 290,
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "pnlAcoesColecao",
+            "align": "top",
+            "auto_size": true,
+            "gap": 6,
+            "line_gap": 6,
+            "v_align": "center",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnNovaRequisicao",
+                "text": "Requisição",
+                "width": 118,
+                "height": 34,
+                "on_click": "btnNovaRequisicao_click",
+                "icon": "material:note_add",
+                "hint": "Nova requisição na pasta escolhida"
+              },
+              {
+                "class": "Button",
+                "name": "btnNovaPasta",
+                "text": "",
+                "width": 40,
+                "height": 34,
+                "style": "secondary",
+                "on_click": "btnNovaPasta_click",
+                "icon": "material:create_new_folder",
+                "hint": "Nova pasta"
+              },
+              {
+                "class": "Button",
+                "name": "btnDuplicar",
+                "text": "",
+                "width": 40,
+                "height": 34,
+                "style": "secondary",
+                "on_click": "btnDuplicar_click",
+                "icon": "material:content_copy",
+                "hint": "Duplicar"
+              },
+              {
+                "class": "Button",
+                "name": "btnExcluir",
+                "text": "",
+                "width": 40,
+                "height": 34,
+                "style": "secondary",
+                "on_click": "btnExcluir_click",
+                "icon": "material:delete",
+                "hint": "Excluir"
+              }
+            ]
+          },
+          {
+            "class": "TreeView",
+            "name": "trvColecao",
+            "align": "client",
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "item_height": 30,
+            "on_change": "trvColecao_change",
+            "on_expand": "trvColecao_expand",
+            "on_collapse": "trvColecao_collapse"
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splColecao",
+        "align": "left",
+        "width": 6,
+        "margins": [
+          8,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlEditor",
+        "align": "client",
+        "margins": [
+          8,
+          0,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "EmptyState",
+            "name": "estVazio",
+            "align": "client",
+            "icon": "material:api",
+            "title": "Escolha uma requisição",
+            "text": "Escolha uma requisição na coleção à esquerda, ou crie uma com + Requisição."
+          },
+          {
+            "class": "Panel",
+            "name": "pnlRequisicao",
+            "align": "client",
+            "visible": false,
+            "children": [
+              {
+                "class": "Panel",
+                "name": "pnlNome",
+                "align": "top",
+                "height": 36,
+                "children": [
+                  {
+                    "class": "Edit",
+                    "name": "edtNome",
+                    "align": "client",
+                    "placeholder": "Nome da requisição",
+                    "on_change": "edtNome_change"
+                  }
+                ]
+              },
+              {
+                "class": "Panel",
+                "name": "pnlUrl",
+                "align": "top",
+                "height": 44,
+                "margins": [
+                  0,
+                  8,
+                  0,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "ComboBox",
+                    "name": "cmbMetodo",
+                    "align": "left",
+                    "width": 110,
+                    "items": "GET;POST;PUT;PATCH;DELETE",
+                    "item_index": 0,
+                    "on_change": "cmbMetodo_change"
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtUrl",
+                    "align": "client",
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "placeholder": "{{base_url}}/caminho  (Enter envia)",
+                    "on_change": "edtUrl_change",
+                    "on_key_down": "edtUrl_keyDown"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnEnviar",
+                    "text": "Enviar",
+                    "align": "right",
+                    "width": 110,
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnEnviar_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCancelar",
+                    "text": "Cancelar",
+                    "align": "right",
+                    "width": 110,
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "style": "secondary",
+                    "visible": false,
+                    "on_click": "btnCancelar_click"
+                  }
+                ]
+              },
+              {
+                "class": "Label",
+                "name": "lblAviso",
+                "align": "top",
+                "auto_size": true,
+                "wrap": true,
+                "min_height": 22,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "text": ""
+              },
+              {
+                "class": "TabControl",
+                "name": "tabRequisicao",
+                "align": "top",
+                "height": 250,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "TabItem",
+                    "name": "tabParams",
+                    "caption": "Params",
+                    "children": [
+                      {
+                        "class": "CodeEditor",
+                        "name": "memParams",
+                        "align": "client",
+                        "placeholder": "Uma linha por parâmetro: chave = valor (query) ou :id = 7 (caminho). # desliga a linha.",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memParams_change"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabHeaders",
+                    "caption": "Headers",
+                    "children": [
+                      {
+                        "class": "CodeEditor",
+                        "name": "memHeaders",
+                        "align": "client",
+                        "placeholder": "Uma linha por header: Nome: valor. # desliga a linha.",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memHeaders_change"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabAuth",
+                    "caption": "Auth",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAuth",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 8,
+                        "line_gap": 8,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAuth",
+                            "width": 220,
+                            "height": 36,
+                            "items": "Herdar da pasta;Nenhuma;Bearer token;Basic;API Key;OAuth 2 (token)",
+                            "item_index": 0,
+                            "on_change": "cmbAuth_change"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbApiKeyOnde",
+                            "width": 130,
+                            "height": 36,
+                            "items": "No header;Na query",
+                            "item_index": 0,
+                            "visible": false,
+                            "on_change": "cmbApiKeyOnde_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlAuth1",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblAuth1",
+                            "align": "left",
+                            "width": 120,
+                            "text": "Token"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtAuth1",
+                            "align": "client",
+                            "on_change": "edtAuth1_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlAuth2",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblAuth2",
+                            "align": "left",
+                            "width": 120,
+                            "text": "Senha"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtAuth2",
+                            "align": "client",
+                            "password": true,
+                            "on_change": "edtAuth2_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAuthHerdada",
+                        "align": "top",
+                        "auto_size": true,
+                        "wrap": true,
+                        "min_height": 22,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "text": ""
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabBody",
+                    "caption": "Body",
+                    "children": [
+                      {
+                        "class": "Panel",
+                        "name": "pnlCorpoTipo",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbCorpo",
+                            "align": "left",
+                            "width": 200,
+                            "items": "Nenhum;JSON;Form URL-encoded;Form-data;Binário",
+                            "item_index": 1,
+                            "on_change": "cmbCorpo_change"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtArquivo",
+                            "align": "client",
+                            "margins": [
+                              8,
+                              0,
+                              0,
+                              0
+                            ],
+                            "read_only": true,
+                            "placeholder": "Nenhum arquivo escolhido",
+                            "visible": false
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnArquivo",
+                            "text": "Escolher…",
+                            "align": "right",
+                            "width": 110,
+                            "margins": [
+                              8,
+                              0,
+                              0,
+                              0
+                            ],
+                            "style": "secondary",
+                            "visible": false,
+                            "on_click": "btnArquivo_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memCorpo",
+                        "align": "client",
+                        "placeholder": "Corpo da requisição",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "on_change": "memCorpo_change",
+                        "syntax": "json"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "Splitter",
+                "name": "splResposta",
+                "align": "top",
+                "height": 6,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ]
+              },
+              {
+                "class": "Panel",
+                "name": "pnlResposta",
+                "align": "client",
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "Panel",
+                    "name": "pnlStatus",
+                    "align": "top",
+                    "height": 40,
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblStatus",
+                        "align": "client",
+                        "text": "Resposta"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnSalvarResposta",
+                        "text": "Salvar…",
+                        "align": "right",
+                        "width": 100,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "style": "secondary",
+                        "enabled": false,
+                        "on_click": "btnSalvarResposta_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnCopiarResposta",
+                        "text": "Copiar",
+                        "align": "right",
+                        "width": 100,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "style": "secondary",
+                        "enabled": false,
+                        "on_click": "btnCopiarResposta_click"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "EmptyState",
+                    "name": "estResposta",
+                    "align": "client",
+                    "icon": "material:send",
+                    "title": "Sem resposta ainda",
+                    "text": "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers."
+                  },
+                  {
+                    "class": "TabControl",
+                    "name": "tabResposta",
+                    "align": "client",
+                    "visible": false,
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "TabItem",
+                        "name": "tabCorpoResposta",
+                        "caption": "Corpo",
+                        "children": [
+                          {
+                            "class": "CodeEditor",
+                            "name": "memResposta",
+                            "align": "client",
+                            "placeholder": "",
+                            "line_numbers": true,
+                            "minimap": false,
+                            "read_only": true,
+                            "syntax": "json"
+                          },
+                          {
+                            "class": "Image",
+                            "name": "imgResposta",
+                            "align": "client",
+                            "fit": "contain",
+                            "zoomable": true,
+                            "visible": false
+                          }
+                        ]
+                      },
+                      {
+                        "class": "TabItem",
+                        "name": "tabHeadersResposta",
+                        "caption": "Headers",
+                        "children": [
+                          {
+                            "class": "Memo",
+                            "name": "memHeadersResposta",
+                            "align": "client",
+                            "read_only": true
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

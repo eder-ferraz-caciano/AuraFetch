@@ -7,7 +7,7 @@ use aylis::prelude::handles::Handle;
 
 // #region Fotos
 /// As telas do trilho, na ordem dos itens: (índice, nome do arquivo, aba da categoria).
-const TELAS: [(i64, &str, Option<i64>); 16] = [
+const TELAS: [(i64, &str, Option<i64>); 17] = [
     (0, "diagram", None),
     (1, "ingest", None),
     (2, "rtsp", None),
@@ -24,6 +24,7 @@ const TELAS: [(i64, &str, Option<i64>); 16] = [
     (6, "validacao-jwt", Some(1)),
     (6, "validacao-cron", Some(2)),
     (7, "etiquetas-zpldpl", Some(0)),
+    (8, "http", None),
 ];
 
 // Tira uma foto de cada tela no tamanho 1280×800
@@ -35,7 +36,7 @@ fn fotos_das_telas() {
         .join("../docs/design/desktop")
         .join(&etapa);
     std::fs::create_dir_all(&pasta).expect("pasta das fotos");
-    let mut h = aura_fetch::app().expect("app").headless();
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
     for (n, (item, nome, aba)) in TELAS.iter().enumerate() {

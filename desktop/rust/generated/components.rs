@@ -222,13 +222,14 @@ pub enum FormName {
     FrmJwt,
     FrmCron,
     FrmEtiquetas,
+    FrmHttp,
     FrmZplDpl,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron", "frmEtiquetas", "frmZplDpl"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron", "frmEtiquetas", "frmHttp", "frmZplDpl"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron, Self::FrmEtiquetas, Self::FrmZplDpl].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron, Self::FrmEtiquetas, Self::FrmHttp, Self::FrmZplDpl].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -610,6 +611,24 @@ impl aylis::prelude::PropEnum for TrackBarStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TreeViewStyle {
+    #[default]
+    Default,
+    Flat,
+}
+
+impl aylis::prelude::PropEnum for TreeViewStyle {
+    const NAMES: &'static [&'static str] = &["", "flat"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Flat].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -1064,6 +1083,56 @@ impl Default for TextRange {
         Self::from_json(&aylis::json::serde_json::Value::Null)
     }
 }
+
+/// Um registro do acesso tipado (no fio, um objeto JSON com os mesmos campos).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TreeNode {
+    pub text: String,
+    pub icon: String,
+    pub data: String,
+    pub expanded: bool,
+    pub children: Vec<TreeNode>,
+}
+
+impl TreeNode {
+    /// O registro lido do JSON.
+    pub fn from_json(v: &aylis::json::serde_json::Value) -> Self {
+        Self {
+            text: v.get("text").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            icon: v.get("icon").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            data: v.get("data").and_then(|x| x.as_str()).unwrap_or_default().to_string(),
+            expanded: v.get("expanded").and_then(|x| x.as_bool()).unwrap_or_default(),
+            children: v.get("children").and_then(|x| x.as_array()).map(|a| a.iter().map(TreeNode::from_json).collect()).unwrap_or_default(),
+        }
+    }
+
+    /// O registro em JSON.
+    pub fn to_json(&self) -> aylis::json::serde_json::Value {
+        let mut m = aylis::json::serde_json::Map::new();
+        m.insert("text".into(), aylis::json::serde_json::Value::from(self.text.clone()));
+        m.insert("icon".into(), aylis::json::serde_json::Value::from(self.icon.clone()));
+        m.insert("data".into(), aylis::json::serde_json::Value::from(self.data.clone()));
+        m.insert("expanded".into(), aylis::json::serde_json::Value::from(self.expanded));
+        m.insert("children".into(), aylis::json::serde_json::Value::Array(self.children.iter().map(|r| r.to_json()).collect()));
+        aylis::json::serde_json::Value::Object(m)
+    }
+
+    /// A lista em JSON, como a tela grava.
+    pub fn list_text(items: &[Self]) -> String {
+        aylis::json::serde_json::Value::Array(items.iter().map(Self::to_json).collect()).to_string()
+    }
+
+    /// A lista do texto com o JSON (vazia se não é uma lista).
+    pub fn list_from_text(text: &str) -> Vec<Self> {
+        aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(text).ok().and_then(|j| j.as_array().map(|a| a.iter().map(Self::from_json).collect())).unwrap_or_default()
+    }
+}
+
+impl Default for TreeNode {
+    fn default() -> Self {
+        Self::from_json(&aylis::json::serde_json::Value::Null)
+    }
+}
 include!("components/classes/Barcode.rs");
 include!("components/classes/Button.rs");
 include!("components/classes/CheckBox.rs");
@@ -1097,6 +1166,7 @@ include!("components/classes/TabItem.rs");
 include!("components/classes/Timer.rs");
 include!("components/classes/ToastStack.rs");
 include!("components/classes/TrackBar.rs");
+include!("components/classes/TreeView.rs");
 include!("components/classes/VideoPlayer.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/diagram_diagram.rs");
@@ -1118,4 +1188,5 @@ include!("components/forms/validacao_documentos.rs");
 include!("components/forms/validacao_jwt.rs");
 include!("components/forms/validacao_cron.rs");
 include!("components/forms/etiquetas_etiquetas.rs");
+include!("components/forms/http_http.rs");
 include!("components/forms/etiquetas_zpldpl.rs");

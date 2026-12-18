@@ -26,6 +26,14 @@ pub fn app() -> Result<aylis::Application, aylis::Error> {
     Ok(app)
 }
 
+/// O app para os testes: a coleção do HTTP fica numa pasta temporária, nunca na do usuário.
+pub fn app_de_teste() -> Result<aylis::Application, aylis::Error> {
+    modulos::http::armazenamento::usar_pasta(
+        std::env::temp_dir().join(format!("aurafetch-testes-{}", std::process::id())),
+    );
+    app()
+}
+
 /// Android: a NativeActivity carrega a biblioteca e chama esta função.
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]

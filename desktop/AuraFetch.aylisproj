@@ -105,6 +105,11 @@
       "auto_create": false
     },
     {
+      "name": "frmHttp",
+      "file": "forms/http/http.json",
+      "auto_create": false
+    },
+    {
       "name": "frmZplDpl",
       "file": "forms/etiquetas/zpldpl.json",
       "auto_create": false

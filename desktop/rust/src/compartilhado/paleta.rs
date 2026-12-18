@@ -2,7 +2,7 @@
 
 // #region Comandos
 /// Título e descrição de cada destino do trilho, na ordem dos itens.
-pub const CABECALHOS: [(&str, &str); 8] = [
+pub const CABECALHOS: [(&str, &str); 9] = [
     (
         "Diagram",
         "Mapa da arquitetura de um projeto local: pastas, arquivos e dependências",
@@ -26,10 +26,14 @@ pub const CABECALHOS: [(&str, &str); 8] = [
         "Etiquetas",
         "Editor e prévia de etiquetas ZPL e DPL, com impressão pela rede",
     ),
+    (
+        "HTTP",
+        "Cliente de API: coleções, ambientes, autenticação e a resposta formatada",
+    ),
 ];
 
 /// (id, nome, categoria, descrição, ícone, atalho)
-pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
+pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 18] = [
     (
         "0",
         "Diagram",
@@ -150,6 +154,14 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
         "Editor e prévia de etiquetas",
         "print",
         "Ctrl+8",
+    ),
+    (
+        "8",
+        "HTTP",
+        "API",
+        "Coleções de requisições, ambientes e respostas",
+        "api",
+        "Ctrl+9",
     ),
     (
         "tema",
