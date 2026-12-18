@@ -19,6 +19,7 @@ pub mod modulos;
 /// No desenvolvimento os arquivos vêm da pasta do projeto; no aplicativo publicado,
 /// de dentro do executável.
 pub fn app() -> Result<aylis::Application, aylis::Error> {
+    compartilhado::tls::instalar_provedor();
     let mut app = aylis::Application::bundled(aylis::include_project!())?;
     generated::register(&mut app.ui);
     compartilhado::realce::registrar();
@@ -28,6 +29,7 @@ pub fn app() -> Result<aylis::Application, aylis::Error> {
 
 /// O app para os testes: a coleção do HTTP fica numa pasta temporária, nunca na do usuário.
 pub fn app_de_teste() -> Result<aylis::Application, aylis::Error> {
+    compartilhado::tls::instalar_provedor();
     modulos::http::armazenamento::usar_pasta(
         std::env::temp_dir().join(format!("aurafetch-testes-{}", std::process::id())),
     );

@@ -42,17 +42,40 @@ const LIMITE_RECEBER: usize = 16 * 1024 * 1024;
 // #region Conexão
 // Abre a conexão numa thread; o primeiro evento é Conectada ou Erro
 pub fn conectar(url: &str, headers: &[(String, String)], prazo: Duration) -> Conexao {
+    conectar_com_tls(url, headers, prazo, None)
+}
+
+// Como conectar, com uma configuração TLS própria (os testes usam uma CA local)
+pub fn conectar_com_tls(
+    url: &str,
+    headers: &[(String, String)],
+    prazo: Duration,
+    tls: Option<std::sync::Arc<rustls::ClientConfig>>,
+) -> Conexao {
+    crate::compartilhado::tls::instalar_provedor();
     let (tx_cmd, rx_cmd) = mpsc::channel();
     let (tx_evt, rx_evt) = mpsc::channel();
     let url = url.to_string();
     let headers = headers.to_vec();
-    std::thread::spawn(move || match abrir(&url, &headers, prazo) {
-        Ok(socket) => {
-            let _ = tx_evt.send(Evento::Conectada(url));
-            laco(socket, &rx_cmd, &tx_evt);
-        }
-        Err(erro) => {
-            let _ = tx_evt.send(Evento::Erro(erro));
+    std::thread::spawn(move || {
+        // Um panic na biblioteca vira erro na tela (a tela nunca fica presa em "Conectando…")
+        let tx = tx_evt.clone();
+        let resultado =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+                match abrir(&url, &headers, prazo, tls) {
+                    Ok(socket) => {
+                        let _ = tx_evt.send(Evento::Conectada(url));
+                        laco(socket, &rx_cmd, &tx_evt);
+                    }
+                    Err(erro) => {
+                        let _ = tx_evt.send(Evento::Erro(erro));
+                    }
+                }
+            }));
+        if resultado.is_err() {
+            let _ = tx.send(Evento::Erro(
+                "Falha interna na conexão (a conexão foi descartada).".into(),
+            ));
         }
     });
     Conexao {
@@ -66,6 +89,7 @@ fn abrir(
     url: &str,
     headers: &[(String, String)],
     prazo: Duration,
+    tls: Option<std::sync::Arc<rustls::ClientConfig>>,
 ) -> Result<WebSocket<MaybeTlsStream<TcpStream>>, String> {
     if !(url.starts_with("ws://") || url.starts_with("wss://")) {
         return Err("A URL do WebSocket precisa começar com ws:// ou wss://.".into());
@@ -113,13 +137,18 @@ fn abrir(
     tcp.set_write_timeout(Some(prazo)).ok();
     let config =
         tungstenite::protocol::WebSocketConfig::default().max_message_size(Some(LIMITE_RECEBER));
-    let (socket, _) = tungstenite::client_tls_with_config(pedido, tcp, Some(config), None)
-        .map_err(|e| match e {
-            tungstenite::HandshakeError::Failure(e) => erro_handshake(&e),
-            tungstenite::HandshakeError::Interrupted(_) => {
-                "O handshake não terminou no prazo.".to_string()
-            }
-        })?;
+    let (socket, _) = tungstenite::client_tls_with_config(
+        pedido,
+        tcp,
+        Some(config),
+        tls.map(tungstenite::Connector::Rustls),
+    )
+    .map_err(|e| match e {
+        tungstenite::HandshakeError::Failure(e) => erro_handshake(&e),
+        tungstenite::HandshakeError::Interrupted(_) => {
+            "O handshake não terminou no prazo.".to_string()
+        }
+    })?;
     // Depois do handshake, a leitura espera pouco para dar a vez aos comandos
     definir_espera(&socket, Some(Duration::from_millis(50)));
     Ok(socket)
@@ -218,8 +247,14 @@ fn erro_handshake(e: &tungstenite::Error) -> String {
             "O servidor respondeu HTTP {} em vez de aceitar o WebSocket.",
             resposta.status()
         ),
-        tungstenite::Error::Tls(t) => format!("Falha no TLS: {t}."),
-        tungstenite::Error::Io(io) => format!("Falha no handshake: {}.", erro_tcp(io)),
+        tungstenite::Error::Tls(t) => {
+            crate::compartilhado::tls::erro_certificado(&format!("{t:?} {t}"))
+                .unwrap_or_else(|| format!("Falha no TLS: {t}."))
+        }
+        tungstenite::Error::Io(io) => {
+            crate::compartilhado::tls::erro_certificado(&format!("{io:?} {io}"))
+                .unwrap_or_else(|| format!("Falha no handshake: {}.", erro_tcp(io)))
+        }
         outro => format!("Falha no handshake: {outro}."),
     }
 }

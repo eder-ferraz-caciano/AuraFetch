@@ -129,6 +129,9 @@ pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
 fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
     let texto = t.to_string();
     let minusculo = texto.to_ascii_lowercase();
+    if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {
+        return certificado;
+    }
     if minusculo.contains("timed out")
         || minusculo.contains("would block")
         || minusculo.contains("temporarily unavailable")

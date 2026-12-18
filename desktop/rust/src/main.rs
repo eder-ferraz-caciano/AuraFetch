@@ -4,6 +4,7 @@
 
 // Abre o app; aberto para rodar um script de pasta, roda isolado e sai (sem janela)
 fn main() -> Result<(), aylis::Error> {
+    aura_fetch::compartilhado::tls::instalar_provedor();
     if aura_fetch::modulos::http::script::e_filho() {
         std::process::exit(aura_fetch::modulos::http::script::filho());
     }

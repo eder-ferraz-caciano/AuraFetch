@@ -1652,10 +1652,12 @@ impl FrmHttp {
     // #region WebSocket
     // Conecta o WebSocket da requisição aberta (ou desconecta, se já está conectado)
     fn alternar_ws(&mut self, ui: &mut Ui, id: String, r: Requisicao) {
+        // Desconectar vale em qualquer estado (conectando, conectado ou travado): fecha e libera já
         if let Some(c) = self.data.ws.take() {
             let _ = c.comandos.send(websocket::Comando::Fechar);
-            self.data.ws_fechando = Some(c);
-            return;
+            self.log(ui, "WebSocket: Desconectado.");
+            self.anotar_ws(ui, "info", "Desconectado.");
+            return self.ws_terminou(ui, "Desconectado");
         }
         let pedido = match montagem::montar(
             &self.data.banco,

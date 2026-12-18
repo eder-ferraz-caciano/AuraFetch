@@ -12,3 +12,4 @@ pub mod rede;
 pub mod teclas;
 pub mod tema;
 pub mod texto;
+pub mod tls;
