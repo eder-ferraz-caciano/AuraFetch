@@ -89,7 +89,7 @@ fn montar(padrao: &str, opcoes: Opcoes) -> Result<regex::Regex, String> {
 // O erro do compilador de regex em português, com o trecho problemático
 fn erro_regex(erro: &regex::Error) -> String {
     let texto = erro.to_string();
-    const MOTIVOS: [(&str, &str); 10] = [
+    const MOTIVOS: &[(&str, &str)] = &[
         ("unclosed group", "parêntese aberto sem fechar"),
         ("unopened group", "parêntese fechado sem abrir"),
         ("unclosed character class", "colchete aberto sem fechar"),
@@ -115,6 +115,10 @@ fn erro_regex(erro: &regex::Error) -> String {
             "número inválido no {}",
         ),
         ("exceeds size limit", "o padrão ficou grande demais"),
+        (
+            "invalid repetition count range",
+            "no {mín,máx} o mínimo é maior que o máximo",
+        ),
     ];
     let motivo = MOTIVOS
         .iter()

@@ -66,7 +66,8 @@ pub fn validar(texto: &str) -> Resultado {
             &limpo[8..12],
             &limpo[12..]
         ),
-        None => limpo,
+        // Inválido sem tipo: a linha como o usuário digitou, para ele se achar
+        None => texto.trim().to_string(),
     };
     Resultado {
         tipo,

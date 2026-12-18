@@ -67,7 +67,17 @@ impl FrmCron {
         }
         match cron::ler(&expressao) {
             Ok(lida) => {
-                self.lblDescricao.set_text(ui, lida.descrever());
+                // Expressão válida que nunca roda (31 de fevereiro): o aviso vem na descrição
+                let nunca = lida.proximas(chrono::Local::now(), 1).is_empty();
+                let descricao = if nunca {
+                    format!(
+                        "⚠ Nunca executa: nenhuma data combina nos próximos 5 anos ({})",
+                        lida.descrever()
+                    )
+                } else {
+                    lida.descrever()
+                };
+                self.lblDescricao.set_text(ui, descricao);
                 self.memProximas
                     .set_text(ui, cron::proximas_locais(&lida, 10));
             }
