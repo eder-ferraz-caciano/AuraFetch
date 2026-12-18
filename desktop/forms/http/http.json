@@ -11,6 +11,21 @@
     "on_resize": "frmHttp_resize",
     "children": [
       {
+        "class": "OpenDialog",
+        "name": "dlgImportar",
+        "title": "Importar coleção (AuraFetch, React ou Postman)",
+        "filter": "Coleção JSON|*.json",
+        "on_select": "dlgImportar_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgExportar",
+        "title": "Exportar a coleção",
+        "filter": "Coleção JSON|*.json",
+        "file_name": "aurafetch_workspace.json",
+        "on_select": "dlgExportar_select"
+      },
+      {
         "class": "Timer",
         "name": "tmrGravar",
         "interval": 800,
@@ -92,6 +107,39 @@
                 "on_click": "btnExcluir_click",
                 "icon": "material:delete",
                 "hint": "Excluir"
+              },
+              {
+                "class": "Button",
+                "name": "btnColarCurl",
+                "text": "",
+                "icon": "material:terminal",
+                "width": 40,
+                "height": 36,
+                "style": "secondary",
+                "hint": "Nova requisição a partir de um comando cURL",
+                "on_click": "btnColarCurl_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnImportar",
+                "text": "",
+                "icon": "material:upload",
+                "width": 40,
+                "height": 36,
+                "style": "secondary",
+                "hint": "Importar coleção (AuraFetch, React ou Postman v2)",
+                "on_click": "btnImportar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnExportar",
+                "text": "",
+                "icon": "material:download",
+                "width": 40,
+                "height": 36,
+                "style": "secondary",
+                "hint": "Exportar o workspace aberto (JSON do AuraFetch)",
+                "on_click": "btnExportar_click"
               }
             ]
           },
@@ -158,6 +206,79 @@
           0
         ],
         "children": [
+          {
+            "class": "Panel",
+            "name": "pnlCurl",
+            "align": "top",
+            "height": 176,
+            "visible": false,
+            "margins": [
+              0,
+              0,
+              0,
+              8
+            ],
+            "children": [
+              {
+                "class": "Panel",
+                "name": "pnlCurlTopo",
+                "align": "top",
+                "height": 36,
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblCurl",
+                    "align": "client",
+                    "text": "Cole um comando cURL (o \"Copy as cURL\" do navegador serve). Ele vira uma requisição nova."
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCurlFechar",
+                    "text": "Cancelar",
+                    "align": "right",
+                    "width": 96,
+                    "style": "secondary",
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnCurlFechar_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCurlCriar",
+                    "text": "Criar requisição",
+                    "align": "right",
+                    "width": 150,
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnCurlCriar_click"
+                  }
+                ]
+              },
+              {
+                "class": "CodeEditor",
+                "name": "memCurl",
+                "align": "client",
+                "syntax": "shell",
+                "line_numbers": false,
+                "minimap": false,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "placeholder": "curl 'https://api.exemplo.com/users' -H 'Accept: application/json'"
+              }
+            ]
+          },
           {
             "class": "Panel",
             "name": "pnlNome",
@@ -673,8 +794,69 @@
                             ]
                           }
                         ]
+                      },
+                      {
+                        "class": "TabItem",
+                        "name": "tabCodigo",
+                        "caption": "Código",
+                        "children": [
+                          {
+                            "class": "Panel",
+                            "name": "pnlCodigoTopo",
+                            "align": "top",
+                            "height": 36,
+                            "children": [
+                              {
+                                "class": "ComboBox",
+                                "name": "cmbCodigo",
+                                "align": "left",
+                                "width": 150,
+                                "items": "cURL;fetch (JavaScript);Python (requests)",
+                                "item_index": 0,
+                                "on_change": "cmbCodigo_change"
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblCodigo",
+                                "align": "client",
+                                "margins": [
+                                  10,
+                                  0,
+                                  0,
+                                  0
+                                ],
+                                "text": "A requisição aberta, com as variáveis já trocadas"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnCopiarCodigo",
+                                "text": "Copiar",
+                                "align": "right",
+                                "width": 90,
+                                "style": "secondary",
+                                "on_click": "btnCopiarCodigo_click"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "CodeEditor",
+                            "name": "memCodigoGerado",
+                            "align": "client",
+                            "read_only": true,
+                            "line_numbers": false,
+                            "minimap": false,
+                            "syntax": "shell",
+                            "margins": [
+                              0,
+                              6,
+                              0,
+                              0
+                            ]
+                          }
+                        ]
                       }
-                    ]
+                    ],
+                    "on_change": "tabResposta_change"
                   }
                 ]
               }

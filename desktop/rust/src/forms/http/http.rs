@@ -17,7 +17,7 @@ use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
     self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
 };
-use crate::modulos::http::{armazenamento, montagem, pares};
+use crate::modulos::http::{armazenamento, intercambio, montagem, pares};
 
 // #region Estado
 /// O estado da tela: a coleção carregada, o nó aberto, o envio em andamento e o console.
@@ -1276,9 +1276,10 @@ impl FrmHttp {
 
     // #region Gravação
     // Grava daqui a pouco (várias teclas viram uma gravação)
-    fn agendar_gravacao(&self, ui: &mut Ui) {
+    fn agendar_gravacao(&mut self, ui: &mut Ui) {
         self.tmrGravar.set_enabled(ui, false);
         self.tmrGravar.set_enabled(ui, true);
+        self.atualizar_codigo(ui);
     }
 
     // A pausa acabou: grava
@@ -1400,6 +1401,207 @@ impl FrmHttp {
             campo2: self.edtAuthPasta2,
             dica: self.lblAuthPastaDica,
         }
+    }
+    // #endregion
+
+    // #region Importar e exportar
+    // Abre o painel para colar um cURL
+    pub fn btnColarCurl_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.pnlCurl.set_visible(ui, true);
+        self.memCurl.set_text(ui, "");
+        ui.set_focus(self.memCurl.id());
+    }
+
+    // Fecha o painel do cURL
+    pub fn btnCurlFechar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.pnlCurl.set_visible(ui, false);
+    }
+
+    // Cria a requisição do cURL colado (na pasta aberta)
+    pub fn btnCurlCriar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let texto = self.memCurl.text(ui);
+        match intercambio::de_curl(&texto) {
+            Ok(r) => {
+                let mut no = modelo::nova_requisicao(&r.name);
+                let id = no.id.clone();
+                no.request = Some(Requisicao { id, ..r });
+                self.pnlCurl.set_visible(ui, false);
+                self.log(ui, &format!("Requisição criada do cURL: {}", no.name));
+                self.incluir(ui, no);
+            }
+            Err(erro) => {
+                self.lblCurl.set_text(ui, format!("✖ {erro}"));
+            }
+        }
+    }
+
+    // Escolhe o arquivo para importar
+    pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.dlgImportar.execute(ui);
+    }
+
+    // Lê o arquivo e junta os workspaces dele à coleção (nada é apagado)
+    pub fn dlgImportar_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::OpenDialog,
+        value: Vec<String>,
+    ) {
+        let Some(caminho) = value.into_iter().next() else {
+            return;
+        };
+        self.importar_arquivo(ui, &caminho);
+    }
+
+    // Importa um arquivo de coleção; diz no console e num aviso o que entrou
+    pub fn importar_arquivo(&mut self, ui: &mut Ui, caminho: &str) {
+        let lido = std::fs::metadata(caminho)
+            .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))
+            .and_then(|m| {
+                if m.len() > 50 * 1024 * 1024 {
+                    Err("O arquivo passa de 50 MB.".to_string())
+                } else {
+                    std::fs::read_to_string(caminho)
+                        .map_err(|_| "O arquivo não é texto UTF-8.".to_string())
+                }
+            })
+            .and_then(|texto| intercambio::importar(&texto));
+        match lido {
+            Ok(importado) => {
+                let origem = importado.origem;
+                let primeiro = importado
+                    .workspaces
+                    .first()
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
+                let quantos = intercambio::juntar(&mut self.data.banco, importado);
+                let novo = self.data.banco.collection.last().map(|w| w.id.clone());
+                let texto = format!(
+                    "{} de {origem} ({primeiro}{}).",
+                    crate::compartilhado::texto::plural(
+                        quantos,
+                        "workspace importado",
+                        "workspaces importados"
+                    ),
+                    if quantos > 1 { "…" } else { "" }
+                );
+                self.log(ui, &texto);
+                crate::compartilhado::avisos::sucesso(ui, "Coleção importada", &texto);
+                self.depois_de_mudar(ui, novo);
+            }
+            Err(erro) => {
+                self.log(ui, &format!("✖ Importar: {erro}"));
+                crate::compartilhado::avisos::erro(ui, "Não importou", &erro);
+            }
+        }
+    }
+
+    // Escolhe onde exportar (o workspace do nó aberto, ou tudo)
+    pub fn btnExportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let nome = self
+            .workspace_atual()
+            .map_or("aurafetch_workspace".to_string(), |w| {
+                let base: String = w
+                    .name
+                    .chars()
+                    .map(|c| if c.is_alphanumeric() { c } else { '_' })
+                    .collect();
+                format!("aurafetch_{base}")
+            });
+        let _ = ui.set_prop(self.dlgExportar.id(), "file_name", format!("{nome}.json"));
+        self.dlgExportar.execute(ui);
+    }
+
+    // Grava o JSON exportado (mesmo formato do React)
+    pub fn dlgExportar_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::SaveDialog,
+        value: Vec<String>,
+    ) {
+        let Some(destino) = value.into_iter().next() else {
+            return;
+        };
+        let id = self.workspace_atual().map(|w| w.id.clone());
+        let resultado = intercambio::exportar(&self.data.banco, id.as_deref()).and_then(|texto| {
+            std::fs::write(&destino, texto)
+                .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))
+        });
+        match resultado {
+            Ok(()) => {
+                self.log(ui, &format!("Exportado em {destino}"));
+                crate::compartilhado::avisos::sucesso(ui, "Coleção exportada", &destino);
+            }
+            Err(erro) => {
+                self.log(ui, &format!("✖ Exportar: {erro}"));
+                crate::compartilhado::avisos::erro(ui, "Não exportou", &erro);
+            }
+        }
+    }
+    // #endregion
+
+    // #region Código
+    // Escolheu a aba Código: gera o snippet
+    pub fn tabResposta_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::TabControl,
+        _value: i64,
+    ) {
+        self.atualizar_codigo(ui);
+    }
+
+    // Trocou a linguagem
+    pub fn cmbCodigo_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        self.atualizar_codigo(ui);
+    }
+
+    // Copia o snippet
+    pub fn btnCopiarCodigo_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let texto = self.memCodigoGerado.text(ui);
+        if texto.is_empty() {
+            return Ok(());
+        }
+        self.clpArea.copy_text(ui, &texto)?;
+        crate::compartilhado::avisos::copiado(ui, &texto);
+        Ok(())
+    }
+
+    // Gera o snippet da requisição aberta na linguagem escolhida
+    fn atualizar_codigo(&mut self, ui: &mut Ui) {
+        // Só quando a aba Código está à vista (Corpo, Headers, Console, Código)
+        if self.tabResposta.tab_index(ui) != 3 {
+            return;
+        }
+        let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
+        else {
+            self.memCodigoGerado.set_text(ui, "");
+            return;
+        };
+        let (texto, sintaxe) = match montagem::montar(&self.data.banco, &id, &r) {
+            Ok(p) => match self.cmbCodigo.item_index(ui) {
+                1 => (intercambio::para_fetch(&p), "javascript"),
+                2 => (intercambio::para_python(&p), "python"),
+                _ => (intercambio::para_curl(&p), "shell"),
+            },
+            Err(erro) => (format!("# {erro}"), "shell"),
+        };
+        crate::compartilhado::realce::sintaxe_segura(
+            ui,
+            self.memCodigoGerado.id(),
+            sintaxe,
+            &texto,
+        );
+        self.memCodigoGerado.set_text(ui, texto);
     }
     // #endregion
 }

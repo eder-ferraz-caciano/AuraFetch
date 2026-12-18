@@ -403,6 +403,13 @@ pub fn duplicar(no: &No) -> No {
     copia
 }
 
+// Copia um nó com ids novos e o mesmo nome (para importar)
+pub fn duplicar_mantendo_nome(no: &No) -> No {
+    let mut copia = no.clone();
+    renovar_ids(&mut copia);
+    copia
+}
+
 // Troca os ids de um nó e dos filhos
 fn renovar_ids(no: &mut No) {
     no.id = novo_id();

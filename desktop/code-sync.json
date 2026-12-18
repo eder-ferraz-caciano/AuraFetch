@@ -46,11 +46,17 @@
     "frmHash.memTexto_change": 1,
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnCancelar_click": 2,
+    "frmHttp.btnColarCurl_click": 1,
+    "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
+    "frmHttp.btnCurlCriar_click": 1,
+    "frmHttp.btnCurlFechar_click": 1,
     "frmHttp.btnDuplicar_click": 4,
     "frmHttp.btnEnviar_click": 2,
     "frmHttp.btnExcluirAmbiente_click": 2,
     "frmHttp.btnExcluir_click": 4,
+    "frmHttp.btnExportar_click": 1,
+    "frmHttp.btnImportar_click": 1,
     "frmHttp.btnLimparConsole_click": 1,
     "frmHttp.btnLimparHistorico_click": 1,
     "frmHttp.btnNovaPasta_click": 1,
@@ -63,9 +69,12 @@
     "frmHttp.cmbApiKeyOnde_change": 1,
     "frmHttp.cmbAuthPasta_change": 1,
     "frmHttp.cmbAuth_change": 2,
+    "frmHttp.cmbCodigo_change": 1,
     "frmHttp.cmbCorpo_change": 2,
     "frmHttp.cmbMetodo_change": 2,
     "frmHttp.dlgArquivo_select": 4,
+    "frmHttp.dlgExportar_select": 2,
+    "frmHttp.dlgImportar_select": 2,
     "frmHttp.dlgSalvarResposta_select": 4,
     "frmHttp.edtAuth1_change": 2,
     "frmHttp.edtAuth2_change": 2,
@@ -85,6 +94,7 @@
     "frmHttp.memParams_change": 1,
     "frmHttp.memVariaveisAmbiente_change": 1,
     "frmHttp.memVariaveisPasta_change": 1,
+    "frmHttp.tabResposta_change": 1,
     "frmHttp.tmrGravar_timer": 1,
     "frmHttp.trvColecao_change": 1,
     "frmHttp.trvColecao_collapse": 1,
@@ -227,11 +237,17 @@
         "frmHash/memTexto.on_change": "memTexto_change",
         "frmHttp/btnArquivo.on_click": "btnArquivo_click",
         "frmHttp/btnCancelar.on_click": "btnCancelar_click",
+        "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
+        "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
         "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
+        "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
+        "frmHttp/btnCurlFechar.on_click": "btnCurlFechar_click",
         "frmHttp/btnDuplicar.on_click": "btnDuplicar_click",
         "frmHttp/btnEnviar.on_click": "btnEnviar_click",
         "frmHttp/btnExcluir.on_click": "btnExcluir_click",
         "frmHttp/btnExcluirAmbiente.on_click": "btnExcluirAmbiente_click",
+        "frmHttp/btnExportar.on_click": "btnExportar_click",
+        "frmHttp/btnImportar.on_click": "btnImportar_click",
         "frmHttp/btnLimparConsole.on_click": "btnLimparConsole_click",
         "frmHttp/btnLimparHistorico.on_click": "btnLimparHistorico_click",
         "frmHttp/btnNovaPasta.on_click": "btnNovaPasta_click",
@@ -244,9 +260,12 @@
         "frmHttp/cmbApiKeyOndePasta.on_change": "cmbApiKeyOndePasta_change",
         "frmHttp/cmbAuth.on_change": "cmbAuth_change",
         "frmHttp/cmbAuthPasta.on_change": "cmbAuthPasta_change",
+        "frmHttp/cmbCodigo.on_change": "cmbCodigo_change",
         "frmHttp/cmbCorpo.on_change": "cmbCorpo_change",
         "frmHttp/cmbMetodo.on_change": "cmbMetodo_change",
         "frmHttp/dlgArquivo.on_select": "dlgArquivo_select",
+        "frmHttp/dlgExportar.on_select": "dlgExportar_select",
+        "frmHttp/dlgImportar.on_select": "dlgImportar_select",
         "frmHttp/dlgSalvarResposta.on_select": "dlgSalvarResposta_select",
         "frmHttp/edtAuth1.on_change": "edtAuth1_change",
         "frmHttp/edtAuth2.on_change": "edtAuth2_change",
@@ -266,6 +285,7 @@
         "frmHttp/memParams.on_change": "memParams_change",
         "frmHttp/memVariaveisAmbiente.on_change": "memVariaveisAmbiente_change",
         "frmHttp/memVariaveisPasta.on_change": "memVariaveisPasta_change",
+        "frmHttp/tabResposta.on_change": "tabResposta_change",
         "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
         "frmHttp/trvColecao.on_change": "trvColecao_change",
         "frmHttp/trvColecao.on_collapse": "trvColecao_collapse",
@@ -569,9 +589,25 @@
           "hash": "v2:7a40f66dba139b7f",
           "seen": 2
         },
+        "frmHttp.btnColarCurl_click": {
+          "hash": "v2:bce0b81dff7c47bd",
+          "seen": 1
+        },
+        "frmHttp.btnCopiarCodigo_click": {
+          "hash": "v2:2f3bbee6addec6d1",
+          "seen": 1
+        },
         "frmHttp.btnCopiarResposta_click": {
           "hash": "v2:70d7b924c02dfeeb",
           "seen": 4
+        },
+        "frmHttp.btnCurlCriar_click": {
+          "hash": "v2:35c6e41d0e03c36b",
+          "seen": 1
+        },
+        "frmHttp.btnCurlFechar_click": {
+          "hash": "v2:fd98e42f69d47977",
+          "seen": 1
         },
         "frmHttp.btnDuplicar_click": {
           "hash": "v2:9938efa28f58e70d",
@@ -588,6 +624,14 @@
         "frmHttp.btnExcluir_click": {
           "hash": "v2:69baf3a27c9a904d",
           "seen": 4
+        },
+        "frmHttp.btnExportar_click": {
+          "hash": "v2:6537b3a8fe1412ca",
+          "seen": 1
+        },
+        "frmHttp.btnImportar_click": {
+          "hash": "v2:a6c9ad1770e3683f",
+          "seen": 1
         },
         "frmHttp.btnLimparConsole_click": {
           "hash": "v2:219731972badf859",
@@ -637,6 +681,10 @@
           "hash": "v2:850c6803fa922692",
           "seen": 2
         },
+        "frmHttp.cmbCodigo_change": {
+          "hash": "v2:c9065794e536dfbc",
+          "seen": 1
+        },
         "frmHttp.cmbCorpo_change": {
           "hash": "v2:9bf467d0a99d8ece",
           "seen": 2
@@ -648,6 +696,14 @@
         "frmHttp.dlgArquivo_select": {
           "hash": "v2:c8c0ba5350f71655",
           "seen": 4
+        },
+        "frmHttp.dlgExportar_select": {
+          "hash": "v2:76952687ee9edadb",
+          "seen": 2
+        },
+        "frmHttp.dlgImportar_select": {
+          "hash": "v2:677b138e187f9362",
+          "seen": 2
         },
         "frmHttp.dlgSalvarResposta_select": {
           "hash": "v2:570a2398a6b337d6",
@@ -723,6 +779,10 @@
         },
         "frmHttp.memVariaveisPasta_change": {
           "hash": "v2:e4eb9ea638bc6748",
+          "seen": 1
+        },
+        "frmHttp.tabResposta_change": {
+          "hash": "v2:c9065794e536dfbc",
           "seen": 1
         },
         "frmHttp.tmrGravar_timer": {
@@ -1101,8 +1161,12 @@
     "btnBaixo",
     "btnCancelar",
     "btnCima",
+    "btnColarCurl",
     "btnCopiar",
+    "btnCopiarCodigo",
     "btnCopiarResposta",
+    "btnCurlCriar",
+    "btnCurlFechar",
     "btnDescobrir",
     "btnDireita",
     "btnDns",
@@ -1112,10 +1176,12 @@
     "btnEsquerda",
     "btnExcluir",
     "btnExcluirAmbiente",
+    "btnExportar",
     "btnFoto",
     "btnGerar",
     "btnGerarCnpj",
     "btnGerarCpf",
+    "btnImportar",
     "btnImprimir",
     "btnInverter",
     "btnLabelary",
@@ -1170,6 +1236,7 @@
     "cmbAtalhos",
     "cmbAuth",
     "cmbAuthPasta",
+    "cmbCodigo",
     "cmbCorpo",
     "cmbCorrecao",
     "cmbFormato",
@@ -1184,6 +1251,8 @@
     "cmbVersao",
     "cmdPaleta",
     "dlgArquivo",
+    "dlgExportar",
+    "dlgImportar",
     "dlgPasta",
     "dlgSalvar",
     "dlgSalvarFoto",
@@ -1257,7 +1326,9 @@
     "lblAuthPasta2",
     "lblAuthPastaDica",
     "lblAviso",
+    "lblCodigo",
     "lblConsole",
+    "lblCurl",
     "lblDescricao",
     "lblDescricaoFerramenta",
     "lblDetalhes",
@@ -1291,8 +1362,10 @@
     "memAntigo",
     "memCabecalho",
     "memCodigo",
+    "memCodigoGerado",
     "memConsole",
     "memCorpo",
+    "memCurl",
     "memDatas",
     "memDetalhes",
     "memDiagnostico",
@@ -1343,10 +1416,13 @@
     "pnlCabecalhoDatas",
     "pnlCaminho",
     "pnlCodigo",
+    "pnlCodigoTopo",
     "pnlColecao",
     "pnlConsoleTopo",
     "pnlCorpo",
     "pnlCorpoTipo",
+    "pnlCurl",
+    "pnlCurlTopo",
     "pnlDetalhes",
     "pnlDns",
     "pnlEdicao",
@@ -1401,6 +1477,7 @@
     "tabAuthPasta",
     "tabBody",
     "tabCodificar",
+    "tabCodigo",
     "tabCodigos",
     "tabConsole",
     "tabCorpoResposta",

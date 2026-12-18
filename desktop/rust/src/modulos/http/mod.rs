@@ -4,6 +4,7 @@
 pub mod armazenamento;
 pub mod envio;
 pub mod exibicao;
+pub mod intercambio;
 pub mod modelo;
 pub mod montagem;
 pub mod pares;
