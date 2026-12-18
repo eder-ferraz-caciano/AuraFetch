@@ -148,6 +148,23 @@ impl aylis::prelude::PropEnum for EditStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum EmptyStateStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for EmptyStateStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FormName {
     #[default]
     Default,
@@ -1020,6 +1037,7 @@ include!("components/classes/Clipboard.rs");
 include!("components/classes/ComboBox.rs");
 include!("components/classes/CommandPalette.rs");
 include!("components/classes/Edit.rs");
+include!("components/classes/EmptyState.rs");
 include!("components/classes/Form.rs");
 include!("components/classes/FormStack.rs");
 include!("components/classes/Frame.rs");

@@ -122,6 +122,16 @@
         ]
       },
       {
+        "class": "EmptyState",
+        "name": "estVazio",
+        "align": "client",
+        "icon": "material:account_tree",
+        "title": "Nenhum projeto aberto",
+        "text": "Escolha uma pasta ou cole o caminho acima para ver o mapa da arquitetura.",
+        "action": "Escolher pasta…",
+        "on_action": "estVazio_action"
+      },
+      {
         "class": "NodeGraph",
         "name": "grfDiagrama",
         "align": "client",
@@ -132,7 +142,8 @@
           0
         ],
         "show_grid": true,
-        "on_node_click": "grfDiagrama_node_click"
+        "on_node_click": "grfDiagrama_node_click",
+        "visible": false
       }
     ]
   }

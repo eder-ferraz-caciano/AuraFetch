@@ -20,6 +20,7 @@ pub struct FrmIngest {
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: Memo,
+    pub estVazio: EmptyState,
     pub memTexto: Memo,
     pub data: super::ingest_ingest::Data,
 }
@@ -45,6 +46,7 @@ pub struct FrmIngestComponents {
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: Memo,
+    pub estVazio: EmptyState,
     pub memTexto: Memo,
 }
 
@@ -79,6 +81,7 @@ impl FrmIngest {
             pnlResumo: Panel { id: handles::resolve(ui, root, "pnlResumo", "Panel", &mut problems) },
             lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
             memResumo: Memo { id: handles::resolve(ui, root, "memResumo", "Memo", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             memTexto: Memo { id: handles::resolve(ui, root, "memTexto", "Memo", &mut problems) },
             data: Default::default(),
         };
@@ -103,6 +106,7 @@ impl FrmIngest {
             pnlResumo: instance.pnlResumo,
             lblResumo: instance.lblResumo,
             memResumo: instance.memResumo,
+            estVazio: instance.estVazio,
             memTexto: instance.memTexto,
         }));
         Ok(Box::new(instance))
@@ -199,6 +203,19 @@ impl FrmIngest {
     /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
     pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
         self.find_edit(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).

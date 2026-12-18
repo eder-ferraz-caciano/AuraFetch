@@ -1,8 +1,11 @@
 //! Tela Códigos: QR Code e códigos de barras, em lote (uma linha por código), com a prévia
 //! da linha escolhida e a exportação em SVG.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
+
+use crate::compartilhado::estados::{self, Estado};
 
 use crate::generated::FrmCodigos;
 use crate::modulos::geradores::codigos::{self, FORMATOS, Linha};
@@ -144,8 +147,28 @@ impl FrmCodigos {
         );
         self.btnSalvarLote
             .set_enabled(ui, !self.data.validas.is_empty());
-        if let Some(primeira) = self.data.validas.first().cloned() {
-            self.bcdCodigo.set_text(ui, primeira);
+        let (vazio, codigo) = (self.estVazio.id(), self.bcdCodigo.id());
+        match self.data.validas.first().cloned() {
+            Some(primeira) => {
+                self.bcdCodigo.set_text(ui, primeira);
+                estados::mostrar(ui, vazio, codigo, Estado::Pronto);
+            }
+            None if self.data.linhas.is_empty() => estados::mostrar(
+                ui,
+                vazio,
+                codigo,
+                Estado::Vazio {
+                    titulo: "Nada para mostrar ainda",
+                    texto: "Digite um código por linha à esquerda: a prévia aparece aqui.",
+                    icone: "material:qr_code_2",
+                },
+            ),
+            None => estados::mostrar(
+                ui,
+                vazio,
+                codigo,
+                Estado::Erro("Nenhuma linha vale neste formato: veja o erro de cada uma na lista."),
+            ),
         }
     }
 

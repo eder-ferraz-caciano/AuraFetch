@@ -131,6 +131,14 @@
         ]
       },
       {
+        "class": "EmptyState",
+        "name": "estVazio",
+        "align": "client",
+        "icon": "material:qr_code_2",
+        "title": "Nada para mostrar ainda",
+        "text": "Digite um código por linha à esquerda: a prévia aparece aqui."
+      },
+      {
         "class": "Barcode",
         "name": "bcdCodigo",
         "align": "client",
@@ -141,7 +149,8 @@
           0
         ],
         "format": "qr",
-        "text": ""
+        "text": "",
+        "visible": false
       }
     ]
   }

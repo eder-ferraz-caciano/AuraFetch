@@ -15,6 +15,7 @@ pub struct FrmCodigos {
     pub pnlLote: Panel,
     pub memLote: Memo,
     pub lstLinhas: ListBox,
+    pub estVazio: EmptyState,
     pub bcdCodigo: Barcode,
     pub data: super::geradores_codigos::Data,
 }
@@ -35,6 +36,7 @@ pub struct FrmCodigosComponents {
     pub pnlLote: Panel,
     pub memLote: Memo,
     pub lstLinhas: ListBox,
+    pub estVazio: EmptyState,
     pub bcdCodigo: Barcode,
 }
 
@@ -64,6 +66,7 @@ impl FrmCodigos {
             pnlLote: Panel { id: handles::resolve(ui, root, "pnlLote", "Panel", &mut problems) },
             memLote: Memo { id: handles::resolve(ui, root, "memLote", "Memo", &mut problems) },
             lstLinhas: ListBox { id: handles::resolve(ui, root, "lstLinhas", "ListBox", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             bcdCodigo: Barcode { id: handles::resolve(ui, root, "bcdCodigo", "Barcode", &mut problems) },
             data: Default::default(),
         };
@@ -83,6 +86,7 @@ impl FrmCodigos {
             pnlLote: instance.pnlLote,
             memLote: instance.memLote,
             lstLinhas: instance.lstLinhas,
+            estVazio: instance.estVazio,
             bcdCodigo: instance.bcdCodigo,
         }));
         Ok(Box::new(instance))
@@ -177,6 +181,19 @@ impl FrmCodigos {
     /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
     pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
         self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).

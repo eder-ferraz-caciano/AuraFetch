@@ -20,6 +20,7 @@
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 2,
+    "frmDiagram.estVazio_action": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
     "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
@@ -41,6 +42,7 @@
     "frmIngest.dlgPasta_select": 2,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
+    "frmIngest.estVazio_action": 1,
     "frmJsonYaml.btnCopiar_click": 2,
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.memEntrada_change": 1,
@@ -124,6 +126,7 @@
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
+        "frmDiagram/estVazio.on_action": "estVazio_action",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
         "frmDiff/btnCopiar.on_click": "btnCopiar_click",
         "frmDiff/chkEspacos.on_change": "chkEspacos_change",
@@ -146,6 +149,7 @@
         "frmIngest/dlgPasta.on_select": "dlgPasta_select",
         "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
         "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
+        "frmIngest/estVazio.on_action": "estVazio_action",
         "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
         "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
         "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
@@ -311,6 +315,10 @@
           "hash": "v2:e82da42c24fabecb",
           "seen": 2
         },
+        "frmDiagram.estVazio_action": {
+          "hash": "v2:b372a4e10a5eb190",
+          "seen": 1
+        },
         "frmDiagram.grfDiagrama_node_click": {
           "hash": "v2:2d544edf7d43fb2c",
           "seen": 1
@@ -393,6 +401,10 @@
         },
         "frmIngest.dlgSalvarTexto_select": {
           "hash": "v2:dfcb235556204d58",
+          "seen": 1
+        },
+        "frmIngest.estVazio_action": {
+          "hash": "v2:b372a4e10a5eb190",
           "seen": 1
         },
         "frmJsonYaml.btnCopiar_click": {
@@ -721,6 +733,7 @@
     "edtSegredo",
     "edtTroca",
     "edtUrl",
+    "estVazio",
     "frmCodificar",
     "frmCodificarQuadro",
     "frmCodigos",

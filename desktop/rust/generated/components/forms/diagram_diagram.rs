@@ -15,6 +15,7 @@ pub struct FrmDiagram {
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
+    pub estVazio: EmptyState,
     pub grfDiagrama: NodeGraph,
     pub data: super::diagram_diagram::Data,
 }
@@ -35,6 +36,7 @@ pub struct FrmDiagramComponents {
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
+    pub estVazio: EmptyState,
     pub grfDiagrama: NodeGraph,
 }
 
@@ -64,6 +66,7 @@ impl FrmDiagram {
             pnlDetalhes: Panel { id: handles::resolve(ui, root, "pnlDetalhes", "Panel", &mut problems) },
             lblDetalhes: Label { id: handles::resolve(ui, root, "lblDetalhes", "Label", &mut problems) },
             memDetalhes: Memo { id: handles::resolve(ui, root, "memDetalhes", "Memo", &mut problems) },
+            estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             grfDiagrama: NodeGraph { id: handles::resolve(ui, root, "grfDiagrama", "NodeGraph", &mut problems) },
             data: Default::default(),
         };
@@ -83,6 +86,7 @@ impl FrmDiagram {
             pnlDetalhes: instance.pnlDetalhes,
             lblDetalhes: instance.lblDetalhes,
             memDetalhes: instance.memDetalhes,
+            estVazio: instance.estVazio,
             grfDiagrama: instance.grfDiagrama,
         }));
         Ok(Box::new(instance))
@@ -164,6 +168,19 @@ impl FrmDiagram {
     /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
     pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
         self.find_edit(ui.name(sender)?)
+    }
+
+    /// O EmptyState deste form com o nome (`None` se não há um EmptyState com ele).
+    pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
+        match name {
+            "estVazio" => Some(self.estVazio),
+            _ => None,
+        }
+    }
+
+    /// O EmptyState que disparou o evento (`None` se o `sender` não é um EmptyState deste form).
+    pub fn sender_as_empty_state(&self, ui: &Ui, sender: ComponentId) -> Option<EmptyState> {
+        self.find_empty_state(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).

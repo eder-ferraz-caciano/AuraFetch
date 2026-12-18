@@ -5,6 +5,8 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::estados::{self, Estado};
+
 use crate::generated::{FrmDiagram, GraphCable, GraphNode};
 use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, Projeto, TipoNo};
 
@@ -50,6 +52,7 @@ impl FrmDiagram {
     // Processa a pasta em segundo plano
     fn abrir(&mut self, ui: &mut Ui, pasta: String) {
         self.lblPasta.set_text(ui, format!("Analisando {pasta}…"));
+        self.estado(ui, Estado::Carregando(&pasta));
         self.btnEscolher.set_enabled(ui, false);
         self.btnAbrirCaminho.set_enabled(ui, false);
         let dono = self.form.id();
@@ -112,12 +115,13 @@ impl FrmDiagram {
                 );
                 self.lblPasta.set_text(ui, resumo);
                 self.data.projeto = Some(projeto);
+                self.estado(ui, Estado::Pronto);
                 self.mostrar_visao_geral(ui);
             }
             Err(erro) => {
                 self.lblPasta
                     .set_text(ui, "Não foi possível analisar a pasta.");
-                message_dlg(ui, &erro, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+                self.estado(ui, Estado::Erro(&erro));
             }
         }
     }
@@ -199,4 +203,14 @@ impl FrmDiagram {
         self.memDetalhes.set_text(ui, texto);
     }
     // #endregion
+
+    // O botão do estado vazio: o mesmo que "Escolher pasta…"
+    pub fn estVazio_action(&mut self, ui: &mut Ui, _sender: crate::generated::EmptyState) {
+        self.dlgPasta.execute(ui);
+    }
+
+    // Troca o estado vazio, carregando ou erro pelo conteúdo e vice-versa
+    fn estado(&self, ui: &mut Ui, estado: Estado) {
+        estados::mostrar(ui, self.estVazio.id(), self.grfDiagrama.id(), estado);
+    }
 }
