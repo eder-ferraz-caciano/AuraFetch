@@ -65,7 +65,11 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
         Ok(PropValue::String(t)) => t,
         outro => panic!("{outro:?}"),
     };
-    assert!(aviso(&h).starts_with("✔ Exportado em "), "{}", aviso(&h));
+    assert!(
+        aviso(&h).starts_with("✔ Exportado workspace \"Meu workspace\" (1 requisição) em "),
+        "{}",
+        aviso(&h)
+    );
     // Gravado só para o dono (tem tokens e senhas)
     #[cfg(unix)]
     {

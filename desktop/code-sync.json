@@ -79,9 +79,9 @@
     "frmHttp.cmbMetodo_change": 4,
     "frmHttp.cmbRunnerPasso_change": 2,
     "frmHttp.dlgArquivo_select": 4,
-    "frmHttp.dlgExportar_select": 4,
+    "frmHttp.dlgExportar_select": 5,
     "frmHttp.dlgImportar_select": 2,
-    "frmHttp.dlgRelatorio_select": 2,
+    "frmHttp.dlgRelatorio_select": 3,
     "frmHttp.dlgSalvarResposta_select": 4,
     "frmHttp.edtAuth1_change": 2,
     "frmHttp.edtAuth2_change": 2,
@@ -750,16 +750,16 @@
           "seen": 4
         },
         "frmHttp.dlgExportar_select": {
-          "hash": "v2:1973e2e40e41d13f",
-          "seen": 4
+          "hash": "v2:0503095505ed5564",
+          "seen": 5
         },
         "frmHttp.dlgImportar_select": {
           "hash": "v2:677b138e187f9362",
           "seen": 2
         },
         "frmHttp.dlgRelatorio_select": {
-          "hash": "v2:63ebbcf691edbe43",
-          "seen": 2
+          "hash": "v2:ce8bf8f1ee20d43e",
+          "seen": 3
         },
         "frmHttp.dlgSalvarResposta_select": {
           "hash": "v2:570a2398a6b337d6",

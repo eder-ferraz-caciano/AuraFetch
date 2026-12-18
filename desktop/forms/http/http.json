@@ -186,7 +186,8 @@
               0,
               0
             ],
-            "text": ""
+            "text": "",
+            "show_mnemonic": false
           },
           {
             "class": "TreeView",
@@ -269,7 +270,8 @@
                   0,
                   0
                 ],
-                "text": ""
+                "text": "",
+                "show_mnemonic": false
               },
               {
                 "class": "Button",
@@ -469,7 +471,8 @@
                   0,
                   0
                 ],
-                "text": ""
+                "text": "",
+                "show_mnemonic": false
               },
               {
                 "class": "TabControl",
@@ -624,7 +627,8 @@
                           0,
                           0
                         ],
-                        "text": ""
+                        "text": "",
+                        "show_mnemonic": false
                       }
                     ]
                   },
@@ -771,7 +775,8 @@
                         "class": "Label",
                         "name": "lblStatus",
                         "align": "client",
-                        "text": "Resposta"
+                        "text": "Resposta",
+                        "show_mnemonic": false
                       },
                       {
                         "class": "Button",
@@ -1152,7 +1157,8 @@
                           0,
                           0
                         ],
-                        "text": "As requisições com Auth \"Herdar da pasta\" usam esta."
+                        "text": "As requisições com Auth \"Herdar da pasta\" usam esta.",
+                        "show_mnemonic": false
                       }
                     ]
                   },
@@ -1256,7 +1262,8 @@
                                   0,
                                   0
                                 ],
-                                "text": "Passos declarativos: requisições, extrações e asserções. Nada de código."
+                                "text": "Passos declarativos: requisições, extrações e asserções. Nada de código.",
+                                "show_mnemonic": false
                               }
                             ]
                           },
@@ -1273,7 +1280,8 @@
                               0,
                               0
                             ],
-                            "text": ""
+                            "text": "",
+                            "show_mnemonic": false
                           },
                           {
                             "class": "CodeEditor",

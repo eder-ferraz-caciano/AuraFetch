@@ -15,7 +15,41 @@ pub fn erro(e: &std::io::Error) -> String {
         ErrorKind::StorageFull => "o disco está cheio".into(),
         ErrorKind::ReadOnlyFilesystem => "o disco é só de leitura".into(),
         ErrorKind::InvalidData => "o conteúdo não é texto UTF-8".into(),
-        _ => super::rede::erro_pt(&e.to_string()),
+        ErrorKind::InvalidFilename => "o nome do arquivo é inválido ou longo demais".into(),
+        ErrorKind::FileTooLarge => "o arquivo é grande demais".into(),
+        ErrorKind::QuotaExceeded => "a cota de disco acabou".into(),
+        ErrorKind::ResourceBusy => "o arquivo está em uso".into(),
+        ErrorKind::Interrupted | ErrorKind::TimedOut => {
+            "a operação foi interrompida; tente de novo".into()
+        }
+        ErrorKind::OutOfMemory => "faltou memória".into(),
+        // Nada em inglês: o resto diz o código do sistema
+        _ => match e.raw_os_error() {
+            Some(40) => "há um laço de links no caminho".into(),
+            Some(18) => "não dá para mover entre discos".into(),
+            Some(n) => format!("falha de leitura/gravação (erro {n} do sistema)"),
+            None => "falha de leitura/gravação".into(),
+        },
+    }
+}
+
+// O erro ao gravar em português, dizendo se a culpa é da pasta (inexistente ou sem permissão)
+pub fn erro_gravacao(e: &std::io::Error, caminho: &str) -> String {
+    let pasta = Path::new(caminho)
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let nome = super::texto::valor(&pasta.to_string_lossy());
+    match e.kind() {
+        ErrorKind::NotFound if !pasta.is_dir() => format!("a pasta \"{nome}\" não existe"),
+        ErrorKind::NotFound | ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => {
+            if pasta.is_dir() && e.kind() != ErrorKind::ReadOnlyFilesystem {
+                format!("sem permissão para gravar na pasta \"{nome}\"")
+            } else {
+                format!("não dá para gravar na pasta \"{nome}\" (só leitura)")
+            }
+        }
+        _ => erro(e),
     }
 }
 
@@ -61,14 +95,18 @@ pub fn gravar_privado(caminho: &str, conteudo: &[u8]) -> Result<(), String> {
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         opcoes.mode(0o600);
-        let mut arquivo = opcoes.open(caminho).map_err(|e| erro(&e))?;
+        let mut arquivo = opcoes
+            .open(caminho)
+            .map_err(|e| erro_gravacao(&e, caminho))?;
         std::fs::set_permissions(caminho, std::fs::Permissions::from_mode(0o600))
             .map_err(|e| erro(&e))?;
         return arquivo.write_all(conteudo).map_err(|e| erro(&e));
     }
     #[cfg(not(unix))]
     {
-        let mut arquivo = opcoes.open(caminho).map_err(|e| erro(&e))?;
+        let mut arquivo = opcoes
+            .open(caminho)
+            .map_err(|e| erro_gravacao(&e, caminho))?;
         arquivo.write_all(conteudo).map_err(|e| erro(&e))
     }
 }
@@ -77,6 +115,40 @@ pub fn gravar_privado(caminho: &str, conteudo: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn erros_de_gravacao_dizem_a_pasta() {
+        let base = std::env::temp_dir().join(format!("af-grav-{}", std::process::id()));
+        let inexistente = base.join("naoexiste/x.json");
+        let e = gravar_privado(&inexistente.to_string_lossy(), b"{}").unwrap_err();
+        assert!(
+            e.starts_with("a pasta \"") && e.ends_with("naoexiste\" não existe"),
+            "{e}"
+        );
+        let e = gravar_privado("/proc/x.json", b"{}").unwrap_err();
+        assert!(
+            e.contains("/proc") && !e.contains("arquivo não existe"),
+            "{e}"
+        );
+        #[cfg(unix)]
+        if !std::path::Path::new("/root")
+            .metadata()
+            .is_ok_and(|m| m.permissions().readonly())
+        {
+            let e = gravar_privado("/root/af-x.json", b"{}");
+            if let Err(e) = e {
+                assert!(
+                    e.contains("sem permissão para gravar na pasta \"/root\""),
+                    "{e}"
+                );
+            }
+        }
+        // Nenhuma mensagem sai em inglês
+        let e = erro(&std::io::Error::from_raw_os_error(36));
+        assert!(!e.contains("too long") && !e.is_empty(), "{e}");
+        let e = erro(&std::io::Error::other("boom"));
+        assert_eq!(e, "falha de leitura/gravação");
+    }
 
     #[test]
     fn mensagens_e_permissao() {

@@ -1722,8 +1722,9 @@ impl FrmHttp {
         let Some(destino) = value.into_iter().next() else {
             return;
         };
-        // Já existe: pergunta antes de substituir (na própria tela)
+        // Já existe: pergunta antes de substituir (na própria tela); o aviso antigo sai
         if std::path::Path::new(&destino).is_file() {
+            self.aviso_colecao(ui, "");
             let pergunta = format!(
                 "Já existe {}. Substituir pelo export?",
                 crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
@@ -1741,14 +1742,26 @@ impl FrmHttp {
     // Grava o export só para o dono (0600: pode ter tokens e senhas)
     fn gravar_exportacao(&mut self, ui: &mut Ui, destino: &str) {
         let destino = destino.to_string();
-        let id = self.workspace_atual().map(|w| w.id.clone());
+        let workspace = self
+            .workspace_atual()
+            .map(|w| (w.id.clone(), w.name.clone(), contar(w)));
+        let id = workspace.as_ref().map(|w| w.0.clone());
         let resultado = intercambio::exportar(&self.data.banco, id.as_deref()).and_then(|texto| {
             crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
         });
         match resultado {
             Ok(()) => {
-                self.aviso_colecao(ui, &format!("✔ Exportado em {destino}"));
-                crate::compartilhado::avisos::sucesso(ui, "Coleção exportada", &destino);
+                // Diz o que foi: o workspace e quantas requisições, ou a coleção toda
+                let oque = match &workspace {
+                    Some((_, nome, n)) => format!(
+                        "workspace \"{}\" ({})",
+                        crate::compartilhado::texto::valor(nome),
+                        crate::compartilhado::texto::plural(*n, "requisição", "requisições")
+                    ),
+                    None => "a coleção inteira".to_string(),
+                };
+                self.aviso_colecao(ui, &format!("✔ Exportado {oque} em {destino}"));
+                crate::compartilhado::avisos::sucesso(ui, &format!("Exportado {oque}"), &destino);
             }
             Err(erro) => {
                 self.aviso_colecao(ui, &format!("✖ Não exportou: {erro}"));
@@ -2436,6 +2449,7 @@ impl FrmHttp {
                 "Já existe {}. Substituir pelo relatório?",
                 crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
             );
+            self.aviso_colecao(ui, "");
             return self.confirmar(
                 ui,
                 Acao::SobrescreverRelatorio(destino),
@@ -2702,6 +2716,17 @@ fn nome_ambiente(a: &Ambiente) -> String {
 }
 
 // Uma linha da conversa do WebSocket: "→ 10:09:24  texto"
+// Quantas requisições há dentro do nó (pastas incluídas)
+fn contar(no: &No) -> usize {
+    usize::from(no.tipo == "request")
+        + no.children
+            .as_deref()
+            .unwrap_or(&[])
+            .iter()
+            .map(contar)
+            .sum::<usize>()
+}
+
 fn linha_ws(m: &modelo::MensagemWs) -> String {
     let hora = chrono::DateTime::from_timestamp_millis(m.timestamp)
         .map(|d| {
