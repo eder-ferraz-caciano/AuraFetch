@@ -1,0 +1,266 @@
+{
+  "name": "AuraFetch Dark",
+  "base": "Aylis Dark",
+  "family": "AuraFetch",
+  "dark": true,
+  "colors": {
+    "background": "#0B0B10",
+    "surface": "#15161F",
+    "surface_2": "#1C1D29",
+    "text": "#EDEEF3",
+    "text_muted": "#9A9DB0",
+    "placeholder": "#6B6F84",
+    "border": "#FFFFFF14",
+    "primary": "#7C7FF5",
+    "primary_hover": "#9497F8",
+    "primary_pressed": "#6366F1",
+    "on_primary": "#FFFFFF",
+    "primary_soft": "#7C7FF524",
+    "primary_container": "#7C7FF524",
+    "on_primary_container": "#B9BBFB",
+    "accent": "#B07CF7",
+    "success": "#34D399",
+    "success_soft": "#34D39924",
+    "warning": "#FBBF24",
+    "warning_soft": "#FBBF2424",
+    "danger": "#F87171",
+    "danger_hover": "#FCA5A5",
+    "danger_pressed": "#EF4444",
+    "danger_soft": "#F8717124",
+    "info": "#60A5FA",
+    "info_soft": "#60A5FA24",
+    "focus_ring": "#7C7FF599",
+    "selection": "#7C7FF559",
+    "hover_overlay": "#FFFFFF0F",
+    "track": "#FFFFFF1A"
+  },
+  "fonts": {
+    "default": {
+      "family": "Inter",
+      "size": 13,
+      "weight": "normal"
+    },
+    "small": {
+      "family": "Inter",
+      "size": 12,
+      "weight": "normal"
+    },
+    "caption": {
+      "family": "Inter",
+      "size": 11,
+      "weight": "semibold"
+    },
+    "heading": {
+      "family": "Inter",
+      "size": 15,
+      "weight": "semibold"
+    },
+    "title": {
+      "family": "Inter",
+      "size": 18,
+      "weight": "semibold"
+    },
+    "mono": {
+      "family": "JetBrains Mono",
+      "size": 12.5,
+      "weight": "normal"
+    }
+  },
+  "radius": {
+    "sm": 6,
+    "md": 8,
+    "lg": 12,
+    "xl": 16
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32
+  },
+  "durations": {
+    "fast": 120,
+    "normal": 160
+  },
+  "styles": {
+    "Form": {
+      "fill": "background",
+      "text": "text"
+    },
+    "Panel": {
+      "fill": "#00000000",
+      "border": [
+        "#00000000",
+        0
+      ],
+      "radius": 0
+    },
+    "Panel.card": {
+      "fill": "surface",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": "lg",
+      "padding": [
+        16,
+        16
+      ]
+    },
+    "Panel.toolbar": {
+      "fill": "surface_2",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": "md",
+      "padding": [
+        12,
+        8
+      ]
+    },
+    "Panel.sidebar": {
+      "fill": "surface",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": 0
+    },
+    "Label.caption": {
+      "text": "text_muted",
+      "font": "caption",
+      "text_case": "upper",
+      "letter_spacing": 0.6
+    },
+    "Label.status": {
+      "text": "text_muted",
+      "font": "small"
+    },
+    "Label.title": {
+      "text": "text",
+      "font": "title"
+    },
+    "Edit": {
+      "fill": "surface",
+      "text": "text",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": "sm",
+      "padding": [
+        10,
+        6
+      ],
+      "hover": {
+        "border": [
+          "text_muted",
+          1
+        ]
+      },
+      "focused": {
+        "border": [
+          "primary",
+          1
+        ]
+      },
+      "disabled": {
+        "opacity": 0.5
+      }
+    },
+    "Memo": {
+      "fill": "background",
+      "text": "text",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": "md",
+      "padding": [
+        12,
+        10
+      ],
+      "font": "mono",
+      "focused": {
+        "border": [
+          "primary",
+          1
+        ]
+      }
+    },
+    "Edit.code": {
+      "font": "mono"
+    },
+    "Button": {
+      "fill": "primary",
+      "text": "on_primary",
+      "radius": "sm",
+      "padding": [
+        14,
+        7
+      ],
+      "transition": "fast",
+      "hover": {
+        "fill": "primary_hover"
+      },
+      "pressed": {
+        "fill": "primary_pressed"
+      },
+      "focused": {
+        "border": [
+          "focus_ring",
+          2
+        ]
+      },
+      "disabled": {
+        "opacity": 0.45
+      }
+    },
+    "Button.secondary": {
+      "fill": "surface_2",
+      "text": "text",
+      "border": [
+        "border",
+        1
+      ],
+      "hover": {
+        "fill": "hover_overlay",
+        "border": [
+          "text_muted",
+          1
+        ]
+      },
+      "pressed": {
+        "fill": "hover_overlay"
+      }
+    },
+    "Button.ghost": {
+      "fill": "#00000000",
+      "text": "text_muted",
+      "border": [
+        "#00000000",
+        0
+      ],
+      "hover": {
+        "fill": "hover_overlay",
+        "text": "text"
+      },
+      "pressed": {
+        "fill": "hover_overlay"
+      }
+    },
+    "Button.danger": {
+      "fill": "danger",
+      "text": "on_danger",
+      "hover": {
+        "fill": "danger_hover"
+      },
+      "pressed": {
+        "fill": "danger_pressed"
+      }
+    }
+  }
+}

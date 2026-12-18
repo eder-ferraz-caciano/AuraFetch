@@ -127,5 +127,6 @@
     "ios": "core",
     "web": "layout"
   },
-  "sdk": "crates.io"
+  "sdk": "crates.io",
+  "theme": "themes/aurafetch-dark.json"
 }
