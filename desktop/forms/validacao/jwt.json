@@ -116,12 +116,15 @@
         ],
         "children": [
           {
-            "class": "Memo",
+            "class": "CodeEditor",
             "name": "memCabecalho",
             "align": "left",
             "width": 300,
             "read_only": true,
-            "placeholder": "Cabeçalho"
+            "placeholder": "Cabeçalho",
+            "line_numbers": true,
+            "syntax": "json",
+            "minimap": false
           },
           {
             "class": "Memo",
@@ -138,7 +141,7 @@
             "placeholder": "Datas e validade"
           },
           {
-            "class": "Memo",
+            "class": "CodeEditor",
             "name": "memPayload",
             "align": "client",
             "margins": [
@@ -147,7 +150,10 @@
               0,
               0
             ],
-            "placeholder": "Payload (JSON): edite e clique em Assinar payload"
+            "placeholder": "Payload (JSON): edite e clique em Assinar payload",
+            "line_numbers": true,
+            "syntax": "json",
+            "minimap": false
           }
         ]
       }

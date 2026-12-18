@@ -60,7 +60,7 @@ impl FrmZplDpl {
     pub fn memCodigo_change(
         &mut self,
         ui: &mut Ui,
-        _sender: crate::generated::Memo,
+        _sender: crate::generated::CodeEditor,
         _value: String,
     ) {
         if !self.data.reescrevendo {

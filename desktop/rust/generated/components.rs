@@ -91,6 +91,23 @@ impl aylis::prelude::PropEnum for CheckBoxStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CodeEditorStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for CodeEditorStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ComboBoxStyle {
     #[default]
     Default,
@@ -1034,6 +1051,7 @@ include!("components/classes/Barcode.rs");
 include!("components/classes/Button.rs");
 include!("components/classes/CheckBox.rs");
 include!("components/classes/Clipboard.rs");
+include!("components/classes/CodeEditor.rs");
 include!("components/classes/ComboBox.rs");
 include!("components/classes/CommandPalette.rs");
 include!("components/classes/Edit.rs");

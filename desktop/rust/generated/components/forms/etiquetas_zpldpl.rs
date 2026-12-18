@@ -13,7 +13,7 @@ pub struct FrmZplDpl {
     pub btnImprimir: Button,
     pub lblSituacao: Label,
     pub pnlCodigo: Panel,
-    pub memCodigo: Memo,
+    pub memCodigo: CodeEditor,
     pub memReferencia: Memo,
     pub pnlElementos: Panel,
     pub lstElementos: ListBox,
@@ -48,7 +48,7 @@ pub struct FrmZplDplComponents {
     pub btnImprimir: Button,
     pub lblSituacao: Label,
     pub pnlCodigo: Panel,
-    pub memCodigo: Memo,
+    pub memCodigo: CodeEditor,
     pub memReferencia: Memo,
     pub pnlElementos: Panel,
     pub lstElementos: ListBox,
@@ -92,7 +92,7 @@ impl FrmZplDpl {
             btnImprimir: Button { id: handles::resolve(ui, root, "btnImprimir", "Button", &mut problems) },
             lblSituacao: Label { id: handles::resolve(ui, root, "lblSituacao", "Label", &mut problems) },
             pnlCodigo: Panel { id: handles::resolve(ui, root, "pnlCodigo", "Panel", &mut problems) },
-            memCodigo: Memo { id: handles::resolve(ui, root, "memCodigo", "Memo", &mut problems) },
+            memCodigo: CodeEditor { id: handles::resolve(ui, root, "memCodigo", "CodeEditor", &mut problems) },
             memReferencia: Memo { id: handles::resolve(ui, root, "memReferencia", "Memo", &mut problems) },
             pnlElementos: Panel { id: handles::resolve(ui, root, "pnlElementos", "Panel", &mut problems) },
             lstElementos: ListBox { id: handles::resolve(ui, root, "lstElementos", "ListBox", &mut problems) },
@@ -217,6 +217,19 @@ impl FrmZplDpl {
         self.find_button(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memCodigo" => Some(self.memCodigo),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
@@ -288,7 +301,6 @@ impl FrmZplDpl {
     /// O Memo deste form com o nome (`None` se não há um Memo com ele).
     pub fn find_memo(&self, name: &str) -> Option<Memo> {
         match name {
-            "memCodigo" => Some(self.memCodigo),
             "memReferencia" => Some(self.memReferencia),
             _ => None,
         }

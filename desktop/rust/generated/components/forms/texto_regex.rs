@@ -12,7 +12,7 @@ pub struct FrmRegex {
     pub chkMultilinha: CheckBox,
     pub chkPonto: CheckBox,
     pub lblTotal: Label,
-    pub memTexto: Memo,
+    pub memTexto: CodeEditor,
     pub pnlTroca: Panel,
     pub edtTroca: Edit,
     pub memSubstituido: Memo,
@@ -33,7 +33,7 @@ pub struct FrmRegexComponents {
     pub chkMultilinha: CheckBox,
     pub chkPonto: CheckBox,
     pub lblTotal: Label,
-    pub memTexto: Memo,
+    pub memTexto: CodeEditor,
     pub pnlTroca: Panel,
     pub edtTroca: Edit,
     pub memSubstituido: Memo,
@@ -63,7 +63,7 @@ impl FrmRegex {
             chkMultilinha: CheckBox { id: handles::resolve(ui, root, "chkMultilinha", "CheckBox", &mut problems) },
             chkPonto: CheckBox { id: handles::resolve(ui, root, "chkPonto", "CheckBox", &mut problems) },
             lblTotal: Label { id: handles::resolve(ui, root, "lblTotal", "Label", &mut problems) },
-            memTexto: Memo { id: handles::resolve(ui, root, "memTexto", "Memo", &mut problems) },
+            memTexto: CodeEditor { id: handles::resolve(ui, root, "memTexto", "CodeEditor", &mut problems) },
             pnlTroca: Panel { id: handles::resolve(ui, root, "pnlTroca", "Panel", &mut problems) },
             edtTroca: Edit { id: handles::resolve(ui, root, "edtTroca", "Edit", &mut problems) },
             memSubstituido: Memo { id: handles::resolve(ui, root, "memSubstituido", "Memo", &mut problems) },
@@ -158,6 +158,19 @@ impl FrmRegex {
         self.find_check_box(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memTexto" => Some(self.memTexto),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O Edit deste form com o nome (`None` se não há um Edit com ele).
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
@@ -188,7 +201,6 @@ impl FrmRegex {
     /// O Memo deste form com o nome (`None` se não há um Memo com ele).
     pub fn find_memo(&self, name: &str) -> Option<Memo> {
         match name {
-            "memTexto" => Some(self.memTexto),
             "memSubstituido" => Some(self.memSubstituido),
             "memOcorrencias" => Some(self.memOcorrencias),
             _ => None,

@@ -83,9 +83,10 @@ impl FrmJwt {
         let aberto = match jwt::decodificar(&token) {
             Ok(aberto) => aberto,
             Err(erro) => {
-                for memo in [self.memCabecalho, self.memPayload, self.memDatas] {
-                    memo.set_text(ui, "");
+                for editor in [self.memCabecalho, self.memPayload] {
+                    editor.set_text(ui, "");
                 }
+                self.memDatas.set_text(ui, "");
                 let vazio = token.trim().is_empty();
                 self.lblSituacao.set_text(
                     ui,

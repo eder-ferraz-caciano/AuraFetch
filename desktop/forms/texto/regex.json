@@ -82,7 +82,7 @@
         ]
       },
       {
-        "class": "Memo",
+        "class": "CodeEditor",
         "name": "memTexto",
         "align": "top",
         "height": 180,
@@ -93,7 +93,9 @@
           0
         ],
         "placeholder": "Texto de teste",
-        "on_change": "memTexto_change"
+        "on_change": "memTexto_change",
+        "line_numbers": true,
+        "minimap": false
       },
       {
         "class": "Panel",

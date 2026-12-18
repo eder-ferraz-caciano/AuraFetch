@@ -14,9 +14,9 @@ pub struct FrmJwt {
     pub btnCopiar: Button,
     pub lblSituacao: Label,
     pub pnlPartes: Panel,
-    pub memCabecalho: Memo,
+    pub memCabecalho: CodeEditor,
     pub memDatas: Memo,
-    pub memPayload: Memo,
+    pub memPayload: CodeEditor,
     pub data: super::validacao_jwt::Data,
 }
 
@@ -35,9 +35,9 @@ pub struct FrmJwtComponents {
     pub btnCopiar: Button,
     pub lblSituacao: Label,
     pub pnlPartes: Panel,
-    pub memCabecalho: Memo,
+    pub memCabecalho: CodeEditor,
     pub memDatas: Memo,
-    pub memPayload: Memo,
+    pub memPayload: CodeEditor,
 }
 
 impl std::ops::Deref for FrmJwt {
@@ -65,9 +65,9 @@ impl FrmJwt {
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             lblSituacao: Label { id: handles::resolve(ui, root, "lblSituacao", "Label", &mut problems) },
             pnlPartes: Panel { id: handles::resolve(ui, root, "pnlPartes", "Panel", &mut problems) },
-            memCabecalho: Memo { id: handles::resolve(ui, root, "memCabecalho", "Memo", &mut problems) },
+            memCabecalho: CodeEditor { id: handles::resolve(ui, root, "memCabecalho", "CodeEditor", &mut problems) },
             memDatas: Memo { id: handles::resolve(ui, root, "memDatas", "Memo", &mut problems) },
-            memPayload: Memo { id: handles::resolve(ui, root, "memPayload", "Memo", &mut problems) },
+            memPayload: CodeEditor { id: handles::resolve(ui, root, "memPayload", "CodeEditor", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -169,6 +169,20 @@ impl FrmJwt {
         self.find_clipboard(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memCabecalho" => Some(self.memCabecalho),
+            "memPayload" => Some(self.memPayload),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
@@ -212,9 +226,7 @@ impl FrmJwt {
     pub fn find_memo(&self, name: &str) -> Option<Memo> {
         match name {
             "memToken" => Some(self.memToken),
-            "memCabecalho" => Some(self.memCabecalho),
             "memDatas" => Some(self.memDatas),
-            "memPayload" => Some(self.memPayload),
             _ => None,
         }
     }

@@ -67,15 +67,17 @@
         ],
         "children": [
           {
-            "class": "Memo",
+            "class": "CodeEditor",
             "name": "memAntigo",
             "align": "left",
             "width": 440,
             "placeholder": "Texto antigo",
-            "on_change": "memTexto_change"
+            "on_change": "memTexto_change",
+            "line_numbers": true,
+            "minimap": false
           },
           {
-            "class": "Memo",
+            "class": "CodeEditor",
             "name": "memNovo",
             "align": "client",
             "margins": [
@@ -85,7 +87,9 @@
               0
             ],
             "placeholder": "Texto novo",
-            "on_change": "memTexto_change"
+            "on_change": "memTexto_change",
+            "line_numbers": true,
+            "minimap": false
           }
         ]
       },

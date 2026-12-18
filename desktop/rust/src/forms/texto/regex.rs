@@ -30,7 +30,7 @@ impl FrmRegex {
     pub fn memTexto_change(
         &mut self,
         ui: &mut Ui,
-        _sender: crate::generated::Memo,
+        _sender: crate::generated::CodeEditor,
         _value: String,
     ) {
         self.avaliar(ui);

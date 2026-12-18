@@ -86,7 +86,7 @@
         "name": "clpArea"
       },
       {
-        "class": "Memo",
+        "class": "CodeEditor",
         "name": "memSaida",
         "align": "bottom",
         "height": 260,
@@ -97,10 +97,12 @@
           0
         ],
         "read_only": true,
-        "placeholder": "Resultado"
+        "placeholder": "Resultado",
+        "line_numbers": true,
+        "minimap": false
       },
       {
-        "class": "Memo",
+        "class": "CodeEditor",
         "name": "memEntrada",
         "align": "client",
         "margins": [
@@ -110,7 +112,9 @@
           0
         ],
         "placeholder": "Texto de entrada",
-        "on_change": "memEntrada_change"
+        "on_change": "memEntrada_change",
+        "line_numbers": true,
+        "minimap": false
       }
     ]
   }

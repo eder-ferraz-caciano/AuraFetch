@@ -11,8 +11,8 @@ pub struct FrmCodificar {
     pub btnCopiar: Button,
     pub lblInfo: Label,
     pub clpArea: Clipboard,
-    pub memSaida: Memo,
-    pub memEntrada: Memo,
+    pub memSaida: CodeEditor,
+    pub memEntrada: CodeEditor,
     pub data: super::texto_codificar::Data,
 }
 
@@ -28,8 +28,8 @@ pub struct FrmCodificarComponents {
     pub btnCopiar: Button,
     pub lblInfo: Label,
     pub clpArea: Clipboard,
-    pub memSaida: Memo,
-    pub memEntrada: Memo,
+    pub memSaida: CodeEditor,
+    pub memEntrada: CodeEditor,
 }
 
 impl std::ops::Deref for FrmCodificar {
@@ -54,8 +54,8 @@ impl FrmCodificar {
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             lblInfo: Label { id: handles::resolve(ui, root, "lblInfo", "Label", &mut problems) },
             clpArea: Clipboard { id: handles::resolve(ui, root, "clpArea", "Clipboard", &mut problems) },
-            memSaida: Memo { id: handles::resolve(ui, root, "memSaida", "Memo", &mut problems) },
-            memEntrada: Memo { id: handles::resolve(ui, root, "memEntrada", "Memo", &mut problems) },
+            memSaida: CodeEditor { id: handles::resolve(ui, root, "memSaida", "CodeEditor", &mut problems) },
+            memEntrada: CodeEditor { id: handles::resolve(ui, root, "memEntrada", "CodeEditor", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -153,6 +153,20 @@ impl FrmCodificar {
         self.find_clipboard(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memSaida" => Some(self.memSaida),
+            "memEntrada" => Some(self.memEntrada),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
@@ -178,20 +192,6 @@ impl FrmCodificar {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
-    }
-
-    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
-    pub fn find_memo(&self, name: &str) -> Option<Memo> {
-        match name {
-            "memSaida" => Some(self.memSaida),
-            "memEntrada" => Some(self.memEntrada),
-            _ => None,
-        }
-    }
-
-    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
-    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
-        self.find_memo(ui.name(sender)?)
     }
 
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).

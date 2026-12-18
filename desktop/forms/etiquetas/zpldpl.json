@@ -120,11 +120,13 @@
         ],
         "children": [
           {
-            "class": "Memo",
+            "class": "CodeEditor",
             "name": "memCodigo",
             "align": "client",
             "placeholder": "Código ZPL ou DPL (ou Inserir modelo)",
-            "on_change": "memCodigo_change"
+            "on_change": "memCodigo_change",
+            "line_numbers": true,
+            "minimap": false
           },
           {
             "class": "Memo",

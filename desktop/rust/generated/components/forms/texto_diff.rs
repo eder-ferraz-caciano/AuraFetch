@@ -10,8 +10,8 @@ pub struct FrmDiff {
     pub btnCopiar: Button,
     pub lblResumo: Label,
     pub pnlTextos: Panel,
-    pub memAntigo: Memo,
-    pub memNovo: Memo,
+    pub memAntigo: CodeEditor,
+    pub memNovo: CodeEditor,
     pub memDiferenca: Memo,
     pub data: super::texto_diff::Data,
 }
@@ -27,8 +27,8 @@ pub struct FrmDiffComponents {
     pub btnCopiar: Button,
     pub lblResumo: Label,
     pub pnlTextos: Panel,
-    pub memAntigo: Memo,
-    pub memNovo: Memo,
+    pub memAntigo: CodeEditor,
+    pub memNovo: CodeEditor,
     pub memDiferenca: Memo,
 }
 
@@ -53,8 +53,8 @@ impl FrmDiff {
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
             pnlTextos: Panel { id: handles::resolve(ui, root, "pnlTextos", "Panel", &mut problems) },
-            memAntigo: Memo { id: handles::resolve(ui, root, "memAntigo", "Memo", &mut problems) },
-            memNovo: Memo { id: handles::resolve(ui, root, "memNovo", "Memo", &mut problems) },
+            memAntigo: CodeEditor { id: handles::resolve(ui, root, "memAntigo", "CodeEditor", &mut problems) },
+            memNovo: CodeEditor { id: handles::resolve(ui, root, "memNovo", "CodeEditor", &mut problems) },
             memDiferenca: Memo { id: handles::resolve(ui, root, "memDiferenca", "Memo", &mut problems) },
             data: Default::default(),
         };
@@ -165,6 +165,20 @@ impl FrmDiff {
         self.find_clipboard(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memAntigo" => Some(self.memAntigo),
+            "memNovo" => Some(self.memNovo),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -181,8 +195,6 @@ impl FrmDiff {
     /// O Memo deste form com o nome (`None` se não há um Memo com ele).
     pub fn find_memo(&self, name: &str) -> Option<Memo> {
         match name {
-            "memAntigo" => Some(self.memAntigo),
-            "memNovo" => Some(self.memNovo),
             "memDiferenca" => Some(self.memDiferenca),
             _ => None,
         }

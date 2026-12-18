@@ -74,6 +74,14 @@ fn fotos_das_telas() {
     h.ui.click(uuid.btnCopiar.id());
     h.advance(0.3);
     h.save_png(pasta.join("18-aviso-copiado.png")).expect("png");
+    // O editor de código com JSON de verdade (realce e números de linha)
+    principal_ir(&mut h, 4, Some(2));
+    let json = FrmJsonYaml::components(&h.ui).expect("jsonyaml");
+    let exemplo = "{\n  \"nome\": \"AuraFetch\",\n  \"versao\": 2,\n  \"desktop\": true,\n  \"ferramentas\": [\"diagram\", \"ingest\", \"rtsp\"]\n}";
+    json.memEntrada.set_text(&mut h.ui, exemplo);
+    h.settle();
+    h.advance(0.5);
+    h.save_png(pasta.join("19-editor-json.png")).expect("png");
 }
 
 // Abre a categoria e a aba pelo frmPrincipal

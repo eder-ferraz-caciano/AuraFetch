@@ -62,7 +62,7 @@
         "width": 6
       },
       {
-        "class": "Memo",
+        "class": "CodeEditor",
         "name": "memSaida",
         "align": "right",
         "width": 430,
@@ -73,10 +73,13 @@
           0
         ],
         "read_only": true,
-        "placeholder": "Resultado"
+        "placeholder": "Resultado",
+        "line_numbers": true,
+        "syntax": "yaml",
+        "minimap": false
       },
       {
-        "class": "Memo",
+        "class": "CodeEditor",
         "name": "memEntrada",
         "align": "client",
         "margins": [
@@ -86,7 +89,10 @@
           0
         ],
         "placeholder": "Cole o JSON ou YAML",
-        "on_change": "memEntrada_change"
+        "on_change": "memEntrada_change",
+        "line_numbers": true,
+        "syntax": "json",
+        "minimap": false
       }
     ]
   }

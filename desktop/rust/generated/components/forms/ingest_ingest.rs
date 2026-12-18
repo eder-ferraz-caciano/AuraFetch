@@ -19,9 +19,9 @@ pub struct FrmIngest {
     pub btnAbrirCaminho: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
-    pub memResumo: Memo,
+    pub memResumo: CodeEditor,
     pub estVazio: EmptyState,
-    pub memTexto: Memo,
+    pub memTexto: CodeEditor,
     pub data: super::ingest_ingest::Data,
 }
 
@@ -45,9 +45,9 @@ pub struct FrmIngestComponents {
     pub btnAbrirCaminho: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
-    pub memResumo: Memo,
+    pub memResumo: CodeEditor,
     pub estVazio: EmptyState,
-    pub memTexto: Memo,
+    pub memTexto: CodeEditor,
 }
 
 impl std::ops::Deref for FrmIngest {
@@ -80,9 +80,9 @@ impl FrmIngest {
             btnAbrirCaminho: Button { id: handles::resolve(ui, root, "btnAbrirCaminho", "Button", &mut problems) },
             pnlResumo: Panel { id: handles::resolve(ui, root, "pnlResumo", "Panel", &mut problems) },
             lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
-            memResumo: Memo { id: handles::resolve(ui, root, "memResumo", "Memo", &mut problems) },
+            memResumo: CodeEditor { id: handles::resolve(ui, root, "memResumo", "CodeEditor", &mut problems) },
             estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
-            memTexto: Memo { id: handles::resolve(ui, root, "memTexto", "Memo", &mut problems) },
+            memTexto: CodeEditor { id: handles::resolve(ui, root, "memTexto", "CodeEditor", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -192,6 +192,20 @@ impl FrmIngest {
         self.find_clipboard(ui.name(sender)?)
     }
 
+    /// O CodeEditor deste form com o nome (`None` se não há um CodeEditor com ele).
+    pub fn find_code_editor(&self, name: &str) -> Option<CodeEditor> {
+        match name {
+            "memResumo" => Some(self.memResumo),
+            "memTexto" => Some(self.memTexto),
+            _ => None,
+        }
+    }
+
+    /// O CodeEditor que disparou o evento (`None` se o `sender` não é um CodeEditor deste form).
+    pub fn sender_as_code_editor(&self, ui: &Ui, sender: ComponentId) -> Option<CodeEditor> {
+        self.find_code_editor(ui.name(sender)?)
+    }
+
     /// O Edit deste form com o nome (`None` se não há um Edit com ele).
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
@@ -230,20 +244,6 @@ impl FrmIngest {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
-    }
-
-    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
-    pub fn find_memo(&self, name: &str) -> Option<Memo> {
-        match name {
-            "memResumo" => Some(self.memResumo),
-            "memTexto" => Some(self.memTexto),
-            _ => None,
-        }
-    }
-
-    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
-    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
-        self.find_memo(ui.name(sender)?)
     }
 
     /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).

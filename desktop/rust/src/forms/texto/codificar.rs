@@ -20,7 +20,7 @@ impl FrmCodificar {
     pub fn memEntrada_change(
         &mut self,
         ui: &mut Ui,
-        _sender: crate::generated::Memo,
+        _sender: crate::generated::CodeEditor,
         _value: String,
     ) {
         self.converter(ui);
