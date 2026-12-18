@@ -47,6 +47,10 @@ Ctrl+Shift+L alterna o tema claro/escuro.
     espera tempo < 800ms
   ```
 
+  Também valem `espera corpo contém texto`, `passo Login [2]` (a 2ª requisição com esse nome)
+  e `# comentário` no fim da linha do passo. `$..` (descida recursiva) não é suportado. Um 4xx
+  ou 5xx sem `espera status` conta como falha (escreva `espera status = 404` se for o
+  esperado), e `existe` passa mesmo com valor null.
   As variáveis extraídas valem nos passos seguintes e ficam gravadas no fim. O relatório mostra
   cada passo (status, tempo, ✔/✖ de cada asserção, variáveis) e é exportado em JSON (0600).
   Sem ambiente ativo, "-> ambiente" grava nas Globais (o relatório diz onde ficou).
@@ -55,6 +59,8 @@ Ctrl+Shift+L alterna o tema claro/escuro.
   pm.response.json().token)`, `pm.expect(pm.response.code).to.equal(200)`,
   `pm.response.to.have.status(201)`, `to.include`, `responseTime` e afins) em passos do Runner.
   O que não converte fica comentado no Runner, e o aviso diz que o script precisa ser refeito.
+  A pasta convertida fica marcada (`scriptsConvertidos`): exportar e reimportar não converte de
+  novo nem duplica passos.
 
 ## Dependências (Fedora)
 
