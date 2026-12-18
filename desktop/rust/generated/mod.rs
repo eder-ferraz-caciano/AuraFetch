@@ -19,6 +19,9 @@ pub mod ingest_ingest;
 #[path = "../src/forms/rtsp/rtsp.rs"]
 pub mod rtsp_rtsp;
 
+#[path = "../src/forms/rede/rede.rs"]
+pub mod rede_rede;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -52,4 +55,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.chkSom_change", aylis::prelude::instances::form_handler(FrmRtsp::chkSom_change));
     ui.register_handler("frmRtsp.vidCamera_ready", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_ready));
     ui.register_handler("frmRtsp.vidCamera_error", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_error));
+    ui.register_form_class("frmRede", FrmRede::bind);
+    ui.register_handler("frmRede.btnPing_click", aylis::prelude::instances::form_handler(FrmRede::btnPing_click));
+    ui.register_handler("frmRede.btnPorta_click", aylis::prelude::instances::form_handler(FrmRede::btnPorta_click));
+    ui.register_handler("frmRede.btnDns_click", aylis::prelude::instances::form_handler(FrmRede::btnDns_click));
+    ui.register_handler("frmRede.btnMeuIp_click", aylis::prelude::instances::form_handler(FrmRede::btnMeuIp_click));
 }

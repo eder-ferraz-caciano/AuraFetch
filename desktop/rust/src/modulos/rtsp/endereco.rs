@@ -2,6 +2,8 @@
 //! A validação é a defesa contra a injeção de opções do app antigo: nada que comece com
 //! `-`, sem espaço nem caractere de controle, e só o esquema `rtsp://`.
 
+use crate::compartilhado::rede::host_valido;
+
 // #region Tipos
 /// Um endereço `rtsp://usuario:senha@host:porta/caminho` já separado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,18 +114,6 @@ fn separar_porta(servidor: &str) -> Result<(&str, u16), String> {
         None => PORTA_PADRAO,
     };
     Ok((host, porta))
-}
-
-// Host: nome, IPv4 ou IPv6 entre colchetes; nunca começa com "-"
-fn host_valido(host: &str) -> bool {
-    if host.is_empty() || host.starts_with('-') || host.len() > 253 {
-        return false;
-    }
-    if let Some(ipv6) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
-        return ipv6.parse::<std::net::Ipv6Addr>().is_ok();
-    }
-    host.chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
 // Desfaz o %XX das credenciais (senha com @ ou : vem codificada)

@@ -1,0 +1,152 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmRede",
+    "caption": "Rede",
+    "width": 1000,
+    "height": 700,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlHost",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtHost",
+            "align": "client",
+            "placeholder": "Host, IP ou URL (example.com, 192.168.0.1)"
+          },
+          {
+            "class": "Button",
+            "name": "btnPing",
+            "text": "Ping",
+            "align": "right",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnPing_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPorta",
+        "align": "top",
+        "height": 44,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblPorta",
+            "text": "Porta TCP",
+            "align": "left",
+            "width": 90
+          },
+          {
+            "class": "Edit",
+            "name": "edtPorta",
+            "align": "left",
+            "width": 120,
+            "text": "443"
+          },
+          {
+            "class": "Button",
+            "name": "btnPorta",
+            "text": "Testar porta",
+            "align": "right",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnPorta_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlDns",
+        "align": "top",
+        "height": 44,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDns",
+            "text": "Registro DNS",
+            "align": "left",
+            "width": 90
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbTipoDns",
+            "align": "left",
+            "width": 120,
+            "items": "A;AAAA;CNAME;MX;TXT;NS;SOA",
+            "item_index": 0
+          },
+          {
+            "class": "Button",
+            "name": "btnDns",
+            "text": "Consultar DNS",
+            "align": "right",
+            "width": 140,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnDns_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnMeuIp",
+            "text": "Meu IP público",
+            "align": "right",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnMeuIp_click"
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memResultado",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true
+      }
+    ]
+  }
+}

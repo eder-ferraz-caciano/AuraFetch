@@ -23,6 +23,11 @@
       "name": "frmRtsp",
       "file": "forms/rtsp/rtsp.json",
       "auto_create": false
+    },
+    {
+      "name": "frmRede",
+      "file": "forms/rede/rede.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

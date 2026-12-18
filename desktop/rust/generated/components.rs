@@ -751,3 +751,4 @@ include!("components/forms/principal.rs");
 include!("components/forms/diagram_diagram.rs");
 include!("components/forms/ingest_ingest.rs");
 include!("components/forms/rtsp_rtsp.rs");
+include!("components/forms/rede_rede.rs");

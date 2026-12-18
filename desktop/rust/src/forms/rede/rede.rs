@@ -1,0 +1,88 @@
+//! Tela da Rede: ping, porta TCP, DNS e IP público num lugar só. Cada consulta roda em
+//! segundo plano e escreve o resultado no quadro de baixo.
+
+use aylis::prelude::handles::Handle;
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::generated::{Button, FrmRede, Memo};
+use crate::modulos::rede::{consultas, ping};
+
+// #region Estado
+/// A tela não guarda estado: tudo vem dos campos.
+#[derive(Default)]
+pub struct Data {}
+// #endregion
+
+// Os handlers têm o nome do componente (`btnSalvar_click`).
+#[allow(non_snake_case)]
+impl FrmRede {
+    // #region Consultas
+    // Quatro pings no host e o tempo médio
+    pub fn btnPing_click(&mut self, ui: &mut Ui, sender: Button) {
+        let host = self.edtHost.text(ui);
+        let trabalho = move || {
+            ping::pingar(&host, 4).map(|(saida, media)| match media {
+                Some(ms) => format!("Média: {ms:.1} ms\n\n{saida}"),
+                None => saida,
+            })
+        };
+        self.rodar(ui, sender, "Pingando…", trabalho);
+    }
+
+    // Abre a porta TCP do campo
+    pub fn btnPorta_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
+        let host = self.edtHost.text(ui);
+        let porta_texto = self.edtPorta.text(ui);
+        let porta = porta_texto
+            .trim()
+            .parse::<u16>()
+            .map_err(|_| format!("Porta inválida: {porta_texto}"))?;
+        let trabalho = move || {
+            ping::testar_porta(&host, porta)
+                .map(|ms| format!("✔ {host}:{porta} aberta ({ms:.1} ms)"))
+        };
+        self.rodar(ui, sender, "Conectando…", trabalho);
+        Ok(())
+    }
+
+    // Consulta o registro DNS escolhido
+    pub fn btnDns_click(&mut self, ui: &mut Ui, sender: Button) {
+        let host = self.edtHost.text(ui);
+        let indice = usize::try_from(self.cmbTipoDns.item_index(ui)).unwrap_or(0);
+        let tipo = consultas::TIPOS_DNS.get(indice).copied().unwrap_or("A");
+        self.rodar(ui, sender, "Consultando o DNS…", move || {
+            consultas::consultar_dns(&host, tipo)
+        });
+    }
+
+    // Mostra o IP público desta máquina
+    pub fn btnMeuIp_click(&mut self, ui: &mut Ui, sender: Button) {
+        self.rodar(
+            ui,
+            sender,
+            "Consultando o IP público…",
+            consultas::ip_publico,
+        );
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // Roda a consulta em segundo plano com o botão desligado e escreve o resultado
+    fn rodar(
+        &self,
+        ui: &mut Ui,
+        botao: Button,
+        aviso: &str,
+        trabalho: impl FnOnce() -> Result<String, String> + Send + 'static,
+    ) {
+        let memo: Memo = self.memResultado;
+        memo.set_text(ui, aviso);
+        botao.set_enabled(ui, false);
+        ui.background(self.form.id(), trabalho, move |ui, resultado| {
+            botao.set_enabled(ui, true);
+            memo.set_text(ui, resultado.unwrap_or_else(|erro| format!("✖ {erro}")));
+        });
+    }
+    // #endregion
+}

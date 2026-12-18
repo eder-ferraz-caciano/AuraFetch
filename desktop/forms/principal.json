@@ -11,14 +11,14 @@
       {
         "class": "NavigationRail",
         "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP",
-        "icons": "account_tree;description;videocam",
+        "items": "Diagram;Ingest;RTSP;Rede",
+        "icons": "account_tree;description;videocam;lan",
         "on_change": "navFerramentas_change"
       },
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede",
         "tab_index": 0
       }
     ]
