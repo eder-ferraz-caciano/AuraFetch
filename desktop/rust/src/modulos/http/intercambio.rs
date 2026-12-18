@@ -413,7 +413,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
         if let Some(filhos) = w.children.as_mut() {
             sanear_auths(filhos, "", &mut avisos);
         }
-        scripts_para_runner(std::slice::from_mut(&mut w), "", &mut avisos);
+        scripts_para_runner(std::slice::from_mut(&mut w), "", true, &mut avisos);
         return Ok(Importado {
             workspaces: vec![w],
             globais: Vec::new(),
@@ -442,7 +442,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     }
     let mut avisos = Vec::new();
     sanear_auths(&mut workspaces, "", &mut avisos);
-    scripts_para_runner(&mut workspaces, "", &mut avisos);
+    scripts_para_runner(&mut workspaces, "", false, &mut avisos);
     Ok(Importado {
         workspaces,
         globais: banco.globals,
@@ -520,7 +520,7 @@ fn comentar_restantes(linhas: &[String], recuo: &str) -> String {
 // Converte os scripts guardados em passos do Runner da pasta (ou do workspace): os eventos
 // das requisições do Postman viram extrações e asserções; o pre-request/setupScript da
 // pasta vira "definir". Nada é executado; o texto original continua guardado.
-fn scripts_para_runner(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
+fn scripts_para_runner(nos: &mut [No], pai: &str, postman: bool, avisos: &mut Vec<String>) {
     for no in nos.iter_mut() {
         if no.tipo == "request" {
             continue;
@@ -537,7 +537,27 @@ fn scripts_para_runner(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
             caminho.clone()
         };
         if let Some(filhos) = no.children.as_mut() {
-            scripts_para_runner(filhos, &caminho_filhos, avisos);
+            scripts_para_runner(filhos, &caminho_filhos, postman, avisos);
+        }
+        // Já convertido, ou um arquivo do AuraFetch que já tem Runner (o export de antes da
+        // marca): nada a refazer, e exportar → importar não duplica passos. No Postman o
+        // Runner que existe aqui é só o comentário do teste da pasta, e a conversão segue.
+        let (ja, tem_runner) = match no.tipo.as_str() {
+            "folder" => no.folder_config.as_ref().map_or((false, false), |c| {
+                (
+                    c.scripts_convertidos == Some(true),
+                    c.runner.as_ref().is_some_and(|t| !t.trim().is_empty()),
+                )
+            }),
+            _ => no.workspace_config.as_ref().map_or((false, false), |c| {
+                (
+                    c.scripts_convertidos == Some(true),
+                    c.runner.as_ref().is_some_and(|t| !t.trim().is_empty()),
+                )
+            }),
+        };
+        if ja || (tem_runner && !postman) {
+            continue;
         }
         // Pre-request/setupScript da pasta: só "definir" vale fora de um passo
         let mut topo = String::new();
@@ -625,11 +645,15 @@ fn scripts_para_runner(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
             if algum { passos } else { String::new() }
         );
         match no.tipo.as_str() {
-            "folder" => no.folder_config.get_or_insert_with(Default::default).runner = Some(texto),
+            "folder" => {
+                let c = no.folder_config.get_or_insert_with(Default::default);
+                c.runner = Some(texto);
+                c.scripts_convertidos = Some(true);
+            }
             _ => {
-                no.workspace_config
-                    .get_or_insert_with(Default::default)
-                    .runner = Some(texto)
+                let c = no.workspace_config.get_or_insert_with(Default::default);
+                c.runner = Some(texto);
+                c.scripts_convertidos = Some(true);
             }
         }
     }
@@ -1099,6 +1123,81 @@ mod testes {
         assert_eq!(r.body, "{\"a\":\"it's\"}");
         assert!(para_fetch(&p).contains("\"Content-Type\": \"application/json\""));
         assert!(para_python(&p).contains("requests.request(\"POST\", url"));
+    }
+
+    #[test]
+    fn exportar_e_reimportar_nao_reconverte() {
+        let texto = r#"{
+          "info": {"name": "Loja", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+          "item": [{"name": "Fluxo", "event": [{"listen": "prerequest", "script": {"exec": ["pm.environment.set('a', '1');"]}}],
+            "item": [{"name": "Login", "request": {"method": "POST", "url": "http://h/login"},
+             "event": [{"listen": "test", "script": {"exec": ["pm.response.to.have.status(200);", "console.log(1);"]}}]}]}]
+        }"#;
+        let mut i = importar(texto).unwrap();
+        // O usuário reescreve o Runner da pasta; o da coleção fica como veio
+        let fluxo = i.workspaces[0].children.as_ref().unwrap()[0].clone();
+        assert_eq!(fluxo.name, "Fluxo");
+        let mut banco = Banco {
+            collection: i.workspaces.clone(),
+            globals: Vec::new(),
+        };
+        let pasta = modelo::achar_mut(&mut banco.collection, &fluxo.id).unwrap();
+        pasta.folder_config.as_mut().unwrap().runner = Some("passo Login\npasso Login\n".into());
+        let antes = banco.collection.clone();
+        // Ida e volta duas vezes: o Runner (e os avisos) não mudam
+        for _ in 0..2 {
+            let json = exportar(&banco, None).unwrap();
+            i = importar(&json).unwrap();
+            assert!(
+                i.avisos.iter().all(|a| !a.contains("linhas convertidas")),
+                "{:?}",
+                i.avisos
+            );
+            let runner = |nos: &[No]| {
+                let mut saida = Vec::new();
+                fn junta(n: &No, saida: &mut Vec<Option<String>>) {
+                    saida.push(n.folder_config.as_ref().and_then(|c| c.runner.clone()));
+                    saida.push(n.workspace_config.as_ref().and_then(|c| c.runner.clone()));
+                    for f in n.children.as_deref().unwrap_or(&[]) {
+                        junta(f, saida);
+                    }
+                }
+                for n in nos {
+                    junta(n, &mut saida);
+                }
+                saida
+            };
+            assert_eq!(runner(&i.workspaces), runner(&antes));
+            banco.collection = i.workspaces.clone();
+        }
+        // Um export antigo (sem a marca), com Runner e o script: também não reconverte
+        let mut velho = antes.clone();
+        fn tira(n: &mut No) {
+            if let Some(c) = n.folder_config.as_mut() {
+                c.scripts_convertidos = None;
+            }
+            if let Some(c) = n.workspace_config.as_mut() {
+                c.scripts_convertidos = None;
+            }
+            for f in n.children.as_deref_mut().unwrap_or(&mut []) {
+                tira(f);
+            }
+        }
+        velho.iter_mut().for_each(tira);
+        let json = exportar(
+            &Banco {
+                collection: velho,
+                globals: Vec::new(),
+            },
+            None,
+        )
+        .unwrap();
+        let i = importar(&json).unwrap();
+        assert!(
+            i.avisos.iter().all(|a| !a.contains("convertid")),
+            "{:?}",
+            i.avisos
+        );
     }
 
     #[test]

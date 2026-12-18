@@ -189,6 +189,9 @@ pub struct ConfigPasta {
     /// O Runner declarativo da pasta (texto; veja modulos::http::runner).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner: Option<String>,
+    /// Os scripts antigos daqui já viraram Runner: reimportar não converte de novo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts_convertidos: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headers: Option<Vec<Par>>,
 }
@@ -216,6 +219,9 @@ pub struct ConfigWorkspace {
     /// O Runner declarativo da coleção inteira.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runner: Option<String>,
+    /// Os scripts antigos das requisições daqui já viraram Runner.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts_convertidos: Option<bool>,
 }
 
 /// Um nó da árvore: workspace, pasta ou requisição.
@@ -292,6 +298,7 @@ pub fn novo_workspace(nome: &str) -> No {
             environments: vec![ambiente],
             history: Vec::new(),
             runner: None,
+            scripts_convertidos: None,
         }),
         expanded: Some(true),
         ..No::default()
