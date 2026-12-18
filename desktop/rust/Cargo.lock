@@ -496,6 +496,7 @@ dependencies = [
  "rand 0.9.5",
  "regex",
  "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "serde_yaml",
@@ -506,6 +507,7 @@ dependencies = [
  "tungstenite 0.28.0",
  "ureq 2.12.1",
  "uuid",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]

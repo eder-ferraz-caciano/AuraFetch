@@ -160,6 +160,41 @@ fn servidor(crt: &Path, chave: &Path) -> u16 {
     porta
 }
 
+// Servidor HTTPS que responde 200 (uma conexão)
+fn https_ok(crt: &Path, chave: &Path) -> u16 {
+    let cadeia: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(crt)
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let chave = PrivateKeyDer::from_pem_file(chave).unwrap();
+    let config = Arc::new(
+        rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(cadeia, chave)
+        .unwrap(),
+    );
+    let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (tcp, _) = ouvinte.accept().unwrap();
+        let mut tls = rustls::StreamOwned::new(rustls::ServerConnection::new(config).unwrap(), tcp);
+        let mut b = [0u8; 2048];
+        let _ = std::io::Read::read(&mut tls, &mut b);
+        let _ = std::io::Write::write_all(
+            &mut tls,
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        );
+        let _ = std::io::Write::flush(&mut tls);
+        tls.conn.send_close_notify();
+        let _ = std::io::Write::flush(&mut tls);
+    });
+    porta
+}
+
 // Próximo evento (até 10 s)
 fn proximo(c: &websocket::Conexao) -> Evento {
     c.eventos
@@ -174,6 +209,9 @@ fn proximo(c: &websocket::Conexao) -> Evento {
 fn wss_autoassinado_e_valido() {
     aura_fetch::compartilhado::tls::instalar_provedor();
     let pasta = certificados();
+    // A CA local "instalada no sistema": o app lê os certificados do sistema (SSL_CERT_FILE
+    // vale como o repositório do Fedora) além das raízes públicas
+    unsafe { std::env::set_var("SSL_CERT_FILE", pasta.join("ca.crt")) };
 
     let porta = servidor(&pasta.join("auto.crt"), &pasta.join("auto.key"));
     let c = websocket::conectar(
@@ -216,6 +254,57 @@ fn wss_autoassinado_e_valido() {
     c.comandos.send(Comando::Enviar("oi".into())).unwrap();
     assert_eq!(proximo(&c), Evento::Recebida("eco: oi".into()));
     c.comandos.send(Comando::Fechar).unwrap();
+
+    // Sem configuração nenhuma: a CA do sistema vale no wss
+    let porta = servidor(&pasta.join("srv.crt"), &pasta.join("srv.key"));
+    let c = websocket::conectar(
+        &format!("wss://127.0.0.1:{porta}/ws"),
+        &[],
+        Duration::from_secs(5),
+    );
+    assert_eq!(
+        proximo(&c),
+        Evento::Conectada(format!("wss://127.0.0.1:{porta}/ws"))
+    );
+    c.comandos.send(Comando::Fechar).unwrap();
+
+    // E no HTTPS
+    let porta = https_ok(&pasta.join("srv.crt"), &pasta.join("srv.key"));
+    let pedido = aura_fetch::modulos::http::montagem::Pedido {
+        metodo: "GET".into(),
+        url: format!("https://127.0.0.1:{porta}/"),
+        headers: vec![],
+        corpo: vec![],
+        sem_valor: vec![],
+    };
+    let r = aura_fetch::modulos::http::envio::enviar(&pedido, Duration::from_secs(5))
+        .expect("https com a CA do sistema");
+    assert_eq!(r.status, 200);
+
+    // wss numa porta sem TLS: mensagem em português
+    let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut tcp, _) = ouvinte.accept().unwrap();
+        let mut b = [0u8; 512];
+        let _ = std::io::Read::read(&mut tcp, &mut b);
+        let _ = std::io::Write::write_all(
+            &mut tcp,
+            b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n",
+        );
+    });
+    let c = websocket::conectar(
+        &format!("wss://127.0.0.1:{porta}/ws"),
+        &[],
+        Duration::from_secs(5),
+    );
+    match proximo(&c) {
+        Evento::Erro(e) => assert_eq!(
+            e,
+            "O servidor não respondeu TLS nessa porta (é ws:// ou http://?)."
+        ),
+        outro => panic!("esperava erro de TLS, veio {outro:?}"),
+    }
 
     // HTTPS (ureq) com o autoassinado: a mesma mensagem clara, não "Sem conexão"
     let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();

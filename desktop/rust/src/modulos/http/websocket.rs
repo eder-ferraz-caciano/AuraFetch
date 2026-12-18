@@ -42,7 +42,12 @@ const LIMITE_RECEBER: usize = 16 * 1024 * 1024;
 // #region Conexão
 // Abre a conexão numa thread; o primeiro evento é Conectada ou Erro
 pub fn conectar(url: &str, headers: &[(String, String)], prazo: Duration) -> Conexao {
-    conectar_com_tls(url, headers, prazo, None)
+    conectar_com_tls(
+        url,
+        headers,
+        prazo,
+        Some(crate::compartilhado::tls::config_cliente()),
+    )
 }
 
 // Como conectar, com uma configuração TLS própria (os testes usam uma CA local)
@@ -247,9 +252,10 @@ fn erro_handshake(e: &tungstenite::Error) -> String {
             "O servidor respondeu HTTP {} em vez de aceitar o WebSocket.",
             resposta.status()
         ),
-        tungstenite::Error::Tls(t) => {
-            crate::compartilhado::tls::erro_certificado(&format!("{t:?} {t}"))
-                .unwrap_or_else(|| format!("Falha no TLS: {t}."))
+        tungstenite::Error::Tls(t) => crate::compartilhado::tls::erro_tls(&format!("{t:?} {t}")),
+        // Erro do rustls dentro do Io (porta sem TLS, certificado): em português
+        tungstenite::Error::Io(io) if io.get_ref().is_some_and(|e| e.is::<rustls::Error>()) => {
+            crate::compartilhado::tls::erro_tls(&format!("{io:?} {io}"))
         }
         tungstenite::Error::Io(io) => {
             crate::compartilhado::tls::erro_certificado(&format!("{io:?} {io}"))

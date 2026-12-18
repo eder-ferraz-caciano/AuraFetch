@@ -36,6 +36,7 @@ pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
         .timeout(prazo)
         .redirects(5)
         .user_agent("AuraFetch")
+        .tls_config(crate::compartilhado::tls::config_cliente())
         .build();
     let mut req = agente.request(&pedido.metodo, &pedido.url);
     for (k, v) in &pedido.headers {
@@ -131,6 +132,13 @@ fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
     let minusculo = texto.to_ascii_lowercase();
     if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {
         return certificado;
+    }
+    // Erro do TLS (porta sem TLS, recusa): em português, não o texto do rustls
+    if minusculo.contains("tls")
+        || minusculo.contains("corrupt message")
+        || minusculo.contains("alert")
+    {
+        return crate::compartilhado::tls::erro_tls(&texto);
     }
     if minusculo.contains("timed out")
         || minusculo.contains("would block")
