@@ -170,6 +170,20 @@
                 "item_index": 0,
                 "hint": "Ambiente ativo do workspace: as {{variaveis}} dele valem nas requisições",
                 "on_change": "cmbAmbiente_change"
+              },
+              {
+                "class": "Edit",
+                "name": "edtQaCaminho",
+                "align": "top",
+                "height": 36,
+                "visible": false,
+                "placeholder": "QA: caminho para Importar/Exportar sem diálogo",
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ]
               }
             ]
           },

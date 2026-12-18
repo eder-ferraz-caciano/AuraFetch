@@ -56,8 +56,8 @@
     "frmHttp.btnEnviar_click": 5,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
-    "frmHttp.btnExportar_click": 1,
-    "frmHttp.btnImportar_click": 1,
+    "frmHttp.btnExportar_click": 2,
+    "frmHttp.btnImportar_click": 2,
     "frmHttp.btnLimparConsole_click": 1,
     "frmHttp.btnLimparHistorico_click": 2,
     "frmHttp.btnNovaPasta_click": 1,
@@ -650,12 +650,12 @@
           "seen": 5
         },
         "frmHttp.btnExportar_click": {
-          "hash": "v2:6537b3a8fe1412ca",
-          "seen": 1
+          "hash": "v2:5c6966609c5d957f",
+          "seen": 2
         },
         "frmHttp.btnImportar_click": {
-          "hash": "v2:a6c9ad1770e3683f",
-          "seen": 1
+          "hash": "v2:aa60a00cb9b14eaa",
+          "seen": 2
         },
         "frmHttp.btnLimparConsole_click": {
           "hash": "v2:219731972badf859",
@@ -1339,6 +1339,7 @@
     "edtPadrao",
     "edtPorta",
     "edtPortaOnvif",
+    "edtQaCaminho",
     "edtSalt",
     "edtSegredo",
     "edtTroca",

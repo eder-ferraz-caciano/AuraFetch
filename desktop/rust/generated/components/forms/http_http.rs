@@ -22,6 +22,7 @@ pub struct FrmHttp {
     pub btnExportar: Button,
     pub pnlAmbiente: Panel,
     pub cmbAmbiente: ComboBox,
+    pub edtQaCaminho: Edit,
     pub trvColecao: TreeView,
     pub splColecao: Splitter,
     pub pnlEditor: Panel,
@@ -162,6 +163,7 @@ pub struct FrmHttpComponents {
     pub btnExportar: Button,
     pub pnlAmbiente: Panel,
     pub cmbAmbiente: ComboBox,
+    pub edtQaCaminho: Edit,
     pub trvColecao: TreeView,
     pub splColecao: Splitter,
     pub pnlEditor: Panel,
@@ -311,6 +313,7 @@ impl FrmHttp {
             btnExportar: Button { id: handles::resolve(ui, root, "btnExportar", "Button", &mut problems) },
             pnlAmbiente: Panel { id: handles::resolve(ui, root, "pnlAmbiente", "Panel", &mut problems) },
             cmbAmbiente: ComboBox { id: handles::resolve(ui, root, "cmbAmbiente", "ComboBox", &mut problems) },
+            edtQaCaminho: Edit { id: handles::resolve(ui, root, "edtQaCaminho", "Edit", &mut problems) },
             trvColecao: TreeView { id: handles::resolve(ui, root, "trvColecao", "TreeView", &mut problems) },
             splColecao: Splitter { id: handles::resolve(ui, root, "splColecao", "Splitter", &mut problems) },
             pnlEditor: Panel { id: handles::resolve(ui, root, "pnlEditor", "Panel", &mut problems) },
@@ -450,6 +453,7 @@ impl FrmHttp {
             btnExportar: instance.btnExportar,
             pnlAmbiente: instance.pnlAmbiente,
             cmbAmbiente: instance.cmbAmbiente,
+            edtQaCaminho: instance.edtQaCaminho,
             trvColecao: instance.trvColecao,
             splColecao: instance.splColecao,
             pnlEditor: instance.pnlEditor,
@@ -714,6 +718,7 @@ impl FrmHttp {
     /// O Edit deste form com o nome (`None` se não há um Edit com ele).
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
+            "edtQaCaminho" => Some(self.edtQaCaminho),
             "edtNome" => Some(self.edtNome),
             "edtUrl" => Some(self.edtUrl),
             "edtAuth1" => Some(self.edtAuth1),

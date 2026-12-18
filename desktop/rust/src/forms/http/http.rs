@@ -304,6 +304,7 @@ impl FrmHttp {
         }
         self.data.atual = id.clone();
         self.fechar_confirmacao(ui);
+        self.edtQaCaminho.set_visible(ui, modo_qa());
         self.mostrar_sem_resposta(ui);
         let no = id
             .as_deref()
@@ -1465,7 +1466,19 @@ impl FrmHttp {
 
     // Escolhe o arquivo para importar
     pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(caminho) = self.caminho_qa(ui) {
+            return self.importar_arquivo(ui, &caminho);
+        }
         self.dlgImportar.execute(ui);
+    }
+
+    // Modo QA (AURAFETCH_QA_TOKEN): o campo de caminho troca os diálogos nativos, que o MCP
+    // não alcança; fora do modo QA o campo nem aparece
+    fn caminho_qa(&self, ui: &mut Ui) -> Option<String> {
+        if !modo_qa() {
+            return None;
+        }
+        Some(self.edtQaCaminho.text(ui).trim().to_string()).filter(|c| !c.is_empty())
     }
 
     // Lê o arquivo e junta os workspaces dele à coleção (nada é apagado)
@@ -1526,6 +1539,9 @@ impl FrmHttp {
 
     // Escolhe onde exportar (o workspace do nó aberto, ou tudo)
     pub fn btnExportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(caminho) = self.caminho_qa(ui) {
+            return self.dlgExportar_select(ui, self.dlgExportar, vec![caminho]);
+        }
         let nome = self
             .workspace_atual()
             .map_or("aurafetch_workspace".to_string(), |w| {
@@ -2112,6 +2128,11 @@ impl FrmHttp {
 }
 
 // #region Auxiliares sem tela
+// O app foi aberto para QA automatizado (o mesmo token que liga o MCP)
+fn modo_qa() -> bool {
+    std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty())
+}
+
 // Põe na coleção o que o script mudou: ambiente ativo, globais e variáveis da pasta
 fn aplicar_mudancas_script(banco: &mut Banco, id: &str, saida: &script::Saida) {
     let aplicar = |lista: &mut Vec<modelo::Variavel>, mudancas: &[script::Mudanca]| {
