@@ -217,8 +217,21 @@ impl FrmPrincipal {
         };
         let (x, y) = area.map_or((0, 0), |a| janela::centro(a, janela_px));
         if self.data.ultimo_ajuste.as_ref() != Some(&ajuste) || area.is_some() {
-            eprintln!("aurafetch[inicio] janela reaberta pelo X11: {ajuste:?} em {x},{y}");
+            let fonte = match (&ajuste, area) {
+                (Ajuste::Centralizar(_), _) => "pelo monitor do Aylis",
+                (Ajuste::Canto, Some(_)) => "pelo tamanho da tela no X11",
+                (Ajuste::Canto, None) => "no canto (a tela ainda não tem tamanho; tenta de novo)",
+            };
             ui.window_command(self.form.id(), aylis::prelude::WindowCommand::MoveTo(x, y));
+            let dicas = area.is_some() && janela::dicas_x11(x, y);
+            eprintln!(
+                "aurafetch[inicio] janela reaberta pelo X11: centralizada {fonte} em {x},{y}{}",
+                if dicas {
+                    " (dicas da janela atualizadas)"
+                } else {
+                    ""
+                }
+            );
         }
         // Centralizou (pelo Aylis ou pelo X11): acabou; senão o timer tenta de novo
         self.data.janela_ajustada = area.is_some();

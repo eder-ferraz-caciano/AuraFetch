@@ -137,6 +137,68 @@ pub fn area_x11() -> Option<(i32, i32, u32, u32)> {
     }
 }
 
+// Grava a posição nas dicas da janela (WM_NORMAL_HINTS) deste processo: o MoveTo move a
+// janela, mas as dicas ficavam com a conta do monitor sem tamanho (−599,−399)
+#[cfg(target_os = "linux")]
+pub fn dicas_x11(x: i32, y: i32) -> bool {
+    use x11rb::connection::Connection;
+    use x11rb::properties::{WmSizeHints, WmSizeHintsSpecification};
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
+    let Ok((conexao, tela)) = x11rb::connect(None) else {
+        return false;
+    };
+    let Some(raiz) = conexao.setup().roots.get(tela).map(|r| r.root) else {
+        return false;
+    };
+    let Some(pid_atomo) = conexao
+        .intern_atom(true, b"_NET_WM_PID")
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .map(|r| r.atom)
+    else {
+        return false;
+    };
+    let eu = std::process::id();
+    // O gerenciador de janelas põe a nossa dentro de uma moldura: procura até 3 níveis
+    let mut filhos = Vec::new();
+    let mut nivel = vec![raiz];
+    for _ in 0..3 {
+        let mut proximo = Vec::new();
+        for pai in nivel {
+            if let Some(r) = conexao.query_tree(pai).ok().and_then(|c| c.reply().ok()) {
+                proximo.extend(r.children);
+            }
+        }
+        filhos.extend(proximo.iter().copied());
+        nivel = proximo;
+    }
+    let mut feito = false;
+    for janela in filhos {
+        let pid = conexao
+            .get_property(false, janela, pid_atomo, AtomEnum::CARDINAL, 0, 1)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().and_then(|mut v| v.next()));
+        if pid != Some(eu) {
+            continue;
+        }
+        let mut dicas = WmSizeHints::get_normal_hints(&conexao, janela)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .flatten()
+            .unwrap_or_default();
+        dicas.position = Some((WmSizeHintsSpecification::ProgramSpecified, x, y));
+        feito |= dicas.set_normal_hints(&conexao, janela).is_ok();
+    }
+    let _ = conexao.flush();
+    feito
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn dicas_x11(_x: i32, _y: i32) -> bool {
+    false
+}
+
 #[cfg(not(target_os = "linux"))]
 pub fn area_x11() -> Option<(i32, i32, u32, u32)> {
     None
