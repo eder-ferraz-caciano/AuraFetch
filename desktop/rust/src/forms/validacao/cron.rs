@@ -48,6 +48,7 @@ impl FrmCron {
     ) -> Result<(), String> {
         let expressao = self.edtExpressao.text(ui);
         self.clpArea.copy_text(ui, expressao.trim())?;
+        crate::compartilhado::avisos::copiado(ui, expressao.trim());
         Ok(())
     }
     // #endregion

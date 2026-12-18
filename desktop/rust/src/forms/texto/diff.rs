@@ -44,6 +44,7 @@ impl FrmDiff {
     ) -> Result<(), String> {
         let texto = self.memDiferenca.text(ui);
         self.clpArea.copy_text(ui, &texto)?;
+        crate::compartilhado::avisos::copiado(ui, &texto);
         Ok(())
     }
     // #endregion

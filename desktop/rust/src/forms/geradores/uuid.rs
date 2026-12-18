@@ -37,6 +37,7 @@ impl FrmUuid {
     ) -> Result<(), String> {
         let texto = self.memUuids.text(ui);
         self.clpArea.copy_text(ui, &texto)?;
+        crate::compartilhado::avisos::copiado(ui, &texto);
         Ok(())
     }
     // #endregion

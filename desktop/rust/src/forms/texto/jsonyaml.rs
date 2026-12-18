@@ -44,6 +44,7 @@ impl FrmJsonYaml {
     ) -> Result<(), String> {
         let saida = self.memSaida.text(ui);
         self.clpArea.copy_text(ui, &saida)?;
+        crate::compartilhado::avisos::copiado(ui, &saida);
         self.lblInfo.set_text(ui, "Copiado.");
         Ok(())
     }

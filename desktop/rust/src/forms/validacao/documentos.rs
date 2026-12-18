@@ -44,6 +44,7 @@ impl FrmDocumentos {
     ) -> Result<(), String> {
         let texto = self.memResultado.text(ui);
         self.clpArea.copy_text(ui, &texto)?;
+        crate::compartilhado::avisos::copiado(ui, &texto);
         Ok(())
     }
     // #endregion

@@ -3,6 +3,7 @@
 //! `docs/design/desktop/<etapa>/<nn>-<tela>.png`.
 
 use aura_fetch::generated::*;
+use aylis::prelude::handles::Handle;
 
 // #region Fotos
 /// As telas do trilho, na ordem dos itens: (índice, nome do arquivo, aba da categoria).
@@ -65,6 +66,29 @@ fn fotos_das_telas() {
     h.type_text("jw");
     h.advance(0.5);
     h.save_png(pasta.join("17-paleta.png")).expect("png");
+    // O aviso de cópia: fecha a paleta, vai ao UUID e copia
+    h.press(aylis::prelude::Key::Escape);
+    principal_ir(&mut h, 5, Some(0));
+    let uuid = FrmUuid::components(&h.ui).expect("uuid");
+    h.ui.click(uuid.btnGerar.id());
+    h.ui.click(uuid.btnCopiar.id());
+    h.advance(0.3);
+    h.save_png(pasta.join("18-aviso-copiado.png")).expect("png");
+}
+
+// Abre a categoria e a aba pelo frmPrincipal
+fn principal_ir(h: &mut aylis::headless::Headless, categoria: i64, aba: Option<i64>) {
+    let principal = FrmPrincipal::components(&h.ui).expect("principal");
+    principal
+        .navFerramentas
+        .set_item_index(&mut h.ui, categoria);
+    principal
+        .pilhaFerramentas
+        .set_tab_index(&mut h.ui, categoria);
+    if let Some(aba) = aba {
+        abrir_aba(&mut h.ui, categoria, aba);
+    }
+    h.settle();
 }
 
 // Escolhe a aba da ferramenta dentro do form da categoria

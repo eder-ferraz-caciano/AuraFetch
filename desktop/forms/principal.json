@@ -75,7 +75,12 @@
       {
         "class": "ToastStack",
         "name": "tstAvisos",
-        "card_width": 340
+        "card_width": 340,
+        "left": 820,
+        "top": 540,
+        "width": 360,
+        "height": 240,
+        "anchors": "right,bottom"
       },
       {
         "class": "Panel",

@@ -54,6 +54,7 @@ impl FrmSenha {
     ) -> Result<(), String> {
         let texto = self.memSenhas.text(ui);
         self.clpArea.copy_text(ui, &texto)?;
+        crate::compartilhado::avisos::copiado(ui, &texto);
         Ok(())
     }
     // #endregion

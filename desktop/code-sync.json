@@ -1,6 +1,6 @@
 {
   "revisions": {
-    "frmCodificar.btnCopiar_click": 1,
+    "frmCodificar.btnCopiar_click": 2,
     "frmCodificar.btnInverter_click": 1,
     "frmCodificar.cmbFormato_change": 1,
     "frmCodificar.cmbSentido_change": 1,
@@ -13,7 +13,7 @@
     "frmCodigos.dlgSalvar_select": 1,
     "frmCodigos.lstLinhas_change": 2,
     "frmCodigos.memLote_change": 1,
-    "frmCron.btnCopiar_click": 1,
+    "frmCron.btnCopiar_click": 2,
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 1,
     "frmDiagram.btnAbrirCaminho_click": 1,
@@ -21,31 +21,31 @@
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 2,
     "frmDiagram.grfDiagrama_node_click": 1,
-    "frmDiff.btnCopiar_click": 1,
+    "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
     "frmDiff.memTexto_change": 1,
-    "frmDocumentos.btnCopiar_click": 1,
+    "frmDocumentos.btnCopiar_click": 2,
     "frmDocumentos.btnGerarCnpj_click": 1,
     "frmDocumentos.btnGerarCpf_click": 1,
     "frmDocumentos.memDocumentos_change": 2,
     "frmHash.btnArquivo_click": 1,
-    "frmHash.btnCopiar_click": 1,
+    "frmHash.btnCopiar_click": 2,
     "frmHash.dlgArquivo_select": 1,
     "frmHash.edtSalt_change": 1,
     "frmHash.memTexto_change": 1,
     "frmIngest.btnAbrirCaminho_click": 1,
-    "frmIngest.btnCopiar_click": 1,
+    "frmIngest.btnCopiar_click": 2,
     "frmIngest.btnEscolher_click": 1,
     "frmIngest.btnSalvarResumo_click": 1,
     "frmIngest.btnSalvarTexto_click": 1,
     "frmIngest.dlgPasta_select": 2,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
-    "frmJsonYaml.btnCopiar_click": 1,
+    "frmJsonYaml.btnCopiar_click": 2,
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.memEntrada_change": 1,
     "frmJwt.btnAssinar_click": 2,
-    "frmJwt.btnCopiar_click": 1,
+    "frmJwt.btnCopiar_click": 2,
     "frmJwt.edtSegredo_change": 2,
     "frmJwt.memToken_change": 1,
     "frmPrincipal.cmdPaleta_select": 1,
@@ -82,11 +82,11 @@
     "frmRtsp.trkZoom_change": 1,
     "frmRtsp.vidCamera_error": 2,
     "frmRtsp.vidCamera_ready": 1,
-    "frmSenha.btnCopiar_click": 1,
+    "frmSenha.btnCopiar_click": 2,
     "frmSenha.btnGerar_click": 1,
     "frmSenha.nbxTamanho_change": 1,
     "frmSenha.opcao_change": 1,
-    "frmUuid.btnCopiar_click": 1,
+    "frmUuid.btnCopiar_click": 2,
     "frmUuid.btnGerar_click": 1,
     "frmZplDpl.btnBaixo_click": 1,
     "frmZplDpl.btnCima_click": 1,
@@ -232,8 +232,8 @@
       },
       "handlers": {
         "frmCodificar.btnCopiar_click": {
-          "hash": "v2:31ba552db0fd9e5a",
-          "seen": 1
+          "hash": "v2:a4aaacbc069db178",
+          "seen": 2
         },
         "frmCodificar.btnInverter_click": {
           "hash": "v2:8b53725b8bd1b11e",
@@ -284,8 +284,8 @@
           "seen": 1
         },
         "frmCron.btnCopiar_click": {
-          "hash": "v2:68cd6bf0d474dd9c",
-          "seen": 1
+          "hash": "v2:514344fd49bfaad7",
+          "seen": 2
         },
         "frmCron.cmbAtalhos_change": {
           "hash": "v2:3d09214fa5e48133",
@@ -316,8 +316,8 @@
           "seen": 1
         },
         "frmDiff.btnCopiar_click": {
-          "hash": "v2:f75bdaa2df7e8702",
-          "seen": 1
+          "hash": "v2:1d7d73951c301b6e",
+          "seen": 2
         },
         "frmDiff.chkEspacos_change": {
           "hash": "v2:8e292afb04afc52a",
@@ -328,8 +328,8 @@
           "seen": 1
         },
         "frmDocumentos.btnCopiar_click": {
-          "hash": "v2:5766e23ee9982a28",
-          "seen": 1
+          "hash": "v2:91b281e58d443ac0",
+          "seen": 2
         },
         "frmDocumentos.btnGerarCnpj_click": {
           "hash": "v2:5319de8b7bd992d1",
@@ -348,8 +348,8 @@
           "seen": 1
         },
         "frmHash.btnCopiar_click": {
-          "hash": "v2:fcd75e321b4155cf",
-          "seen": 1
+          "hash": "v2:d59dd3c2de9ab099",
+          "seen": 2
         },
         "frmHash.dlgArquivo_select": {
           "hash": "v2:411c40e7e6f61ccc",
@@ -368,8 +368,8 @@
           "seen": 1
         },
         "frmIngest.btnCopiar_click": {
-          "hash": "v2:a0f105bb2af539be",
-          "seen": 1
+          "hash": "v2:643e30deb6ba32e3",
+          "seen": 2
         },
         "frmIngest.btnEscolher_click": {
           "hash": "v2:b372a4e10a5eb190",
@@ -396,8 +396,8 @@
           "seen": 1
         },
         "frmJsonYaml.btnCopiar_click": {
-          "hash": "v2:31ba552db0fd9e5a",
-          "seen": 1
+          "hash": "v2:a4aaacbc069db178",
+          "seen": 2
         },
         "frmJsonYaml.cmbOperacao_change": {
           "hash": "v2:6e79b9e6f7f00f71",
@@ -412,8 +412,8 @@
           "seen": 2
         },
         "frmJwt.btnCopiar_click": {
-          "hash": "v2:4c364d6131c43227",
-          "seen": 1
+          "hash": "v2:c326d01f28a16279",
+          "seen": 2
         },
         "frmJwt.edtSegredo_change": {
           "hash": "v2:5164f8e78c56b46d",
@@ -560,8 +560,8 @@
           "seen": 1
         },
         "frmSenha.btnCopiar_click": {
-          "hash": "v2:6edebfa5345cc5c1",
-          "seen": 1
+          "hash": "v2:d92225e898a80ca7",
+          "seen": 2
         },
         "frmSenha.btnGerar_click": {
           "hash": "v2:51126b4142d038c9",
@@ -576,8 +576,8 @@
           "seen": 1
         },
         "frmUuid.btnCopiar_click": {
-          "hash": "v2:8708f25cb04ab293",
-          "seen": 1
+          "hash": "v2:737769be7067c935",
+          "seen": 2
         },
         "frmUuid.btnGerar_click": {
           "hash": "v2:f90476183deb3253",

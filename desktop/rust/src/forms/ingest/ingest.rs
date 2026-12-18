@@ -90,6 +90,8 @@ impl FrmIngest {
             ui,
             format!("Copiado: {} tokens.", formatar_tokens(ingest.tokens)),
         );
+        let resumo = format!("{} tokens", formatar_tokens(ingest.tokens));
+        crate::compartilhado::avisos::sucesso(ui, "Copiado", &resumo);
         Ok(())
     }
 

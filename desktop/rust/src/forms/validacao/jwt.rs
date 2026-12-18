@@ -71,6 +71,7 @@ impl FrmJwt {
     ) -> Result<(), String> {
         let token = self.memToken.text(ui);
         self.clpArea.copy_text(ui, token.trim())?;
+        crate::compartilhado::avisos::copiado(ui, token.trim());
         Ok(())
     }
     // #endregion

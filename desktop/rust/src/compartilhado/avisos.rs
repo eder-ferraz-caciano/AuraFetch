@@ -10,6 +10,16 @@ pub fn sucesso(ui: &mut Ui, titulo: &str, texto: &str) {
     mostrar(ui, titulo, texto, ToastKind::Success, 2000);
 }
 
+// Aviso de cópia para a área de transferência, com o tamanho do que foi copiado
+pub fn copiado(ui: &mut Ui, texto: &str) {
+    let linhas = texto.lines().count().max(1);
+    let resumo = match linhas {
+        1 => format!("{} caracteres", texto.chars().count()),
+        n => format!("{n} linhas"),
+    };
+    sucesso(ui, "Copiado", &resumo);
+}
+
 // Aviso de erro que fica 5 s
 pub fn erro(ui: &mut Ui, titulo: &str, texto: &str) {
     mostrar(ui, titulo, texto, ToastKind::Error, 5000);
