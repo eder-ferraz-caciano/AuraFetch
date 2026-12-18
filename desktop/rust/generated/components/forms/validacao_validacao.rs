@@ -7,6 +7,8 @@ pub struct FrmValidacao {
     pub tabFerramentas: TabControl,
     pub tabDocumentos: TabItem,
     pub frmDocumentosQuadro: Frame,
+    pub tabJwt: TabItem,
+    pub frmJwtQuadro: Frame,
     pub data: super::validacao_validacao::Data,
 }
 
@@ -18,6 +20,8 @@ pub struct FrmValidacaoComponents {
     pub tabFerramentas: TabControl,
     pub tabDocumentos: TabItem,
     pub frmDocumentosQuadro: Frame,
+    pub tabJwt: TabItem,
+    pub frmJwtQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmValidacao {
@@ -38,6 +42,8 @@ impl FrmValidacao {
             tabFerramentas: TabControl { id: handles::resolve(ui, root, "tabFerramentas", "TabControl", &mut problems) },
             tabDocumentos: TabItem { id: handles::resolve(ui, root, "tabDocumentos", "TabItem", &mut problems) },
             frmDocumentosQuadro: Frame { id: handles::resolve(ui, root, "frmDocumentosQuadro", "Frame", &mut problems) },
+            tabJwt: TabItem { id: handles::resolve(ui, root, "tabJwt", "TabItem", &mut problems) },
+            frmJwtQuadro: Frame { id: handles::resolve(ui, root, "frmJwtQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -48,6 +54,8 @@ impl FrmValidacao {
             tabFerramentas: instance.tabFerramentas,
             tabDocumentos: instance.tabDocumentos,
             frmDocumentosQuadro: instance.frmDocumentosQuadro,
+            tabJwt: instance.tabJwt,
+            frmJwtQuadro: instance.frmJwtQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -106,6 +114,7 @@ impl FrmValidacao {
     pub fn find_frame(&self, name: &str) -> Option<Frame> {
         match name {
             "frmDocumentosQuadro" => Some(self.frmDocumentosQuadro),
+            "frmJwtQuadro" => Some(self.frmJwtQuadro),
             _ => None,
         }
     }
@@ -132,6 +141,7 @@ impl FrmValidacao {
     pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
         match name {
             "tabDocumentos" => Some(self.tabDocumentos),
+            "tabJwt" => Some(self.tabJwt),
             _ => None,
         }
     }

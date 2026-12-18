@@ -1,0 +1,179 @@
+//! JWT: decodificar (cabeçalho, payload e datas), conferir a assinatura HMAC com o segredo
+//! e assinar um token novo. Junta as duas ferramentas de JWT do app antigo.
+
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use hmac::{Hmac, Mac};
+use serde_json::{Value, json};
+use sha2::{Sha256, Sha384, Sha512};
+
+// #region Tipos
+/// Os algoritmos HMAC, na ordem do combo.
+pub const ALGORITMOS: [&str; 3] = ["HS256", "HS384", "HS512"];
+
+/// O token aberto.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Decodificado {
+    pub cabecalho: Value,
+    pub payload: Value,
+    pub assinatura: String,
+}
+// #endregion
+
+// #region Decodificação
+// Abre as três partes do token (sem conferir a assinatura)
+pub fn decodificar(token: &str) -> Result<Decodificado, String> {
+    let partes: Vec<&str> = token.trim().split('.').collect();
+    if partes.len() != 3 {
+        return Err("O JWT precisa de 3 partes separadas por ponto.".into());
+    }
+    Ok(Decodificado {
+        cabecalho: parte_json(partes[0], "cabeçalho")?,
+        payload: parte_json(partes[1], "payload")?,
+        assinatura: partes[2].to_string(),
+    })
+}
+
+// As datas do payload (exp, iat, nbf) por extenso e se já venceu, comparando com `agora`
+pub fn datas(payload: &Value, agora: i64) -> String {
+    let mut texto = String::new();
+    for (campo, nome) in [
+        ("iat", "Emitido em"),
+        ("nbf", "Vale a partir de"),
+        ("exp", "Expira em"),
+    ] {
+        if let Some(segundos) = payload[campo].as_i64() {
+            texto.push_str(&format!("{nome}: {} UTC\n", data_utc(segundos)));
+        }
+    }
+    match payload["exp"].as_i64() {
+        Some(exp) if exp < agora => {
+            texto.push_str(&format!("✖ Vencido há {}\n", duracao(agora - exp)))
+        }
+        Some(exp) => texto.push_str(&format!("✔ Vale por mais {}\n", duracao(exp - agora))),
+        None => texto.push_str("Sem exp: não vence\n"),
+    }
+    texto
+}
+// #endregion
+
+// #region Assinatura
+// Confere a assinatura HMAC com o segredo (o algoritmo vem do cabeçalho)
+pub fn conferir(token: &str, segredo: &str) -> Result<bool, String> {
+    let aberto = decodificar(token)?;
+    let algoritmo = aberto.cabecalho["alg"].as_str().unwrap_or_default();
+    if !ALGORITMOS.contains(&algoritmo) {
+        return Err(format!(
+            "Só sei conferir HS256, HS384 e HS512 (o token usa {algoritmo})."
+        ));
+    }
+    let (conteudo, _) = token
+        .trim()
+        .rsplit_once('.')
+        .ok_or("Token sem assinatura.")?;
+    Ok(hmac_base64(algoritmo, segredo, conteudo)? == aberto.assinatura)
+}
+
+// Assina o payload (JSON) com o algoritmo e o segredo e devolve o token
+pub fn assinar(payload_json: &str, algoritmo: &str, segredo: &str) -> Result<String, String> {
+    let payload: Value = serde_json::from_str(payload_json)
+        .map_err(|e| format!("Payload não é JSON válido: {e}"))?;
+    if !payload.is_object() {
+        return Err("O payload precisa ser um objeto JSON ({ ... }).".into());
+    }
+    let cabecalho = json!({ "alg": algoritmo, "typ": "JWT" });
+    let conteudo = format!(
+        "{}.{}",
+        URL_SAFE_NO_PAD.encode(cabecalho.to_string()),
+        URL_SAFE_NO_PAD.encode(payload.to_string())
+    );
+    Ok(format!(
+        "{conteudo}.{}",
+        hmac_base64(algoritmo, segredo, &conteudo)?
+    ))
+}
+// #endregion
+
+// #region Auxiliares
+// Uma parte do token em JSON
+fn parte_json(parte: &str, nome: &str) -> Result<Value, String> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(parte.trim_end_matches('='))
+        .map_err(|_| format!("O {nome} não é Base64 URL válido."))?;
+    serde_json::from_slice(&bytes).map_err(|_| format!("O {nome} não é JSON."))
+}
+
+// O HMAC do conteúdo em Base64 URL sem preenchimento
+fn hmac_base64(algoritmo: &str, segredo: &str, conteudo: &str) -> Result<String, String> {
+    let chave = segredo.as_bytes();
+    let bytes = match algoritmo {
+        "HS256" => calcular::<Hmac<Sha256>>(chave, conteudo)?,
+        "HS384" => calcular::<Hmac<Sha384>>(chave, conteudo)?,
+        "HS512" => calcular::<Hmac<Sha512>>(chave, conteudo)?,
+        outro => return Err(format!("Algoritmo não suportado: {outro}")),
+    };
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+// O HMAC genérico
+fn calcular<M: Mac + hmac::digest::KeyInit>(
+    chave: &[u8],
+    conteudo: &str,
+) -> Result<Vec<u8>, String> {
+    let mut mac = <M as hmac::digest::KeyInit>::new_from_slice(chave).map_err(|e| e.to_string())?;
+    mac.update(conteudo.as_bytes());
+    Ok(mac.finalize().into_bytes().to_vec())
+}
+
+// Segundos desde 1970 em "AAAA-MM-DD HH:MM:SS"
+fn data_utc(segundos: i64) -> String {
+    let (dias, resto) = (segundos.div_euclid(86_400), segundos.rem_euclid(86_400));
+    let (ano, mes, dia) = crate::compartilhado::datas::data_civil(dias);
+    format!(
+        "{ano:04}-{mes:02}-{dia:02} {:02}:{:02}:{:02}",
+        resto / 3600,
+        resto % 3600 / 60,
+        resto % 60
+    )
+}
+
+// Duração curta: 3 d 4 h, 5 h 2 min, 40 s
+fn duracao(segundos: i64) -> String {
+    match segundos {
+        s if s >= 86_400 => format!("{} d {} h", s / 86_400, s % 86_400 / 3600),
+        s if s >= 3600 => format!("{} h {} min", s / 3600, s % 3600 / 60),
+        s if s >= 60 => format!("{} min", s / 60),
+        s => format!("{s} s"),
+    }
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    // O exemplo do jwt.io (HS256, segredo "your-256-bit-secret")
+    const TOKEN: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+
+    #[test]
+    fn decodifica_e_confere() {
+        let d = decodificar(TOKEN).unwrap();
+        assert_eq!(d.payload["name"], "John Doe");
+        assert!(conferir(TOKEN, "your-256-bit-secret").unwrap());
+        assert!(!conferir(TOKEN, "errado").unwrap());
+        assert!(datas(&d.payload, 0).contains("Emitido em: 2018-01-18 01:30:22 UTC"));
+    }
+
+    #[test]
+    fn assina_nos_tres_algoritmos() {
+        for alg in ALGORITMOS {
+            let token = assinar(r#"{"sub":"1","exp":100}"#, alg, "s").unwrap();
+            assert!(conferir(&token, "s").unwrap(), "{alg}");
+            assert!(datas(&decodificar(&token).unwrap().payload, 200).starts_with("Expira em"));
+        }
+        assert!(assinar("[1]", "HS256", "s").is_err());
+        assert!(decodificar("a.b").is_err());
+    }
+}
+// #endregion

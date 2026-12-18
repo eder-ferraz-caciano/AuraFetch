@@ -165,27 +165,13 @@ fn agora_iso() -> String {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let (dias, resto) = (segundos / 86_400, segundos % 86_400);
-    let (ano, mes, dia) = data_civil(dias as i64);
+    let (ano, mes, dia) = crate::compartilhado::datas::data_civil(dias as i64);
     format!(
         "{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}Z",
         resto / 3600,
         resto % 3600 / 60,
         resto % 60
     )
-}
-
-// Dias desde 1970 para ano, mês e dia (algoritmo de Howard Hinnant)
-fn data_civil(dias: i64) -> (i64, u32, u32) {
-    let z = dias + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let dia = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let mes = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    let ano = yoe + era * 400 + i64::from(mes <= 2);
-    (ano, mes, dia)
 }
 
 // Escapa o texto para dentro de um elemento XML
@@ -203,9 +189,7 @@ mod testes {
     use super::*;
 
     #[test]
-    fn datas_e_perfil() {
-        assert_eq!(data_civil(0), (1970, 1, 1));
-        assert_eq!(data_civil(20_804), (2026, 12, 17));
+    fn perfil_e_seguranca() {
         let xml =
             "<trt:Profiles fixed=\"true\" token=\"Perfil_1\"><tt:Name>x</tt:Name></trt:Profiles>";
         assert_eq!(token_do_perfil(xml).as_deref(), Some("Perfil_1"));

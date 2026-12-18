@@ -16,17 +16,31 @@ fn telas_abrem() {
     FrmTexto::create(ui).expect("texto");
 }
 
-
 // A aba de Texto e dados traz a ferramenta Codificar montada no Frame
 #[test]
 fn abas_montam_ferramentas() {
     let mut app = aura_fetch::app().expect("app");
     FrmTexto::create(&mut app.ui).expect("texto");
-    assert!(FrmCodificar::components(&app.ui).is_some(), "o Frame não criou o frmCodificar");
-    assert!(FrmHash::components(&app.ui).is_some(), "o Frame não criou o frmHash");
-    assert!(FrmJsonYaml::components(&app.ui).is_some(), "o Frame não criou o frmJsonYaml");
-    assert!(FrmDiff::components(&app.ui).is_some(), "o Frame não criou o frmDiff");
-    assert!(FrmRegex::components(&app.ui).is_some(), "o Frame não criou o frmRegex");
+    assert!(
+        FrmCodificar::components(&app.ui).is_some(),
+        "o Frame não criou o frmCodificar"
+    );
+    assert!(
+        FrmHash::components(&app.ui).is_some(),
+        "o Frame não criou o frmHash"
+    );
+    assert!(
+        FrmJsonYaml::components(&app.ui).is_some(),
+        "o Frame não criou o frmJsonYaml"
+    );
+    assert!(
+        FrmDiff::components(&app.ui).is_some(),
+        "o Frame não criou o frmDiff"
+    );
+    assert!(
+        FrmRegex::components(&app.ui).is_some(),
+        "o Frame não criou o frmRegex"
+    );
 }
 // #endregion
 
@@ -35,9 +49,18 @@ fn abas_montam_ferramentas() {
 fn geradores_montam() {
     let mut app = aura_fetch::app().expect("app");
     FrmGeradores::create(&mut app.ui).expect("geradores");
-    assert!(FrmUuid::components(&app.ui).is_some(), "o Frame não criou o frmUuid");
-    assert!(FrmSenha::components(&app.ui).is_some(), "o Frame não criou o frmSenha");
-    assert!(FrmCodigos::components(&app.ui).is_some(), "o Frame não criou o frmCodigos");
+    assert!(
+        FrmUuid::components(&app.ui).is_some(),
+        "o Frame não criou o frmUuid"
+    );
+    assert!(
+        FrmSenha::components(&app.ui).is_some(),
+        "o Frame não criou o frmSenha"
+    );
+    assert!(
+        FrmCodigos::components(&app.ui).is_some(),
+        "o Frame não criou o frmCodigos"
+    );
 }
 
 // A categoria Validação monta as ferramentas dela
@@ -45,5 +68,12 @@ fn geradores_montam() {
 fn validacao_monta() {
     let mut app = aura_fetch::app().expect("app");
     FrmValidacao::create(&mut app.ui).expect("validacao");
-    assert!(FrmDocumentos::components(&app.ui).is_some(), "o Frame não criou o frmDocumentos");
+    assert!(
+        FrmDocumentos::components(&app.ui).is_some(),
+        "o Frame não criou o frmDocumentos"
+    );
+    assert!(
+        FrmJwt::components(&app.ui).is_some(),
+        "o Frame não criou o frmJwt"
+    );
 }

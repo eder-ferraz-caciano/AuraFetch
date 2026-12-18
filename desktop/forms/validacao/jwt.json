@@ -1,0 +1,155 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmJwt",
+    "caption": "JWT",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlToken",
+        "align": "top",
+        "height": 120,
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memToken",
+            "align": "client",
+            "placeholder": "Cole o JWT para abrir (ou assine um novo abaixo)",
+            "on_change": "memToken_change"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlSegredo",
+        "align": "top",
+        "height": 44,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtSegredo",
+            "align": "client",
+            "placeholder": "Segredo HMAC (para conferir ou assinar)",
+            "password": true,
+            "on_change": "edtSegredo_change"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbAlgoritmo",
+            "align": "right",
+            "width": 110,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "items": "HS256;HS384;HS512",
+            "item_index": 0
+          },
+          {
+            "class": "Button",
+            "name": "btnAssinar",
+            "text": "Assinar payload",
+            "align": "right",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnAssinar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar token",
+            "align": "right",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblSituacao",
+        "align": "top",
+        "height": 28,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPartes",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memCabecalho",
+            "align": "left",
+            "width": 300,
+            "read_only": true,
+            "placeholder": "Cabeçalho"
+          },
+          {
+            "class": "Memo",
+            "name": "memDatas",
+            "align": "right",
+            "width": 300,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "read_only": true,
+            "placeholder": "Datas e validade"
+          },
+          {
+            "class": "Memo",
+            "name": "memPayload",
+            "align": "client",
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "placeholder": "Payload (JSON): edite e clique em Assinar payload"
+          }
+        ]
+      }
+    ]
+  }
+}

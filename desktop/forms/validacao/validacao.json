@@ -25,6 +25,19 @@
                 "form": "frmDocumentos"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabJwt",
+            "caption": "JWT",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmJwtQuadro",
+                "align": "client",
+                "form": "frmJwt"
+              }
+            ]
           }
         ]
       }

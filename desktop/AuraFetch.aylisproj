@@ -88,6 +88,11 @@
       "name": "frmDocumentos",
       "file": "forms/validacao/documentos.json",
       "auto_create": false
+    },
+    {
+      "name": "frmJwt",
+      "file": "forms/validacao/jwt.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",
