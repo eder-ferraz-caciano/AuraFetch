@@ -43,6 +43,11 @@
       "name": "frmHash",
       "file": "forms/texto/hash.json",
       "auto_create": false
+    },
+    {
+      "name": "frmJsonYaml",
+      "file": "forms/texto/jsonyaml.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

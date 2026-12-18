@@ -24,5 +24,6 @@ fn abas_montam_ferramentas() {
     FrmTexto::create(&mut app.ui).expect("texto");
     assert!(FrmCodificar::components(&app.ui).is_some(), "o Frame não criou o frmCodificar");
     assert!(FrmHash::components(&app.ui).is_some(), "o Frame não criou o frmHash");
+    assert!(FrmJsonYaml::components(&app.ui).is_some(), "o Frame não criou o frmJsonYaml");
 }
 // #endregion

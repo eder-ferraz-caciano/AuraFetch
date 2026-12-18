@@ -38,6 +38,19 @@
                 "form": "frmHash"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabJsonYaml",
+            "caption": "JSON ↔ YAML",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmJsonYamlQuadro",
+                "align": "client",
+                "form": "frmJsonYaml"
+              }
+            ]
           }
         ]
       }

@@ -2,3 +2,4 @@
 
 pub mod codificar;
 pub mod hash;
+pub mod json_yaml;

@@ -31,6 +31,9 @@ pub mod texto_codificar;
 #[path = "../src/forms/texto/hash.rs"]
 pub mod texto_hash;
 
+#[path = "../src/forms/texto/jsonyaml.rs"]
+pub mod texto_jsonyaml;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -82,4 +85,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHash.btnArquivo_click", aylis::prelude::instances::form_handler(FrmHash::btnArquivo_click));
     ui.register_handler("frmHash.btnCopiar_click", aylis::prelude::instances::form_handler(FrmHash::btnCopiar_click));
     ui.register_handler("frmHash.memTexto_change", aylis::prelude::instances::form_handler(FrmHash::memTexto_change));
+    ui.register_form_class("frmJsonYaml", FrmJsonYaml::bind);
+    ui.register_handler("frmJsonYaml.cmbOperacao_change", aylis::prelude::instances::form_handler(FrmJsonYaml::cmbOperacao_change));
+    ui.register_handler("frmJsonYaml.btnCopiar_click", aylis::prelude::instances::form_handler(FrmJsonYaml::btnCopiar_click));
+    ui.register_handler("frmJsonYaml.memEntrada_change", aylis::prelude::instances::form_handler(FrmJsonYaml::memEntrada_change));
 }

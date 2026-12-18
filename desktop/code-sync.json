@@ -21,6 +21,9 @@
     "frmIngest.dlgPasta_select": 1,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
+    "frmJsonYaml.btnCopiar_click": 1,
+    "frmJsonYaml.cmbOperacao_change": 1,
+    "frmJsonYaml.memEntrada_change": 1,
     "frmPrincipal.navFerramentas_change": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
@@ -65,6 +68,9 @@
         "frmIngest/dlgPasta.on_select": "dlgPasta_select",
         "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
         "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
+        "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
+        "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
+        "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmRede/btnDns.on_click": "btnDns_click",
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
@@ -184,6 +190,18 @@
           "hash": "v2:dfcb235556204d58",
           "seen": 1
         },
+        "frmJsonYaml.btnCopiar_click": {
+          "hash": "v2:31ba552db0fd9e5a",
+          "seen": 1
+        },
+        "frmJsonYaml.cmbOperacao_change": {
+          "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
+        "frmJsonYaml.memEntrada_change": {
+          "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:044487f456822210",
           "seen": 1
@@ -292,6 +310,7 @@
     "chkSom",
     "clpArea",
     "cmbFormato",
+    "cmbOperacao",
     "cmbSalvas",
     "cmbSentido",
     "cmbTipoDns",
@@ -310,6 +329,8 @@
     "frmHash",
     "frmHashQuadro",
     "frmIngest",
+    "frmJsonYaml",
+    "frmJsonYamlQuadro",
     "frmPrincipal",
     "frmRede",
     "frmRtsp",
@@ -349,10 +370,12 @@
     "pnlResumo",
     "pnlSalvas",
     "pnlTopo",
+    "splDivisao",
     "stoCameras",
     "tabCodificar",
     "tabFerramentas",
     "tabHash",
+    "tabJsonYaml",
     "trkVelocidade",
     "vidCamera"
   ]

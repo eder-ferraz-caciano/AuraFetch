@@ -1,0 +1,92 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmJsonYaml",
+    "caption": "JSON ↔ YAML",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbOperacao",
+            "align": "left",
+            "width": 200,
+            "items": "JSON → YAML;YAML → JSON;Formatar JSON;Minificar JSON",
+            "item_index": 0,
+            "on_change": "cmbOperacao_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar resultado",
+            "align": "left",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblInfo",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splDivisao",
+        "align": "right",
+        "width": 6
+      },
+      {
+        "class": "Memo",
+        "name": "memSaida",
+        "align": "right",
+        "width": 430,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true,
+        "placeholder": "Resultado"
+      },
+      {
+        "class": "Memo",
+        "name": "memEntrada",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "placeholder": "Cole o JSON ou YAML",
+        "on_change": "memEntrada_change"
+      }
+    ]
+  }
+}

@@ -124,12 +124,13 @@ pub enum FormName {
     FrmTexto,
     FrmCodificar,
     FrmHash,
+    FrmJsonYaml,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -301,6 +302,23 @@ impl aylis::prelude::PropEnum for PanelStyle {
     const NAMES: &'static [&'static str] = &["", "appbar", "card", "filled", "flat", "glass", "outlined", "overlay", "reveal", "sidebar"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::Appbar, Self::Card, Self::Filled, Self::Flat, Self::Glass, Self::Outlined, Self::Overlay, Self::Reveal, Self::Sidebar].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SplitterStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for SplitterStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -822,6 +840,7 @@ include!("components/classes/NodeGraph.rs");
 include!("components/classes/OpenDialog.rs");
 include!("components/classes/Panel.rs");
 include!("components/classes/SaveDialog.rs");
+include!("components/classes/Splitter.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/TrackBar.rs");
@@ -834,3 +853,4 @@ include!("components/forms/rede_rede.rs");
 include!("components/forms/texto_texto.rs");
 include!("components/forms/texto_codificar.rs");
 include!("components/forms/texto_hash.rs");
+include!("components/forms/texto_jsonyaml.rs");
