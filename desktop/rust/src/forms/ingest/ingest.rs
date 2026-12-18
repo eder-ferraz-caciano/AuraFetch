@@ -84,7 +84,13 @@ impl FrmIngest {
         let caminho = std::path::PathBuf::from(&pasta);
         let trabalho = move || {
             texto::gerar_com(&caminho, &varredura).map(|ingest| {
-                let resumo = gerar_resumo(&caminho, &ingest.nome, &ingest.arquivos, ingest.tokens);
+                let resumo = gerar_resumo(
+                    &caminho,
+                    &ingest.nome,
+                    &ingest.arquivos,
+                    &ingest.omitidos,
+                    ingest.tokens,
+                );
                 (ingest, resumo)
             })
         };
@@ -204,6 +210,25 @@ impl FrmIngest {
                 return;
             }
         };
+        // Pasta sem nenhum arquivo de texto: estado vazio, nada para copiar ou salvar
+        if ingest.arquivos.is_empty() {
+            self.data.ingest = None;
+            self.data.resumo.clear();
+            self.memTexto.set_text(ui, "");
+            self.memResumo.set_text(ui, "");
+            self.habilitar(ui, false);
+            self.lblSituacao
+                .set_text(ui, "A pasta não tem arquivos de texto.");
+            self.estado(
+                ui,
+                Estado::Vazio {
+                    titulo: "Nenhum arquivo de texto",
+                    texto: "A pasta está vazia ou só tem binários (imagens, executáveis). Escolha a pasta de um projeto.",
+                    icone: "material:folder_off",
+                },
+            );
+            return;
+        }
         let mut situacao = format!(
             "{} · {} tokens",
             crate::compartilhado::texto::plural(ingest.incluidos, "arquivo", "arquivos"),

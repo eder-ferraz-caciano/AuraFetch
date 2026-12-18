@@ -59,15 +59,41 @@ const ENTRADAS: [&str; 14] = [
 // #endregion
 
 // #region Geração
-// Monta o RESUMO.md a partir dos arquivos já listados pelo Ingest
-pub fn gerar_resumo(raiz: &Path, nome: &str, arquivos: &[ArquivoProjeto], tokens: usize) -> String {
+// Monta o RESUMO.md a partir dos arquivos já listados pelo Ingest: as contas (estrutura,
+// maiores) são só dos incluídos no texto, como na situação da tela; os omitidos aparecem à parte
+pub fn gerar_resumo(
+    raiz: &Path,
+    nome: &str,
+    todos: &[ArquivoProjeto],
+    omitidos: &[String],
+    tokens: usize,
+) -> String {
+    let incluidos: Vec<ArquivoProjeto> = todos
+        .iter()
+        .filter(|a| !omitidos.contains(&a.relativo))
+        .cloned()
+        .collect();
+    let arquivos = incluidos.as_slice();
     let mut texto = format!("# {nome} — resumo do projeto\n\n");
     texto.push_str(&format!(
-        "{} de texto, cerca de {tokens} tokens no total.\n\n",
+        "{} de texto no Ingest, cerca de {tokens} tokens no total.\n",
         crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos")
     ));
+    if !omitidos.is_empty() {
+        texto.push_str(&format!(
+            "{} só na árvore (grande demais ou sem valor para o LLM): {}.\n",
+            crate::compartilhado::texto::plural(omitidos.len(), "arquivo", "arquivos"),
+            omitidos
+                .iter()
+                .map(|o| format!("`{o}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    texto.push('\n');
     texto.push_str("## Stack\n\n");
-    for item in stack(raiz, arquivos) {
+    // A stack olha todos os arquivos: um manifesto omitido também denuncia a tecnologia
+    for item in stack(raiz, todos) {
         texto.push_str(&format!("- {item}\n"));
     }
     texto.push_str("\n## Estrutura\n\n| Pasta | Arquivos | Linhas |\n|---|---:|---:|\n");
@@ -200,7 +226,7 @@ mod testes {
         std::fs::write(raiz.join("package.json"), pacote).unwrap();
         std::fs::write(raiz.join("src/main.tsx"), "a\nb\nc\n").unwrap();
         let arquivos = listar_arquivos(&raiz).unwrap();
-        let resumo = gerar_resumo(&raiz, "demo", &arquivos, 42);
+        let resumo = gerar_resumo(&raiz, "demo", &arquivos, &[], 42);
         std::fs::remove_dir_all(&raiz).ok();
         assert!(resumo.contains("- React ^18.2.0"));
         assert!(resumo.contains("- Vite ^5.0.0"));
