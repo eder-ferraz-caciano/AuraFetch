@@ -32,6 +32,7 @@ import { UrlEncodeTool } from './tools/UrlEncodeTool';
 import { LabelPrinterTool } from './tools/LabelPrinterTool';
 import { RtspCameraTool } from './tools/RtspCameraTool';
 import { TextDiffTool } from './tools/TextDiffTool';
+import './DevToolsPanel.css';
 
 interface ToolDefinition {
     id: string;
@@ -174,48 +175,15 @@ export const DevToolsPanel: React.FC = () => {
         const ToolComponent = tool.component;
 
         return (
-            <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                        padding: '16px',
-                        borderBottom: '1px solid var(--border-color)',
-                        backgroundColor: 'var(--bg-panel)',
-                    }}
-                >
-                    <button
-                        onClick={handleBack}
-                        style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 12px',
-                            backgroundColor: 'transparent',
-                            color: 'var(--accent-primary)',
-                            border: '1px solid var(--accent-primary)',
-                            borderRadius: '4px',
-                            cursor: 'pointer',
-                            fontSize: '14px',
-                            fontWeight: '500',
-                        }}
-                    >
+            <div className="devtools-painel">
+                <div className="devtools-painel__barra-ferramenta">
+                    <button onClick={handleBack} className="devtools-painel__botao-voltar">
                         <ArrowLeft size={16} />
                         Voltar
                     </button>
-                    <h2
-                        style={{
-                            margin: 0,
-                            fontSize: '16px',
-                            fontWeight: '600',
-                            color: 'var(--text-primary)',
-                        }}
-                    >
-                        {tool.label}
-                    </h2>
+                    <h2 className="devtools-painel__titulo">{tool.label}</h2>
                 </div>
-                <div style={{ flex: 1, overflow: 'auto', padding: '16px' }}>
+                <div className="devtools-painel__conteudo-ferramenta">
                     <ToolComponent onBack={handleBack} />
                 </div>
             </div>
@@ -223,97 +191,21 @@ export const DevToolsPanel: React.FC = () => {
     }
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <div
-                style={{
-                    padding: '16px',
-                    borderBottom: '1px solid var(--border-color)',
-                    backgroundColor: 'var(--bg-panel)',
-                }}
-            >
-                <h2
-                    style={{
-                        margin: 0,
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        color: 'var(--text-primary)',
-                    }}
-                >
-                    Dev Tools
-                </h2>
+        <div className="devtools-painel">
+            <div className="devtools-painel__cabecalho">
+                <h2 className="devtools-painel__titulo">Dev Tools</h2>
             </div>
-            <div
-                style={{
-                    flex: 1,
-                    overflow: 'auto',
-                    padding: '20px',
-                }}
-            >
-                <div
-                    className="devtools-grid"
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                        gap: '16px',
-                    }}
-                >
+            <div className="devtools-painel__conteudo">
+                <div className="devtools-grid devtools-painel__grade">
                     {tools.map((tool) => (
                         <button
                             key={tool.id}
-                            className="devtools-card"
+                            className="devtools-card devtools-painel__card"
                             onClick={() => handleToolClick(tool.id)}
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '12px',
-                                padding: '20px',
-                                backgroundColor: 'var(--bg-panel)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                                color: 'var(--text-primary)',
-                                transition: 'all 0.2s ease',
-                                textAlign: 'center',
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                                e.currentTarget.style.backgroundColor = 'var(--bg-deep)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = 'var(--border-color)';
-                                e.currentTarget.style.backgroundColor = 'var(--bg-panel)';
-                            }}
                         >
-                            <div
-                                style={{
-                                    color: 'var(--accent-primary)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                }}
-                            >
-                                {tool.icon}
-                            </div>
-                            <div
-                                style={{
-                                    fontSize: '13px',
-                                    fontWeight: '600',
-                                    lineHeight: '1.2',
-                                }}
-                            >
-                                {tool.label}
-                            </div>
-                            <div
-                                style={{
-                                    fontSize: '11px',
-                                    color: 'var(--text-muted)',
-                                    lineHeight: '1.3',
-                                }}
-                            >
-                                {tool.description}
-                            </div>
+                            <div className="devtools-painel__card-icone">{tool.icon}</div>
+                            <div className="devtools-painel__card-titulo">{tool.label}</div>
+                            <div className="devtools-painel__card-descricao">{tool.description}</div>
                         </button>
                     ))}
                 </div>

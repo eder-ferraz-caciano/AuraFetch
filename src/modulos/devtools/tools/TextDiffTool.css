@@ -1,0 +1,363 @@
+/* Contêiner raiz da ferramenta */
+/* #region Raiz */
+.text-diff {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* #endregion */
+
+/* Barra de modo de visualização e opções */
+/* #region Barra */
+.text-diff__barra {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.text-diff__modo {
+    padding: 5px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.text-diff__opcao {
+    padding: 5px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    font-family: monospace;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.text-diff__modo--ativo,
+.text-diff__opcao--ativa {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.text-diff__espaco {
+    flex: 1;
+}
+
+.text-diff__acao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.text-diff__acao:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+.text-diff__acao--perigo:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+/* #endregion */
+
+/* Painéis de entrada e cabeçalhos */
+/* #region Paineis */
+.text-diff__entradas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.text-diff__painel {
+    display: flex;
+    flex-direction: column;
+}
+
+.text-diff__painel-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.text-diff__painel-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.text-diff__painel-acoes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.text-diff__contagem-linhas {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+
+.text-diff__copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.text-diff__copiar:hover {
+    color: var(--accent-primary);
+}
+
+.text-diff__copiar--copiado,
+.text-diff__copiar--copiado:hover {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+
+.text-diff__texto {
+    flex: 1;
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 120px;
+    outline: none;
+}
+/* #endregion */
+
+/* Linha de estatísticas do diff */
+/* #region Estatisticas */
+.text-diff__estatisticas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 6px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.text-diff__estatistica {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+}
+
+.text-diff__estatistica--adicionada {
+    font-weight: 700;
+    color: rgb(34, 197, 94);
+    background-color: rgba(34, 197, 94, 0.08);
+}
+
+.text-diff__estatistica--removida {
+    font-weight: 700;
+    color: rgb(239, 68, 68);
+    background-color: rgba(239, 68, 68, 0.08);
+}
+/* #endregion */
+
+/* Saída do diff (unificado e lado a lado) */
+/* #region Resultado */
+.text-diff__resultado {
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.text-diff__linha {
+    display: flex;
+    align-items: stretch;
+    background-color: transparent;
+    border-left: 3px solid transparent;
+    min-height: 24px;
+}
+
+.text-diff__linha + .text-diff__linha,
+.text-diff__linha-dupla + .text-diff__linha-dupla {
+    border-top: 1px solid var(--border-color);
+}
+
+.text-diff__linha--adicionada {
+    background-color: rgba(34, 197, 94, 0.08);
+    border-left-color: rgba(34, 197, 94, 0.25);
+}
+
+.text-diff__linha--removida {
+    background-color: rgba(239, 68, 68, 0.08);
+    border-left-color: rgba(239, 68, 68, 0.25);
+}
+
+.text-diff__numero {
+    width: 32px;
+    flex-shrink: 0;
+    text-align: right;
+    padding: 3px 6px;
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    background-color: rgba(0, 0, 0, 0.05);
+    user-select: none;
+}
+
+.text-diff__numero--novo {
+    background-color: rgba(0, 0, 0, 0.03);
+}
+
+.text-diff__prefixo {
+    width: 18px;
+    flex-shrink: 0;
+    text-align: center;
+    padding: 3px 0;
+    font-size: 11px;
+    font-family: monospace;
+    font-weight: 700;
+    color: var(--text-muted);
+    user-select: none;
+}
+
+.text-diff__prefixo--adicionada {
+    color: rgb(34, 197, 94);
+}
+
+.text-diff__prefixo--removida {
+    color: rgb(239, 68, 68);
+}
+
+.text-diff__conteudo {
+    flex: 1;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-family: monospace;
+    color: var(--text-primary);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.text-diff__conteudo--adicionada {
+    color: rgb(34, 197, 94);
+}
+
+.text-diff__conteudo--removida {
+    color: rgb(239, 68, 68);
+}
+
+.text-diff__linha-dupla {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 24px;
+}
+
+.text-diff__lado {
+    display: flex;
+    align-items: stretch;
+    background-color: transparent;
+    border-left: 3px solid transparent;
+}
+
+.text-diff__lado--original {
+    border-right: 1px solid var(--border-color);
+}
+
+.text-diff__lado--removida {
+    background-color: rgba(239, 68, 68, 0.08);
+    border-left-color: rgba(239, 68, 68, 0.25);
+}
+
+.text-diff__lado--adicionada {
+    background-color: rgba(34, 197, 94, 0.08);
+    border-left-color: rgba(34, 197, 94, 0.25);
+}
+
+.text-diff__lado--ausente {
+    background-color: var(--bg-deep);
+    opacity: 0.4;
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.text-diff__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.text-diff__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.text-diff__vazio-svg {
+    opacity: 0.35;
+}
+
+.text-diff__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */

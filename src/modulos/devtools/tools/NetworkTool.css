@@ -1,0 +1,464 @@
+/* Contêiner raiz da ferramenta */
+/* #region Raiz */
+.network-tool {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* #endregion */
+
+/* Barra com abas, campo de host e botões */
+/* #region Barra */
+.network-tool__barra {
+    border: 1.5px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.network-tool__barra-linha {
+    display: flex;
+    align-items: center;
+}
+
+.network-tool__aba {
+    padding: 8px 16px;
+    border: none;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    background-color: transparent;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.network-tool__aba--ativa {
+    color: var(--accent-primary);
+    border-bottom: 2px solid var(--accent-primary);
+}
+
+.network-tool__espacador {
+    flex: 1;
+}
+
+.network-tool__entrada {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px;
+}
+
+.network-tool__host {
+    width: 220px;
+    padding: 6px 10px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    outline: none;
+}
+
+.network-tool__contagem {
+    padding: 6px 6px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-primary);
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.network-tool__executar {
+    padding: 6px 14px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background-color: var(--accent-primary);
+    border: 1px solid var(--accent-primary);
+    border-radius: 5px;
+    color: white;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.network-tool__executar--inativo {
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.network-tool__auto-detectado {
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 4px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 12px;
+}
+
+.network-tool__atualizar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.network-tool__icone-girando {
+    animation: spin 1s linear infinite;
+}
+
+.network-tool__aviso-browser {
+    padding: 5px 12px;
+    background-color: rgba(234, 179, 8, 0.06);
+    border-top: 1px solid rgba(234, 179, 8, 0.2);
+    font-size: 10px;
+    color: var(--text-muted);
+}
+/* #endregion */
+
+/* Painel de cada aba, erros e estados vazio/carregando */
+/* #region Painel */
+.network-tool__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.network-tool__erro {
+    padding: 8px 12px;
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 6px;
+    color: var(--danger);
+    font-size: 11px;
+}
+
+.network-tool__vazio {
+    text-align: center;
+    padding: 30px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.network-tool__vazio-icone {
+    display: block;
+    margin: 0 auto 6px;
+    opacity: 0.25;
+}
+
+.network-tool__carregando {
+    text-align: center;
+    padding: 30px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.network-tool__carregando-icone {
+    display: block;
+    margin: 0 auto 8px;
+}
+
+.network-tool__carregando-icone--dns {
+    opacity: 0.4;
+}
+
+.network-tool__copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 6px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 10px;
+    flex-shrink: 0;
+}
+
+.network-tool__copiado {
+    font-size: 10px;
+}
+
+.network-tool__copiado--dns {
+    font-size: 9px;
+}
+/* #endregion */
+
+/* Estatísticas, média e lista de respostas do ping */
+/* #region Ping */
+.network-tool__estatisticas {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+}
+
+.network-tool__estatistica {
+    padding: 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    text-align: center;
+}
+
+.network-tool__estatistica-rotulo {
+    font-size: 9px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+}
+
+.network-tool__estatistica-valor {
+    font-size: 15px;
+    font-weight: 700;
+    font-family: monospace;
+    color: var(--text-primary);
+}
+
+.network-tool__estatistica-valor--sucesso {
+    color: rgb(34, 197, 94);
+}
+
+.network-tool__estatistica-valor--perda {
+    color: var(--danger);
+}
+
+.network-tool__media {
+    padding: 8px 14px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.network-tool__media-rotulo {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.network-tool__media-valor {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: monospace;
+    color: var(--accent-primary);
+}
+
+.network-tool__resultados {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.network-tool__resultado {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 12px;
+}
+
+.network-tool__resultado--sucesso {
+    background-color: rgba(34, 197, 94, 0.05);
+    border: 1px solid rgba(34, 197, 94, 0.15);
+}
+
+.network-tool__resultado--falha {
+    background-color: rgba(239, 68, 68, 0.05);
+    border: 1px solid rgba(239, 68, 68, 0.15);
+}
+
+.network-tool__resultado-seq {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.network-tool__resultado--sucesso .network-tool__resultado-seq {
+    background-color: rgba(34, 197, 94, 0.12);
+    color: rgb(34, 197, 94);
+}
+
+.network-tool__resultado--falha .network-tool__resultado-seq {
+    background-color: rgba(239, 68, 68, 0.12);
+    color: rgb(239, 68, 68);
+}
+
+.network-tool__resultado-host {
+    font-family: monospace;
+    color: var(--text-muted);
+    flex: 1;
+    font-size: 11px;
+}
+
+.network-tool__resultado-tempo {
+    font-family: monospace;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.network-tool__resultado--sucesso .network-tool__resultado-tempo {
+    color: rgb(34, 197, 94);
+}
+
+.network-tool__resultado--falha .network-tool__resultado-tempo {
+    color: rgb(239, 68, 68);
+}
+/* #endregion */
+
+/* Cartões com dados do IP público */
+/* #region IP Info */
+.network-tool__ip-grade {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.network-tool__ip-cartao {
+    padding: 10px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+
+.network-tool__ip-rotulo {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.network-tool__ip-conteudo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.network-tool__ip-valor {
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--text-primary);
+}
+
+.network-tool__ip-valor--mono {
+    font-family: monospace;
+}
+
+.network-tool__ip-valor--destaque {
+    font-size: 14px;
+    color: var(--accent-primary);
+}
+/* #endregion */
+
+/* Registros DNS agrupados por tipo */
+/* #region DNS */
+.network-tool__dns-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.network-tool__dns-registro {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.network-tool__dns-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    background-color: var(--bg-deep);
+    border-bottom: none;
+}
+
+.network-tool__dns-cabecalho--com-dados {
+    border-bottom: 1px solid var(--border-color);
+}
+
+.network-tool__dns-tipo {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-family: monospace;
+}
+
+.network-tool__dns-tipo--com-dados {
+    color: var(--accent-primary);
+}
+
+.network-tool__dns-total {
+    font-size: 9px;
+    font-family: monospace;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background-color: var(--bg-panel);
+    color: var(--text-muted);
+}
+
+.network-tool__dns-total--com-dados {
+    background-color: rgba(34, 197, 94, 0.08);
+    color: rgb(34, 197, 94);
+}
+
+.network-tool__dns-erro {
+    padding: 6px 12px;
+    font-size: 11px;
+    color: var(--danger);
+}
+
+.network-tool__dns-linha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 11px;
+    font-family: monospace;
+}
+
+.network-tool__dns-linha:last-child {
+    border-bottom: none;
+}
+
+.network-tool__dns-valor {
+    flex: 1;
+    color: var(--text-primary);
+    word-break: break-all;
+}
+
+.network-tool__dns-sem-registros {
+    padding: 5px 12px;
+    font-size: 10px;
+    color: var(--text-muted);
+}
+/* #endregion */

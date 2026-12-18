@@ -1,0 +1,492 @@
+/* Contêiner raiz e seletor de modo */
+/* #region Raiz */
+.jwt-tool {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.jwt-tool__modos {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.jwt-tool__modo {
+    padding: 5px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.jwt-tool__modo--ativo {
+    background-color: var(--accent-primary);
+    border: 1.5px solid var(--accent-primary);
+    color: white;
+}
+/* #endregion */
+
+/* Seção com cabeçalho, título e botões de copiar/limpar */
+/* #region Secao */
+.jwt-tool__secao {
+    display: flex;
+    flex-direction: column;
+}
+
+.jwt-tool__secao-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.jwt-tool__secao-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.jwt-tool__copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.jwt-tool__copiar--copiado {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+
+.jwt-tool__limpar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+/* #endregion */
+
+/* Entrada do token, erro e blocos decodificados */
+/* #region Decodificar */
+.jwt-tool__token-entrada {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    min-height: 80px;
+    resize: vertical;
+    line-height: 1.6;
+    outline: none;
+    word-break: break-all;
+}
+
+.jwt-tool__erro {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.jwt-tool__decodificado {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.jwt-tool__expiracao {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.jwt-tool__expiracao--valido {
+    background-color: rgba(34, 197, 94, 0.06);
+    border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.jwt-tool__expiracao--expirado {
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.jwt-tool__expiracao-selo {
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: white;
+}
+
+.jwt-tool__expiracao--valido .jwt-tool__expiracao-selo {
+    background-color: rgb(34, 197, 94);
+}
+
+.jwt-tool__expiracao--expirado .jwt-tool__expiracao-selo {
+    background-color: rgb(239, 68, 68);
+}
+
+.jwt-tool__expiracao-data {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: monospace;
+}
+
+.jwt-tool__partes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.jwt-tool__json {
+    margin: 0;
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--text-primary);
+    overflow: auto;
+    padding: 10px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+}
+
+.jwt-tool__assinatura {
+    margin: 0;
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--text-primary);
+    overflow: hidden;
+    padding: 10px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-all;
+    display: block;
+    text-overflow: ellipsis;
+}
+/* #endregion */
+
+/* Tabela de claims do payload decodificado */
+/* #region Claims */
+.jwt-tool__claims-tabela {
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+}
+
+.jwt-tool__claim-linha {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    background-color: var(--bg-panel);
+    border-top: 1px solid var(--border-color);
+}
+
+.jwt-tool__claim-linha:nth-child(even) {
+    background-color: var(--bg-deep);
+}
+
+.jwt-tool__claim-linha:first-child {
+    border-top: none;
+}
+
+.jwt-tool__claim-chave {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-primary);
+    font-family: monospace;
+    min-width: 60px;
+}
+
+.jwt-tool__claim-valor {
+    flex: 1;
+    font-size: 11px;
+    color: var(--text-primary);
+    font-family: monospace;
+    word-break: break-all;
+}
+
+.jwt-tool__claim-data {
+    font-size: 9px;
+    color: var(--text-muted);
+    font-family: monospace;
+    padding: 1px 5px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+    white-space: nowrap;
+}
+/* #endregion */
+
+/* Estado vazio do decodificador */
+/* #region Vazio */
+.jwt-tool__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.jwt-tool__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.jwt-tool__vazio-escudo {
+    opacity: 0.35;
+}
+
+.jwt-tool__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */
+
+/* Chave secreta, editor de claims e token gerado */
+/* #region Gerar */
+.jwt-tool__segredo {
+    padding: 10px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    outline: none;
+}
+
+.jwt-tool__editor {
+    border: 1px solid var(--border-color);
+    border-top: none;
+    overflow: hidden;
+}
+
+.jwt-tool__editor-linha {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: var(--bg-panel);
+    border-top: 1px solid var(--border-color);
+}
+
+.jwt-tool__editor-linha:nth-child(even) {
+    background-color: var(--bg-deep);
+}
+
+.jwt-tool__editor-linha:first-child {
+    border-top: none;
+}
+
+.jwt-tool__editor-chave {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-primary);
+    font-family: monospace;
+    min-width: 60px;
+    flex-shrink: 0;
+}
+
+.jwt-tool__editor-valor {
+    flex: 1;
+    padding: 4px 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-size: 11px;
+    font-family: monospace;
+    outline: none;
+}
+
+.jwt-tool__remover {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.jwt-tool__novo-claim {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: var(--bg-deep);
+    border-top: 1px solid var(--border-color);
+}
+
+.jwt-tool__novo-chave {
+    width: 80px;
+    padding: 4px 8px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-size: 11px;
+    font-family: monospace;
+    outline: none;
+    flex-shrink: 0;
+}
+
+.jwt-tool__novo-valor {
+    flex: 1;
+    padding: 4px 8px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-size: 11px;
+    font-family: monospace;
+    outline: none;
+}
+
+.jwt-tool__adicionar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: default;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.jwt-tool__adicionar--ativo {
+    background-color: var(--accent-primary);
+    color: white;
+    cursor: pointer;
+}
+
+.jwt-tool__editor-rodape {
+    border-radius: 0 0 8px 8px;
+}
+
+.jwt-tool__token-gerado {
+    padding: 10px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    font-family: monospace;
+    font-size: 11px;
+    color: var(--text-primary);
+    word-break: break-all;
+    line-height: 1.5;
+    max-height: 100px;
+    overflow-y: auto;
+}
+
+.jwt-tool__copiar-token {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    background-color: var(--accent-primary);
+    border: 1px solid var(--accent-primary);
+    color: white;
+    width: 100%;
+}
+
+.jwt-tool__copiar-token--copiado {
+    background-color: rgb(34, 197, 94);
+    border: 1px solid rgb(34, 197, 94);
+}
+
+.jwt-tool__aviso {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: rgba(234, 179, 8, 0.06);
+    border: 1px solid rgba(234, 179, 8, 0.2);
+    font-size: 10px;
+    color: var(--text-muted);
+    line-height: 1.4;
+}
+/* #endregion */
+
+/* Destaque ao passar o mouse */
+/* #region Hover */
+.jwt-tool__limpar:hover {
+    color: var(--danger);
+}
+
+.jwt-tool__copiar:not(.jwt-tool__copiar--copiado):hover {
+    color: var(--accent-primary);
+}
+
+.jwt-tool__remover:hover {
+    color: var(--danger);
+}
+/* #endregion */

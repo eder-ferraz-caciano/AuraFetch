@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { Download, Copy, Layers, Barcode, Trash2, AlertCircle } from 'lucide-react';
 import JsBarcode from 'jsbarcode';
+import './BarcodeGenerator.css';
 
 interface BarcodeGeneratorProps {
     onBack?: () => void;
@@ -133,91 +134,28 @@ export const BarcodeGenerator: React.FC<BarcodeGeneratorProps> = () => {
 
     const activeFormat = FORMATS.find((f) => f.id === format)!;
 
-    // ─── Styles ─────────────────────────────
-
-    const fieldLabel: React.CSSProperties = {
-        fontSize: '9px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-    };
-
-    const formatPill = (active: boolean): React.CSSProperties => ({
-        padding: '4px 10px',
-        fontSize: '10px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        letterSpacing: '0.3px',
-        backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-        border: `1.5px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-        borderRadius: '20px',
-        color: active ? 'white' : 'var(--text-muted)',
-        transition: 'all 0.15s ease',
-        whiteSpace: 'nowrap',
-    });
-
-    const actionBtn = (variant: 'primary' | 'ghost' | 'success'): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '5px',
-        padding: '7px 14px',
-        fontSize: '11px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        borderRadius: '6px',
-        transition: 'all 0.15s ease',
-        ...(variant === 'primary'
-            ? {
-                  backgroundColor: 'var(--accent-primary)',
-                  border: '1px solid var(--accent-primary)',
-                  color: 'white',
-              }
-            : variant === 'success'
-              ? {
-                    backgroundColor: 'rgb(34,197,94)',
-                    border: '1px solid rgb(34,197,94)',
-                    color: 'white',
-                }
-              : {
-                    backgroundColor: 'transparent',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-muted)',
-                }),
-    });
-
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="barcode-generator">
             {/* Hidden SVG for rendering */}
-            <svg ref={tempSvgRef} style={{ display: 'none' }} />
+            <svg ref={tempSvgRef} className="barcode-generator__svg-oculto" />
 
             {/* ── Header: Format pills ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="barcode-generator__barra">
                 {FORMATS.map((f) => (
-                    <button key={f.id} style={formatPill(format === f.id)} onClick={() => setFormat(f.id)}>
+                    <button
+                        key={f.id}
+                        className={`barcode-generator__formato${format === f.id ? ' barcode-generator__formato--ativo' : ''}`}
+                        onClick={() => setFormat(f.id)}
+                    >
                         {f.label}
                     </button>
                 ))}
 
-                <div
-                    style={{ width: '1px', height: '20px', backgroundColor: 'var(--border-color)', margin: '0 2px' }}
-                />
+                <div className="barcode-generator__divisor" />
 
                 {/* Height */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={fieldLabel}>Altura</span>
+                <div className="barcode-generator__altura">
+                    <span className="barcode-generator__rotulo">Altura</span>
                     <input
                         type="range"
                         min="40"
@@ -225,77 +163,26 @@ export const BarcodeGenerator: React.FC<BarcodeGeneratorProps> = () => {
                         step="10"
                         value={height}
                         onChange={(e) => setHeight(Number(e.target.value))}
-                        style={{ width: '70px', cursor: 'pointer', accentColor: 'var(--accent-primary)' }}
+                        className="barcode-generator__altura-controle"
                     />
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontFamily: 'monospace',
-                            color: 'var(--text-muted)',
-                            padding: '2px 6px',
-                            backgroundColor: 'var(--bg-panel)',
-                            borderRadius: '4px',
-                            minWidth: '32px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {height}
-                    </span>
+                    <span className="barcode-generator__altura-valor">{height}</span>
                 </div>
             </div>
 
             {/* ── Format hint ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '0 4px',
-                }}
-            >
-                <AlertCircle size={11} style={{ color: 'var(--text-muted)', opacity: 0.5, flexShrink: 0 }} />
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+            <div className="barcode-generator__dica">
+                <AlertCircle size={11} className="barcode-generator__dica-icone" />
+                <span className="barcode-generator__dica-texto">
                     {activeFormat.label}: {activeFormat.hint}
                 </span>
             </div>
 
             {/* ── Input area ── */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
-                <div
-                    style={{
-                        padding: '5px 10px',
-                        backgroundColor: 'var(--bg-deep)',
-                        borderRadius: '8px 8px 0 0',
-                        border: '1px solid var(--border-color)',
-                        borderBottom: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                    }}
-                >
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            color: 'var(--text-muted)',
-                            letterSpacing: '1px',
-                            textTransform: 'uppercase',
-                        }}
-                    >
-                        Textos (um por linha)
-                    </span>
+            <div className="barcode-generator__entrada">
+                <div className="barcode-generator__entrada-cabecalho">
+                    <span className="barcode-generator__entrada-titulo">Textos (um por linha)</span>
                     {input && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--accent-primary)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-panel)',
-                                borderRadius: '3px',
-                                fontWeight: '600',
-                            }}
-                        >
+                        <span className="barcode-generator__contagem">
                             {lineCount} {lineCount === 1 ? 'item' : 'itens'}
                         </span>
                     )}
@@ -317,38 +204,22 @@ export const BarcodeGenerator: React.FC<BarcodeGeneratorProps> = () => {
                                     : 'SKU-001\nhttps://exemplo.com\nProduto ABC'
                     }
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '12px',
-                        minHeight: '100px',
-                        resize: 'vertical',
-                        lineHeight: '1.6',
-                        outline: 'none',
-                    }}
+                    className="barcode-generator__texto"
                 />
             </div>
 
             {/* ── Generate button ── */}
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div className="barcode-generator__acoes">
                 <button
                     onClick={handleGenerate}
                     disabled={!input.trim() || loading}
-                    style={{
-                        ...actionBtn(!input.trim() || loading ? 'ghost' : 'primary'),
-                        cursor: !input.trim() || loading ? 'not-allowed' : 'pointer',
-                        flex: 1,
-                    }}
+                    className="barcode-generator__botao barcode-generator__botao--gerar"
                 >
                     <Layers size={12} />
                     {loading ? 'Gerando...' : `Gerar ${lineCount} Barcode${lineCount !== 1 ? 's' : ''}`}
                 </button>
                 {results.length > 0 && (
-                    <button onClick={() => setResults([])} style={actionBtn('ghost')}>
+                    <button onClick={() => setResults([])} className="barcode-generator__botao">
                         <Trash2 size={12} />
                     </button>
                 )}
@@ -357,161 +228,59 @@ export const BarcodeGenerator: React.FC<BarcodeGeneratorProps> = () => {
             {/* ── Results ── */}
             {results.length > 0 && (
                 <>
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '4px 0',
-                        }}
-                    >
-                        <span style={fieldLabel}>Resultados</span>
+                    <div className="barcode-generator__resultados-cabecalho">
+                        <span className="barcode-generator__rotulo">Resultados</span>
                         <span
-                            style={{
-                                fontSize: '10px',
-                                fontWeight: '600',
-                                color: results.every((r) => r.svgMarkup) ? 'rgb(34,197,94)' : 'var(--text-muted)',
-                            }}
+                            className={`barcode-generator__resultados-total${
+                                results.every((r) => r.svgMarkup)
+                                    ? ' barcode-generator__resultados-total--completo'
+                                    : ''
+                            }`}
                         >
                             {results.filter((r) => r.svgMarkup).length}/{results.length} gerados
                         </span>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div className="barcode-generator__resultados">
                         {results.map((result, idx) => (
                             <div
                                 key={idx}
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    border: `1px solid ${result.error ? 'rgba(239,68,68,0.3)' : 'var(--border-color)'}`,
-                                    borderRadius: '8px',
-                                    overflow: 'hidden',
-                                    backgroundColor: 'var(--bg-panel)',
-                                }}
+                                className={`barcode-generator__cartao${result.error ? ' barcode-generator__cartao--erro' : ''}`}
                             >
                                 {result.svgMarkup ? (
-                                    <div
-                                        style={{
-                                            padding: '12px 16px',
-                                            backgroundColor: '#f5f3f0',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            overflow: 'auto',
-                                            backgroundImage:
-                                                'radial-gradient(circle at 1px 1px, rgba(0,0,0,0.02) 1px, transparent 0)',
-                                            backgroundSize: '8px 8px',
-                                        }}
-                                    >
+                                    <div className="barcode-generator__previa">
                                         <div
                                             dangerouslySetInnerHTML={{ __html: result.svgMarkup }}
-                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                            className="barcode-generator__imagem"
                                         />
                                     </div>
                                 ) : (
-                                    <div
-                                        style={{
-                                            padding: '16px',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '8px',
-                                            backgroundColor: 'rgba(239,68,68,0.04)',
-                                            color: 'var(--danger)',
-                                            fontSize: '11px',
-                                            fontWeight: '600',
-                                        }}
-                                    >
+                                    <div className="barcode-generator__erro">
                                         <AlertCircle size={13} />
                                         {result.error}
                                     </div>
                                 )}
-                                <div
-                                    style={{
-                                        padding: '6px 10px',
-                                        borderTop: '1px solid var(--border-color)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontWeight: '700',
-                                            color: 'var(--accent-primary)',
-                                            padding: '1px 5px',
-                                            backgroundColor: 'var(--bg-deep)',
-                                            borderRadius: '3px',
-                                            letterSpacing: '0.3px',
-                                        }}
-                                    >
-                                        {format}
-                                    </span>
-                                    <span
-                                        style={{
-                                            flex: 1,
-                                            fontSize: '11px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                        title={result.text}
-                                    >
+                                <div className="barcode-generator__rodape">
+                                    <span className="barcode-generator__selo-formato">{format}</span>
+                                    <span className="barcode-generator__valor" title={result.text}>
                                         {result.text}
                                     </span>
                                     {result.svgMarkup && (
-                                        <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
+                                        <div className="barcode-generator__cartao-acoes">
                                             <button
                                                 onClick={() => handleCopySvg(result.svgMarkup!, idx)}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    width: '24px',
-                                                    height: '24px',
-                                                    border: 'none',
-                                                    borderRadius: '4px',
-                                                    backgroundColor:
-                                                        copySuccess === idx ? 'rgb(34,197,94)' : 'transparent',
-                                                    color: copySuccess === idx ? 'white' : 'var(--text-muted)',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.15s ease',
-                                                }}
+                                                className={`barcode-generator__icone-botao barcode-generator__icone-botao--copiar${
+                                                    copySuccess === idx
+                                                        ? ' barcode-generator__icone-botao--copiado'
+                                                        : ''
+                                                }`}
                                                 title="Copiar SVG"
-                                                onMouseEnter={(e) => {
-                                                    if (copySuccess !== idx)
-                                                        e.currentTarget.style.color = 'var(--accent-primary)';
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    if (copySuccess !== idx)
-                                                        e.currentTarget.style.color = 'var(--text-muted)';
-                                                }}
                                             >
                                                 <Copy size={12} />
                                             </button>
                                             <button
                                                 onClick={() => handleDownload(result.svgMarkup!, result.text)}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    width: '24px',
-                                                    height: '24px',
-                                                    border: 'none',
-                                                    borderRadius: '4px',
-                                                    backgroundColor: 'transparent',
-                                                    color: 'var(--text-muted)',
-                                                    cursor: 'pointer',
-                                                }}
+                                                className="barcode-generator__icone-botao"
                                                 title="Download PNG"
-                                                onMouseEnter={(e) => {
-                                                    e.currentTarget.style.color = 'var(--accent-primary)';
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    e.currentTarget.style.color = 'var(--text-muted)';
-                                                }}
                                             >
                                                 <Download size={12} />
                                             </button>
@@ -526,39 +295,11 @@ export const BarcodeGenerator: React.FC<BarcodeGeneratorProps> = () => {
 
             {/* ── Empty state ── */}
             {!input && results.length === 0 && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Barcode size={20} style={{ opacity: 0.35 }} />
+                <div className="barcode-generator__vazio">
+                    <div className="barcode-generator__vazio-icone">
+                        <Barcode size={20} className="barcode-generator__vazio-svg" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Gerador de Barcode
-                    </div>
+                    <div className="barcode-generator__vazio-titulo">Gerador de Barcode</div>
                     <div>Escolha o formato, digite um ou mais textos e clique em Gerar</div>
                 </div>
             )}

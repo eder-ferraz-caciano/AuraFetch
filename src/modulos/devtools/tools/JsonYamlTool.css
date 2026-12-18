@@ -1,0 +1,271 @@
+/* Contêiner da ferramenta */
+/* #region Base */
+.json-yaml {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* #endregion */
+
+/* Barra com modos, inverter e limpar */
+/* #region Barra */
+.json-yaml__barra {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.json-yaml__modo {
+    padding: 5px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    font-family: monospace;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.json-yaml__modo--ativo {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.json-yaml__espacador {
+    flex: 1;
+}
+
+.json-yaml__botao-redondo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+/* #endregion */
+
+/* Painéis de entrada e saída lado a lado */
+/* #region Paineis */
+.json-yaml__paineis {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.json-yaml__painel {
+    display: flex;
+    flex-direction: column;
+}
+
+.json-yaml__painel-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.json-yaml__painel-titulo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.json-yaml__painel-rotulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.json-yaml__formato {
+    font-size: 9px;
+    font-weight: 700;
+    font-family: monospace;
+    color: var(--accent-primary);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+
+.json-yaml__painel-acoes {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.json-yaml__contador {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+
+.json-yaml__botao-copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.json-yaml__botao-copiar--copiado {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+/* #endregion */
+
+/* Áreas de texto, resultado e erro */
+/* #region Textos */
+.json-yaml__texto,
+.json-yaml__resultado {
+    flex: 1;
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 180px;
+    outline: none;
+}
+
+.json-yaml__resultado {
+    cursor: text;
+}
+
+.json-yaml__resultado--vazio {
+    cursor: default;
+}
+
+.json-yaml__erro {
+    flex: 1;
+    padding: 12px;
+    background-color: rgba(239, 68, 68, 0.04);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 0 0 8px 8px;
+    color: var(--danger);
+    font-family: monospace;
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 180px;
+}
+/* #endregion */
+
+/* Linha de estatísticas */
+/* #region Estatisticas */
+.json-yaml__estatisticas {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 6px 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.json-yaml__estatistica {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+}
+
+.json-yaml__variacao {
+    font-size: 9px;
+    font-family: monospace;
+    color: rgb(34, 197, 94);
+    padding: 1px 6px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+    font-weight: 700;
+}
+
+.json-yaml__variacao--maior {
+    color: rgb(239, 68, 68);
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.json-yaml__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.json-yaml__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.json-yaml__vazio-simbolo {
+    opacity: 0.35;
+}
+
+.json-yaml__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */
+
+/* Destaque ao passar o mouse */
+/* #region Hover */
+.json-yaml__botao-redondo:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+.json-yaml__botao-redondo--perigo:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.json-yaml__botao-copiar:not(.json-yaml__botao-copiar--copiado):hover {
+    color: var(--accent-primary);
+}
+/* #endregion */

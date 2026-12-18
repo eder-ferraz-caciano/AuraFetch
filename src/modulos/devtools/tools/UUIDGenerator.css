@@ -1,0 +1,242 @@
+/* Contêiner da ferramenta */
+/* #region Base */
+.uuid-generator {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.uuid-generator__rotulo {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+/* #endregion */
+
+/* Barra com versões e quantidade */
+/* #region Barra */
+.uuid-generator__barra {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.uuid-generator__versao {
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    font-family: monospace;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.uuid-generator__versao--ativa {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.uuid-generator__divisor {
+    width: 1px;
+    height: 20px;
+    background-color: var(--border-color);
+    margin: 0 2px;
+}
+
+.uuid-generator__quantidade {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.uuid-generator__quantidade-controle {
+    width: 80px;
+    cursor: pointer;
+    accent-color: var(--accent-primary);
+}
+
+.uuid-generator__quantidade-valor {
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 4px;
+    min-width: 28px;
+    text-align: center;
+}
+
+.uuid-generator__dica {
+    padding: 0 4px;
+}
+
+.uuid-generator__dica-texto {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+/* #endregion */
+
+/* Botões de gerar, copiar tudo e limpar */
+/* #region Acoes */
+.uuid-generator__acoes {
+    display: flex;
+    gap: 6px;
+}
+
+.uuid-generator__botao,
+.uuid-generator__botao-gerar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+
+.uuid-generator__botao-gerar {
+    flex: 1;
+    background-color: var(--accent-primary);
+    border: 1px solid var(--accent-primary);
+    color: white;
+}
+
+.uuid-generator__botao--sucesso {
+    background-color: rgb(34, 197, 94);
+    border: 1px solid rgb(34, 197, 94);
+    color: white;
+}
+/* #endregion */
+
+/* Lista de UUIDs gerados */
+/* #region Resultados */
+.uuid-generator__resultados-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+}
+
+.uuid-generator__total {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgb(34, 197, 94);
+}
+
+.uuid-generator__lista {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.uuid-generator__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+}
+
+.uuid-generator__item-versao {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--accent-primary);
+    padding: 1px 5px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+    letter-spacing: 0.3px;
+    font-family: monospace;
+    flex-shrink: 0;
+}
+
+.uuid-generator__item-valor {
+    flex: 1;
+    font-family: monospace;
+    font-size: 12px;
+    color: var(--text-primary);
+    word-break: break-all;
+    line-height: 1.4;
+}
+
+.uuid-generator__botao-copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.uuid-generator__botao-copiar--copiado {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.uuid-generator__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.uuid-generator__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.uuid-generator__vazio-simbolo {
+    opacity: 0.35;
+}
+
+.uuid-generator__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */
+
+/* Destaque ao passar o mouse */
+/* #region Hover */
+.uuid-generator__botao-copiar:not(.uuid-generator__botao-copiar--copiado):hover {
+    color: var(--accent-primary);
+}
+/* #endregion */

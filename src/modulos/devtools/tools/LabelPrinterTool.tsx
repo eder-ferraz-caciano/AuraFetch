@@ -29,6 +29,7 @@ import {
     getElementLabel,
     isEditableConfig,
 } from './labelPrinterParsers';
+import './LabelPrinterTool.css';
 import type { ParsedElement, ElementKind } from './labelPrinterParsers';
 
 type PrinterType = 'zebra' | 'datamax';
@@ -443,33 +444,12 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
     const canPreview = code.trim() && !previewLoading;
     const isPresetActive = (p: (typeof LABEL_PRESETS)[0]) => labelWidthCm === p.w && labelHeightCm === p.h;
 
-    const chip = (active: boolean): React.CSSProperties => ({
-        padding: '5px 12px',
-        fontSize: '11px',
-        fontWeight: '600',
-        cursor: 'pointer',
-        backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-        borderRadius: '20px',
-        color: active ? 'white' : 'var(--text-muted)',
-        transition: 'all 0.15s ease',
-    });
-
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="label-printer">
             {/* ── Top bar: Printer type + Connection ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0',
-                    border: '1.5px solid var(--border-color)',
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                }}
-            >
+            <div className="label-printer__conexao">
                 {/* Printer tabs + IP */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
+                <div className="label-printer__barra-impressora">
                     {(['zebra', 'datamax'] as PrinterType[]).map((type) => (
                         <button
                             key={type}
@@ -479,88 +459,34 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                 setPreviewError(null);
                                 aplicarCodigo('', type);
                             }}
-                            style={{
-                                padding: '10px 18px',
-                                border: 'none',
-                                borderRight: '1px solid var(--border-color)',
-                                backgroundColor: printerType === type ? 'var(--bg-panel)' : 'var(--bg-deep)',
-                                color: printerType === type ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                fontSize: '12px',
-                                fontWeight: '700',
-                                letterSpacing: '0.3px',
-                                borderBottom:
-                                    printerType === type ? '2px solid var(--accent-primary)' : '2px solid transparent',
-                                transition: 'all 0.15s ease',
-                            }}
+                            className={`label-printer__aba-impressora${printerType === type ? ' label-printer__aba-impressora--ativa' : ''}`}
                         >
                             {type === 'zebra' ? 'ZEBRA (ZPL)' : 'DATAMAX (DPL)'}
                         </button>
                     ))}
-                    <div style={{ flex: 1 }} />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 10px' }}>
+                    <div className="label-printer__espacador" />
+                    <div className="label-printer__endereco">
                         <input
                             type="text"
                             value={ip}
                             onChange={(e) => setIp(e.target.value)}
                             placeholder="192.168.1.100"
-                            style={{
-                                width: '140px',
-                                padding: '6px 10px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                color: 'var(--text-primary)',
-                                fontFamily: 'monospace',
-                                fontSize: '12px',
-                                outline: 'none',
-                            }}
+                            className="label-printer__campo-ip"
                         />
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>:</span>
+                        <span className="label-printer__separador-porta">:</span>
                         <input
                             type="text"
                             value={port}
                             onChange={(e) => setPort(e.target.value)}
-                            style={{
-                                width: '50px',
-                                padding: '6px 8px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                color: 'var(--text-primary)',
-                                fontFamily: 'monospace',
-                                fontSize: '12px',
-                                textAlign: 'center',
-                                outline: 'none',
-                            }}
+                            className="label-printer__campo-porta"
                         />
                     </div>
                 </div>
 
                 {/* Label dimensions strip */}
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                        padding: '7px 12px',
-                        backgroundColor: 'var(--bg-deep)',
-                        borderTop: '1px solid var(--border-color)',
-                        fontSize: '11px',
-                    }}
-                >
-                    <span
-                        style={{
-                            fontWeight: '700',
-                            color: 'var(--text-muted)',
-                            letterSpacing: '0.8px',
-                            textTransform: 'uppercase',
-                            fontSize: '9px',
-                        }}
-                    >
-                        Etiqueta
-                    </span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <div className="label-printer__dimensoes">
+                    <span className="label-printer__dimensoes-titulo">Etiqueta</span>
+                    <div className="label-printer__dimensoes-campos">
                         <input
                             type="number"
                             value={labelWidthCm}
@@ -570,20 +496,9 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                             step={0.5}
                             min={1}
                             max={30}
-                            style={{
-                                width: '46px',
-                                padding: '3px 4px',
-                                backgroundColor: 'var(--bg-panel)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '4px',
-                                color: 'var(--text-primary)',
-                                fontFamily: 'monospace',
-                                fontSize: '11px',
-                                textAlign: 'center',
-                                outline: 'none',
-                            }}
+                            className="label-printer__campo-dimensao"
                         />
-                        <span style={{ color: 'var(--text-muted)', fontWeight: '600' }}>x</span>
+                        <span className="label-printer__dimensoes-x">x</span>
                         <input
                             type="number"
                             value={labelHeightCm}
@@ -591,39 +506,19 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                             step={0.5}
                             min={1}
                             max={30}
-                            style={{
-                                width: '46px',
-                                padding: '3px 4px',
-                                backgroundColor: 'var(--bg-panel)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '4px',
-                                color: 'var(--text-primary)',
-                                fontFamily: 'monospace',
-                                fontSize: '11px',
-                                textAlign: 'center',
-                                outline: 'none',
-                            }}
+                            className="label-printer__campo-dimensao"
                         />
-                        <span style={{ color: 'var(--text-muted)', fontSize: '10px' }}>cm</span>
+                        <span className="label-printer__dimensoes-unidade">cm</span>
                     </div>
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontFamily: 'monospace',
-                            color: 'var(--text-muted)',
-                            padding: '2px 6px',
-                            backgroundColor: 'var(--bg-panel)',
-                            borderRadius: '4px',
-                        }}
-                    >
+                    <span className="label-printer__dimensoes-dots">
                         {cmToDots(labelWidthCm)}x{cmToDots(labelHeightCm)} dots
                     </span>
-                    <div style={{ display: 'flex', gap: '3px' }}>
+                    <div className="label-printer__presets">
                         {LABEL_PRESETS.map((p) => (
                             <button
                                 key={p.label}
                                 onClick={() => mudarDimensoes(p.w, p.h)}
-                                style={chip(isPresetActive(p))}
+                                className={`label-printer__preset${isPresetActive(p) ? ' label-printer__preset--ativo' : ''}`}
                             >
                                 {p.label}
                             </button>
@@ -633,33 +528,11 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
             </div>
 
             {/* ── Toolbar: Actions ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 8px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="label-printer__acoes">
                 <button
                     onClick={handleInsertTemplate}
                     disabled={previewLoading}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '6px 12px',
-                        backgroundColor: 'transparent',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '6px',
-                        color: previewLoading ? 'var(--text-muted)' : 'var(--accent-primary)',
-                        cursor: previewLoading ? 'not-allowed' : 'pointer',
-                        fontSize: '11px',
-                        fontWeight: '700',
-                    }}
+                    className={`label-printer__botao-exemplo${previewLoading ? ' label-printer__botao-exemplo--carregando' : ''}`}
                 >
                     <Printer size={12} />
                     {previewLoading ? 'Carregando...' : 'Inserir exemplo'}
@@ -667,70 +540,23 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                 <button
                     onClick={() => handlePreview()}
                     disabled={!canPreview}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '6px 12px',
-                        backgroundColor: 'transparent',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '6px',
-                        color: !canPreview ? 'var(--text-muted)' : 'var(--text-primary)',
-                        cursor: !canPreview ? 'not-allowed' : 'pointer',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                    }}
+                    className={`label-printer__botao-visualizar${!canPreview ? ' label-printer__botao-visualizar--desabilitado' : ''}`}
                 >
                     <Eye size={12} />
                     {previewLoading ? 'Gerando...' : 'Visualizar'}
                 </button>
 
-                <div style={{ flex: 1 }} />
+                <div className="label-printer__espacador" />
 
                 <button
                     onClick={() => setShowRef(!showRef)}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '6px 10px',
-                        backgroundColor: showRef ? 'rgba(var(--accent-primary-rgb, 59,130,246),0.1)' : 'transparent',
-                        border: `1px solid ${showRef ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        borderRadius: '6px',
-                        color: showRef ? 'var(--accent-primary)' : 'var(--text-muted)',
-                        cursor: 'pointer',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                    }}
+                    className={`label-printer__botao-referencia${showRef ? ' label-printer__botao-referencia--ativo' : ''}`}
                 >
                     <Info size={11} /> Ref
                 </button>
 
                 {code && (
-                    <button
-                        onClick={handleClear}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '30px',
-                            height: '30px',
-                            backgroundColor: 'transparent',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '6px',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'rgba(239,68,68,0.5)';
-                            e.currentTarget.style.color = 'rgb(239,68,68)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
-                    >
+                    <button onClick={handleClear} className="label-printer__botao-limpar">
                         <Trash2 size={12} />
                     </button>
                 )}
@@ -738,19 +564,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                 <button
                     onClick={handlePrint}
                     disabled={!canPrint}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        padding: '6px 16px',
-                        backgroundColor: canPrint ? 'var(--accent-primary)' : 'var(--bg-panel)',
-                        border: `1px solid ${canPrint ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        borderRadius: '6px',
-                        color: canPrint ? 'white' : 'var(--text-muted)',
-                        cursor: canPrint ? 'pointer' : 'not-allowed',
-                        fontSize: '11px',
-                        fontWeight: '700',
-                    }}
+                    className={`label-printer__botao-imprimir${canPrint ? ' label-printer__botao-imprimir--habilitado' : ''}`}
                 >
                     {printStatus === 'sending' ? <Printer size={12} /> : <Send size={12} />}
                     {printStatus === 'sending' ? 'Enviando...' : 'Imprimir'}
@@ -759,113 +573,36 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
 
             {/* ── Print Status ── */}
             {printStatus === 'sent' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(34,197,94,0.06)',
-                        border: '1px solid rgba(34,197,94,0.2)',
-                        color: 'rgb(34,197,94)',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                    }}
-                >
+                <div className="label-printer__aviso-envio label-printer__aviso-envio--sucesso">
                     <CheckCircle2 size={14} />
                     Comando enviado para a impressora
                 </div>
             )}
             {printStatus === 'unreachable' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                    }}
-                >
+                <div className="label-printer__aviso-envio label-printer__aviso-envio--erro">
                     <WifiOff size={14} />
                     Impressora inacessivel - verifique IP e se esta ligada
                 </div>
             )}
-            {previewError && (
-                <div
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '11px',
-                    }}
-                >
-                    {previewError}
-                </div>
-            )}
+            {previewError && <div className="label-printer__erro-preview">{previewError}</div>}
 
             {/* ── Code + Preview side by side ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: previewUrl ? '1fr 1fr' : '1fr', gap: '10px' }}>
+            <div className={`label-printer__area${previewUrl ? ' label-printer__area--com-preview' : ''}`}>
                 {/* Code editor */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
+                <div className="label-printer__painel">
                     {/* Header bar with mode toggle */}
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '4px 10px',
-                            backgroundColor: 'var(--bg-deep)',
-                            borderRadius: '8px 8px 0 0',
-                            border: '1px solid var(--border-color)',
-                            borderBottom: 'none',
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span
-                                style={{
-                                    fontSize: '10px',
-                                    fontWeight: '700',
-                                    color: 'var(--text-muted)',
-                                    letterSpacing: '1px',
-                                    textTransform: 'uppercase',
-                                }}
-                            >
+                    <div className="label-printer__painel-cabecalho">
+                        <div className="label-printer__painel-info">
+                            <span className="label-printer__painel-titulo">
                                 {printerType === 'zebra' ? 'ZPL' : 'DPL'}
                             </span>
                             {code && (
-                                <span
-                                    style={{
-                                        fontSize: '9px',
-                                        fontFamily: 'monospace',
-                                        color: 'var(--text-muted)',
-                                        padding: '1px 6px',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        borderRadius: '3px',
-                                    }}
-                                >
-                                    {code.split('\n').length} linhas
-                                </span>
+                                <span className="label-printer__painel-selo">{code.split('\n').length} linhas</span>
                             )}
                         </div>
                         {/* Visual / Codigo toggle */}
                         {code && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    gap: '0',
-                                    borderRadius: '4px',
-                                    overflow: 'hidden',
-                                    border: '1px solid var(--border-color)',
-                                }}
-                            >
+                            <div className="label-printer__modos">
                                 {(['visual', 'raw'] as const).map((mode) => (
                                     <button
                                         key={mode}
@@ -873,19 +610,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             setEditorMode(mode);
                                             if (mode === 'visual') setSelectedIndex(null);
                                         }}
-                                        style={{
-                                            padding: '2px 10px',
-                                            border: 'none',
-                                            fontSize: '9px',
-                                            fontWeight: '700',
-                                            letterSpacing: '0.5px',
-                                            textTransform: 'uppercase',
-                                            cursor: 'pointer',
-                                            backgroundColor:
-                                                editorMode === mode ? 'var(--accent-primary)' : 'var(--bg-panel)',
-                                            color: editorMode === mode ? 'white' : 'var(--text-muted)',
-                                            transition: 'all 0.15s ease',
-                                        }}
+                                        className={`label-printer__modo${editorMode === mode ? ' label-printer__modo--ativo' : ''}`}
                                     >
                                         {mode === 'visual' ? 'Visual' : 'Codigo'}
                                     </button>
@@ -905,44 +630,18 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                     : '\x02L\nD11\nH0406\nc4\n1A100030002002 8Texto\nE'
                             }
                             spellCheck={false}
-                            style={{
-                                padding: '12px',
-                                backgroundColor: 'var(--bg-panel)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                color: 'var(--text-primary)',
-                                fontFamily: 'monospace',
-                                fontSize: '12px',
-                                minHeight: '380px',
-                                resize: 'vertical',
-                                fontWeight: '500',
-                                lineHeight: '1.6',
-                                outline: 'none',
-                                tabSize: 2,
-                            }}
+                            className="label-printer__codigo"
                         />
                     )}
 
                     {/* Visual editor mode */}
                     {editorMode === 'visual' && code && (
                         <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: selectedIndex !== null ? '1fr 260px' : '1fr',
-                                minHeight: '380px',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                overflow: 'hidden',
-                            }}
+                            className={`label-printer__editor${selectedIndex !== null ? ' label-printer__editor--com-selecao' : ''}`}
                         >
                             {/* Element list */}
                             <div
-                                style={{
-                                    overflowY: 'auto',
-                                    maxHeight: '500px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRight: selectedIndex !== null ? '1px solid var(--border-color)' : 'none',
-                                }}
+                                className={`label-printer__lista${selectedIndex !== null ? ' label-printer__lista--com-selecao' : ''}`}
                             >
                                 {elements.map((el, i) => {
                                     const selected = selectedIndex === i;
@@ -952,72 +651,22 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                         <div
                                             key={i}
                                             onClick={() => setSelectedIndex(selected ? null : i)}
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                                padding: '7px 10px',
-                                                cursor: 'pointer',
-                                                backgroundColor: selected ? 'rgba(59,130,246,0.08)' : 'transparent',
-                                                borderBottom: '1px solid var(--border-color)',
-                                                borderLeft: selected
-                                                    ? '3px solid var(--accent-primary)'
-                                                    : '3px solid transparent',
-                                                transition: 'all 0.1s ease',
-                                            }}
-                                            onMouseEnter={(e) => {
-                                                if (!selected)
-                                                    e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.03)';
-                                            }}
-                                            onMouseLeave={(e) => {
-                                                if (!selected) e.currentTarget.style.backgroundColor = 'transparent';
-                                            }}
+                                            className={`label-printer__item${selected ? ' label-printer__item--selecionado' : ''}`}
                                         >
                                             <span
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    width: '24px',
-                                                    height: '24px',
-                                                    borderRadius: '5px',
-                                                    flexShrink: 0,
-                                                    backgroundColor: selected
-                                                        ? 'rgba(59,130,246,0.12)'
-                                                        : 'var(--bg-deep)',
-                                                    color: selected ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                                }}
+                                                className={`label-printer__item-icone${selected ? ' label-printer__item-icone--selecionado' : ''}`}
                                             >
                                                 {KIND_ICON[el.kind]}
                                             </span>
-                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                            <div className="label-printer__item-corpo">
                                                 <div
-                                                    style={{
-                                                        fontSize: '11px',
-                                                        fontWeight: '600',
-                                                        color: isStructural
-                                                            ? 'var(--text-muted)'
-                                                            : 'var(--text-primary)',
-                                                        whiteSpace: 'nowrap',
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                    }}
+                                                    className={`label-printer__item-nome${isStructural ? ' label-printer__item-nome--estrutural' : ''}`}
                                                 >
                                                     {getElementLabel(el)}
                                                 </div>
                                             </div>
                                             {el.x !== null && (
-                                                <span
-                                                    style={{
-                                                        fontSize: '9px',
-                                                        fontFamily: 'monospace',
-                                                        color: 'var(--text-muted)',
-                                                        padding: '1px 5px',
-                                                        backgroundColor: 'var(--bg-deep)',
-                                                        borderRadius: '3px',
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
+                                                <span className="label-printer__item-posicao">
                                                     {el.x},{el.y ?? 0}
                                                 </span>
                                             )}
@@ -1025,16 +674,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                     );
                                 })}
                                 {elements.length === 0 && (
-                                    <div
-                                        style={{
-                                            padding: '20px',
-                                            textAlign: 'center',
-                                            color: 'var(--text-muted)',
-                                            fontSize: '11px',
-                                        }}
-                                    >
-                                        Nenhum elemento encontrado
-                                    </div>
+                                    <div className="label-printer__lista-vazia">Nenhum elemento encontrado</div>
                                 )}
                             </div>
 
@@ -1046,86 +686,15 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                     const isStructural =
                                         el.kind === 'config' && (el.configKey === 'STX' || el.configKey === 'ETX');
 
-                                    const fieldLabel: React.CSSProperties = {
-                                        fontSize: '9px',
-                                        fontWeight: '700',
-                                        color: 'var(--text-muted)',
-                                        textTransform: 'uppercase',
-                                        letterSpacing: '0.5px',
-                                        marginBottom: '3px',
-                                    };
-                                    const fieldInput: React.CSSProperties = {
-                                        width: '100%',
-                                        padding: '5px 8px',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '5px',
-                                        color: 'var(--text-primary)',
-                                        fontFamily: 'monospace',
-                                        fontSize: '11px',
-                                        outline: 'none',
-                                    };
-                                    const numInput: React.CSSProperties = {
-                                        ...fieldInput,
-                                        width: '70px',
-                                        textAlign: 'center' as const,
-                                    };
-                                    const nudgeBtn: React.CSSProperties = {
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '24px',
-                                        height: '24px',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '4px',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        color: 'var(--text-muted)',
-                                        cursor: 'pointer',
-                                        flexShrink: 0,
-                                    };
-
                                     return (
-                                        <div
-                                            style={{
-                                                padding: '10px',
-                                                backgroundColor: 'var(--bg-panel)',
-                                                overflowY: 'auto',
-                                                maxHeight: '500px',
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '10px',
-                                            }}
-                                        >
+                                        <div className="label-printer__propriedades">
                                             {/* Header */}
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                }}
-                                            >
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                    <span
-                                                        style={{
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            width: '22px',
-                                                            height: '22px',
-                                                            borderRadius: '4px',
-                                                            backgroundColor: 'rgba(59,130,246,0.1)',
-                                                            color: 'var(--accent-primary)',
-                                                        }}
-                                                    >
+                                            <div className="label-printer__propriedades-cabecalho">
+                                                <div className="label-printer__propriedades-info">
+                                                    <span className="label-printer__propriedades-icone">
                                                         {KIND_ICON[el.kind]}
                                                     </span>
-                                                    <span
-                                                        style={{
-                                                            fontSize: '11px',
-                                                            fontWeight: '700',
-                                                            color: 'var(--text-primary)',
-                                                        }}
-                                                    >
+                                                    <span className="label-printer__propriedades-titulo">
                                                         {el.kind === 'text'
                                                             ? 'Texto'
                                                             : el.kind === 'barcode'
@@ -1141,31 +710,14 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                 </div>
                                                 <button
                                                     onClick={() => setSelectedIndex(null)}
-                                                    style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        width: '20px',
-                                                        height: '20px',
-                                                        border: 'none',
-                                                        borderRadius: '4px',
-                                                        backgroundColor: 'transparent',
-                                                        color: 'var(--text-muted)',
-                                                        cursor: 'pointer',
-                                                    }}
+                                                    className="label-printer__propriedades-fechar"
                                                 >
                                                     <X size={12} />
                                                 </button>
                                             </div>
 
                                             {isStructural && (
-                                                <div
-                                                    style={{
-                                                        fontSize: '10px',
-                                                        color: 'var(--text-muted)',
-                                                        fontStyle: 'italic',
-                                                    }}
-                                                >
+                                                <div className="label-printer__marcador">
                                                     Marcador de {el.configKey === 'STX' ? 'inicio' : 'fim'} (nao
                                                     editavel)
                                                 </div>
@@ -1174,14 +726,14 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {/* Content field */}
                                             {(el.kind === 'text' || el.kind === 'barcode' || el.kind === 'qrcode') && (
                                                 <div>
-                                                    <div style={fieldLabel}>
+                                                    <div className="label-printer__rotulo">
                                                         {el.kind === 'text' ? 'Conteudo' : 'Dados'}
                                                     </div>
                                                     <input
                                                         type="text"
                                                         value={el.data ?? ''}
                                                         onChange={(e) => handlePropertyChange('data', e.target.value)}
-                                                        style={fieldInput}
+                                                        className="label-printer__campo"
                                                     />
                                                 </div>
                                             )}
@@ -1189,14 +741,14 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {/* Config value */}
                                             {el.kind === 'config' && isEditableConfig(el) && (
                                                 <div>
-                                                    <div style={fieldLabel}>Valor</div>
+                                                    <div className="label-printer__rotulo">Valor</div>
                                                     <input
                                                         type="text"
                                                         value={el.configValue ?? ''}
                                                         onChange={(e) =>
                                                             handlePropertyChange('configValue', e.target.value)
                                                         }
-                                                        style={fieldInput}
+                                                        className="label-printer__campo"
                                                     />
                                                 </div>
                                             )}
@@ -1205,16 +757,10 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {el.x !== null && (
                                                 <>
                                                     <div>
-                                                        <div style={fieldLabel}>Posicao X</div>
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '4px',
-                                                            }}
-                                                        >
+                                                        <div className="label-printer__rotulo">Posicao X</div>
+                                                        <div className="label-printer__ajuste">
                                                             <button
-                                                                style={nudgeBtn}
+                                                                className="label-printer__botao-ajuste"
                                                                 onClick={() => handleNudge('x', -nudgeStep)}
                                                             >
                                                                 <ChevronLeft size={12} />
@@ -1228,10 +774,10 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                                         Math.max(0, parseInt(e.target.value) || 0),
                                                                     )
                                                                 }
-                                                                style={numInput}
+                                                                className="label-printer__campo-numero"
                                                             />
                                                             <button
-                                                                style={nudgeBtn}
+                                                                className="label-printer__botao-ajuste"
                                                                 onClick={() => handleNudge('x', nudgeStep)}
                                                             >
                                                                 <ChevronRight size={12} />
@@ -1239,16 +785,10 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <div style={fieldLabel}>Posicao Y</div>
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '4px',
-                                                            }}
-                                                        >
+                                                        <div className="label-printer__rotulo">Posicao Y</div>
+                                                        <div className="label-printer__ajuste">
                                                             <button
-                                                                style={nudgeBtn}
+                                                                className="label-printer__botao-ajuste"
                                                                 onClick={() => handleNudge('y', -nudgeStep)}
                                                             >
                                                                 <ChevronUp size={12} />
@@ -1262,10 +802,10 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                                         Math.max(0, parseInt(e.target.value) || 0),
                                                                     )
                                                                 }
-                                                                style={numInput}
+                                                                className="label-printer__campo-numero"
                                                             />
                                                             <button
-                                                                style={nudgeBtn}
+                                                                className="label-printer__botao-ajuste"
                                                                 onClick={() => handleNudge('y', nudgeStep)}
                                                             >
                                                                 <ChevronDown size={12} />
@@ -1295,15 +835,9 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                     };
                                                     return (
                                                         <>
-                                                            <div
-                                                                style={{
-                                                                    display: 'grid',
-                                                                    gridTemplateColumns: '1fr 1fr',
-                                                                    gap: '6px',
-                                                                }}
-                                                            >
+                                                            <div className="label-printer__grade-campos">
                                                                 <div>
-                                                                    <div style={fieldLabel}>Fonte H</div>
+                                                                    <div className="label-printer__rotulo">Fonte H</div>
                                                                     <input
                                                                         type="number"
                                                                         value={el.fontHeight ?? 28}
@@ -1318,12 +852,14 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                                         }
                                                                         min={8}
                                                                         step={2}
-                                                                        style={numInput}
+                                                                        className="label-printer__campo-numero"
                                                                     />
                                                                 </div>
                                                                 {printerType === 'zebra' && (
                                                                     <div>
-                                                                        <div style={fieldLabel}>Fonte W</div>
+                                                                        <div className="label-printer__rotulo">
+                                                                            Fonte W
+                                                                        </div>
                                                                         <input
                                                                             type="number"
                                                                             value={el.fontWidth ?? 28}
@@ -1338,49 +874,24 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                                             }
                                                                             min={8}
                                                                             step={2}
-                                                                            style={numInput}
+                                                                            className="label-printer__campo-numero"
                                                                         />
                                                                     </div>
                                                                 )}
                                                             </div>
                                                             <div>
-                                                                <div style={fieldLabel}>Estilo</div>
+                                                                <div className="label-printer__rotulo">Estilo</div>
                                                                 <button
                                                                     onClick={toggleBold}
-                                                                    style={{
-                                                                        display: 'flex',
-                                                                        alignItems: 'center',
-                                                                        gap: '6px',
-                                                                        padding: '5px 12px',
-                                                                        fontSize: '11px',
-                                                                        fontWeight: isBold ? '800' : '500',
-                                                                        cursor: 'pointer',
-                                                                        backgroundColor: isBold
-                                                                            ? 'rgba(59,130,246,0.1)'
-                                                                            : 'transparent',
-                                                                        border: `1px solid ${isBold ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                                                                        borderRadius: '5px',
-                                                                        color: isBold
-                                                                            ? 'var(--accent-primary)'
-                                                                            : 'var(--text-muted)',
-                                                                        transition: 'all 0.15s ease',
-                                                                    }}
+                                                                    className={`label-printer__botao-negrito${isBold ? ' label-printer__botao-negrito--ativo' : ''}`}
                                                                 >
-                                                                    <span
-                                                                        style={{ fontWeight: '800', fontSize: '13px' }}
-                                                                    >
+                                                                    <span className="label-printer__botao-negrito-letra">
                                                                         B
                                                                     </span>
                                                                     {isBold ? 'Negrito' : 'Normal'}
                                                                 </button>
                                                                 {printerType === 'zebra' && (
-                                                                    <div
-                                                                        style={{
-                                                                            fontSize: '9px',
-                                                                            color: 'var(--text-muted)',
-                                                                            marginTop: '3px',
-                                                                        }}
-                                                                    >
+                                                                    <div className="label-printer__dica-negrito">
                                                                         ZPL: negrito = largura {'>'} altura da fonte
                                                                     </div>
                                                                 )}
@@ -1391,15 +902,9 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
 
                                             {/* Barcode fields */}
                                             {el.kind === 'barcode' && (
-                                                <div
-                                                    style={{
-                                                        display: 'grid',
-                                                        gridTemplateColumns: '1fr 1fr',
-                                                        gap: '6px',
-                                                    }}
-                                                >
+                                                <div className="label-printer__grade-campos">
                                                     <div>
-                                                        <div style={fieldLabel}>Altura</div>
+                                                        <div className="label-printer__rotulo">Altura</div>
                                                         <input
                                                             type="number"
                                                             value={el.barcodeHeight ?? 80}
@@ -1411,11 +916,11 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                             }
                                                             min={10}
                                                             step={5}
-                                                            style={numInput}
+                                                            className="label-printer__campo-numero"
                                                         />
                                                     </div>
                                                     <div>
-                                                        <div style={fieldLabel}>Modulo</div>
+                                                        <div className="label-printer__rotulo">Modulo</div>
                                                         <input
                                                             type="number"
                                                             value={el.barcodeModuleWidth ?? 2}
@@ -1427,7 +932,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                             }
                                                             min={1}
                                                             max={10}
-                                                            style={numInput}
+                                                            className="label-printer__campo-numero"
                                                         />
                                                     </div>
                                                 </div>
@@ -1436,7 +941,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {/* QR size */}
                                             {el.kind === 'qrcode' && (
                                                 <div>
-                                                    <div style={fieldLabel}>Tamanho</div>
+                                                    <div className="label-printer__rotulo">Tamanho</div>
                                                     <input
                                                         type="number"
                                                         value={el.qrSize ?? 4}
@@ -1451,22 +956,16 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                         }
                                                         min={1}
                                                         max={10}
-                                                        style={numInput}
+                                                        className="label-printer__campo-numero"
                                                     />
                                                 </div>
                                             )}
 
                                             {/* Line fields */}
                                             {el.kind === 'line' && (
-                                                <div
-                                                    style={{
-                                                        display: 'grid',
-                                                        gridTemplateColumns: '1fr 1fr',
-                                                        gap: '6px',
-                                                    }}
-                                                >
+                                                <div className="label-printer__grade-campos">
                                                     <div>
-                                                        <div style={fieldLabel}>Comprimento</div>
+                                                        <div className="label-printer__rotulo">Comprimento</div>
                                                         <input
                                                             type="number"
                                                             value={el.lineLength ?? 100}
@@ -1478,11 +977,11 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                             }
                                                             min={1}
                                                             step={10}
-                                                            style={numInput}
+                                                            className="label-printer__campo-numero"
                                                         />
                                                     </div>
                                                     <div>
-                                                        <div style={fieldLabel}>Espessura</div>
+                                                        <div className="label-printer__rotulo">Espessura</div>
                                                         <input
                                                             type="number"
                                                             value={el.lineThickness ?? 2}
@@ -1494,7 +993,7 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                                             }
                                                             min={1}
                                                             max={20}
-                                                            style={numInput}
+                                                            className="label-printer__campo-numero"
                                                         />
                                                     </div>
                                                 </div>
@@ -1503,43 +1002,18 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {/* Nudge step selector */}
                                             {el.x !== null && (
                                                 <div>
-                                                    <div style={fieldLabel}>Passo</div>
-                                                    <div style={{ display: 'flex', gap: '3px' }}>
+                                                    <div className="label-printer__rotulo">Passo</div>
+                                                    <div className="label-printer__passos">
                                                         {[5, 10, 25, 50].map((step) => (
                                                             <button
                                                                 key={step}
                                                                 onClick={() => setNudgeStep(step)}
-                                                                style={{
-                                                                    padding: '3px 8px',
-                                                                    fontSize: '10px',
-                                                                    fontWeight: '600',
-                                                                    fontFamily: 'monospace',
-                                                                    cursor: 'pointer',
-                                                                    backgroundColor:
-                                                                        nudgeStep === step
-                                                                            ? 'var(--accent-primary)'
-                                                                            : 'transparent',
-                                                                    border: `1px solid ${nudgeStep === step ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                                                                    borderRadius: '12px',
-                                                                    color:
-                                                                        nudgeStep === step
-                                                                            ? 'white'
-                                                                            : 'var(--text-muted)',
-                                                                }}
+                                                                className={`label-printer__passo${nudgeStep === step ? ' label-printer__passo--ativo' : ''}`}
                                                             >
                                                                 {step}
                                                             </button>
                                                         ))}
-                                                        <span
-                                                            style={{
-                                                                fontSize: '9px',
-                                                                color: 'var(--text-muted)',
-                                                                alignSelf: 'center',
-                                                                marginLeft: '2px',
-                                                            }}
-                                                        >
-                                                            dots
-                                                        </span>
+                                                        <span className="label-printer__passos-unidade">dots</span>
                                                     </div>
                                                 </div>
                                             )}
@@ -1547,21 +1021,8 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
                                             {/* Unknown element: show raw */}
                                             {el.kind === 'unknown' && (
                                                 <div>
-                                                    <div style={fieldLabel}>Codigo bruto</div>
-                                                    <div
-                                                        style={{
-                                                            padding: '6px 8px',
-                                                            backgroundColor: 'var(--bg-deep)',
-                                                            border: '1px solid var(--border-color)',
-                                                            borderRadius: '5px',
-                                                            fontFamily: 'monospace',
-                                                            fontSize: '10px',
-                                                            color: 'var(--text-muted)',
-                                                            wordBreak: 'break-all',
-                                                        }}
-                                                    >
-                                                        {el.raw}
-                                                    </div>
+                                                    <div className="label-printer__rotulo">Codigo bruto</div>
+                                                    <div className="label-printer__codigo-bruto">{el.raw}</div>
                                                 </div>
                                             )}
                                         </div>
@@ -1572,97 +1033,25 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
 
                     {/* Visual mode but no code */}
                     {editorMode === 'visual' && !code && (
-                        <div
-                            style={{
-                                minHeight: '380px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                backgroundColor: 'var(--bg-panel)',
-                                color: 'var(--text-muted)',
-                                fontSize: '11px',
-                            }}
-                        >
-                            Insira um exemplo para usar o editor visual
-                        </div>
+                        <div className="label-printer__editor-vazio">Insira um exemplo para usar o editor visual</div>
                     )}
                 </div>
 
                 {/* Preview panel */}
                 {previewUrl && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                padding: '4px 10px',
-                                backgroundColor: 'var(--bg-deep)',
-                                borderRadius: '8px 8px 0 0',
-                                border: '1px solid var(--border-color)',
-                                borderBottom: 'none',
-                            }}
-                        >
-                            <span
-                                style={{
-                                    fontSize: '10px',
-                                    fontWeight: '700',
-                                    color: 'var(--text-muted)',
-                                    letterSpacing: '1px',
-                                    textTransform: 'uppercase',
-                                }}
-                            >
-                                Preview
-                            </span>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    color: 'var(--text-muted)',
-                                    fontFamily: 'monospace',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
+                    <div className="label-printer__painel">
+                        <div className="label-printer__painel-cabecalho">
+                            <span className="label-printer__painel-titulo">Preview</span>
+                            <span className="label-printer__painel-selo">
                                 {printerType === 'zebra' ? 'Labelary API' : 'Local'}
                             </span>
                         </div>
-                        <div
-                            style={{
-                                flex: 1,
-                                minHeight: '380px',
-                                padding: '16px',
-                                backgroundColor: '#e8e4df',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundImage:
-                                    'radial-gradient(circle at 1px 1px, rgba(0,0,0,0.03) 1px, transparent 0)',
-                                backgroundSize: '12px 12px',
-                            }}
-                        >
-                            <div
-                                style={{
-                                    backgroundColor: '#ffffff',
-                                    boxShadow: '0 2px 8px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.06)',
-                                    borderRadius: '2px',
-                                    padding: '4px',
-                                    maxWidth: '100%',
-                                }}
-                            >
+                        <div className="label-printer__preview">
+                            <div className="label-printer__preview-papel">
                                 <img
                                     src={previewUrl}
                                     alt="Preview da etiqueta"
-                                    style={{
-                                        maxWidth: '100%',
-                                        maxHeight: '340px',
-                                        objectFit: 'contain',
-                                        display: 'block',
-                                    }}
+                                    className="label-printer__preview-imagem"
                                 />
                             </div>
                         </div>
@@ -1672,70 +1061,22 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
 
             {/* ── Reference Guide ── */}
             {showRef && (
-                <div
-                    style={{
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '8px',
-                        overflow: 'hidden',
-                    }}
-                >
-                    <div
-                        style={{
-                            padding: '7px 12px',
-                            backgroundColor: 'var(--bg-deep)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            borderBottom: '1px solid var(--border-color)',
-                        }}
-                    >
-                        <span
-                            style={{
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                color: 'var(--accent-primary)',
-                                textTransform: 'uppercase',
-                                letterSpacing: '1px',
-                            }}
-                        >
+                <div className="label-printer__referencia">
+                    <div className="label-printer__referencia-cabecalho">
+                        <span className="label-printer__referencia-titulo">
                             Referencia {printerType === 'zebra' ? 'ZPL' : 'DPL'}
                         </span>
-                        <span style={{ fontSize: '9px', color: 'var(--text-muted)' }}>1cm = 80 dots | 203 dpi</span>
+                        <span className="label-printer__referencia-escala">1cm = 80 dots | 203 dpi</span>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                    <div className="label-printer__referencia-grade">
                         {refData.map((item, i) => (
                             <div
                                 key={i}
-                                style={{
-                                    padding: '6px 10px',
-                                    fontSize: '11px',
-                                    borderBottom: '1px solid var(--border-color)',
-                                    borderRight: i % 2 === 0 ? '1px solid var(--border-color)' : 'none',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '2px',
-                                }}
+                                className={`label-printer__referencia-item${i % 2 === 0 ? ' label-printer__referencia-item--esquerda' : ''}`}
                             >
-                                <div style={{ fontWeight: '700', color: 'var(--text-primary)', fontSize: '10px' }}>
-                                    {item.title}
-                                </div>
-                                <code
-                                    style={{
-                                        fontFamily: 'monospace',
-                                        fontSize: '10px',
-                                        color: 'var(--accent-primary)',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        padding: '2px 5px',
-                                        borderRadius: '3px',
-                                        display: 'inline-block',
-                                        width: 'fit-content',
-                                    }}
-                                >
-                                    {item.code}
-                                </code>
-                                <span style={{ color: 'var(--text-muted)', fontSize: '9px', lineHeight: '1.4' }}>
-                                    {item.example}
-                                </span>
+                                <div className="label-printer__referencia-item-titulo">{item.title}</div>
+                                <code className="label-printer__referencia-item-codigo">{item.code}</code>
+                                <span className="label-printer__referencia-item-exemplo">{item.example}</span>
                             </div>
                         ))}
                     </div>
@@ -1744,33 +1085,12 @@ export const LabelPrinterTool: React.FC<LabelPrinterToolProps> = () => {
 
             {/* ── Empty state ── */}
             {!code && !showRef && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '40px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '13px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '56px',
-                            height: '56px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 12px',
-                        }}
-                    >
-                        <Printer size={24} style={{ opacity: 0.4 }} />
+                <div className="label-printer__vazio">
+                    <div className="label-printer__vazio-icone">
+                        <Printer size={24} className="label-printer__vazio-impressora" />
                     </div>
-                    <div style={{ fontWeight: '600', marginBottom: '4px', color: 'var(--text-primary)' }}>
-                        Impressora de Etiquetas
-                    </div>
-                    <div style={{ fontSize: '12px' }}>
+                    <div className="label-printer__vazio-titulo">Impressora de Etiquetas</div>
+                    <div className="label-printer__vazio-texto">
                         Insira um exemplo ou escreva codigo {printerType === 'zebra' ? 'ZPL' : 'DPL'} para visualizar e
                         imprimir
                     </div>

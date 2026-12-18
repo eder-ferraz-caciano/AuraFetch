@@ -1,0 +1,356 @@
+/* Contêiner raiz da ferramenta */
+/* #region Raiz */
+.regex-tester {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* #endregion */
+
+/* Barra de padrões prontos */
+/* #region Presets */
+.regex-tester__presets {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.regex-tester__preset {
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.3px;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.regex-tester__preset--ativo {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+/* #endregion */
+
+/* Painéis com cabeçalho */
+/* #region Painel */
+.regex-tester__painel {
+    display: flex;
+    flex-direction: column;
+}
+
+.regex-tester__painel-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.regex-tester__painel-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.regex-tester__painel-acoes {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.regex-tester__contagem {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+/* #endregion */
+
+/* Flags e botões do padrão */
+/* #region Padrao */
+.regex-tester__flag {
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    font-family: monospace;
+    cursor: pointer;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.regex-tester__flag--ativa {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.regex-tester__divisor {
+    width: 1px;
+    height: 16px;
+    background-color: var(--border-color);
+}
+
+.regex-tester__copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.regex-tester__copiar:hover {
+    color: var(--accent-primary);
+}
+
+.regex-tester__copiar--copiado,
+.regex-tester__copiar--copiado:hover {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+
+.regex-tester__limpar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.regex-tester__limpar:hover {
+    color: var(--danger);
+}
+
+.regex-tester__campo {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+}
+
+.regex-tester__delimitador {
+    color: var(--text-muted);
+    font-family: monospace;
+    font-size: 14px;
+    user-select: none;
+}
+
+.regex-tester__entrada {
+    flex: 1;
+    padding: 10px 6px;
+    background-color: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+}
+
+.regex-tester__erro {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+    font-size: 11px;
+    font-weight: 600;
+}
+/* #endregion */
+
+/* Texto de teste e prévia destacada */
+/* #region Texto */
+.regex-tester__texto {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    min-height: 100px;
+    resize: vertical;
+    line-height: 1.6;
+    outline: none;
+}
+
+.regex-tester__total {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background-color: var(--bg-panel);
+    color: var(--text-muted);
+}
+
+.regex-tester__total--encontrado {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+
+.regex-tester__previa {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    font-family: monospace;
+    font-size: 12px;
+    color: var(--text-primary);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 200px;
+    overflow-y: auto;
+}
+
+.regex-tester__destaque {
+    background-color: rgba(var(--accent-primary-rgb, 59, 130, 246), 0.25);
+    border-bottom: 2px solid var(--accent-primary);
+    border-radius: 2px;
+    padding: 0 1px;
+}
+/* #endregion */
+
+/* Lista de correspondências */
+/* #region Matches */
+.regex-tester__lista {
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.regex-tester__match {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 12px;
+    background-color: var(--bg-panel);
+}
+
+.regex-tester__match:nth-child(even) {
+    background-color: var(--bg-deep);
+}
+
+.regex-tester__match + .regex-tester__match {
+    border-top: 1px solid var(--border-color);
+}
+
+.regex-tester__match-numero {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--accent-primary);
+    font-family: monospace;
+    min-width: 16px;
+    text-align: right;
+    padding-top: 2px;
+    flex-shrink: 0;
+}
+
+.regex-tester__match-corpo {
+    flex: 1;
+    min-width: 0;
+}
+
+.regex-tester__match-texto {
+    font-size: 12px;
+    font-family: monospace;
+    color: var(--text-primary);
+    word-break: break-all;
+    font-weight: 600;
+}
+
+.regex-tester__match-detalhes {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+    flex-wrap: wrap;
+}
+
+.regex-tester__match-detalhe {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+}
+
+.regex-tester__match-detalhe--grupo {
+    color: var(--accent-primary);
+}
+
+.regex-tester__sem-match {
+    text-align: center;
+    padding: 16px;
+    color: var(--text-muted);
+    font-size: 11px;
+    background-color: var(--bg-panel);
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.regex-tester__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.regex-tester__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.regex-tester__vazio-svg {
+    opacity: 0.35;
+}
+
+.regex-tester__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */

@@ -1,0 +1,275 @@
+/* Contêiner da ferramenta */
+/* #region Base */
+.hash-calculator {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.hash-calculator__espacador {
+    flex: 1;
+}
+
+.hash-calculator__espacador--recolhido {
+    flex: 0;
+}
+/* #endregion */
+
+/* Barra com salt e limpar */
+/* #region Barra */
+.hash-calculator__barra {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.hash-calculator__botao-salt {
+    padding: 5px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    background-color: transparent;
+    border: 1.5px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.hash-calculator__botao-salt--ativo {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.hash-calculator__salt {
+    flex: 1;
+    min-width: 100px;
+    padding: 5px 10px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 11px;
+    outline: none;
+}
+
+.hash-calculator__botao-limpar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+/* #endregion */
+
+/* Painel com cabeçalho e texto de entrada */
+/* #region Painel */
+.hash-calculator__painel {
+    display: flex;
+    flex-direction: column;
+}
+
+.hash-calculator__painel-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.hash-calculator__painel-rotulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.hash-calculator__contadores {
+    display: flex;
+    gap: 8px;
+}
+
+.hash-calculator__contador {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+
+.hash-calculator__selo-salt {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--accent-primary);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.hash-calculator__texto {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    min-height: 100px;
+    resize: vertical;
+    line-height: 1.6;
+    outline: none;
+}
+
+.hash-calculator__erro {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+    font-size: 11px;
+    font-weight: 600;
+}
+/* #endregion */
+
+/* Lista de hashes por algoritmo */
+/* #region Lista */
+.hash-calculator__lista {
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+}
+
+.hash-calculator__item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 12px;
+    background-color: var(--bg-panel);
+    border-top: none;
+}
+
+.hash-calculator__item--alternado {
+    background-color: var(--bg-deep);
+}
+
+.hash-calculator__item--separado {
+    border-top: 1px solid var(--border-color);
+}
+
+.hash-calculator__item-cabecalho {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hash-calculator__item-algoritmo {
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--accent-primary);
+    font-family: monospace;
+    min-width: 52px;
+}
+
+.hash-calculator__item-selo {
+    font-size: 8px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 5px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+}
+
+.hash-calculator__botao-copiar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.hash-calculator__botao-copiar--copiado {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+
+.hash-calculator__item-valor {
+    font-size: 11px;
+    font-family: monospace;
+    color: var(--text-primary);
+    word-break: break-all;
+    line-height: 1.4;
+    user-select: all;
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.hash-calculator__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.hash-calculator__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.hash-calculator__vazio-simbolo {
+    opacity: 0.35;
+}
+
+.hash-calculator__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */
+
+/* Destaque ao passar o mouse */
+/* #region Hover */
+.hash-calculator__botao-limpar:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.hash-calculator__botao-copiar:not(.hash-calculator__botao-copiar--copiado):hover {
+    color: var(--accent-primary);
+}
+/* #endregion */

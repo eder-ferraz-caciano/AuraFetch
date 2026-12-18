@@ -21,6 +21,7 @@ import {
 import { safeFetch } from '../../../compartilhado/rede';
 import { isTauri, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import './RtspCameraTool.css';
 
 type Protocol = 'onvif' | 'hikvision' | 'dahua' | 'generic';
 type ConnStatus = 'idle' | 'testing' | 'ok' | 'fail';
@@ -814,141 +815,74 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
     const liveActive = liveMode !== 'off';
 
-    // Shared styles
-    const chipActive = (active: boolean): React.CSSProperties => ({
-        padding: '5px 12px',
-        fontSize: '11px',
-        fontWeight: '600',
-        cursor: 'pointer',
-        backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-        border: `1px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-        borderRadius: '20px',
-        color: active ? 'white' : 'var(--text-muted)',
-        transition: 'all 0.15s ease',
-    });
+    const b = 'rtsp-camera';
 
-    const ptzBtn = (isStop?: boolean, disabled?: boolean): React.CSSProperties => ({
-        width: '42px',
-        height: '42px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: isStop ? 'rgba(239,68,68,0.08)' : 'var(--bg-panel)',
-        border: `1.5px solid ${isStop ? 'rgba(239,68,68,0.4)' : 'var(--border-color)'}`,
-        borderRadius: isStop ? '50%' : '8px',
-        color: isStop ? 'var(--danger)' : disabled ? 'var(--text-muted)' : 'var(--text-primary)',
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        fontSize: '18px',
-        userSelect: 'none',
-        transition: 'all 0.1s ease',
-    });
+    // Classe de chip com modificador de ativo
+    const chip = (active: boolean, extra?: string) =>
+        [`${b}__chip`, active && `${b}__chip--ativo`, extra].filter(Boolean).join(' ');
+
+    // Classe de botão PTZ com modificadores de parar/desabilitado
+    const ptzBtn = (isStop?: boolean, disabled?: boolean) =>
+        [`${b}__ptz-botao`, isStop && `${b}__ptz-botao--parar`, !isStop && disabled && `${b}__ptz-botao--desabilitado`]
+            .filter(Boolean)
+            .join(' ');
 
     const sectionTitle = (text: string, accent?: boolean) => (
-        <div
-            style={{
-                fontSize: '10px',
-                fontWeight: '700',
-                letterSpacing: '1.2px',
-                textTransform: 'uppercase',
-                color: accent ? 'var(--accent-primary)' : 'var(--text-muted)',
-                paddingBottom: '4px',
-                borderBottom: '1px solid var(--border-color)',
-            }}
-        >
-            {text}
-        </div>
+        <div className={`${b}__secao-titulo${accent ? ` ${b}__secao-titulo--destaque` : ''}`}>{text}</div>
     );
 
+    const estadoUrl = parsed
+        ? connStatus === 'ok'
+            ? `${b}__url--ok`
+            : connStatus === 'fail'
+              ? `${b}__url--falha`
+              : ''
+        : parseError
+          ? `${b}__url--erro`
+          : '';
+
+    const corLog = (result: string) =>
+        result.startsWith('OK')
+            ? 'ok'
+            : result.includes('recusada')
+              ? 'recusado'
+              : result.includes('Timeout')
+                ? 'timeout'
+                : 'erro';
+
+    const imagemAoVivoStyle: React.CSSProperties = {
+        ...(liveViewHeight > 0 ? { maxHeight: `${liveViewHeight}px` } : {}),
+        transform: `scale(${digitalZoom}) translate(${panX / digitalZoom}px, ${panY / digitalZoom}px)`,
+    };
+    const imagemAoVivoClasse = `${b}__imagem-ao-vivo${arrastando ? ` ${b}__imagem-ao-vivo--arrastando` : ''}`;
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className={b}>
             {/* ── CORS Warning ── */}
             {!isInTauri && (
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '8px',
-                        alignItems: 'center',
-                        padding: '8px 12px',
-                        background: 'linear-gradient(135deg, rgba(245,158,11,0.06) 0%, rgba(245,158,11,0.02) 100%)',
-                        border: '1px solid rgba(245,158,11,0.2)',
-                        borderRadius: '6px',
-                        color: 'rgb(245,158,11)',
-                        fontSize: '11px',
-                    }}
-                >
-                    <AlertTriangle size={14} style={{ flexShrink: 0 }} />
+                <div className={`${b}__aviso-cors`}>
+                    <AlertTriangle size={14} className={`${b}__aviso-cors-icone`} />
                     <span>Modo browser: acesso limitado por CORS. Use o app desktop para controle total.</span>
                 </div>
             )}
 
             {/* ── URL Input + Connection Bar ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0',
-                    border: `1.5px solid ${parsed ? (connStatus === 'ok' ? 'rgba(34,197,94,0.3)' : connStatus === 'fail' ? 'rgba(239,68,68,0.3)' : 'var(--border-color)') : parseError ? 'var(--danger)' : 'var(--border-color)'}`,
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                    transition: 'border-color 0.2s ease',
-                }}
-            >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0' }}>
-                    <div
-                        style={{
-                            padding: '10px 12px',
-                            backgroundColor: 'var(--bg-deep)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            borderRight: '1px solid var(--border-color)',
-                        }}
-                    >
-                        <Camera size={14} style={{ color: 'var(--accent-primary)' }} />
-                        <span
-                            style={{
-                                fontSize: '11px',
-                                fontWeight: '700',
-                                color: 'var(--accent-primary)',
-                                letterSpacing: '0.5px',
-                            }}
-                        >
-                            RTSP
-                        </span>
+            <div className={`${b}__url ${estadoUrl}`.trim()}>
+                <div className={`${b}__url-linha`}>
+                    <div className={`${b}__url-prefixo`}>
+                        <Camera size={14} className={`${b}__url-prefixo-icone`} />
+                        <span className={`${b}__url-prefixo-texto`}>RTSP</span>
                     </div>
                     <input
                         type="text"
                         value={url}
                         onChange={(e) => handleUrlChange(e.target.value)}
                         placeholder="rtsp://admin:senha@192.168.1.2:554/onvif1"
-                        style={{
-                            flex: 1,
-                            padding: '10px 12px',
-                            backgroundColor: 'var(--bg-panel)',
-                            border: 'none',
-                            outline: 'none',
-                            color: 'var(--text-primary)',
-                            fontFamily: 'monospace',
-                            fontSize: '13px',
-                        }}
+                        className={`${b}__url-campo`}
                     />
                     {/* Save + Dropdown buttons */}
                     {url.trim() && !savedUrls.includes(url.trim()) && (
-                        <button
-                            onClick={handleSaveUrl}
-                            title="Salvar URL"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '0 10px',
-                                border: 'none',
-                                borderLeft: '1px solid var(--border-color)',
-                                backgroundColor: 'transparent',
-                                color: 'var(--accent-primary)',
-                                cursor: 'pointer',
-                            }}
-                        >
+                        <button onClick={handleSaveUrl} title="Salvar URL" className={`${b}__url-salvar`}>
                             <BookmarkPlus size={14} />
                         </button>
                     )}
@@ -956,49 +890,18 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                         <button
                             onClick={() => setShowSavedList(!showSavedList)}
                             title="Cameras salvas"
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '0 10px',
-                                border: 'none',
-                                borderLeft: '1px solid var(--border-color)',
-                                backgroundColor: showSavedList ? 'var(--bg-deep)' : 'transparent',
-                                color: showSavedList ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                cursor: 'pointer',
-                                transition: 'all 0.15s ease',
-                            }}
+                            className={`${b}__url-lista-botao${showSavedList ? ` ${b}__url-lista-botao--aberto` : ''}`}
                         >
                             <ChevronDownIcon
                                 size={14}
-                                style={{
-                                    transform: showSavedList ? 'rotate(180deg)' : 'none',
-                                    transition: 'transform 0.2s ease',
-                                }}
+                                className={`${b}__url-lista-seta${showSavedList ? ` ${b}__url-lista-seta--aberta` : ''}`}
                             />
                         </button>
                     )}
                     {/* Inline connection status */}
                     {parsed && connStatus !== 'idle' && (
-                        <div
-                            style={{
-                                padding: '6px 10px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                color:
-                                    connStatus === 'ok'
-                                        ? 'rgb(34,197,94)'
-                                        : connStatus === 'fail'
-                                          ? 'var(--danger)'
-                                          : 'var(--text-muted)',
-                            }}
-                        >
-                            {connStatus === 'testing' && (
-                                <RefreshCw size={11} style={{ animation: 'spin 1s linear infinite' }} />
-                            )}
+                        <div className={`${b}__conexao-inline ${b}__conexao-inline--${connStatus}`}>
+                            {connStatus === 'testing' && <RefreshCw size={11} className={`${b}__girando`} />}
                             {connStatus === 'ok' && <Wifi size={11} />}
                             {connStatus === 'fail' && <WifiOff size={11} />}
                             <span>
@@ -1010,74 +913,24 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
                 {/* Saved URLs list */}
                 {showSavedList && savedUrls.length > 0 && (
-                    <div
-                        style={{
-                            borderTop: '1px solid var(--border-color)',
-                            backgroundColor: 'var(--bg-deep)',
-                            maxHeight: '180px',
-                            overflowY: 'auto',
-                        }}
-                    >
-                        <div
-                            style={{
-                                padding: '5px 12px',
-                                fontSize: '9px',
-                                fontWeight: '700',
-                                color: 'var(--text-muted)',
-                                letterSpacing: '0.8px',
-                                textTransform: 'uppercase',
-                                borderBottom: '1px solid var(--border-color)',
-                            }}
-                        >
-                            Cameras salvas ({savedUrls.length})
-                        </div>
+                    <div className={`${b}__salvas`}>
+                        <div className={`${b}__salvas-titulo`}>Cameras salvas ({savedUrls.length})</div>
                         {savedUrls.map((savedUrl) => {
                             const active = savedUrl === url.trim();
                             const p = parseRtspUrl(savedUrl);
                             return (
                                 <div
                                     key={savedUrl}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        padding: '6px 12px',
-                                        borderBottom: '1px solid var(--border-color)',
-                                        backgroundColor: active ? 'rgba(59,130,246,0.06)' : 'transparent',
-                                        cursor: 'pointer',
-                                        transition: 'background-color 0.1s ease',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        if (!active) e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.03)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (!active) e.currentTarget.style.backgroundColor = 'transparent';
-                                    }}
+                                    className={`${b}__salva${active ? ` ${b}__salva--ativa` : ''}`}
                                     onClick={() => handleSelectUrl(savedUrl)}
                                 >
-                                    <Camera
-                                        size={12}
-                                        style={{
-                                            color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                            flexShrink: 0,
-                                        }}
-                                    />
-                                    <div style={{ flex: 1, minWidth: 0 }}>
-                                        <div
-                                            style={{
-                                                fontSize: '11px',
-                                                fontFamily: 'monospace',
-                                                fontWeight: '500',
-                                                color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
-                                                whiteSpace: 'nowrap',
-                                                overflow: 'hidden',
-                                                textOverflow: 'ellipsis',
-                                            }}
-                                        >
+                                    <Camera size={12} className={`${b}__salva-icone`} />
+                                    <div className={`${b}__salva-info`}>
+                                        <div className={`${b}__salva-endereco`}>
                                             {p ? `${p.ip}:${p.port}${p.path}` : savedUrl}
                                         </div>
                                         {p && p.user && (
-                                            <div style={{ fontSize: '9px', color: 'var(--text-muted)' }}>
+                                            <div className={`${b}__salva-usuario`}>
                                                 {p.user}@{p.ip}
                                             </div>
                                         )}
@@ -1088,28 +941,7 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                             handleRemoveUrl(savedUrl);
                                         }}
                                         title="Remover"
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            width: '22px',
-                                            height: '22px',
-                                            border: 'none',
-                                            borderRadius: '4px',
-                                            backgroundColor: 'transparent',
-                                            color: 'var(--text-muted)',
-                                            cursor: 'pointer',
-                                            flexShrink: 0,
-                                            transition: 'all 0.15s ease',
-                                        }}
-                                        onMouseEnter={(e) => {
-                                            e.currentTarget.style.color = 'var(--danger)';
-                                            e.currentTarget.style.backgroundColor = 'rgba(239,68,68,0.08)';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            e.currentTarget.style.color = 'var(--text-muted)';
-                                            e.currentTarget.style.backgroundColor = 'transparent';
-                                        }}
+                                        className={`${b}__salva-remover`}
                                     >
                                         <Trash2 size={11} />
                                     </button>
@@ -1121,43 +953,28 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
                 {/* Parsed info strip */}
                 {parsed && (
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: '16px',
-                            padding: '6px 12px',
-                            backgroundColor: 'var(--bg-deep)',
-                            borderTop: '1px solid var(--border-color)',
-                            fontSize: '11px',
-                        }}
-                    >
+                    <div className={`${b}__dados`}>
                         {[
                             { label: 'IP', value: parsed.ip },
                             { label: 'Porta', value: parsed.port },
                             { label: 'User', value: parsed.user || '--' },
                             { label: 'Path', value: parsed.path },
                         ].map(({ label, value }) => (
-                            <div key={label} style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                                <span style={{ color: 'var(--text-muted)', fontWeight: '600' }}>{label}</span>
-                                <span
-                                    style={{ fontFamily: 'monospace', color: 'var(--text-primary)', fontWeight: '500' }}
-                                >
-                                    {value}
-                                </span>
+                            <div key={label} className={`${b}__dado`}>
+                                <span className={`${b}__dado-rotulo`}>{label}</span>
+                                <span className={`${b}__dado-valor`}>{value}</span>
                             </div>
                         ))}
                     </div>
                 )}
             </div>
-            {parseError && (
-                <div style={{ fontSize: '11px', color: 'var(--danger)', marginTop: '-8px' }}>{parseError}</div>
-            )}
+            {parseError && <div className={`${b}__erro-url`}>{parseError}</div>}
 
             {/* ── Protocol + Actions ── */}
             {parsed && (
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className={`${b}__acoes`}>
                     {/* Protocol chips */}
-                    <div style={{ display: 'flex', gap: '4px' }}>
+                    <div className={`${b}__protocolos`}>
                         {(['onvif', 'hikvision', 'dahua', 'generic'] as Protocol[]).map((p) => (
                             <button
                                 key={p}
@@ -1165,96 +982,38 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                     setProtocol(p);
                                     if (liveActive) stopLive();
                                 }}
-                                style={chipActive(protocol === p)}
+                                className={chip(protocol === p)}
                             >
                                 {protocolLabels[p]}
                             </button>
                         ))}
                     </div>
 
-                    <div style={{ flex: 1 }} />
+                    <div className={`${b}__espacador`} />
 
                     {/* Action buttons */}
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div className={`${b}__botoes`}>
                         <button
                             onClick={handleTestConnection}
                             disabled={connStatus === 'testing'}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '6px 12px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                color: connStatus === 'testing' ? 'var(--text-muted)' : 'var(--text-primary)',
-                                cursor: connStatus === 'testing' ? 'not-allowed' : 'pointer',
-                                fontSize: '12px',
-                                fontWeight: '600',
-                            }}
+                            className={`${b}__botao`}
                         >
                             <Wifi size={13} />
                             Testar
                         </button>
 
-                        <button
-                            onClick={handleSnapshot}
-                            disabled={snapshotLoading}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '6px 12px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                color: snapshotLoading ? 'var(--text-muted)' : 'var(--text-primary)',
-                                cursor: snapshotLoading ? 'not-allowed' : 'pointer',
-                                fontSize: '12px',
-                                fontWeight: '600',
-                            }}
-                        >
+                        <button onClick={handleSnapshot} disabled={snapshotLoading} className={`${b}__botao`}>
                             {snapshotLoading ? <RefreshCw size={13} /> : <Camera size={13} />}
                             Snapshot
                         </button>
 
                         {!liveActive ? (
-                            <button
-                                onClick={handleStartLive}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '5px',
-                                    padding: '6px 16px',
-                                    backgroundColor: 'var(--accent-primary)',
-                                    border: '1px solid var(--accent-primary)',
-                                    borderRadius: '6px',
-                                    color: 'white',
-                                    cursor: 'pointer',
-                                    fontSize: '12px',
-                                    fontWeight: '700',
-                                }}
-                            >
+                            <button onClick={handleStartLive} className={`${b}__botao-live`}>
                                 <Play size={13} />
                                 Live
                             </button>
                         ) : (
-                            <button
-                                onClick={stopLive}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '5px',
-                                    padding: '6px 16px',
-                                    backgroundColor: 'rgba(239,68,68,0.1)',
-                                    border: '1px solid rgba(239,68,68,0.5)',
-                                    borderRadius: '6px',
-                                    color: 'var(--danger)',
-                                    cursor: 'pointer',
-                                    fontSize: '12px',
-                                    fontWeight: '700',
-                                }}
-                            >
+                            <button onClick={stopLive} className={`${b}__botao-live ${b}__botao-live--parar`}>
                                 <Square size={13} />
                                 Parar
                             </button>
@@ -1264,18 +1023,7 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                         {liveMode === 'rtsp_stream' && isInTauri && (
                             <button
                                 onClick={handleToggleAudio}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '34px',
-                                    height: '34px',
-                                    backgroundColor: audioEnabled ? 'rgba(34,197,94,0.1)' : 'transparent',
-                                    border: `1px solid ${audioEnabled ? 'rgb(34,197,94)' : 'var(--border-color)'}`,
-                                    borderRadius: '6px',
-                                    color: audioEnabled ? 'rgb(34,197,94)' : 'var(--text-muted)',
-                                    cursor: 'pointer',
-                                }}
+                                className={`${b}__audio${audioEnabled ? ` ${b}__audio--ativo` : ''}`}
                                 title={audioEnabled ? 'Desativar audio' : 'Ativar audio'}
                             >
                                 {audioEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
@@ -1287,20 +1035,7 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
             {/* ── Connection Status Message ── */}
             {connStatus !== 'idle' && connMessage && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: connStatus === 'ok' ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
-                        border: `1px solid ${connStatus === 'ok' ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
-                        color: connStatus === 'ok' ? 'rgb(34,197,94)' : 'var(--danger)',
-                        fontSize: '11px',
-                        fontWeight: '500',
-                    }}
-                >
+                <div className={`${b}__conexao-mensagem${connStatus === 'ok' ? ` ${b}__conexao-mensagem--ok` : ''}`}>
                     {connStatus === 'ok' ? <Wifi size={13} /> : <WifiOff size={13} />}
                     {connMessage}
                 </div>
@@ -1308,73 +1043,22 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
             {/* ── Live View + Controls ── */}
             {liveActive && (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 200px', gap: '10px', alignItems: 'start' }}>
+                <div className={`${b}__ao-vivo`}>
                     {/* LEFT: Live View Monitor */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0', minWidth: 0 }}>
+                    <div className={`${b}__monitor`}>
                         {/* Monitor top bar */}
-                        <div
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                padding: '6px 12px',
-                                backgroundColor: 'rgba(0,0,0,0.85)',
-                                borderRadius: '8px 8px 0 0',
-                                borderBottom: 'none',
-                            }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div className={`${b}__monitor-barra`}>
+                            <div className={`${b}__monitor-grupo`}>
                                 {/* Recording indicator */}
-                                <div
-                                    style={{
-                                        width: '8px',
-                                        height: '8px',
-                                        borderRadius: '50%',
-                                        backgroundColor: 'rgb(239,68,68)',
-                                        boxShadow: '0 0 6px rgba(239,68,68,0.6)',
-                                        animation: 'pulse 2s ease-in-out infinite',
-                                    }}
-                                />
-                                <span
-                                    style={{
-                                        fontSize: '11px',
-                                        fontFamily: 'monospace',
-                                        color: 'rgba(255,255,255,0.7)',
-                                        fontWeight: '600',
-                                    }}
-                                >
-                                    {parsed?.ip || ''}
-                                </span>
+                                <div className={`${b}__gravando`} />
+                                <span className={`${b}__monitor-ip`}>{parsed?.ip || ''}</span>
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div className={`${b}__monitor-grupo`}>
                                 {digitalZoom > 1 && (
-                                    <span
-                                        style={{
-                                            fontSize: '10px',
-                                            fontFamily: 'monospace',
-                                            fontWeight: '700',
-                                            color: 'rgb(34,197,94)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'rgba(34,197,94,0.15)',
-                                            borderRadius: '3px',
-                                        }}
-                                    >
-                                        {digitalZoom.toFixed(1)}x
-                                    </span>
+                                    <span className={`${b}__selo ${b}__selo--verde`}>{digitalZoom.toFixed(1)}x</span>
                                 )}
                                 <span
-                                    style={{
-                                        fontSize: '10px',
-                                        fontFamily: 'monospace',
-                                        fontWeight: '700',
-                                        padding: '1px 6px',
-                                        borderRadius: '3px',
-                                        color: liveMode === 'rtsp_stream' ? 'rgb(34,197,94)' : 'rgb(234,179,8)',
-                                        backgroundColor:
-                                            liveMode === 'rtsp_stream'
-                                                ? 'rgba(34,197,94,0.15)'
-                                                : 'rgba(234,179,8,0.15)',
-                                    }}
+                                    className={`${b}__selo ${liveMode === 'rtsp_stream' ? `${b}__selo--verde` : `${b}__selo--amarelo`}`}
                                 >
                                     {liveMode === 'mjpeg'
                                         ? 'MJPEG'
@@ -1387,70 +1071,20 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
                         {/* Video viewport */}
                         {liveRtspOnly && liveMode !== 'rtsp_stream' ? (
-                            <div
-                                style={{
-                                    padding: '24px 16px',
-                                    backgroundColor: 'rgba(0,0,0,0.9)',
-                                    borderRadius: '0 0 8px 8px',
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '12px',
-                                    alignItems: 'center',
-                                }}
-                            >
-                                <AlertTriangle size={28} style={{ color: 'rgb(245,158,11)', opacity: 0.8 }} />
-                                <div
-                                    style={{
-                                        fontSize: '13px',
-                                        color: 'rgba(255,255,255,0.7)',
-                                        fontWeight: '600',
-                                        textAlign: 'center',
-                                    }}
-                                >
-                                    Camera RTSP pura - sem endpoint HTTP
-                                </div>
-                                <div
-                                    style={{
-                                        padding: '8px 14px',
-                                        backgroundColor: 'rgba(255,255,255,0.05)',
-                                        borderRadius: '6px',
-                                        fontFamily: 'monospace',
-                                        fontSize: '12px',
-                                        color: 'rgba(255,255,255,0.5)',
-                                        wordBreak: 'break-all',
-                                    }}
-                                >
-                                    {url}
-                                </div>
+                            <div className={`${b}__sem-http`}>
+                                <AlertTriangle size={28} className={`${b}__sem-http-icone`} />
+                                <div className={`${b}__sem-http-titulo`}>Camera RTSP pura - sem endpoint HTTP</div>
+                                <div className={`${b}__sem-http-url`}>{url}</div>
                                 <button
                                     onClick={() => navigator.clipboard.writeText(url)}
-                                    style={{
-                                        padding: '6px 14px',
-                                        backgroundColor: 'rgba(255,255,255,0.08)',
-                                        border: '1px solid rgba(255,255,255,0.15)',
-                                        borderRadius: '6px',
-                                        color: 'rgba(255,255,255,0.6)',
-                                        cursor: 'pointer',
-                                        fontSize: '11px',
-                                        fontWeight: '600',
-                                    }}
+                                    className={`${b}__sem-http-copiar`}
                                 >
                                     Copiar URL
                                 </button>
                             </div>
                         ) : (
                             <div
-                                style={{
-                                    backgroundColor: '#000',
-                                    borderRadius: '0 0 8px 8px',
-                                    minHeight: '200px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    overflow: 'hidden',
-                                    position: 'relative',
-                                    cursor: digitalZoom > 1 ? 'grab' : 'default',
-                                }}
+                                className={`${b}__visor${digitalZoom > 1 ? ` ${b}__visor--ampliado` : ''}`}
                                 onMouseDown={handleViewerMouseDown}
                                 onMouseMove={handleViewerMouseMove}
                                 onMouseUp={handleViewerMouseUp}
@@ -1463,15 +1097,8 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                         alt="Live MJPEG"
                                         onError={handleMjpegError}
                                         draggable={false}
-                                        style={{
-                                            maxWidth: '100%',
-                                            ...(liveViewHeight > 0 ? { maxHeight: `${liveViewHeight}px` } : {}),
-                                            objectFit: 'contain',
-                                            display: 'block',
-                                            transform: `scale(${digitalZoom}) translate(${panX / digitalZoom}px, ${panY / digitalZoom}px)`,
-                                            transformOrigin: 'center center',
-                                            transition: arrastando ? 'none' : 'transform 0.1s ease-out',
-                                        }}
+                                        className={imagemAoVivoClasse}
+                                        style={imagemAoVivoStyle}
                                     />
                                 )}
                                 {(liveMode === 'polling' || liveMode === 'rtsp_stream') && pollingBlobUrl && (
@@ -1479,71 +1106,28 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                         src={pollingBlobUrl}
                                         alt={liveMode === 'rtsp_stream' ? 'Live RTSP' : 'Live polling'}
                                         draggable={false}
-                                        style={{
-                                            maxWidth: '100%',
-                                            ...(liveViewHeight > 0 ? { maxHeight: `${liveViewHeight}px` } : {}),
-                                            objectFit: 'contain',
-                                            display: 'block',
-                                            transform: `scale(${digitalZoom}) translate(${panX / digitalZoom}px, ${panY / digitalZoom}px)`,
-                                            transformOrigin: 'center center',
-                                            transition: arrastando ? 'none' : 'transform 0.1s ease-out',
-                                        }}
+                                        className={imagemAoVivoClasse}
+                                        style={imagemAoVivoStyle}
                                     />
                                 )}
                                 {(liveMode === 'polling' || liveMode === 'rtsp_stream') && !pollingBlobUrl && (
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            alignItems: 'center',
-                                            gap: '8px',
-                                            color: 'rgba(255,255,255,0.3)',
-                                            fontSize: '12px',
-                                        }}
-                                    >
-                                        <RefreshCw size={20} style={{ animation: 'spin 1.5s linear infinite' }} />
+                                    <div className={`${b}__aguardando`}>
+                                        <RefreshCw size={20} className={`${b}__girando-lento`} />
                                         Aguardando frame...
                                     </div>
                                 )}
                                 {/* Scanline overlay */}
-                                <div
-                                    style={{
-                                        position: 'absolute',
-                                        inset: 0,
-                                        pointerEvents: 'none',
-                                        background:
-                                            'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px)',
-                                        mixBlendMode: 'multiply',
-                                    }}
-                                />
+                                <div className={`${b}__scanlines`} />
                             </div>
                         )}
                     </div>
 
                     {/* RIGHT: Controls Panel */}
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '12px',
-                            width: '200px',
-                            padding: '10px',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '8px',
-                        }}
-                    >
+                    <div className={`${b}__controles`}>
                         {/* Digital PTZ */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div className={`${b}__secao`}>
                             {sectionTitle('PTZ Digital')}
-                            <div
-                                style={{
-                                    display: 'grid',
-                                    gridTemplateColumns: 'repeat(3, 1fr)',
-                                    gap: '3px',
-                                    padding: '2px',
-                                }}
-                            >
+                            <div className={`${b}__ptz-grade`}>
                                 {PTZ_DIRECTIONS.map((btn) => (
                                     <button
                                         key={btn.action}
@@ -1557,12 +1141,8 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                             setPanX((x) => x + dir.pan * -40);
                                             setPanY((y) => y + dir.tilt * 40);
                                         }}
-                                        style={{
-                                            ...ptzBtn(btn.isStop, !btn.isStop && digitalZoom <= 1),
-                                            gridRow: btn.row + 1,
-                                            gridColumn: btn.col + 1,
-                                            width: '100%',
-                                        }}
+                                        className={ptzBtn(btn.isStop, digitalZoom <= 1)}
+                                        style={{ gridRow: btn.row + 1, gridColumn: btn.col + 1 }}
                                         title={btn.isStop ? 'Reset (1x)' : btn.action}
                                     >
                                         {btn.isStop ? 'R' : btn.label}
@@ -1571,96 +1151,42 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                             </div>
 
                             {/* Zoom controls */}
-                            <div style={{ display: 'flex', gap: '3px', alignItems: 'center' }}>
+                            <div className={`${b}__zoom`}>
                                 <button
                                     onClick={handleDigitalZoomOut}
                                     disabled={digitalZoom <= 1}
-                                    style={{
-                                        flex: 1,
-                                        height: '32px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '6px',
-                                        color: digitalZoom <= 1 ? 'var(--text-muted)' : 'var(--text-primary)',
-                                        cursor: digitalZoom <= 1 ? 'not-allowed' : 'pointer',
-                                    }}
+                                    className={`${b}__zoom-botao`}
                                 >
                                     <ZoomOut size={14} />
                                 </button>
-                                <div
-                                    style={{
-                                        flex: 1.2,
-                                        height: '32px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '6px',
-                                        fontFamily: 'monospace',
-                                        fontSize: '12px',
-                                        fontWeight: '700',
-                                        color: 'var(--accent-primary)',
-                                    }}
-                                >
-                                    {digitalZoom.toFixed(1)}x
-                                </div>
+                                <div className={`${b}__zoom-valor`}>{digitalZoom.toFixed(1)}x</div>
                                 <button
                                     onClick={handleDigitalZoomIn}
                                     disabled={digitalZoom >= 8}
-                                    style={{
-                                        flex: 1,
-                                        height: '32px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '6px',
-                                        color: digitalZoom >= 8 ? 'var(--text-muted)' : 'var(--text-primary)',
-                                        cursor: digitalZoom >= 8 ? 'not-allowed' : 'pointer',
-                                    }}
+                                    className={`${b}__zoom-botao`}
                                 >
                                     <ZoomIn size={14} />
                                 </button>
                             </div>
-                            <div
-                                style={{
-                                    fontSize: '9px',
-                                    color: 'var(--text-muted)',
-                                    lineHeight: '1.4',
-                                    textAlign: 'center',
-                                }}
-                            >
-                                Scroll = zoom | Arraste = pan
-                            </div>
+                            <div className={`${b}__dica`}>Scroll = zoom | Arraste = pan</div>
                         </div>
 
                         {/* View Size */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <div className={`${b}__secao`}>
                             {sectionTitle('Tamanho')}
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '3px' }}>
+                            <div className={`${b}__tamanhos`}>
                                 {[400, 600, 800].map((h) => (
                                     <button
                                         key={h}
                                         onClick={() => setLiveViewHeight(h)}
-                                        style={chipActive(liveViewHeight === h)}
+                                        className={chip(liveViewHeight === h)}
                                     >
                                         {h}
                                     </button>
                                 ))}
                                 <button
                                     onClick={() => setLiveViewHeight(0)}
-                                    style={{
-                                        ...chipActive(liveViewHeight === 0),
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        gap: '2px',
-                                    }}
+                                    className={chip(liveViewHeight === 0, `${b}__chip--maximizar`)}
                                 >
                                     <Maximize2 size={9} />
                                 </button>
@@ -1669,16 +1195,9 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
                         {/* Hardware PTZ */}
                         {isInTauri && (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <div className={`${b}__secao`}>
                                 {sectionTitle('PTZ Camera', true)}
-                                <div
-                                    style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: 'repeat(3, 1fr)',
-                                        gap: '3px',
-                                        padding: '2px',
-                                    }}
-                                >
+                                <div className={`${b}__ptz-grade`}>
                                     {PTZ_DIRECTIONS.map((btn) => (
                                         <button
                                             key={`hw-${btn.action}`}
@@ -1686,12 +1205,8 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                             onMouseUp={() => !btn.isStop && handlePtzStop()}
                                             onMouseLeave={() => !btn.isStop && handlePtzStop()}
                                             onClick={() => btn.isStop && handlePtzStop()}
-                                            style={{
-                                                ...ptzBtn(btn.isStop),
-                                                gridRow: btn.row + 1,
-                                                gridColumn: btn.col + 1,
-                                                width: '100%',
-                                            }}
+                                            className={ptzBtn(btn.isStop)}
+                                            style={{ gridRow: btn.row + 1, gridColumn: btn.col + 1 }}
                                             title={btn.action}
                                         >
                                             {btn.label}
@@ -1700,7 +1215,7 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                 </div>
 
                                 {/* Speed */}
-                                <div style={{ display: 'flex', gap: '3px' }}>
+                                <div className={`${b}__velocidades`}>
                                     {[
                                         { label: 'Lento', value: 0.15 },
                                         { label: 'Medio', value: 0.5 },
@@ -1709,12 +1224,7 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
                                         <button
                                             key={s.label}
                                             onClick={() => setPtzSpeed(s.value)}
-                                            style={{
-                                                ...chipActive(ptzSpeed === s.value),
-                                                flex: 1,
-                                                padding: '4px 0',
-                                                fontSize: '10px',
-                                            }}
+                                            className={chip(ptzSpeed === s.value, `${b}__chip--velocidade`)}
                                         >
                                             {s.label}
                                         </button>
@@ -1723,21 +1233,12 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
                                 {ptzStatus && (
                                     <div
-                                        style={{
-                                            fontSize: '10px',
-                                            fontFamily: 'monospace',
-                                            color: ptzStatus.includes('Erro') ? 'var(--danger)' : 'var(--text-muted)',
-                                            padding: '3px 6px',
-                                            backgroundColor: 'var(--bg-panel)',
-                                            borderRadius: '4px',
-                                        }}
+                                        className={`${b}__ptz-status${ptzStatus.includes('Erro') ? ` ${b}__ptz-status--erro` : ''}`}
                                     >
                                         {ptzStatus}
                                     </div>
                                 )}
-                                <div style={{ fontSize: '9px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                                    Segure para mover | ONVIF :5000
-                                </div>
+                                <div className={`${b}__dica`}>Segure para mover | ONVIF :5000</div>
                             </div>
                         )}
                     </div>
@@ -1745,182 +1246,49 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
             )}
 
             {/* ── Snapshot Error ── */}
-            {snapshotError && (
-                <div
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '12px',
-                    }}
-                >
-                    {snapshotError}
-                </div>
-            )}
+            {snapshotError && <div className={`${b}__snapshot-erro`}>{snapshotError}</div>}
 
             {/* ── Snapshot Display ── */}
             {snapshotUrl && !liveActive && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            padding: '6px 12px',
-                            backgroundColor: 'var(--bg-deep)',
-                            borderRadius: '8px 8px 0 0',
-                            border: '1px solid var(--border-color)',
-                            borderBottom: 'none',
-                        }}
-                    >
-                        <span
-                            style={{
-                                fontSize: '11px',
-                                fontWeight: '700',
-                                color: 'var(--text-muted)',
-                                textTransform: 'uppercase',
-                                letterSpacing: '1px',
-                            }}
-                        >
-                            Snapshot
-                        </span>
-                        <button
-                            onClick={handleSaveSnapshot}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 10px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '4px',
-                                color: 'var(--text-primary)',
-                                cursor: 'pointer',
-                                fontSize: '11px',
-                                fontWeight: '600',
-                            }}
-                        >
+                <div className={`${b}__snapshot`}>
+                    <div className={`${b}__snapshot-barra`}>
+                        <span className={`${b}__snapshot-titulo`}>Snapshot</span>
+                        <button onClick={handleSaveSnapshot} className={`${b}__snapshot-salvar`}>
                             <Download size={11} />
                             Salvar
                         </button>
                     </div>
-                    <div
-                        style={{
-                            padding: '8px',
-                            backgroundColor: '#000',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '0 0 8px 8px',
-                            display: 'flex',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <img
-                            src={snapshotUrl}
-                            alt="Camera snapshot"
-                            style={{ maxWidth: '100%', height: 'auto', borderRadius: '4px' }}
-                        />
+                    <div className={`${b}__snapshot-moldura`}>
+                        <img src={snapshotUrl} alt="Camera snapshot" className={`${b}__snapshot-imagem`} />
                     </div>
                 </div>
             )}
 
             {/* ── ONVIF Discovery ── */}
             {parsed && protocol === 'onvif' && !onvifPort && (
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                        padding: '10px 12px',
-                        backgroundColor: 'var(--bg-deep)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '8px',
-                    }}
-                >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span
-                            style={{
-                                fontSize: '10px',
-                                fontWeight: '700',
-                                color: 'var(--text-muted)',
-                                textTransform: 'uppercase',
-                                letterSpacing: '1px',
-                            }}
-                        >
-                            ONVIF Discovery
-                        </span>
+                <div className={`${b}__onvif`}>
+                    <div className={`${b}__onvif-cabecalho`}>
+                        <span className={`${b}__onvif-titulo`}>ONVIF Discovery</span>
                         <button
                             onClick={handleDiscoverOnvif}
                             disabled={onvifDiscovering}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '4px 10px',
-                                backgroundColor: 'transparent',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '20px',
-                                color: onvifDiscovering ? 'var(--text-muted)' : 'var(--accent-primary)',
-                                cursor: onvifDiscovering ? 'not-allowed' : 'pointer',
-                                fontSize: '11px',
-                                fontWeight: '600',
-                            }}
+                            className={`${b}__onvif-descobrir`}
                         >
                             <Search size={11} />
                             {onvifDiscovering ? 'Buscando...' : 'Descobrir'}
                         </button>
                     </div>
-                    {onvifStatus && (
-                        <div
-                            style={{
-                                padding: '5px 8px',
-                                backgroundColor: 'var(--bg-panel)',
-                                borderRadius: '4px',
-                                fontFamily: 'monospace',
-                                fontSize: '10px',
-                                color: 'var(--text-muted)',
-                            }}
-                        >
-                            {onvifStatus}
-                        </div>
-                    )}
+                    {onvifStatus && <div className={`${b}__onvif-status`}>{onvifStatus}</div>}
                     {discoveryLogs.length > 0 && (
-                        <details style={{ fontSize: '11px' }}>
-                            <summary
-                                style={{
-                                    cursor: 'pointer',
-                                    color: 'var(--text-muted)',
-                                    marginBottom: '4px',
-                                    fontSize: '10px',
-                                }}
-                            >
+                        <details className={`${b}__onvif-log`}>
+                            <summary className={`${b}__onvif-log-resumo`}>
                                 Log ({discoveryLogs.length} tentativas)
                             </summary>
-                            <div
-                                style={{
-                                    maxHeight: '160px',
-                                    overflowY: 'auto',
-                                    padding: '6px 8px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '4px',
-                                    fontFamily: 'monospace',
-                                    fontSize: '9px',
-                                    lineHeight: '1.7',
-                                }}
-                            >
+                            <div className={`${b}__onvif-log-lista`}>
                                 {discoveryLogs.map((log, i) => (
                                     <div
                                         key={i}
-                                        style={{
-                                            color: log.result.startsWith('OK')
-                                                ? 'rgb(34,197,94)'
-                                                : log.result.includes('recusada')
-                                                  ? 'var(--text-muted)'
-                                                  : log.result.includes('Timeout')
-                                                    ? 'rgb(245,158,11)'
-                                                    : 'var(--danger)',
-                                        }}
+                                        className={`${b}__onvif-log-item ${b}__onvif-log-item--${corLog(log.result)}`}
                                     >
                                         :{log.port}
                                         {log.path} - {log.result}
@@ -1934,18 +1302,10 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
             {/* ── Polling interval (when not live) ── */}
             {!liveActive && parsed && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        fontSize: '11px',
-                        color: 'var(--text-muted)',
-                    }}
-                >
+                <div className={`${b}__polling`}>
                     <span>Polling fallback:</span>
                     {[1, 2, 5].map((s) => (
-                        <button key={s} onClick={() => setLiveInterval(s)} style={chipActive(liveInterval === s)}>
+                        <button key={s} onClick={() => setLiveInterval(s)} className={chip(liveInterval === s)}>
                             {s}s
                         </button>
                     ))}
@@ -1954,49 +1314,16 @@ export const RtspCameraTool: React.FC<RtspCameraToolProps> = () => {
 
             {/* ── Empty state ── */}
             {!url && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '48px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '13px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '56px',
-                            height: '56px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 12px',
-                        }}
-                    >
-                        <Camera size={24} style={{ opacity: 0.4 }} />
+                <div className={`${b}__vazio`}>
+                    <div className={`${b}__vazio-circulo`}>
+                        <Camera size={24} className={`${b}__vazio-icone`} />
                     </div>
-                    <div style={{ fontWeight: '600', marginBottom: '4px', color: 'var(--text-primary)' }}>
-                        Testador RTSP
-                    </div>
-                    <div style={{ fontSize: '12px' }}>
+                    <div className={`${b}__vazio-titulo`}>Testador RTSP</div>
+                    <div className={`${b}__vazio-texto`}>
                         Cole a URL RTSP da camera para testar conexao, capturar snapshots e ver o live view
                     </div>
                 </div>
             )}
-
-            {/* CSS keyframes for animations */}
-            <style>{`
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.3; }
-        }
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
         </div>
     );
 };

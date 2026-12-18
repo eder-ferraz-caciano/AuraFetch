@@ -179,5 +179,5 @@
 - [x] Importação de coleção Postman v2.1
 - [x] Métodos HEAD e OPTIONS, timeout configurável, snippet Python
 - [x] Dev Tools movidas para `src/modulos/devtools` sem erros de lint
-- [ ] Extrair estilos inline das ferramentas Dev Tools para CSS por componente
+- [x] Estilos inline das Dev Tools extraídos para CSS por componente
 - [ ] Validar o build desktop (`npx tauri build`) e `cargo clippy` numa máquina com webkit2gtk

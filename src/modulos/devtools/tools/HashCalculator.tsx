@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Copy, Zap, Trash2 } from 'lucide-react';
 import SparkMD5 from 'spark-md5';
+import './HashCalculator.css';
 
 interface HashCalculatorProps {
     onBack?: () => void;
@@ -92,72 +93,13 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
     const charCount = text.length;
     const byteCount = text ? new TextEncoder().encode(text).length : 0;
 
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
-
-    const copyBtn = (key: string): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        border: 'none',
-        borderRadius: '4px',
-        backgroundColor: copySuccess === key ? 'rgb(34,197,94)' : 'transparent',
-        color: copySuccess === key ? 'white' : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        flexShrink: 0,
-    });
-
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="hash-calculator">
             {/* ── Header: Salt toggle ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="hash-calculator__barra">
                 <button
                     onClick={() => setUseSalt(!useSalt)}
-                    style={{
-                        padding: '5px 14px',
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        letterSpacing: '0.5px',
-                        textTransform: 'uppercase',
-                        backgroundColor: useSalt ? 'var(--accent-primary)' : 'transparent',
-                        border: `1.5px solid ${useSalt ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        borderRadius: '20px',
-                        color: useSalt ? 'white' : 'var(--text-muted)',
-                        transition: 'all 0.15s ease',
-                    }}
+                    className={`hash-calculator__botao-salt${useSalt ? ' hash-calculator__botao-salt--ativo' : ''}`}
                 >
                     Salt
                 </button>
@@ -168,22 +110,13 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
                         value={salt}
                         onChange={(e) => setSalt(e.target.value)}
                         placeholder="valor do salt..."
-                        style={{
-                            flex: 1,
-                            minWidth: '100px',
-                            padding: '5px 10px',
-                            backgroundColor: 'var(--bg-panel)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '6px',
-                            color: 'var(--text-primary)',
-                            fontFamily: 'monospace',
-                            fontSize: '11px',
-                            outline: 'none',
-                        }}
+                        className="hash-calculator__salt"
                     />
                 )}
 
-                <div style={{ flex: useSalt ? 0 : 1 }} />
+                <div
+                    className={`hash-calculator__espacador${useSalt ? ' hash-calculator__espacador--recolhido' : ''}`}
+                />
 
                 {text && (
                     <button
@@ -191,27 +124,7 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
                             setText('');
                             setSalt('');
                         }}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '26px',
-                            height: '26px',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '50%',
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--danger)';
-                            e.currentTarget.style.color = 'var(--danger)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
+                        className="hash-calculator__botao-limpar"
                     >
                         <Trash2 size={11} />
                     </button>
@@ -219,35 +132,13 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
             </div>
 
             {/* ── Input ── */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={panelHeader}>
-                    <span style={headerLabel}>Texto</span>
+            <div className="hash-calculator__painel">
+                <div className="hash-calculator__painel-cabecalho">
+                    <span className="hash-calculator__painel-rotulo">Texto</span>
                     {text && (
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--text-muted)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
-                                {charCount} chars
-                            </span>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--text-muted)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
-                                {byteCount} bytes
-                            </span>
+                        <div className="hash-calculator__contadores">
+                            <span className="hash-calculator__contador">{charCount} chars</span>
+                            <span className="hash-calculator__contador">{byteCount} bytes</span>
                         </div>
                     )}
                 </div>
@@ -256,147 +147,47 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Texto para gerar hashes..."
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '12px',
-                        minHeight: '100px',
-                        resize: 'vertical',
-                        lineHeight: '1.6',
-                        outline: 'none',
-                    }}
+                    className="hash-calculator__texto"
                 />
             </div>
 
             {/* ── Error ── */}
-            {error && (
-                <div
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                    }}
-                >
-                    {error}
-                </div>
-            )}
+            {error && <div className="hash-calculator__erro">{error}</div>}
 
             {/* ── All hashes ── */}
             {Object.keys(hashes).length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Hashes</span>
-                        {useSalt && salt && (
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--accent-primary)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                    fontWeight: '600',
-                                }}
-                            >
-                                +salt
-                            </span>
-                        )}
+                <div className="hash-calculator__painel">
+                    <div className="hash-calculator__painel-cabecalho">
+                        <span className="hash-calculator__painel-rotulo">Hashes</span>
+                        {useSalt && salt && <span className="hash-calculator__selo-salt">+salt</span>}
                     </div>
-                    <div
-                        style={{
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '0 0 8px 8px',
-                            overflow: 'hidden',
-                        }}
-                    >
+                    <div className="hash-calculator__lista">
                         {ALGOS.map((algo, idx) => {
                             const hash = hashes[algo.id] || '';
                             if (!hash) return null;
+                            const classeLinha = [
+                                'hash-calculator__item',
+                                idx % 2 === 0 ? '' : 'hash-calculator__item--alternado',
+                                idx > 0 ? 'hash-calculator__item--separado' : '',
+                            ]
+                                .filter(Boolean)
+                                .join(' ');
                             return (
-                                <div
-                                    key={algo.id}
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '4px',
-                                        padding: '8px 12px',
-                                        backgroundColor: idx % 2 === 0 ? 'var(--bg-panel)' : 'var(--bg-deep)',
-                                        borderTop: idx > 0 ? '1px solid var(--border-color)' : 'none',
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span
-                                            style={{
-                                                fontSize: '9px',
-                                                fontWeight: '800',
-                                                color: 'var(--accent-primary)',
-                                                fontFamily: 'monospace',
-                                                minWidth: '52px',
-                                            }}
-                                        >
-                                            {algo.label}
-                                        </span>
-                                        <span
-                                            style={{
-                                                fontSize: '8px',
-                                                fontFamily: 'monospace',
-                                                color: 'var(--text-muted)',
-                                                padding: '1px 5px',
-                                                backgroundColor: 'var(--bg-deep)',
-                                                borderRadius: '3px',
-                                            }}
-                                        >
-                                            {algo.bits}bit
-                                        </span>
-                                        <span
-                                            style={{
-                                                fontSize: '8px',
-                                                fontFamily: 'monospace',
-                                                color: 'var(--text-muted)',
-                                                padding: '1px 5px',
-                                                backgroundColor: 'var(--bg-deep)',
-                                                borderRadius: '3px',
-                                            }}
-                                        >
-                                            {hash.length}hex
-                                        </span>
-                                        <div style={{ flex: 1 }} />
+                                <div key={algo.id} className={classeLinha}>
+                                    <div className="hash-calculator__item-cabecalho">
+                                        <span className="hash-calculator__item-algoritmo">{algo.label}</span>
+                                        <span className="hash-calculator__item-selo">{algo.bits}bit</span>
+                                        <span className="hash-calculator__item-selo">{hash.length}hex</span>
+                                        <div className="hash-calculator__espacador" />
                                         <button
                                             onClick={() => handleCopy(hash, algo.id)}
-                                            style={copyBtn(algo.id)}
+                                            className={`hash-calculator__botao-copiar${copySuccess === algo.id ? ' hash-calculator__botao-copiar--copiado' : ''}`}
                                             title="Copiar"
-                                            onMouseEnter={(e) => {
-                                                if (copySuccess !== algo.id)
-                                                    e.currentTarget.style.color = 'var(--accent-primary)';
-                                            }}
-                                            onMouseLeave={(e) => {
-                                                if (copySuccess !== algo.id)
-                                                    e.currentTarget.style.color = 'var(--text-muted)';
-                                            }}
                                         >
                                             <Copy size={11} />
                                         </button>
                                     </div>
-                                    <code
-                                        style={{
-                                            fontSize: '11px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-primary)',
-                                            wordBreak: 'break-all',
-                                            lineHeight: '1.4',
-                                            userSelect: 'all',
-                                        }}
-                                    >
-                                        {hash}
-                                    </code>
+                                    <code className="hash-calculator__item-valor">{hash}</code>
                                 </div>
                             );
                         })}
@@ -406,39 +197,11 @@ export const HashCalculator: React.FC<HashCalculatorProps> = () => {
 
             {/* ── Empty state ── */}
             {!text && Object.keys(hashes).length === 0 && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Zap size={20} style={{ opacity: 0.35 }} />
+                <div className="hash-calculator__vazio">
+                    <div className="hash-calculator__vazio-icone">
+                        <Zap size={20} className="hash-calculator__vazio-simbolo" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Gerador de Hash
-                    </div>
+                    <div className="hash-calculator__vazio-titulo">Gerador de Hash</div>
                     <div>Digite qualquer texto para gerar MD5, SHA-1, SHA-256 e SHA-512</div>
                 </div>
             )}

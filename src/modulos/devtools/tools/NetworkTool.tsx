@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import { Activity, Globe, Search, Copy, RotateCw } from 'lucide-react';
 import { isTauri, invoke } from '@tauri-apps/api/core';
 import { safeFetch } from '../../../compartilhado/rede';
+import './NetworkTool.css';
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -211,75 +212,13 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
     const maxTime = times.length > 0 ? Math.max(...times) : 0;
     const lossPercent = pingResults.length > 0 ? Math.round((1 - successCount / pingResults.length) * 100) : 0;
 
-    // ─── Styles ─────────────────────────────
-
-    const tabBtn = (_tab: Tab, active: boolean): React.CSSProperties => ({
-        padding: '8px 16px',
-        border: 'none',
-        cursor: 'pointer',
-        fontSize: '11px',
-        fontWeight: '700',
-        letterSpacing: '0.3px',
-        backgroundColor: 'transparent',
-        color: active ? 'var(--accent-primary)' : 'var(--text-muted)',
-        borderBottom: active ? '2px solid var(--accent-primary)' : '2px solid transparent',
-        transition: 'all 0.15s ease',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '5px',
-    });
-
-    const statBox: React.CSSProperties = {
-        padding: '8px',
-        backgroundColor: 'var(--bg-deep)',
-        border: '1px solid var(--border-color)',
-        borderRadius: '6px',
-        textAlign: 'center',
-    };
-
-    const statLabel: React.CSSProperties = {
-        fontSize: '9px',
-        color: 'var(--text-muted)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-        marginBottom: '2px',
-    };
-
-    const statValue: React.CSSProperties = {
-        fontSize: '15px',
-        fontWeight: '700',
-        fontFamily: 'monospace',
-        color: 'var(--text-primary)',
-    };
-
-    const copyBtn: React.CSSProperties = {
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '3px 6px',
-        border: '1px solid var(--border-color)',
-        borderRadius: '4px',
-        backgroundColor: 'transparent',
-        color: 'var(--text-muted)',
-        cursor: 'pointer',
-        fontSize: '10px',
-        flexShrink: 0,
-    };
-
     // ─── Render ─────────────────────────────
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="network-tool">
             {/* ── Tab bar + Input ── */}
-            <form
-                onSubmit={handleFormSubmit}
-                style={{
-                    border: '1.5px solid var(--border-color)',
-                    borderRadius: '8px',
-                    overflow: 'hidden',
-                }}
-            >
-                <div style={{ display: 'flex', alignItems: 'center' }}>
+            <form onSubmit={handleFormSubmit} className="network-tool__barra">
+                <div className="network-tool__barra-linha">
                     {/* Tabs */}
                     {[
                         { id: 'ping' as Tab, label: 'PING', icon: <Activity size={12} /> },
@@ -290,47 +229,29 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                             key={t.id}
                             type="button"
                             onClick={() => trocarAba(t.id)}
-                            style={tabBtn(t.id, activeTab === t.id)}
+                            className={`network-tool__aba${activeTab === t.id ? ' network-tool__aba--ativa' : ''}`}
                         >
                             {t.icon} {t.label}
                         </button>
                     ))}
 
-                    <div style={{ flex: 1 }} />
+                    <div className="network-tool__espacador" />
 
                     {/* Input area */}
                     {activeTab !== 'ipinfo' ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 8px' }}>
+                        <div className="network-tool__entrada">
                             <input
                                 type="text"
                                 value={host}
                                 onChange={(e) => setHost(e.target.value)}
                                 placeholder={activeTab === 'ping' ? '192.168.1.1 ou google.com' : 'exemplo.com.br'}
-                                style={{
-                                    width: '220px',
-                                    padding: '6px 10px',
-                                    backgroundColor: 'transparent',
-                                    border: '1px solid var(--border-color)',
-                                    borderRadius: '5px',
-                                    color: 'var(--text-primary)',
-                                    fontFamily: 'monospace',
-                                    fontSize: '12px',
-                                    outline: 'none',
-                                }}
+                                className="network-tool__host"
                             />
                             {activeTab === 'ping' && (
                                 <select
                                     value={pingCount}
                                     onChange={(e) => setPingCount(parseInt(e.target.value))}
-                                    style={{
-                                        padding: '6px 6px',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '5px',
-                                        color: 'var(--text-primary)',
-                                        fontSize: '11px',
-                                        cursor: 'pointer',
-                                    }}
+                                    className="network-tool__contagem"
                                 >
                                     {[1, 3, 5, 10].map((n) => (
                                         <option key={n} value={n}>
@@ -342,62 +263,22 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                             <button
                                 type="submit"
                                 disabled={isLoading || !host.trim()}
-                                style={{
-                                    padding: '6px 14px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    backgroundColor:
-                                        isLoading || !host.trim() ? 'var(--bg-deep)' : 'var(--accent-primary)',
-                                    border: `1px solid ${isLoading || !host.trim() ? 'var(--border-color)' : 'var(--accent-primary)'}`,
-                                    borderRadius: '5px',
-                                    color: isLoading || !host.trim() ? 'var(--text-muted)' : 'white',
-                                    cursor: isLoading || !host.trim() ? 'not-allowed' : 'pointer',
-                                    fontSize: '11px',
-                                    fontWeight: '700',
-                                    whiteSpace: 'nowrap',
-                                }}
+                                className={`network-tool__executar${isLoading || !host.trim() ? ' network-tool__executar--inativo' : ''}`}
                             >
                                 <Activity size={11} />
                                 {isLoading ? '...' : activeTab === 'ping' ? 'Ping' : 'Buscar'}
                             </button>
                         </div>
                     ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '0 8px' }}>
-                            <span
-                                style={{
-                                    fontSize: '10px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--text-muted)',
-                                    padding: '4px 10px',
-                                    backgroundColor: 'var(--bg-deep)',
-                                    borderRadius: '12px',
-                                }}
-                            >
-                                Auto-detectado
-                            </span>
+                        <div className="network-tool__entrada">
+                            <span className="network-tool__auto-detectado">Auto-detectado</span>
                             <button
                                 type="button"
                                 onClick={fetchIpInfo}
                                 disabled={ipLoading}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '5px 10px',
-                                    border: '1px solid var(--border-color)',
-                                    borderRadius: '5px',
-                                    backgroundColor: 'transparent',
-                                    color: 'var(--text-muted)',
-                                    cursor: 'pointer',
-                                    fontSize: '11px',
-                                    fontWeight: '600',
-                                }}
+                                className="network-tool__atualizar"
                             >
-                                <RotateCw
-                                    size={11}
-                                    style={ipLoading ? { animation: 'spin 1s linear infinite' } : undefined}
-                                />
+                                <RotateCw size={11} className={ipLoading ? 'network-tool__icone-girando' : undefined} />
                                 {ipLoading ? '...' : 'Atualizar'}
                             </button>
                         </div>
@@ -406,15 +287,7 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
                 {/* Browser warning for Ping */}
                 {activeTab === 'ping' && !isTauri() && (
-                    <div
-                        style={{
-                            padding: '5px 12px',
-                            backgroundColor: 'rgba(234,179,8,0.06)',
-                            borderTop: '1px solid rgba(234,179,8,0.2)',
-                            fontSize: '10px',
-                            color: 'var(--text-muted)',
-                        }}
-                    >
+                    <div className="network-tool__aviso-browser">
                         Modo browser: usa HTTP HEAD (nao e ICMP real). Use o app desktop para ping nativo.
                     </div>
                 )}
@@ -424,45 +297,30 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
             {/* ── PING TAB ── */}
             {activeTab === 'ping' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {pingError && (
-                        <div
-                            style={{
-                                padding: '8px 12px',
-                                backgroundColor: 'rgba(239,68,68,0.06)',
-                                border: '1px solid rgba(239,68,68,0.2)',
-                                borderRadius: '6px',
-                                color: 'var(--danger)',
-                                fontSize: '11px',
-                            }}
-                        >
-                            {pingError}
-                        </div>
-                    )}
+                <div className="network-tool__painel">
+                    {pingError && <div className="network-tool__erro">{pingError}</div>}
 
                     {/* Stats grid */}
                     {pingResults.length > 0 && (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '6px' }}>
+                        <div className="network-tool__estatisticas">
                             {[
-                                { label: 'Enviados', value: `${pingResults.length}`, color: undefined },
+                                { label: 'Enviados', value: `${pingResults.length}`, variante: '' },
                                 {
                                     label: 'Sucesso',
                                     value: `${successCount}`,
-                                    color: successCount > 0 ? 'rgb(34,197,94)' : undefined,
+                                    variante: successCount > 0 ? ' network-tool__estatistica-valor--sucesso' : '',
                                 },
                                 {
                                     label: 'Perda',
                                     value: `${lossPercent}%`,
-                                    color: lossPercent > 0 ? 'var(--danger)' : undefined,
+                                    variante: lossPercent > 0 ? ' network-tool__estatistica-valor--perda' : '',
                                 },
-                                { label: 'Min', value: times.length ? `${minTime}ms` : '-', color: undefined },
-                                { label: 'Max', value: times.length ? `${maxTime}ms` : '-', color: undefined },
+                                { label: 'Min', value: times.length ? `${minTime}ms` : '-', variante: '' },
+                                { label: 'Max', value: times.length ? `${maxTime}ms` : '-', variante: '' },
                             ].map((s) => (
-                                <div key={s.label} style={statBox}>
-                                    <div style={statLabel}>{s.label}</div>
-                                    <div style={{ ...statValue, color: s.color || 'var(--text-primary)' }}>
-                                        {s.value}
-                                    </div>
+                                <div key={s.label} className="network-tool__estatistica">
+                                    <div className="network-tool__estatistica-rotulo">{s.label}</div>
+                                    <div className={`network-tool__estatistica-valor${s.variante}`}>{s.value}</div>
                                 </div>
                             ))}
                         </div>
@@ -470,100 +328,25 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
                     {/* Average */}
                     {times.length > 0 && (
-                        <div
-                            style={{
-                                padding: '8px 14px',
-                                backgroundColor: 'var(--bg-deep)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '6px',
-                            }}
-                        >
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Media:</span>
-                            <span
-                                style={{
-                                    fontSize: '18px',
-                                    fontWeight: '700',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--accent-primary)',
-                                }}
-                            >
-                                {avgTime}ms
-                            </span>
+                        <div className="network-tool__media">
+                            <span className="network-tool__media-rotulo">Media:</span>
+                            <span className="network-tool__media-valor">{avgTime}ms</span>
                         </div>
                     )}
 
                     {/* Results list */}
                     {pingResults.length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                        <div className="network-tool__resultados">
                             {pingResults.map((r) => (
                                 <div
                                     key={r.seq}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        padding: '5px 10px',
-                                        backgroundColor: r.success ? 'rgba(34,197,94,0.05)' : 'rgba(239,68,68,0.05)',
-                                        border: `1px solid ${r.success ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}`,
-                                        borderRadius: '5px',
-                                        fontSize: '12px',
-                                    }}
+                                    className={`network-tool__resultado network-tool__resultado--${r.success ? 'sucesso' : 'falha'}`}
                                 >
-                                    <span
-                                        style={{
-                                            width: '18px',
-                                            height: '18px',
-                                            borderRadius: '50%',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            fontSize: '9px',
-                                            fontWeight: '700',
-                                            backgroundColor: r.success
-                                                ? 'rgba(34,197,94,0.12)'
-                                                : 'rgba(239,68,68,0.12)',
-                                            color: r.success ? 'rgb(34,197,94)' : 'rgb(239,68,68)',
-                                        }}
-                                    >
-                                        {r.seq}
+                                    <span className="network-tool__resultado-seq">{r.seq}</span>
+                                    <span className="network-tool__resultado-host">{host}</span>
+                                    <span className="network-tool__resultado-tempo">
+                                        {r.success ? `${r.time}ms` : r.error}
                                     </span>
-                                    <span
-                                        style={{
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            flex: 1,
-                                            fontSize: '11px',
-                                        }}
-                                    >
-                                        {host}
-                                    </span>
-                                    {r.success ? (
-                                        <span
-                                            style={{
-                                                fontFamily: 'monospace',
-                                                fontWeight: '600',
-                                                color: 'rgb(34,197,94)',
-                                                fontSize: '12px',
-                                            }}
-                                        >
-                                            {r.time}ms
-                                        </span>
-                                    ) : (
-                                        <span
-                                            style={{
-                                                fontFamily: 'monospace',
-                                                fontWeight: '600',
-                                                color: 'rgb(239,68,68)',
-                                                fontSize: '12px',
-                                            }}
-                                        >
-                                            {r.error}
-                                        </span>
-                                    )}
                                 </div>
                             ))}
                         </div>
@@ -571,15 +354,8 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
                     {/* Empty state */}
                     {pingResults.length === 0 && !pingError && !pingLoading && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '30px 20px',
-                                color: 'var(--text-muted)',
-                                fontSize: '12px',
-                            }}
-                        >
-                            <Activity size={28} style={{ display: 'block', margin: '0 auto 6px', opacity: 0.25 }} />
+                        <div className="network-tool__vazio">
+                            <Activity size={28} className="network-tool__vazio-icone" />
                             Digite um IP ou hostname e clique em Ping
                         </div>
                     )}
@@ -588,41 +364,21 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
             {/* ── IP INFO TAB ── */}
             {activeTab === 'ipinfo' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div className="network-tool__painel">
                     {ipLoading && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '30px',
-                                color: 'var(--text-muted)',
-                                fontSize: '12px',
-                            }}
-                        >
+                        <div className="network-tool__carregando">
                             <RotateCw
                                 size={18}
-                                style={{ display: 'block', margin: '0 auto 8px', animation: 'spin 1s linear infinite' }}
+                                className="network-tool__carregando-icone network-tool__icone-girando"
                             />
                             Consultando...
                         </div>
                     )}
 
-                    {ipError && (
-                        <div
-                            style={{
-                                padding: '8px 12px',
-                                backgroundColor: 'rgba(239,68,68,0.06)',
-                                border: '1px solid rgba(239,68,68,0.2)',
-                                borderRadius: '6px',
-                                color: 'var(--danger)',
-                                fontSize: '11px',
-                            }}
-                        >
-                            {ipError}
-                        </div>
-                    )}
+                    {ipError && <div className="network-tool__erro">{ipError}</div>}
 
                     {ipData && !ipLoading && (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                        <div className="network-tool__ip-grade">
                             {[
                                 { label: 'Meu IP', value: ipData.query, mono: true, copyable: true },
                                 { label: 'Pais', value: `${ipData.country} (${ipData.countryCode})`, mono: false },
@@ -633,45 +389,21 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                                 { label: 'Latitude', value: ipData.lat.toFixed(4), mono: true },
                                 { label: 'Longitude', value: ipData.lon.toFixed(4), mono: true },
                             ].map((item) => (
-                                <div
-                                    key={item.label}
-                                    style={{
-                                        padding: '10px 12px',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        border: '1px solid var(--border-color)',
-                                        borderRadius: '6px',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            fontSize: '9px',
-                                            fontWeight: '700',
-                                            color: 'var(--text-muted)',
-                                            textTransform: 'uppercase',
-                                            letterSpacing: '0.5px',
-                                            marginBottom: '4px',
-                                        }}
-                                    >
-                                        {item.label}
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <div key={item.label} className="network-tool__ip-cartao">
+                                    <div className="network-tool__ip-rotulo">{item.label}</div>
+                                    <div className="network-tool__ip-conteudo">
                                         <span
-                                            style={{
-                                                fontSize: item.label === 'Meu IP' ? '14px' : '12px',
-                                                fontWeight: '600',
-                                                fontFamily: item.mono ? 'monospace' : 'inherit',
-                                                color:
-                                                    item.label === 'Meu IP'
-                                                        ? 'var(--accent-primary)'
-                                                        : 'var(--text-primary)',
-                                            }}
+                                            className={`network-tool__ip-valor${item.mono ? ' network-tool__ip-valor--mono' : ''}${item.label === 'Meu IP' ? ' network-tool__ip-valor--destaque' : ''}`}
                                         >
                                             {item.value}
                                         </span>
                                         {item.copyable && (
-                                            <button onClick={() => handleCopy(ipData.query)} style={copyBtn}>
+                                            <button
+                                                onClick={() => handleCopy(ipData.query)}
+                                                className="network-tool__copiar"
+                                            >
                                                 {copySuccess === ipData.query ? (
-                                                    <span style={{ fontSize: '10px' }}>OK</span>
+                                                    <span className="network-tool__copiado">OK</span>
                                                 ) : (
                                                     <Copy size={10} />
                                                 )}
@@ -684,15 +416,8 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                     )}
 
                     {!ipData && !ipLoading && !ipError && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '30px 20px',
-                                color: 'var(--text-muted)',
-                                fontSize: '12px',
-                            }}
-                        >
-                            <Globe size={28} style={{ display: 'block', margin: '0 auto 6px', opacity: 0.25 }} />
+                        <div className="network-tool__vazio">
+                            <Globe size={28} className="network-tool__vazio-icone" />
                             Clique em Atualizar para consultar
                         </div>
                     )}
@@ -701,126 +426,54 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
 
             {/* ── DNS TAB ── */}
             {activeTab === 'dns' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {dnsError && (
-                        <div
-                            style={{
-                                padding: '8px 12px',
-                                backgroundColor: 'rgba(239,68,68,0.06)',
-                                border: '1px solid rgba(239,68,68,0.2)',
-                                borderRadius: '6px',
-                                color: 'var(--danger)',
-                                fontSize: '11px',
-                            }}
-                        >
-                            {dnsError}
-                        </div>
-                    )}
+                <div className="network-tool__painel">
+                    {dnsError && <div className="network-tool__erro">{dnsError}</div>}
 
                     {dnsLoading && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '30px',
-                                color: 'var(--text-muted)',
-                                fontSize: '12px',
-                            }}
-                        >
-                            <Search size={18} style={{ display: 'block', margin: '0 auto 8px', opacity: 0.4 }} />
+                        <div className="network-tool__carregando">
+                            <Search
+                                size={18}
+                                className="network-tool__carregando-icone network-tool__carregando-icone--dns"
+                            />
                             Consultando registros DNS...
                         </div>
                     )}
 
                     {Object.keys(dnsResults).length > 0 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div className="network-tool__dns-lista">
                             {DNS_TYPES.map((type) => {
                                 const record = dnsResults[type];
                                 if (!record) return null;
                                 const hasData = record.data.length > 0 && !record.error;
                                 return (
-                                    <div
-                                        key={type}
-                                        style={{
-                                            border: '1px solid var(--border-color)',
-                                            borderRadius: '6px',
-                                            overflow: 'hidden',
-                                        }}
-                                    >
+                                    <div key={type} className="network-tool__dns-registro">
                                         <div
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'space-between',
-                                                padding: '6px 12px',
-                                                backgroundColor: 'var(--bg-deep)',
-                                                borderBottom: hasData ? '1px solid var(--border-color)' : 'none',
-                                            }}
+                                            className={`network-tool__dns-cabecalho${hasData ? ' network-tool__dns-cabecalho--com-dados' : ''}`}
                                         >
                                             <span
-                                                style={{
-                                                    fontSize: '11px',
-                                                    fontWeight: '700',
-                                                    color: hasData ? 'var(--accent-primary)' : 'var(--text-muted)',
-                                                    fontFamily: 'monospace',
-                                                }}
+                                                className={`network-tool__dns-tipo${hasData ? ' network-tool__dns-tipo--com-dados' : ''}`}
                                             >
                                                 {type}
                                             </span>
                                             <span
-                                                style={{
-                                                    fontSize: '9px',
-                                                    fontFamily: 'monospace',
-                                                    padding: '1px 6px',
-                                                    borderRadius: '8px',
-                                                    backgroundColor: hasData
-                                                        ? 'rgba(34,197,94,0.08)'
-                                                        : 'var(--bg-panel)',
-                                                    color: hasData ? 'rgb(34,197,94)' : 'var(--text-muted)',
-                                                }}
+                                                className={`network-tool__dns-total${hasData ? ' network-tool__dns-total--com-dados' : ''}`}
                                             >
                                                 {record.error ? 'erro' : `${record.data.length}`}
                                             </span>
                                         </div>
-                                        {record.error && (
-                                            <div
-                                                style={{
-                                                    padding: '6px 12px',
-                                                    fontSize: '11px',
-                                                    color: 'var(--danger)',
-                                                }}
-                                            >
-                                                {record.error}
-                                            </div>
-                                        )}
+                                        {record.error && <div className="network-tool__dns-erro">{record.error}</div>}
                                         {hasData &&
                                             record.data.map((d, i) => (
-                                                <div
-                                                    key={i}
-                                                    style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        gap: '8px',
-                                                        padding: '5px 12px',
-                                                        borderBottom:
-                                                            i < record.data.length - 1
-                                                                ? '1px solid var(--border-color)'
-                                                                : 'none',
-                                                        fontSize: '11px',
-                                                        fontFamily: 'monospace',
-                                                    }}
-                                                >
-                                                    <span
-                                                        style={{
-                                                            flex: 1,
-                                                            color: 'var(--text-primary)',
-                                                            wordBreak: 'break-all',
-                                                        }}
+                                                <div key={i} className="network-tool__dns-linha">
+                                                    <span className="network-tool__dns-valor">{d}</span>
+                                                    <button
+                                                        onClick={() => handleCopy(d)}
+                                                        className="network-tool__copiar"
                                                     >
-                                                        {d}
-                                                    </span>
-                                                    <button onClick={() => handleCopy(d)} style={copyBtn}>
                                                         {copySuccess === d ? (
-                                                            <span style={{ fontSize: '9px' }}>OK</span>
+                                                            <span className="network-tool__copiado network-tool__copiado--dns">
+                                                                OK
+                                                            </span>
                                                         ) : (
                                                             <Copy size={10} />
                                                         )}
@@ -828,15 +481,7 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                                                 </div>
                                             ))}
                                         {!record.error && record.data.length === 0 && (
-                                            <div
-                                                style={{
-                                                    padding: '5px 12px',
-                                                    fontSize: '10px',
-                                                    color: 'var(--text-muted)',
-                                                }}
-                                            >
-                                                Sem registros
-                                            </div>
+                                            <div className="network-tool__dns-sem-registros">Sem registros</div>
                                         )}
                                     </div>
                                 );
@@ -845,15 +490,8 @@ export const NetworkTool: React.FC<NetworkToolProps> = () => {
                     )}
 
                     {Object.keys(dnsResults).length === 0 && !dnsLoading && !dnsError && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '30px 20px',
-                                color: 'var(--text-muted)',
-                                fontSize: '12px',
-                            }}
-                        >
-                            <Search size={28} style={{ display: 'block', margin: '0 auto 6px', opacity: 0.25 }} />
+                        <div className="network-tool__vazio">
+                            <Search size={28} className="network-tool__vazio-icone" />
                             Digite um dominio e clique em Buscar
                         </div>
                     )}

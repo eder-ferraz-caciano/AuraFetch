@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Copy, Clock, Trash2 } from 'lucide-react';
 import cronstrue from 'cronstrue';
+import './CronHelper.css';
 
 interface CronHelperProps {
     onBack?: () => void;
@@ -125,74 +126,18 @@ export const CronHelper: React.FC<CronHelperProps> = () => {
     const fields = expression.trim().split(/\s+/);
     const hasValidFields = fields.length === 5;
 
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
-
-    const copyBtn = (key: string): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        border: 'none',
-        borderRadius: '4px',
-        backgroundColor: copySuccess === key ? 'rgb(34,197,94)' : 'transparent',
-        color: copySuccess === key ? 'white' : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        flexShrink: 0,
-    });
+    const classeCopiar = (key: string) =>
+        `cron-helper__botao-copiar${copySuccess === key ? ' cron-helper__botao-copiar--copiado' : ''}`;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="cron-helper">
             {/* ── Presets ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="cron-helper__presets">
                 {CRON_PRESETS.map((p, i) => (
                     <button
                         key={i}
                         onClick={() => setExpression(p.expr)}
-                        style={{
-                            padding: '4px 10px',
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            cursor: 'pointer',
-                            letterSpacing: '0.3px',
-                            backgroundColor: expression === p.expr ? 'var(--accent-primary)' : 'transparent',
-                            border: `1.5px solid ${expression === p.expr ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                            borderRadius: '20px',
-                            color: expression === p.expr ? 'white' : 'var(--text-muted)',
-                            transition: 'all 0.15s ease',
-                            whiteSpace: 'nowrap',
-                        }}
+                        className={`cron-helper__preset${expression === p.expr ? ' cron-helper__preset--ativo' : ''}`}
                     >
                         {p.label}
                     </button>
@@ -200,47 +145,21 @@ export const CronHelper: React.FC<CronHelperProps> = () => {
             </div>
 
             {/* ── Expression input ── */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={panelHeader}>
-                    <span style={headerLabel}>Expressao Cron</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div className="cron-helper__painel">
+                <div className="cron-helper__painel-cabecalho">
+                    <span className="cron-helper__painel-rotulo">Expressao Cron</span>
+                    <div className="cron-helper__painel-acoes">
                         {expression && (
                             <button
                                 onClick={() => handleCopy(expression, 'expr')}
-                                style={copyBtn('expr')}
+                                className={classeCopiar('expr')}
                                 title="Copiar"
-                                onMouseEnter={(e) => {
-                                    if (copySuccess !== 'expr') e.currentTarget.style.color = 'var(--accent-primary)';
-                                }}
-                                onMouseLeave={(e) => {
-                                    if (copySuccess !== 'expr') e.currentTarget.style.color = 'var(--text-muted)';
-                                }}
                             >
                                 <Copy size={11} />
                             </button>
                         )}
                         {expression && (
-                            <button
-                                onClick={() => setExpression('')}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: '22px',
-                                    height: '22px',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    backgroundColor: 'transparent',
-                                    color: 'var(--text-muted)',
-                                    cursor: 'pointer',
-                                }}
-                                onMouseEnter={(e) => {
-                                    e.currentTarget.style.color = 'var(--danger)';
-                                }}
-                                onMouseLeave={(e) => {
-                                    e.currentTarget.style.color = 'var(--text-muted)';
-                                }}
-                            >
+                            <button onClick={() => setExpression('')} className="cron-helper__botao-limpar">
                                 <Trash2 size={11} />
                             </button>
                         )}
@@ -252,142 +171,37 @@ export const CronHelper: React.FC<CronHelperProps> = () => {
                     onChange={(e) => setExpression(e.target.value)}
                     placeholder="* * * * *"
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        letterSpacing: '2px',
-                        outline: 'none',
-                        textAlign: 'center',
-                    }}
+                    className="cron-helper__expressao"
                 />
             </div>
 
             {/* ── Field breakdown ── */}
             {hasValidFields && (
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(5, 1fr)',
-                        gap: '6px',
-                    }}
-                >
+                <div className="cron-helper__campos">
                     {fields.map((field, i) => (
-                        <div
-                            key={i}
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '8px 4px',
-                                backgroundColor: 'var(--bg-panel)',
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '6px',
-                            }}
-                        >
-                            <span
-                                style={{
-                                    fontSize: '14px',
-                                    fontWeight: '700',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--accent-primary)',
-                                }}
-                            >
-                                {field}
-                            </span>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontWeight: '700',
-                                    color: 'var(--text-muted)',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.3px',
-                                }}
-                            >
-                                {FIELD_LABELS[i]}
-                            </span>
-                            <span
-                                style={{
-                                    fontSize: '8px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--text-muted)',
-                                    opacity: 0.6,
-                                }}
-                            >
-                                {FIELD_RANGES[i]}
-                            </span>
+                        <div key={i} className="cron-helper__campo">
+                            <span className="cron-helper__campo-valor">{field}</span>
+                            <span className="cron-helper__campo-nome">{FIELD_LABELS[i]}</span>
+                            <span className="cron-helper__campo-faixa">{FIELD_RANGES[i]}</span>
                         </div>
                     ))}
                 </div>
             )}
 
             {/* ── Error ── */}
-            {error && (
-                <div
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                    }}
-                >
-                    {error}
-                </div>
-            )}
+            {error && <div className="cron-helper__erro">{error}</div>}
 
             {/* ── Description ── */}
-            {!error && description && (
-                <div
-                    style={{
-                        padding: '12px 16px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: 'var(--text-primary)',
-                        textAlign: 'center',
-                        lineHeight: '1.5',
-                    }}
-                >
-                    {description}
-                </div>
-            )}
+            {!error && description && <div className="cron-helper__descricao">{description}</div>}
 
             {/* ── Next executions ── */}
             {!error && nextExecutions.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Proximas Execucoes</span>
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--text-muted)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-panel)',
-                                borderRadius: '3px',
-                            }}
-                        >
-                            {nextExecutions.length}
-                        </span>
+                <div className="cron-helper__painel">
+                    <div className="cron-helper__painel-cabecalho">
+                        <span className="cron-helper__painel-rotulo">Proximas Execucoes</span>
+                        <span className="cron-helper__contador">{nextExecutions.length}</span>
                     </div>
-                    <div
-                        style={{
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '0 0 8px 8px',
-                            overflow: 'hidden',
-                        }}
-                    >
+                    <div className="cron-helper__execucoes">
                         {nextExecutions.map((date, idx) => {
                             const diffMs = date.getTime() - agora;
                             const diffMin = Math.floor(diffMs / 60000);
@@ -401,50 +215,11 @@ export const CronHelper: React.FC<CronHelperProps> = () => {
                             return (
                                 <div
                                     key={idx}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '10px',
-                                        padding: '7px 12px',
-                                        backgroundColor: idx % 2 === 0 ? 'var(--bg-panel)' : 'var(--bg-deep)',
-                                        borderTop: idx > 0 ? '1px solid var(--border-color)' : 'none',
-                                    }}
+                                    className={`cron-helper__execucao${idx % 2 === 0 ? '' : ' cron-helper__execucao--alternada'}`}
                                 >
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontWeight: '700',
-                                            color: 'var(--accent-primary)',
-                                            fontFamily: 'monospace',
-                                            minWidth: '16px',
-                                            textAlign: 'right',
-                                        }}
-                                    >
-                                        {idx + 1}
-                                    </span>
-                                    <span
-                                        style={{
-                                            flex: 1,
-                                            fontSize: '12px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-primary)',
-                                        }}
-                                    >
-                                        {date.toLocaleString('pt-BR')}
-                                    </span>
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'var(--bg-deep)',
-                                            borderRadius: '3px',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                    >
-                                        {relative}
-                                    </span>
+                                    <span className="cron-helper__execucao-numero">{idx + 1}</span>
+                                    <span className="cron-helper__execucao-data">{date.toLocaleString('pt-BR')}</span>
+                                    <span className="cron-helper__execucao-relativo">{relative}</span>
                                 </div>
                             );
                         })}
@@ -454,39 +229,11 @@ export const CronHelper: React.FC<CronHelperProps> = () => {
 
             {/* ── Empty state ── */}
             {!expression && !error && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Clock size={20} style={{ opacity: 0.35 }} />
+                <div className="cron-helper__vazio">
+                    <div className="cron-helper__vazio-icone">
+                        <Clock size={20} className="cron-helper__vazio-simbolo" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Expressao Cron
-                    </div>
+                    <div className="cron-helper__vazio-titulo">Expressao Cron</div>
                     <div>Escolha um preset ou digite uma expressao para decodificar</div>
                 </div>
             )}

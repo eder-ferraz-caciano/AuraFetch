@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, FileText, Trash2 } from 'lucide-react';
+import './RegexTester.css';
 
 interface RegexTesterProps {
     onBack?: () => void;
@@ -87,15 +88,7 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
                 parts.push(<span key={`t${i}`}>{text.slice(lastEnd, m.index)}</span>);
             }
             parts.push(
-                <span
-                    key={`m${i}`}
-                    style={{
-                        backgroundColor: 'rgba(var(--accent-primary-rgb, 59,130,246), 0.25)',
-                        borderBottom: '2px solid var(--accent-primary)',
-                        borderRadius: '2px',
-                        padding: '0 1px',
-                    }}
-                >
+                <span key={`m${i}`} className="regex-tester__destaque">
                     {m.text}
                 </span>,
             );
@@ -107,76 +100,20 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
         return parts;
     };
 
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
-
-    const copyBtn = (key: string): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        border: 'none',
-        borderRadius: '4px',
-        backgroundColor: copySuccess === key ? 'rgb(34,197,94)' : 'transparent',
-        color: copySuccess === key ? 'white' : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        flexShrink: 0,
-    });
+    const copiarClasse = (key: string) =>
+        `regex-tester__copiar${copySuccess === key ? ' regex-tester__copiar--copiado' : ''}`;
 
     const highlighted = buildHighlightedText();
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="regex-tester">
             {/* ── Presets ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="regex-tester__presets">
                 {PRESETS.map((p, i) => (
                     <button
                         key={i}
                         onClick={() => setPattern(p.pattern)}
-                        style={{
-                            padding: '4px 10px',
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            cursor: 'pointer',
-                            letterSpacing: '0.3px',
-                            backgroundColor: pattern === p.pattern ? 'var(--accent-primary)' : 'transparent',
-                            border: `1.5px solid ${pattern === p.pattern ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                            borderRadius: '20px',
-                            color: pattern === p.pattern ? 'white' : 'var(--text-muted)',
-                            transition: 'all 0.15s ease',
-                            whiteSpace: 'nowrap',
-                        }}
+                        className={`regex-tester__preset${pattern === p.pattern ? ' regex-tester__preset--ativo' : ''}`}
                     >
                         {p.name}
                     </button>
@@ -184,28 +121,17 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
             </div>
 
             {/* ── Pattern input + flags ── */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={panelHeader}>
-                    <span style={headerLabel}>Padrao Regex</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="regex-tester__painel">
+                <div className="regex-tester__painel-cabecalho">
+                    <span className="regex-tester__painel-titulo">Padrao Regex</span>
+                    <div className="regex-tester__painel-acoes">
                         {/* Flags */}
                         {FLAG_INFO.map((f) => (
                             <button
                                 key={f.key}
                                 onClick={() => setFlags((prev) => ({ ...prev, [f.key]: !prev[f.key] }))}
                                 title={f.desc}
-                                style={{
-                                    padding: '2px 8px',
-                                    fontSize: '10px',
-                                    fontWeight: '800',
-                                    fontFamily: 'monospace',
-                                    cursor: 'pointer',
-                                    backgroundColor: flags[f.key] ? 'var(--accent-primary)' : 'transparent',
-                                    border: `1.5px solid ${flags[f.key] ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                                    borderRadius: '4px',
-                                    color: flags[f.key] ? 'white' : 'var(--text-muted)',
-                                    transition: 'all 0.15s ease',
-                                }}
+                                className={`regex-tester__flag${flags[f.key] ? ' regex-tester__flag--ativa' : ''}`}
                             >
                                 {f.label}
                             </button>
@@ -213,271 +139,91 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
 
                         {pattern && (
                             <>
-                                <div style={{ width: '1px', height: '16px', backgroundColor: 'var(--border-color)' }} />
+                                <div className="regex-tester__divisor" />
                                 <button
                                     onClick={() => handleCopy(pattern, 'pattern')}
-                                    style={copyBtn('pattern')}
+                                    className={copiarClasse('pattern')}
                                     title="Copiar padrao"
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== 'pattern')
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== 'pattern')
-                                            e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
                                 >
                                     <Copy size={11} />
                                 </button>
-                                <button
-                                    onClick={() => setPattern('')}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '22px',
-                                        height: '22px',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        backgroundColor: 'transparent',
-                                        color: 'var(--text-muted)',
-                                        cursor: 'pointer',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.color = 'var(--danger)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
-                                >
+                                <button onClick={() => setPattern('')} className="regex-tester__limpar">
                                     <Trash2 size={11} />
                                 </button>
                             </>
                         )}
                     </div>
                 </div>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        padding: '0 12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                    }}
-                >
-                    <span
-                        style={{
-                            color: 'var(--text-muted)',
-                            fontFamily: 'monospace',
-                            fontSize: '14px',
-                            userSelect: 'none',
-                        }}
-                    >
-                        /
-                    </span>
+                <div className="regex-tester__campo">
+                    <span className="regex-tester__delimitador">/</span>
                     <input
                         type="text"
                         value={pattern}
                         onChange={(e) => setPattern(e.target.value)}
                         placeholder="padrao regex..."
                         spellCheck={false}
-                        style={{
-                            flex: 1,
-                            padding: '10px 6px',
-                            backgroundColor: 'transparent',
-                            border: 'none',
-                            color: 'var(--text-primary)',
-                            fontFamily: 'monospace',
-                            fontSize: '13px',
-                            fontWeight: '600',
-                            outline: 'none',
-                        }}
+                        className="regex-tester__entrada"
                     />
-                    <span
-                        style={{
-                            color: 'var(--text-muted)',
-                            fontFamily: 'monospace',
-                            fontSize: '14px',
-                            userSelect: 'none',
-                        }}
-                    >
+                    <span className="regex-tester__delimitador">
                         /{(flags.g ? 'g' : '') + (flags.i ? 'i' : '') + (flags.m ? 'm' : '')}
                     </span>
                 </div>
             </div>
 
             {/* ── Error ── */}
-            {error && (
-                <div
-                    style={{
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        backgroundColor: 'rgba(239,68,68,0.06)',
-                        border: '1px solid rgba(239,68,68,0.2)',
-                        color: 'var(--danger)',
-                        fontSize: '11px',
-                        fontWeight: '600',
-                    }}
-                >
-                    {error}
-                </div>
-            )}
+            {error && <div className="regex-tester__erro">{error}</div>}
 
             {/* ── Test text ── */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={panelHeader}>
-                    <span style={headerLabel}>Texto de Teste</span>
-                    {text && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--text-muted)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-panel)',
-                                borderRadius: '3px',
-                            }}
-                        >
-                            {text.length} chars
-                        </span>
-                    )}
+            <div className="regex-tester__painel">
+                <div className="regex-tester__painel-cabecalho">
+                    <span className="regex-tester__painel-titulo">Texto de Teste</span>
+                    {text && <span className="regex-tester__contagem">{text.length} chars</span>}
                 </div>
                 <textarea
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     placeholder="Texto para testar o padrao..."
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '12px',
-                        minHeight: '100px',
-                        resize: 'vertical',
-                        lineHeight: '1.6',
-                        outline: 'none',
-                    }}
+                    className="regex-tester__texto"
                 />
             </div>
 
             {/* ── Highlighted preview ── */}
             {highlighted && (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Resultado</span>
+                <div className="regex-tester__painel">
+                    <div className="regex-tester__painel-cabecalho">
+                        <span className="regex-tester__painel-titulo">Resultado</span>
                         <span
-                            style={{
-                                fontSize: '9px',
-                                fontWeight: '700',
-                                padding: '1px 6px',
-                                borderRadius: '3px',
-                                backgroundColor: matches.length > 0 ? 'rgb(34,197,94)' : 'var(--bg-panel)',
-                                color: matches.length > 0 ? 'white' : 'var(--text-muted)',
-                            }}
+                            className={`regex-tester__total${matches.length > 0 ? ' regex-tester__total--encontrado' : ''}`}
                         >
                             {matches.length} match{matches.length !== 1 ? 'es' : ''}
                         </span>
                     </div>
-                    <div
-                        style={{
-                            padding: '12px',
-                            backgroundColor: 'var(--bg-panel)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '0 0 8px 8px',
-                            fontFamily: 'monospace',
-                            fontSize: '12px',
-                            color: 'var(--text-primary)',
-                            lineHeight: '1.6',
-                            whiteSpace: 'pre-wrap',
-                            wordBreak: 'break-all',
-                            maxHeight: '200px',
-                            overflowY: 'auto',
-                        }}
-                    >
-                        {highlighted}
-                    </div>
+                    <div className="regex-tester__previa">{highlighted}</div>
                 </div>
             )}
 
             {/* ── Match details ── */}
             {!error && matches.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Matches ({matches.length})</span>
+                <div className="regex-tester__painel">
+                    <div className="regex-tester__painel-cabecalho">
+                        <span className="regex-tester__painel-titulo">Matches ({matches.length})</span>
                     </div>
-                    <div
-                        style={{
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '0 0 8px 8px',
-                            overflow: 'hidden',
-                            maxHeight: '260px',
-                            overflowY: 'auto',
-                        }}
-                    >
+                    <div className="regex-tester__lista">
                         {matches.map((match, idx) => (
-                            <div
-                                key={idx}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'flex-start',
-                                    gap: '8px',
-                                    padding: '7px 12px',
-                                    backgroundColor: idx % 2 === 0 ? 'var(--bg-panel)' : 'var(--bg-deep)',
-                                    borderTop: idx > 0 ? '1px solid var(--border-color)' : 'none',
-                                }}
-                            >
-                                <span
-                                    style={{
-                                        fontSize: '9px',
-                                        fontWeight: '700',
-                                        color: 'var(--accent-primary)',
-                                        fontFamily: 'monospace',
-                                        minWidth: '16px',
-                                        textAlign: 'right',
-                                        paddingTop: '2px',
-                                        flexShrink: 0,
-                                    }}
-                                >
-                                    {idx + 1}
-                                </span>
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div
-                                        style={{
-                                            fontSize: '12px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-primary)',
-                                            wordBreak: 'break-all',
-                                            fontWeight: '600',
-                                        }}
-                                    >
-                                        {match.text}
-                                    </div>
-                                    <div style={{ display: 'flex', gap: '8px', marginTop: '2px', flexWrap: 'wrap' }}>
-                                        <span
-                                            style={{
-                                                fontSize: '9px',
-                                                fontFamily: 'monospace',
-                                                color: 'var(--text-muted)',
-                                            }}
-                                        >
-                                            idx:{match.index}
-                                        </span>
+                            <div key={idx} className="regex-tester__match">
+                                <span className="regex-tester__match-numero">{idx + 1}</span>
+                                <div className="regex-tester__match-corpo">
+                                    <div className="regex-tester__match-texto">{match.text}</div>
+                                    <div className="regex-tester__match-detalhes">
+                                        <span className="regex-tester__match-detalhe">idx:{match.index}</span>
                                         {match.groups.length > 0 &&
                                             match.groups.map((g, gi) => (
                                                 <span
                                                     key={gi}
-                                                    style={{
-                                                        fontSize: '9px',
-                                                        fontFamily: 'monospace',
-                                                        color:
-                                                            g !== undefined
-                                                                ? 'var(--accent-primary)'
-                                                                : 'var(--text-muted)',
-                                                    }}
+                                                    className={`regex-tester__match-detalhe${
+                                                        g !== undefined ? ' regex-tester__match-detalhe--grupo' : ''
+                                                    }`}
                                                 >
                                                     ${gi + 1}:{g !== undefined ? g : 'undef'}
                                                 </span>
@@ -486,16 +232,8 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
                                 </div>
                                 <button
                                     onClick={() => handleCopy(match.text, `m${idx}`)}
-                                    style={copyBtn(`m${idx}`)}
+                                    className={copiarClasse(`m${idx}`)}
                                     title="Copiar"
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== `m${idx}`)
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== `m${idx}`)
-                                            e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
                                 >
                                     <Copy size={11} />
                                 </button>
@@ -507,56 +245,16 @@ export const RegexTester: React.FC<RegexTesterProps> = () => {
 
             {/* ── No matches ── */}
             {!error && pattern.trim() && text.trim() && matches.length === 0 && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '16px',
-                        color: 'var(--text-muted)',
-                        fontSize: '11px',
-                        backgroundColor: 'var(--bg-panel)',
-                        borderRadius: '8px',
-                        border: '1px solid var(--border-color)',
-                    }}
-                >
-                    Nenhuma correspondencia encontrada
-                </div>
+                <div className="regex-tester__sem-match">Nenhuma correspondencia encontrada</div>
             )}
 
             {/* ── Empty state ── */}
             {!pattern && !text && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <FileText size={20} style={{ opacity: 0.35 }} />
+                <div className="regex-tester__vazio">
+                    <div className="regex-tester__vazio-icone">
+                        <FileText size={20} className="regex-tester__vazio-svg" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Validador Regex
-                    </div>
+                    <div className="regex-tester__vazio-titulo">Validador Regex</div>
                     <div>Escolha um preset ou digite um padrao e texto para testar</div>
                 </div>
             )}

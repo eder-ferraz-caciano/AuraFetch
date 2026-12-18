@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Copy, Layers, QrCode, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
+import './QRCodeGenerator.css';
 
 interface QRCodeGeneratorProps {
     onBack?: () => void;
@@ -67,64 +68,15 @@ export const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = () => {
         }
     };
 
-    // ─── Styles ─────────────────────────────
-
-    const fieldLabel: React.CSSProperties = {
-        fontSize: '9px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-    };
-
-    const actionBtn = (variant: 'primary' | 'ghost' | 'success'): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '5px',
-        padding: '7px 14px',
-        fontSize: '11px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        borderRadius: '6px',
-        transition: 'all 0.15s ease',
-        ...(variant === 'primary'
-            ? {
-                  backgroundColor: 'var(--accent-primary)',
-                  border: '1px solid var(--accent-primary)',
-                  color: 'white',
-              }
-            : variant === 'success'
-              ? {
-                    backgroundColor: 'rgb(34,197,94)',
-                    border: '1px solid rgb(34,197,94)',
-                    color: 'white',
-                }
-              : {
-                    backgroundColor: 'transparent',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-muted)',
-                }),
-    });
+    const larguraMaxima = { '--qrcode-generator-largura-maxima': `${Math.min(size, 200)}px` } as React.CSSProperties;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="qrcode-generator">
             {/* ── Header: Size + Colors ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="qrcode-generator__barra">
                 {/* Size */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={fieldLabel}>Tamanho</span>
+                <div className="qrcode-generator__grupo">
+                    <span className="qrcode-generator__rotulo">Tamanho</span>
                     <input
                         type="range"
                         min="100"
@@ -132,96 +84,38 @@ export const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = () => {
                         step="10"
                         value={size}
                         onChange={(e) => setSize(Number(e.target.value))}
-                        style={{ width: '80px', cursor: 'pointer', accentColor: 'var(--accent-primary)' }}
+                        className="qrcode-generator__tamanho-controle"
                     />
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontFamily: 'monospace',
-                            color: 'var(--text-muted)',
-                            padding: '2px 6px',
-                            backgroundColor: 'var(--bg-panel)',
-                            borderRadius: '4px',
-                            minWidth: '36px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {size}
-                    </span>
+                    <span className="qrcode-generator__tamanho-valor">{size}</span>
                 </div>
 
-                <div style={{ width: '1px', height: '20px', backgroundColor: 'var(--border-color)' }} />
+                <div className="qrcode-generator__divisor" />
 
                 {/* Colors */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={fieldLabel}>Cor</span>
+                <div className="qrcode-generator__grupo">
+                    <span className="qrcode-generator__rotulo">Cor</span>
                     <input
                         type="color"
                         value={darkColor}
                         onChange={(e) => setDarkColor(e.target.value)}
-                        style={{
-                            width: '24px',
-                            height: '24px',
-                            border: '2px solid var(--border-color)',
-                            borderRadius: '50%',
-                            cursor: 'pointer',
-                            padding: 0,
-                        }}
+                        className="qrcode-generator__cor"
                     />
-                    <span style={fieldLabel}>Fundo</span>
+                    <span className="qrcode-generator__rotulo">Fundo</span>
                     <input
                         type="color"
                         value={lightColor}
                         onChange={(e) => setLightColor(e.target.value)}
-                        style={{
-                            width: '24px',
-                            height: '24px',
-                            border: '2px solid var(--border-color)',
-                            borderRadius: '50%',
-                            cursor: 'pointer',
-                            padding: 0,
-                        }}
+                        className="qrcode-generator__cor"
                     />
                 </div>
             </div>
 
             {/* ── Input area ── */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
-                <div
-                    style={{
-                        padding: '5px 10px',
-                        backgroundColor: 'var(--bg-deep)',
-                        borderRadius: '8px 8px 0 0',
-                        border: '1px solid var(--border-color)',
-                        borderBottom: 'none',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                    }}
-                >
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            color: 'var(--text-muted)',
-                            letterSpacing: '1px',
-                            textTransform: 'uppercase',
-                        }}
-                    >
-                        Textos (um por linha)
-                    </span>
+            <div className="qrcode-generator__entrada">
+                <div className="qrcode-generator__entrada-cabecalho">
+                    <span className="qrcode-generator__entrada-titulo">Textos (um por linha)</span>
                     {input && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--accent-primary)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-panel)',
-                                borderRadius: '3px',
-                                fontWeight: '600',
-                            }}
-                        >
+                        <span className="qrcode-generator__contagem">
                             {lineCount} {lineCount === 1 ? 'item' : 'itens'}
                         </span>
                     )}
@@ -231,38 +125,22 @@ export const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = () => {
                     onChange={(e) => setInput(e.target.value)}
                     placeholder={'https://exemplo.com\nhttps://google.com\nTexto qualquer'}
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '12px',
-                        minHeight: '120px',
-                        resize: 'vertical',
-                        lineHeight: '1.6',
-                        outline: 'none',
-                    }}
+                    className="qrcode-generator__texto"
                 />
             </div>
 
             {/* ── Generate button ── */}
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div className="qrcode-generator__acoes">
                 <button
                     onClick={handleGenerate}
                     disabled={!input.trim() || loading}
-                    style={{
-                        ...actionBtn(!input.trim() || loading ? 'ghost' : 'primary'),
-                        cursor: !input.trim() || loading ? 'not-allowed' : 'pointer',
-                        flex: 1,
-                    }}
+                    className="qrcode-generator__botao qrcode-generator__botao--gerar"
                 >
                     <Layers size={12} />
                     {loading ? 'Gerando...' : `Gerar ${lineCount} QR Code${lineCount !== 1 ? 's' : ''}`}
                 </button>
                 {results.length > 0 && (
-                    <button onClick={() => setResults([])} style={actionBtn('ghost')}>
+                    <button onClick={() => setResults([])} className="qrcode-generator__botao">
                         <Trash2 size={12} />
                     </button>
                 )}
@@ -271,156 +149,53 @@ export const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = () => {
             {/* ── Results grid ── */}
             {results.length > 0 && (
                 <>
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '4px 0',
-                        }}
-                    >
-                        <span style={fieldLabel}>Resultados</span>
-                        <span
-                            style={{
-                                fontSize: '10px',
-                                fontWeight: '600',
-                                color: 'rgb(34,197,94)',
-                            }}
-                        >
+                    <div className="qrcode-generator__resultados-cabecalho">
+                        <span className="qrcode-generator__rotulo">Resultados</span>
+                        <span className="qrcode-generator__resultados-total">
                             {results.filter((r) => r.dataUrl).length}/{results.length} gerados
                         </span>
                     </div>
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-                            gap: '8px',
-                        }}
-                    >
+                    <div className="qrcode-generator__grade">
                         {results.map((result, idx) => (
                             <div
                                 key={idx}
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '0',
-                                    border: `1px solid ${result.error ? 'rgba(239,68,68,0.3)' : 'var(--border-color)'}`,
-                                    borderRadius: '8px',
-                                    overflow: 'hidden',
-                                    backgroundColor: 'var(--bg-panel)',
-                                }}
+                                className={`qrcode-generator__cartao${result.error ? ' qrcode-generator__cartao--erro' : ''}`}
                             >
                                 {result.dataUrl ? (
                                     <div
-                                        style={{
-                                            padding: '10px',
-                                            backgroundColor: lightColor === '#ffffff' ? '#f5f3f0' : 'var(--bg-deep)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                        }}
+                                        className={`qrcode-generator__previa${
+                                            lightColor === '#ffffff' ? ' qrcode-generator__previa--fundo-branco' : ''
+                                        }`}
                                     >
                                         <img
                                             src={result.dataUrl}
                                             alt={`QR ${idx + 1}`}
-                                            style={{
-                                                width: '100%',
-                                                maxWidth: `${Math.min(size, 200)}px`,
-                                                height: 'auto',
-                                                display: 'block',
-                                            }}
+                                            className="qrcode-generator__imagem"
+                                            style={larguraMaxima}
                                         />
                                     </div>
                                 ) : (
-                                    <div
-                                        style={{
-                                            aspectRatio: '1',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            backgroundColor: 'rgba(239,68,68,0.04)',
-                                            color: 'var(--danger)',
-                                            fontSize: '10px',
-                                            fontWeight: '600',
-                                        }}
-                                    >
-                                        {result.error}
-                                    </div>
+                                    <div className="qrcode-generator__erro">{result.error}</div>
                                 )}
-                                <div
-                                    style={{
-                                        padding: '6px 8px',
-                                        borderTop: '1px solid var(--border-color)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '4px',
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            flex: 1,
-                                            fontSize: '10px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            overflow: 'hidden',
-                                            textOverflow: 'ellipsis',
-                                            whiteSpace: 'nowrap',
-                                        }}
-                                        title={result.text}
-                                    >
+                                <div className="qrcode-generator__rodape">
+                                    <span className="qrcode-generator__valor" title={result.text}>
                                         {result.text}
                                     </span>
                                     {result.dataUrl && (
-                                        <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
+                                        <div className="qrcode-generator__cartao-acoes">
                                             <button
                                                 onClick={() => handleCopyBase64(result.dataUrl!, idx)}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    width: '22px',
-                                                    height: '22px',
-                                                    border: 'none',
-                                                    borderRadius: '4px',
-                                                    backgroundColor:
-                                                        copySuccess === idx ? 'rgb(34,197,94)' : 'transparent',
-                                                    color: copySuccess === idx ? 'white' : 'var(--text-muted)',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.15s ease',
-                                                }}
+                                                className={`qrcode-generator__icone-botao qrcode-generator__icone-botao--copiar${
+                                                    copySuccess === idx ? ' qrcode-generator__icone-botao--copiado' : ''
+                                                }`}
                                                 title="Copiar Base64"
-                                                onMouseEnter={(e) => {
-                                                    if (copySuccess !== idx)
-                                                        e.currentTarget.style.color = 'var(--accent-primary)';
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    if (copySuccess !== idx)
-                                                        e.currentTarget.style.color = 'var(--text-muted)';
-                                                }}
                                             >
                                                 <Copy size={11} />
                                             </button>
                                             <button
                                                 onClick={() => handleDownload(result.dataUrl!, result.text)}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'center',
-                                                    width: '22px',
-                                                    height: '22px',
-                                                    border: 'none',
-                                                    borderRadius: '4px',
-                                                    backgroundColor: 'transparent',
-                                                    color: 'var(--text-muted)',
-                                                    cursor: 'pointer',
-                                                }}
+                                                className="qrcode-generator__icone-botao"
                                                 title="Download PNG"
-                                                onMouseEnter={(e) => {
-                                                    e.currentTarget.style.color = 'var(--accent-primary)';
-                                                }}
-                                                onMouseLeave={(e) => {
-                                                    e.currentTarget.style.color = 'var(--text-muted)';
-                                                }}
                                             >
                                                 <Download size={11} />
                                             </button>
@@ -435,39 +210,11 @@ export const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = () => {
 
             {/* ── Empty state ── */}
             {!input && results.length === 0 && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <QrCode size={20} style={{ opacity: 0.35 }} />
+                <div className="qrcode-generator__vazio">
+                    <div className="qrcode-generator__vazio-icone">
+                        <QrCode size={20} className="qrcode-generator__vazio-svg" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Gerador de QR Code
-                    </div>
+                    <div className="qrcode-generator__vazio-titulo">Gerador de QR Code</div>
                     <div>Digite um ou mais textos (um por linha) e clique em Gerar</div>
                 </div>
             )}

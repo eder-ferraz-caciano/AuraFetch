@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, Trash2, Columns2, AlignLeft, BookOpen } from 'lucide-react';
+import './TextDiffTool.css';
 
 interface TextDiffToolProps {
     onBack?: () => void;
@@ -133,90 +134,16 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
     const hasDiff = diff.length > 0;
     const hasInput = oldText || newText;
 
-    const lineColor = (type: DiffType) => {
-        if (type === 'add') return 'rgba(34,197,94,0.08)';
-        if (type === 'remove') return 'rgba(239,68,68,0.08)';
-        return 'transparent';
-    };
+    const tipoClasse = (type: DiffType) => (type === 'add' ? 'adicionada' : type === 'remove' ? 'removida' : '');
 
-    const lineBorderColor = (type: DiffType) => {
-        if (type === 'add') return 'rgba(34,197,94,0.25)';
-        if (type === 'remove') return 'rgba(239,68,68,0.25)';
-        return 'transparent';
-    };
+    const mod = (base: string, variante: string) => (variante ? `${base} ${base}--${variante}` : base);
 
-    const prefixColor = (type: DiffType) => {
-        if (type === 'add') return 'rgb(34,197,94)';
-        if (type === 'remove') return 'rgb(239,68,68)';
-        return 'var(--text-muted)';
-    };
-
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
-
-    const copyBtn = (key: string): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        border: 'none',
-        borderRadius: '4px',
-        backgroundColor: copySuccess === key ? 'rgb(34,197,94)' : 'transparent',
-        color: copySuccess === key ? 'white' : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        flexShrink: 0,
-    });
-
-    const textareaStyle: React.CSSProperties = {
-        flex: 1,
-        padding: '12px',
-        backgroundColor: 'var(--bg-panel)',
-        border: '1px solid var(--border-color)',
-        borderRadius: '0 0 8px 8px',
-        color: 'var(--text-primary)',
-        fontFamily: 'monospace',
-        fontSize: '12px',
-        lineHeight: '1.6',
-        resize: 'vertical',
-        minHeight: '120px',
-        outline: 'none',
-    };
+    const copiarClasse = (key: string) => mod('text-diff__copiar', copySuccess === key ? 'copiado' : '');
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="text-diff">
             {/* ── Header: view mode + options ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="text-diff__barra">
                 {[
                     { id: 'side' as ViewMode, label: 'Lado a Lado', icon: <Columns2 size={10} /> },
                     { id: 'unified' as ViewMode, label: 'Unificado', icon: <AlignLeft size={10} /> },
@@ -224,21 +151,7 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
                     <button
                         key={m.id}
                         onClick={() => setViewMode(m.id)}
-                        style={{
-                            padding: '5px 14px',
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            cursor: 'pointer',
-                            letterSpacing: '0.5px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            backgroundColor: viewMode === m.id ? 'var(--accent-primary)' : 'transparent',
-                            border: `1.5px solid ${viewMode === m.id ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                            borderRadius: '20px',
-                            color: viewMode === m.id ? 'white' : 'var(--text-muted)',
-                            transition: 'all 0.15s ease',
-                        }}
+                        className={mod('text-diff__modo', viewMode === m.id ? 'ativo' : '')}
                     >
                         {m.icon} {m.label}
                     </button>
@@ -246,113 +159,36 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
 
                 <button
                     onClick={() => setIgnoreWhitespace(!ignoreWhitespace)}
-                    style={{
-                        padding: '5px 14px',
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        letterSpacing: '0.5px',
-                        fontFamily: 'monospace',
-                        backgroundColor: ignoreWhitespace ? 'var(--accent-primary)' : 'transparent',
-                        border: `1.5px solid ${ignoreWhitespace ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                        borderRadius: '20px',
-                        color: ignoreWhitespace ? 'white' : 'var(--text-muted)',
-                        transition: 'all 0.15s ease',
-                    }}
+                    className={mod('text-diff__opcao', ignoreWhitespace ? 'ativa' : '')}
                 >
                     Ignorar Espacos
                 </button>
 
-                <div style={{ flex: 1 }} />
+                <div className="text-diff__espaco" />
 
-                <button
-                    onClick={handleLoadExample}
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '26px',
-                        height: '26px',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '50%',
-                        backgroundColor: 'transparent',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                        e.currentTarget.style.color = 'var(--accent-primary)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--border-color)';
-                        e.currentTarget.style.color = 'var(--text-muted)';
-                    }}
-                    title="Carregar exemplo"
-                >
+                <button onClick={handleLoadExample} className="text-diff__acao" title="Carregar exemplo">
                     <BookOpen size={11} />
                 </button>
 
                 {hasInput && (
-                    <button
-                        onClick={handleClear}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '26px',
-                            height: '26px',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '50%',
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--danger)';
-                            e.currentTarget.style.color = 'var(--danger)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
-                    >
+                    <button onClick={handleClear} className="text-diff__acao text-diff__acao--perigo">
                         <Trash2 size={11} />
                     </button>
                 )}
             </div>
 
             {/* ── Input panels ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Original</span>
+            <div className="text-diff__entradas">
+                <div className="text-diff__painel">
+                    <div className="text-diff__painel-cabecalho">
+                        <span className="text-diff__painel-titulo">Original</span>
                         {oldText && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span
-                                    style={{
-                                        fontSize: '9px',
-                                        fontFamily: 'monospace',
-                                        color: 'var(--text-muted)',
-                                        padding: '1px 6px',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        borderRadius: '3px',
-                                    }}
-                                >
-                                    {oldText.split('\n').length}ln
-                                </span>
+                            <div className="text-diff__painel-acoes">
+                                <span className="text-diff__contagem-linhas">{oldText.split('\n').length}ln</span>
                                 <button
                                     onClick={() => handleCopy(oldText, 'old')}
-                                    style={copyBtn('old')}
+                                    className={copiarClasse('old')}
                                     title="Copiar original"
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== 'old')
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== 'old') e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
                                 >
                                     <Copy size={11} />
                                 </button>
@@ -364,38 +200,20 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
                         onChange={(e) => setOldText(e.target.value)}
                         placeholder="Cole o texto original aqui..."
                         spellCheck={false}
-                        style={textareaStyle}
+                        className="text-diff__texto"
                     />
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Modificado</span>
+                <div className="text-diff__painel">
+                    <div className="text-diff__painel-cabecalho">
+                        <span className="text-diff__painel-titulo">Modificado</span>
                         {newText && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <span
-                                    style={{
-                                        fontSize: '9px',
-                                        fontFamily: 'monospace',
-                                        color: 'var(--text-muted)',
-                                        padding: '1px 6px',
-                                        backgroundColor: 'var(--bg-panel)',
-                                        borderRadius: '3px',
-                                    }}
-                                >
-                                    {newText.split('\n').length}ln
-                                </span>
+                            <div className="text-diff__painel-acoes">
+                                <span className="text-diff__contagem-linhas">{newText.split('\n').length}ln</span>
                                 <button
                                     onClick={() => handleCopy(newText, 'new')}
-                                    style={copyBtn('new')}
+                                    className={copiarClasse('new')}
                                     title="Copiar modificado"
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== 'new')
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== 'new') e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
                                 >
                                     <Copy size={11} />
                                 </button>
@@ -407,100 +225,39 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
                         onChange={(e) => setNewText(e.target.value)}
                         placeholder="Cole o texto modificado aqui..."
                         spellCheck={false}
-                        style={textareaStyle}
+                        className="text-diff__texto"
                     />
                 </div>
             </div>
 
             {/* ── Stats row ── */}
             {hasDiff && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '12px',
-                        padding: '6px 12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '8px',
-                    }}
-                >
-                    <span
-                        style={{
-                            fontSize: '9px',
-                            fontFamily: 'monospace',
-                            color: 'var(--text-muted)',
-                            padding: '1px 6px',
-                            backgroundColor: 'var(--bg-deep)',
-                            borderRadius: '3px',
-                        }}
-                    >
-                        {stats.total} linhas
-                    </span>
+                <div className="text-diff__estatisticas">
+                    <span className="text-diff__estatistica">{stats.total} linhas</span>
                     {stats.added > 0 && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                fontWeight: '700',
-                                color: 'rgb(34,197,94)',
-                                padding: '1px 6px',
-                                backgroundColor: 'rgba(34,197,94,0.08)',
-                                borderRadius: '3px',
-                            }}
-                        >
+                        <span className="text-diff__estatistica text-diff__estatistica--adicionada">
                             +{stats.added}
                         </span>
                     )}
                     {stats.removed > 0 && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                fontWeight: '700',
-                                color: 'rgb(239,68,68)',
-                                padding: '1px 6px',
-                                backgroundColor: 'rgba(239,68,68,0.08)',
-                                borderRadius: '3px',
-                            }}
-                        >
+                        <span className="text-diff__estatistica text-diff__estatistica--removida">
                             -{stats.removed}
                         </span>
                     )}
-                    {stats.unchanged > 0 && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--text-muted)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-deep)',
-                                borderRadius: '3px',
-                            }}
-                        >
-                            ={stats.unchanged}
-                        </span>
-                    )}
+                    {stats.unchanged > 0 && <span className="text-diff__estatistica">={stats.unchanged}</span>}
                 </div>
             )}
 
             {/* ── Diff output ── */}
             {hasDiff && (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <span style={headerLabel}>Diferencias</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <div className="text-diff__painel">
+                    <div className="text-diff__painel-cabecalho">
+                        <span className="text-diff__painel-titulo">Diferencias</span>
+                        <div className="text-diff__painel-acoes">
                             <button
                                 onClick={() => handleCopy(unifiedText, 'diff')}
-                                style={copyBtn('diff')}
+                                className={copiarClasse('diff')}
                                 title="Copiar diff"
-                                onMouseEnter={(e) => {
-                                    if (copySuccess !== 'diff') e.currentTarget.style.color = 'var(--accent-primary)';
-                                }}
-                                onMouseLeave={(e) => {
-                                    if (copySuccess !== 'diff') e.currentTarget.style.color = 'var(--text-muted)';
-                                }}
                             >
                                 <Copy size={11} />
                             </button>
@@ -508,202 +265,55 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
                     </div>
 
                     {viewMode === 'unified' ? (
-                        <div
-                            style={{
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                overflow: 'hidden',
-                                maxHeight: '400px',
-                                overflowY: 'auto',
-                            }}
-                        >
+                        <div className="text-diff__resultado">
                             {diff.map((d, idx) => (
-                                <div
-                                    key={idx}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'stretch',
-                                        backgroundColor: lineColor(d.type),
-                                        borderLeft: `3px solid ${lineBorderColor(d.type)}`,
-                                        borderTop: idx > 0 ? '1px solid var(--border-color)' : 'none',
-                                        minHeight: '24px',
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            width: '32px',
-                                            flexShrink: 0,
-                                            textAlign: 'right',
-                                            padding: '3px 6px',
-                                            fontSize: '10px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            backgroundColor: 'rgba(0,0,0,0.05)',
-                                            userSelect: 'none',
-                                        }}
-                                    >
-                                        {d.oldNum || ''}
-                                    </span>
-                                    <span
-                                        style={{
-                                            width: '32px',
-                                            flexShrink: 0,
-                                            textAlign: 'right',
-                                            padding: '3px 6px',
-                                            fontSize: '10px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            backgroundColor: 'rgba(0,0,0,0.03)',
-                                            userSelect: 'none',
-                                        }}
-                                    >
-                                        {d.newNum || ''}
-                                    </span>
-                                    <span
-                                        style={{
-                                            width: '18px',
-                                            flexShrink: 0,
-                                            textAlign: 'center',
-                                            padding: '3px 0',
-                                            fontSize: '11px',
-                                            fontFamily: 'monospace',
-                                            fontWeight: '700',
-                                            color: prefixColor(d.type),
-                                            userSelect: 'none',
-                                        }}
-                                    >
+                                <div key={idx} className={mod('text-diff__linha', tipoClasse(d.type))}>
+                                    <span className="text-diff__numero">{d.oldNum || ''}</span>
+                                    <span className="text-diff__numero text-diff__numero--novo">{d.newNum || ''}</span>
+                                    <span className={mod('text-diff__prefixo', tipoClasse(d.type))}>
                                         {d.type === 'add' ? '+' : d.type === 'remove' ? '-' : ' '}
                                     </span>
-                                    <span
-                                        style={{
-                                            flex: 1,
-                                            padding: '3px 8px',
-                                            fontSize: '12px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-primary)',
-                                            whiteSpace: 'pre',
-                                            overflowX: 'auto',
-                                        }}
-                                    >
-                                        {d.text || '\u00A0'}
-                                    </span>
+                                    <span className="text-diff__conteudo">{d.text || ' '}</span>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <div
-                            style={{
-                                border: '1px solid var(--border-color)',
-                                borderRadius: '0 0 8px 8px',
-                                overflow: 'hidden',
-                                maxHeight: '400px',
-                                overflowY: 'auto',
-                            }}
-                        >
+                        <div className="text-diff__resultado">
                             {diff.map((d, idx) => (
-                                <div
-                                    key={idx}
-                                    style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: '1fr 1fr',
-                                        borderTop: idx > 0 ? '1px solid var(--border-color)' : 'none',
-                                        minHeight: '24px',
-                                    }}
-                                >
+                                <div key={idx} className="text-diff__linha-dupla">
                                     {/* Left (old) */}
                                     <div
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'stretch',
-                                            backgroundColor:
-                                                d.type === 'remove'
-                                                    ? 'rgba(239,68,68,0.08)'
-                                                    : d.type === 'add'
-                                                      ? 'var(--bg-deep)'
-                                                      : 'transparent',
-                                            borderLeft:
-                                                d.type === 'remove'
-                                                    ? '3px solid rgba(239,68,68,0.25)'
-                                                    : '3px solid transparent',
-                                            borderRight: '1px solid var(--border-color)',
-                                            opacity: d.type === 'add' ? 0.4 : 1,
-                                        }}
+                                        className={`text-diff__lado text-diff__lado--original${
+                                            d.type === 'remove'
+                                                ? ' text-diff__lado--removida'
+                                                : d.type === 'add'
+                                                  ? ' text-diff__lado--ausente'
+                                                  : ''
+                                        }`}
                                     >
+                                        <span className="text-diff__numero">{d.oldNum || ''}</span>
                                         <span
-                                            style={{
-                                                width: '32px',
-                                                flexShrink: 0,
-                                                textAlign: 'right',
-                                                padding: '3px 6px',
-                                                fontSize: '10px',
-                                                fontFamily: 'monospace',
-                                                color: 'var(--text-muted)',
-                                                backgroundColor: 'rgba(0,0,0,0.05)',
-                                                userSelect: 'none',
-                                            }}
+                                            className={mod(
+                                                'text-diff__conteudo',
+                                                d.type === 'remove' ? 'removida' : '',
+                                            )}
                                         >
-                                            {d.oldNum || ''}
-                                        </span>
-                                        <span
-                                            style={{
-                                                flex: 1,
-                                                padding: '3px 8px',
-                                                fontSize: '12px',
-                                                fontFamily: 'monospace',
-                                                color: d.type === 'remove' ? 'rgb(239,68,68)' : 'var(--text-primary)',
-                                                whiteSpace: 'pre',
-                                                overflowX: 'auto',
-                                            }}
-                                        >
-                                            {d.type !== 'add' ? d.text || '\u00A0' : ''}
+                                            {d.type !== 'add' ? d.text || ' ' : ''}
                                         </span>
                                     </div>
 
                                     {/* Right (new) */}
                                     <div
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'stretch',
-                                            backgroundColor:
-                                                d.type === 'add'
-                                                    ? 'rgba(34,197,94,0.08)'
-                                                    : d.type === 'remove'
-                                                      ? 'var(--bg-deep)'
-                                                      : 'transparent',
-                                            borderLeft:
-                                                d.type === 'add'
-                                                    ? '3px solid rgba(34,197,94,0.25)'
-                                                    : '3px solid transparent',
-                                            opacity: d.type === 'remove' ? 0.4 : 1,
-                                        }}
+                                        className={mod(
+                                            'text-diff__lado',
+                                            d.type === 'add' ? 'adicionada' : d.type === 'remove' ? 'ausente' : '',
+                                        )}
                                     >
+                                        <span className="text-diff__numero">{d.newNum || ''}</span>
                                         <span
-                                            style={{
-                                                width: '32px',
-                                                flexShrink: 0,
-                                                textAlign: 'right',
-                                                padding: '3px 6px',
-                                                fontSize: '10px',
-                                                fontFamily: 'monospace',
-                                                color: 'var(--text-muted)',
-                                                backgroundColor: 'rgba(0,0,0,0.05)',
-                                                userSelect: 'none',
-                                            }}
+                                            className={mod('text-diff__conteudo', d.type === 'add' ? 'adicionada' : '')}
                                         >
-                                            {d.newNum || ''}
-                                        </span>
-                                        <span
-                                            style={{
-                                                flex: 1,
-                                                padding: '3px 8px',
-                                                fontSize: '12px',
-                                                fontFamily: 'monospace',
-                                                color: d.type === 'add' ? 'rgb(34,197,94)' : 'var(--text-primary)',
-                                                whiteSpace: 'pre',
-                                                overflowX: 'auto',
-                                            }}
-                                        >
-                                            {d.type !== 'remove' ? d.text || '\u00A0' : ''}
+                                            {d.type !== 'remove' ? d.text || ' ' : ''}
                                         </span>
                                     </div>
                                 </div>
@@ -715,39 +325,11 @@ export const TextDiffTool: React.FC<TextDiffToolProps> = () => {
 
             {/* ── Empty state ── */}
             {!hasInput && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Columns2 size={20} style={{ opacity: 0.35 }} />
+                <div className="text-diff__vazio">
+                    <div className="text-diff__vazio-icone">
+                        <Columns2 size={20} className="text-diff__vazio-svg" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Text Diff
-                    </div>
+                    <div className="text-diff__vazio-titulo">Text Diff</div>
                     <div>Cole os textos original e modificado para comparar as diferencas</div>
                 </div>
             )}

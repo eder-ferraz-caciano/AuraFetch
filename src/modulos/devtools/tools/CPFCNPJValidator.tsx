@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, CreditCard, RefreshCw, Trash2 } from 'lucide-react';
+import './CPFCNPJValidator.css';
 
 interface CPFCNPJValidatorProps {
     onBack?: () => void;
@@ -127,175 +128,37 @@ export const CPFCNPJValidator: React.FC<CPFCNPJValidatorProps> = () => {
 
     const digits = input.replace(/\D/g, '');
 
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
+    const classeCopiar = (key: string, base: string) => `${base}${copySuccess === key ? ` ${base}--copiado` : ''}`;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="cpf-cnpj">
             {/* ── Header: Generate buttons ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
-                <span
-                    style={{
-                        fontSize: '9px',
-                        fontWeight: '700',
-                        color: 'var(--text-muted)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.5px',
-                    }}
-                >
-                    Gerar
-                </span>
-                <button
-                    onClick={() => setInput(generateCPF())}
-                    style={{
-                        padding: '5px 14px',
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        letterSpacing: '0.5px',
-                        backgroundColor: 'transparent',
-                        border: '1.5px solid var(--border-color)',
-                        borderRadius: '20px',
-                        color: 'var(--text-muted)',
-                        transition: 'all 0.15s ease',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                        e.currentTarget.style.color = 'var(--accent-primary)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--border-color)';
-                        e.currentTarget.style.color = 'var(--text-muted)';
-                    }}
-                >
+            <div className="cpf-cnpj__barra">
+                <span className="cpf-cnpj__rotulo">Gerar</span>
+                <button onClick={() => setInput(generateCPF())} className="cpf-cnpj__botao-gerar">
                     <RefreshCw size={10} /> CPF
                 </button>
-                <button
-                    onClick={() => setInput(generateCNPJ())}
-                    style={{
-                        padding: '5px 14px',
-                        fontSize: '10px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        letterSpacing: '0.5px',
-                        backgroundColor: 'transparent',
-                        border: '1.5px solid var(--border-color)',
-                        borderRadius: '20px',
-                        color: 'var(--text-muted)',
-                        transition: 'all 0.15s ease',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                        e.currentTarget.style.color = 'var(--accent-primary)';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.borderColor = 'var(--border-color)';
-                        e.currentTarget.style.color = 'var(--text-muted)';
-                    }}
-                >
+                <button onClick={() => setInput(generateCNPJ())} className="cpf-cnpj__botao-gerar">
                     <RefreshCw size={10} /> CNPJ
                 </button>
 
-                <div style={{ flex: 1 }} />
+                <div className="cpf-cnpj__espacador" />
 
                 {input && (
-                    <button
-                        onClick={() => setInput('')}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '26px',
-                            height: '26px',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '50%',
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--danger)';
-                            e.currentTarget.style.color = 'var(--danger)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
-                    >
+                    <button onClick={() => setInput('')} className="cpf-cnpj__botao-limpar">
                         <Trash2 size={11} />
                     </button>
                 )}
             </div>
 
             {/* ── Input ── */}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <div style={panelHeader}>
-                    <span style={headerLabel}>Documento</span>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {docType !== 'unknown' && (
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontWeight: '800',
-                                    letterSpacing: '0.5px',
-                                    padding: '2px 8px',
-                                    borderRadius: '3px',
-                                    backgroundColor: 'var(--accent-primary)',
-                                    color: 'white',
-                                }}
-                            >
-                                {docType}
-                            </span>
-                        )}
+            <div className="cpf-cnpj__painel">
+                <div className="cpf-cnpj__painel-cabecalho">
+                    <span className="cpf-cnpj__painel-rotulo">Documento</span>
+                    <div className="cpf-cnpj__painel-acoes">
+                        {docType !== 'unknown' && <span className="cpf-cnpj__tipo">{docType}</span>}
                         {digits.length > 0 && docType === 'unknown' && (
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--text-muted)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
-                                {digits.length} digitos
-                            </span>
+                            <span className="cpf-cnpj__contador">{digits.length} digitos</span>
                         )}
                     </div>
                 </div>
@@ -305,171 +168,46 @@ export const CPFCNPJValidator: React.FC<CPFCNPJValidatorProps> = () => {
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="CPF ou CNPJ (com ou sem mascara)..."
                     spellCheck={false}
-                    style={{
-                        padding: '12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '0 0 8px 8px',
-                        color: 'var(--text-primary)',
-                        fontFamily: 'monospace',
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        letterSpacing: '1px',
-                        outline: 'none',
-                        textAlign: 'center',
-                    }}
+                    className="cpf-cnpj__documento"
                 />
             </div>
 
             {/* ── Digit progress (when typing) ── */}
             {digits.length > 0 && docType === 'unknown' && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        padding: '0 4px',
-                    }}
-                >
-                    <div
-                        style={{
-                            flex: 1,
-                            height: '4px',
-                            borderRadius: '2px',
-                            backgroundColor: 'var(--bg-deep)',
-                            overflow: 'hidden',
-                        }}
-                    >
+                <div className="cpf-cnpj__progresso">
+                    <div className="cpf-cnpj__progresso-trilha">
                         <div
-                            style={{
-                                height: '100%',
-                                borderRadius: '2px',
-                                backgroundColor: 'var(--accent-primary)',
-                                width: `${Math.min((digits.length / 14) * 100, 100)}%`,
-                                transition: 'width 0.2s ease',
-                            }}
+                            className="cpf-cnpj__progresso-barra"
+                            style={{ width: `${Math.min((digits.length / 14) * 100, 100)}%` }}
                         />
                     </div>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                        {error}
-                    </span>
+                    <span className="cpf-cnpj__progresso-texto">{error}</span>
                 </div>
             )}
 
             {/* ── Validation result ── */}
             {!error && isValid !== null && (
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '10px',
-                    }}
-                >
+                <div className="cpf-cnpj__resultado">
                     {/* Status badge */}
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            padding: '10px 14px',
-                            borderRadius: '8px',
-                            backgroundColor: isValid ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
-                            border: `1px solid ${isValid ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
-                        }}
-                    >
-                        <span
-                            style={{
-                                fontSize: '8px',
-                                fontWeight: '800',
-                                letterSpacing: '0.5px',
-                                textTransform: 'uppercase',
-                                padding: '3px 8px',
-                                borderRadius: '4px',
-                                backgroundColor: isValid ? 'rgb(34,197,94)' : 'rgb(239,68,68)',
-                                color: 'white',
-                            }}
-                        >
+                    <div className={`cpf-cnpj__status${isValid ? '' : ' cpf-cnpj__status--invalido'}`}>
+                        <span className={`cpf-cnpj__selo${isValid ? '' : ' cpf-cnpj__selo--invalido'}`}>
                             {isValid ? 'VALIDO' : 'INVALIDO'}
                         </span>
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontWeight: '700',
-                                color: 'var(--accent-primary)',
-                                padding: '2px 6px',
-                                backgroundColor: 'var(--bg-deep)',
-                                borderRadius: '3px',
-                            }}
-                        >
-                            {docType}
-                        </span>
-                        {isValid && (
-                            <span
-                                style={{
-                                    fontSize: '13px',
-                                    fontFamily: 'monospace',
-                                    fontWeight: '700',
-                                    color: 'var(--text-primary)',
-                                    letterSpacing: '1px',
-                                }}
-                            >
-                                {formatted}
-                            </span>
-                        )}
+                        <span className="cpf-cnpj__status-tipo">{docType}</span>
+                        {isValid && <span className="cpf-cnpj__formatado">{formatted}</span>}
                         {isValid && formatted && (
-                            <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px' }}>
+                            <div className="cpf-cnpj__copias">
                                 <button
                                     onClick={() => handleCopy(formatted, 'fmt')}
                                     title="Copiar formatado"
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '24px',
-                                        height: '24px',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        backgroundColor: copySuccess === 'fmt' ? 'rgb(34,197,94)' : 'transparent',
-                                        color: copySuccess === 'fmt' ? 'white' : 'var(--text-muted)',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.15s ease',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== 'fmt')
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== 'fmt') e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
+                                    className={classeCopiar('fmt', 'cpf-cnpj__botao-copiar')}
                                 >
                                     <Copy size={12} />
                                 </button>
                                 <button
                                     onClick={() => handleCopy(digits, 'raw')}
                                     title="Copiar so digitos"
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '3px',
-                                        padding: '0 6px',
-                                        height: '24px',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        backgroundColor: copySuccess === 'raw' ? 'rgb(34,197,94)' : 'transparent',
-                                        color: copySuccess === 'raw' ? 'white' : 'var(--text-muted)',
-                                        cursor: 'pointer',
-                                        fontSize: '9px',
-                                        fontWeight: '700',
-                                        fontFamily: 'monospace',
-                                        transition: 'all 0.15s ease',
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== 'raw')
-                                            e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== 'raw') e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
+                                    className={classeCopiar('raw', 'cpf-cnpj__botao-digitos')}
                                 >
                                     {copySuccess === 'raw' ? 'OK' : 'RAW'}
                                 </button>
@@ -479,33 +217,13 @@ export const CPFCNPJValidator: React.FC<CPFCNPJValidatorProps> = () => {
 
                     {/* Digit breakdown (visual) */}
                     {isValid && (
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: '2px',
-                                justifyContent: 'center',
-                                flexWrap: 'wrap',
-                            }}
-                        >
+                        <div className="cpf-cnpj__digitos">
                             {digits.split('').map((d, i) => {
                                 const isCheckDigit = docType === 'CPF' ? i >= 9 : i >= 12;
                                 return (
                                     <span
                                         key={i}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            width: '24px',
-                                            height: '28px',
-                                            fontSize: '13px',
-                                            fontFamily: 'monospace',
-                                            fontWeight: '700',
-                                            color: isCheckDigit ? 'white' : 'var(--text-primary)',
-                                            backgroundColor: isCheckDigit ? 'var(--accent-primary)' : 'var(--bg-panel)',
-                                            border: `1px solid ${isCheckDigit ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                                            borderRadius: '4px',
-                                        }}
+                                        className={`cpf-cnpj__digito${isCheckDigit ? ' cpf-cnpj__digito--verificador' : ''}`}
                                     >
                                         {d}
                                     </span>
@@ -513,55 +231,17 @@ export const CPFCNPJValidator: React.FC<CPFCNPJValidatorProps> = () => {
                             })}
                         </div>
                     )}
-                    {isValid && (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                fontSize: '9px',
-                                color: 'var(--text-muted)',
-                            }}
-                        >
-                            Digitos verificadores em destaque
-                        </div>
-                    )}
+                    {isValid && <div className="cpf-cnpj__legenda">Digitos verificadores em destaque</div>}
                 </div>
             )}
 
             {/* ── Empty state ── */}
             {!input && isValid === null && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <CreditCard size={20} style={{ opacity: 0.35 }} />
+                <div className="cpf-cnpj__vazio">
+                    <div className="cpf-cnpj__vazio-icone">
+                        <CreditCard size={20} className="cpf-cnpj__vazio-simbolo" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Validador CPF/CNPJ
-                    </div>
+                    <div className="cpf-cnpj__vazio-titulo">Validador CPF/CNPJ</div>
                     <div>Digite ou gere um documento para validar</div>
                 </div>
             )}

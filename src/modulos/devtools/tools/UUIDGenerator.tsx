@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Copy, Trash2, Key, RefreshCw } from 'lucide-react';
 import { v1 as uuidv1, v4 as uuidv4 } from 'uuid';
+import './UUIDGenerator.css';
 
 interface UUIDGeneratorProps {
     onBack?: () => void;
@@ -73,133 +74,60 @@ export const UUIDGenerator: React.FC<UUIDGeneratorProps> = () => {
 
     const activeVersion = VERSIONS.find((v) => v.id === version)!;
 
-    // ─── Styles ─────────────────────────────
-
-    const fieldLabel: React.CSSProperties = {
-        fontSize: '9px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        textTransform: 'uppercase',
-        letterSpacing: '0.5px',
-    };
-
-    const versionPill = (active: boolean): React.CSSProperties => ({
-        padding: '5px 14px',
-        fontSize: '11px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        letterSpacing: '0.3px',
-        fontFamily: 'monospace',
-        backgroundColor: active ? 'var(--accent-primary)' : 'transparent',
-        border: `1.5px solid ${active ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-        borderRadius: '20px',
-        color: active ? 'white' : 'var(--text-muted)',
-        transition: 'all 0.15s ease',
-    });
-
-    const actionBtn = (variant: 'primary' | 'ghost' | 'success'): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '5px',
-        padding: '7px 14px',
-        fontSize: '11px',
-        fontWeight: '700',
-        cursor: 'pointer',
-        borderRadius: '6px',
-        transition: 'all 0.15s ease',
-        ...(variant === 'primary'
-            ? {
-                  backgroundColor: 'var(--accent-primary)',
-                  border: '1px solid var(--accent-primary)',
-                  color: 'white',
-              }
-            : variant === 'success'
-              ? {
-                    backgroundColor: 'rgb(34,197,94)',
-                    border: '1px solid rgb(34,197,94)',
-                    color: 'white',
-                }
-              : {
-                    backgroundColor: 'transparent',
-                    border: '1px solid var(--border-color)',
-                    color: 'var(--text-muted)',
-                }),
-    });
-
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="uuid-generator">
             {/* ── Header: Version pills + Quantity ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
-                <span style={fieldLabel}>Versao</span>
+            <div className="uuid-generator__barra">
+                <span className="uuid-generator__rotulo">Versao</span>
                 {VERSIONS.map((v) => (
-                    <button key={v.id} style={versionPill(version === v.id)} onClick={() => setVersion(v.id)}>
+                    <button
+                        key={v.id}
+                        className={`uuid-generator__versao${version === v.id ? ' uuid-generator__versao--ativa' : ''}`}
+                        onClick={() => setVersion(v.id)}
+                    >
                         {v.label}
                     </button>
                 ))}
 
-                <div
-                    style={{ width: '1px', height: '20px', backgroundColor: 'var(--border-color)', margin: '0 2px' }}
-                />
+                <div className="uuid-generator__divisor" />
 
                 {/* Quantity */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={fieldLabel}>Qtd</span>
+                <div className="uuid-generator__quantidade">
+                    <span className="uuid-generator__rotulo">Qtd</span>
                     <input
                         type="range"
                         min="1"
                         max="100"
                         value={quantity}
                         onChange={(e) => setQuantity(Number(e.target.value))}
-                        style={{ width: '80px', cursor: 'pointer', accentColor: 'var(--accent-primary)' }}
+                        className="uuid-generator__quantidade-controle"
                     />
-                    <span
-                        style={{
-                            fontSize: '10px',
-                            fontFamily: 'monospace',
-                            color: 'var(--text-muted)',
-                            padding: '2px 6px',
-                            backgroundColor: 'var(--bg-panel)',
-                            borderRadius: '4px',
-                            minWidth: '28px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        {quantity}
-                    </span>
+                    <span className="uuid-generator__quantidade-valor">{quantity}</span>
                 </div>
             </div>
 
             {/* ── Version hint ── */}
-            <div style={{ padding: '0 4px' }}>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+            <div className="uuid-generator__dica">
+                <span className="uuid-generator__dica-texto">
                     UUID {activeVersion.label}: {activeVersion.hint}
                 </span>
             </div>
 
             {/* ── Generate button ── */}
-            <div style={{ display: 'flex', gap: '6px' }}>
-                <button onClick={handleGenerate} style={{ ...actionBtn('primary'), flex: 1 }}>
+            <div className="uuid-generator__acoes">
+                <button onClick={handleGenerate} className="uuid-generator__botao-gerar">
                     <RefreshCw size={12} />
                     Gerar {quantity} UUID{quantity !== 1 ? 's' : ''}
                 </button>
                 {uuids.length > 0 && (
                     <>
-                        <button onClick={handleCopyAll} style={actionBtn(copyAllSuccess ? 'success' : 'ghost')}>
+                        <button
+                            onClick={handleCopyAll}
+                            className={`uuid-generator__botao${copyAllSuccess ? ' uuid-generator__botao--sucesso' : ''}`}
+                        >
                             <Copy size={12} /> {copyAllSuccess ? 'Copiado' : 'Tudo'}
                         </button>
-                        <button onClick={handleClear} style={actionBtn('ghost')}>
+                        <button onClick={handleClear} className="uuid-generator__botao">
                             <Trash2 size={12} />
                         </button>
                     </>
@@ -209,91 +137,21 @@ export const UUIDGenerator: React.FC<UUIDGeneratorProps> = () => {
             {/* ── Results ── */}
             {uuids.length > 0 && (
                 <>
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '4px 0',
-                        }}
-                    >
-                        <span style={fieldLabel}>Resultados</span>
-                        <span style={{ fontSize: '10px', fontWeight: '600', color: 'rgb(34,197,94)' }}>
+                    <div className="uuid-generator__resultados-cabecalho">
+                        <span className="uuid-generator__rotulo">Resultados</span>
+                        <span className="uuid-generator__total">
                             {uuids.length} gerado{uuids.length !== 1 ? 's' : ''}
                         </span>
                     </div>
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px',
-                            maxHeight: '420px',
-                            overflowY: 'auto',
-                        }}
-                    >
+                    <div className="uuid-generator__lista">
                         {uuids.map((uuid, idx) => (
-                            <div
-                                key={idx}
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    padding: '6px 10px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    border: '1px solid var(--border-color)',
-                                    borderRadius: '6px',
-                                }}
-                            >
-                                <span
-                                    style={{
-                                        fontSize: '9px',
-                                        fontWeight: '700',
-                                        color: 'var(--accent-primary)',
-                                        padding: '1px 5px',
-                                        backgroundColor: 'var(--bg-deep)',
-                                        borderRadius: '3px',
-                                        letterSpacing: '0.3px',
-                                        fontFamily: 'monospace',
-                                        flexShrink: 0,
-                                    }}
-                                >
-                                    {version}
-                                </span>
-                                <code
-                                    style={{
-                                        flex: 1,
-                                        fontFamily: 'monospace',
-                                        fontSize: '12px',
-                                        color: 'var(--text-primary)',
-                                        wordBreak: 'break-all',
-                                        lineHeight: '1.4',
-                                    }}
-                                >
-                                    {uuid}
-                                </code>
+                            <div key={idx} className="uuid-generator__item">
+                                <span className="uuid-generator__item-versao">{version}</span>
+                                <code className="uuid-generator__item-valor">{uuid}</code>
                                 <button
                                     onClick={() => handleCopySingle(uuid, idx)}
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        width: '24px',
-                                        height: '24px',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        backgroundColor: copySuccess === idx ? 'rgb(34,197,94)' : 'transparent',
-                                        color: copySuccess === idx ? 'white' : 'var(--text-muted)',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.15s ease',
-                                        flexShrink: 0,
-                                    }}
+                                    className={`uuid-generator__botao-copiar${copySuccess === idx ? ' uuid-generator__botao-copiar--copiado' : ''}`}
                                     title="Copiar"
-                                    onMouseEnter={(e) => {
-                                        if (copySuccess !== idx) e.currentTarget.style.color = 'var(--accent-primary)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        if (copySuccess !== idx) e.currentTarget.style.color = 'var(--text-muted)';
-                                    }}
                                 >
                                     <Copy size={12} />
                                 </button>
@@ -305,39 +163,11 @@ export const UUIDGenerator: React.FC<UUIDGeneratorProps> = () => {
 
             {/* ── Empty state ── */}
             {uuids.length === 0 && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Key size={20} style={{ opacity: 0.35 }} />
+                <div className="uuid-generator__vazio">
+                    <div className="uuid-generator__vazio-icone">
+                        <Key size={20} className="uuid-generator__vazio-simbolo" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        Gerador de UUID
-                    </div>
+                    <div className="uuid-generator__vazio-titulo">Gerador de UUID</div>
                     <div>Escolha a versao e quantidade, clique em Gerar</div>
                 </div>
             )}

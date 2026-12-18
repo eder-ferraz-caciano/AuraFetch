@@ -1,0 +1,860 @@
+/* Contêiner raiz da ferramenta */
+/* #region Raiz */
+.label-printer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.label-printer__espacador {
+    flex: 1;
+}
+/* #endregion */
+
+/* Abas de impressora, IP e porta */
+/* #region Conexao */
+.label-printer__conexao {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1.5px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.label-printer__barra-impressora {
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+
+.label-printer__aba-impressora {
+    padding: 10px 18px;
+    border: none;
+    border-right: 1px solid var(--border-color);
+    background-color: var(--bg-deep);
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s ease;
+}
+
+.label-printer__aba-impressora--ativa {
+    background-color: var(--bg-panel);
+    color: var(--accent-primary);
+    border-bottom: 2px solid var(--accent-primary);
+}
+
+.label-printer__endereco {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+}
+
+.label-printer__campo-ip {
+    width: 140px;
+    padding: 6px 10px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    outline: none;
+}
+
+.label-printer__separador-porta {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.label-printer__campo-porta {
+    width: 50px;
+    padding: 6px 8px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    text-align: center;
+    outline: none;
+}
+/* #endregion */
+
+/* Faixa de dimensões da etiqueta e presets */
+/* #region Dimensoes */
+.label-printer__dimensoes {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 12px;
+    background-color: var(--bg-deep);
+    border-top: 1px solid var(--border-color);
+    font-size: 11px;
+}
+
+.label-printer__dimensoes-titulo {
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    font-size: 9px;
+}
+
+.label-printer__dimensoes-campos {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.label-printer__campo-dimensao {
+    width: 46px;
+    padding: 3px 4px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 11px;
+    text-align: center;
+    outline: none;
+}
+
+.label-printer__dimensoes-x {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.label-printer__dimensoes-unidade {
+    color: var(--text-muted);
+    font-size: 10px;
+}
+
+.label-printer__dimensoes-dots {
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 4px;
+}
+
+.label-printer__presets {
+    display: flex;
+    gap: 3px;
+}
+
+.label-printer__preset {
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.label-printer__preset--ativo {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+/* #endregion */
+
+/* Barra de ações: exemplo, visualizar, referência, limpar, imprimir */
+/* #region Acoes */
+.label-printer__acoes {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.label-printer__botao-exemplo {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--accent-primary);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.label-printer__botao-exemplo--carregando {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.label-printer__botao-visualizar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.label-printer__botao-visualizar--desabilitado {
+    color: var(--text-muted);
+    cursor: not-allowed;
+}
+
+.label-printer__botao-referencia {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.label-printer__botao-referencia--ativo {
+    background-color: rgba(var(--accent-primary-rgb, 59, 130, 246), 0.1);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+.label-printer__botao-limpar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.label-printer__botao-limpar:hover {
+    border-color: rgba(239, 68, 68, 0.5);
+    color: rgb(239, 68, 68);
+}
+
+.label-printer__botao-imprimir {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 16px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-muted);
+    cursor: not-allowed;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.label-printer__botao-imprimir--habilitado {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+    cursor: pointer;
+}
+/* #endregion */
+
+/* Avisos de envio e erro de preview */
+/* #region Avisos */
+.label-printer__aviso-envio {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.label-printer__aviso-envio--sucesso {
+    background-color: rgba(34, 197, 94, 0.06);
+    border: 1px solid rgba(34, 197, 94, 0.2);
+    color: rgb(34, 197, 94);
+}
+
+.label-printer__aviso-envio--erro {
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+}
+
+.label-printer__erro-preview {
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: rgba(239, 68, 68, 0.06);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: var(--danger);
+    font-size: 11px;
+}
+/* #endregion */
+
+/* Grade de código e preview, cabeçalhos dos painéis */
+/* #region Paineis */
+.label-printer__area {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+
+.label-printer__area--com-preview {
+    grid-template-columns: 1fr 1fr;
+}
+
+.label-printer__painel {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.label-printer__painel-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+}
+
+.label-printer__painel-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.label-printer__painel-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.label-printer__painel-selo {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+}
+
+.label-printer__modos {
+    display: flex;
+    gap: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+
+.label-printer__modo {
+    padding: 2px 10px;
+    border: none;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    background-color: var(--bg-panel);
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.label-printer__modo--ativo {
+    background-color: var(--accent-primary);
+    color: white;
+}
+
+.label-printer__codigo {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    min-height: 380px;
+    resize: vertical;
+    font-weight: 500;
+    line-height: 1.6;
+    outline: none;
+    tab-size: 2;
+}
+
+.label-printer__editor-vazio {
+    min-height: 380px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    background-color: var(--bg-panel);
+    color: var(--text-muted);
+    font-size: 11px;
+}
+/* #endregion */
+
+/* Editor visual: lista de elementos */
+/* #region Lista */
+.label-printer__editor {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 380px;
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+}
+
+.label-printer__editor--com-selecao {
+    grid-template-columns: 1fr 260px;
+}
+
+.label-printer__lista {
+    overflow-y: auto;
+    max-height: 500px;
+    background-color: var(--bg-panel);
+    border-right: none;
+}
+
+.label-printer__lista--com-selecao {
+    border-right: 1px solid var(--border-color);
+}
+
+.label-printer__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    background-color: transparent;
+    border-bottom: 1px solid var(--border-color);
+    border-left: 3px solid transparent;
+    transition: all 0.1s ease;
+}
+
+.label-printer__item:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.label-printer__item--selecionado,
+.label-printer__item--selecionado:hover {
+    background-color: rgba(59, 130, 246, 0.08);
+    border-left: 3px solid var(--accent-primary);
+}
+
+.label-printer__item-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    background-color: var(--bg-deep);
+    color: var(--text-muted);
+}
+
+.label-printer__item-icone--selecionado {
+    background-color: rgba(59, 130, 246, 0.12);
+    color: var(--accent-primary);
+}
+
+.label-printer__item-corpo {
+    flex: 1;
+    min-width: 0;
+}
+
+.label-printer__item-nome {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.label-printer__item-nome--estrutural {
+    color: var(--text-muted);
+}
+
+.label-printer__item-posicao {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 1px 5px;
+    background-color: var(--bg-deep);
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.label-printer__lista-vazia {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+/* #endregion */
+
+/* Editor visual: painel de propriedades do elemento */
+/* #region Propriedades */
+.label-printer__propriedades {
+    padding: 10px;
+    background-color: var(--bg-panel);
+    overflow-y: auto;
+    max-height: 500px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.label-printer__propriedades-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.label-printer__propriedades-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.label-printer__propriedades-icone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    background-color: rgba(59, 130, 246, 0.1);
+    color: var(--accent-primary);
+}
+
+.label-printer__propriedades-titulo {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.label-printer__propriedades-fechar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.label-printer__marcador {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.label-printer__rotulo {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 3px;
+}
+
+.label-printer__campo {
+    width: 100%;
+    padding: 5px 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 11px;
+    outline: none;
+}
+
+.label-printer__campo-numero {
+    width: 70px;
+    padding: 5px 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 11px;
+    text-align: center;
+    outline: none;
+}
+
+.label-printer__ajuste {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.label-printer__botao-ajuste {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background-color: var(--bg-deep);
+    color: var(--text-muted);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.label-printer__grade-campos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.label-printer__botao-negrito {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-muted);
+    transition: all 0.15s ease;
+}
+
+.label-printer__botao-negrito--ativo {
+    font-weight: 800;
+    background-color: rgba(59, 130, 246, 0.1);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+.label-printer__botao-negrito-letra {
+    font-weight: 800;
+    font-size: 13px;
+}
+
+.label-printer__dica-negrito {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-top: 3px;
+}
+
+.label-printer__passos {
+    display: flex;
+    gap: 3px;
+}
+
+.label-printer__passo {
+    padding: 3px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    font-family: monospace;
+    cursor: pointer;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    color: var(--text-muted);
+}
+
+.label-printer__passo--ativo {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.label-printer__passos-unidade {
+    font-size: 9px;
+    color: var(--text-muted);
+    align-self: center;
+    margin-left: 2px;
+}
+
+.label-printer__codigo-bruto {
+    padding: 6px 8px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+/* #endregion */
+
+/* Área de preview da etiqueta renderizada */
+/* #region Preview */
+.label-printer__preview {
+    flex: 1;
+    min-height: 380px;
+    padding: 16px;
+    background-color: #e8e4df;
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-image: radial-gradient(circle at 1px 1px, rgba(0, 0, 0, 0.03) 1px, transparent 0);
+    background-size: 12px 12px;
+}
+
+.label-printer__preview-papel {
+    background-color: #ffffff;
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.12),
+        0 0 0 1px rgba(0, 0, 0, 0.06);
+    border-radius: 2px;
+    padding: 4px;
+    max-width: 100%;
+}
+
+.label-printer__preview-imagem {
+    max-width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    display: block;
+}
+/* #endregion */
+
+/* Guia de referência de comandos */
+/* #region Referencia */
+.label-printer__referencia {
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.label-printer__referencia-cabecalho {
+    padding: 7px 12px;
+    background-color: var(--bg-deep);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.label-printer__referencia-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent-primary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.label-printer__referencia-escala {
+    font-size: 9px;
+    color: var(--text-muted);
+}
+
+.label-printer__referencia-grade {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.label-printer__referencia-item {
+    padding: 6px 10px;
+    font-size: 11px;
+    border-bottom: 1px solid var(--border-color);
+    border-right: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.label-printer__referencia-item--esquerda {
+    border-right: 1px solid var(--border-color);
+}
+
+.label-printer__referencia-item-titulo {
+    font-weight: 700;
+    color: var(--text-primary);
+    font-size: 10px;
+}
+
+.label-printer__referencia-item-codigo {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--accent-primary);
+    background-color: var(--bg-deep);
+    padding: 2px 5px;
+    border-radius: 3px;
+    display: inline-block;
+    width: fit-content;
+}
+
+.label-printer__referencia-item-exemplo {
+    color: var(--text-muted);
+    font-size: 9px;
+    line-height: 1.4;
+}
+/* #endregion */
+
+/* Estado vazio, sem código */
+/* #region Vazio */
+.label-printer__vazio {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.label-printer__vazio-icone {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+}
+
+.label-printer__vazio-impressora {
+    opacity: 0.4;
+}
+
+.label-printer__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-primary);
+}
+
+.label-printer__vazio-texto {
+    font-size: 12px;
+}
+/* #endregion */

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Copy, ArrowRightLeft, Trash2, Globe } from 'lucide-react';
+import './UrlEncodeTool.css';
 
 interface UrlEncodeToolProps {
     onBack?: () => void;
@@ -58,122 +59,27 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
 
     const encodedChars = mode === 'encode' && output ? (output.match(/%[0-9A-Fa-f]{2}/g) || []).length : 0;
 
-    // ─── Styles ─────────────────────────────
-
-    const panelHeader: React.CSSProperties = {
-        padding: '5px 10px',
-        backgroundColor: 'var(--bg-deep)',
-        borderRadius: '8px 8px 0 0',
-        border: '1px solid var(--border-color)',
-        borderBottom: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-    };
-
-    const headerLabel: React.CSSProperties = {
-        fontSize: '10px',
-        fontWeight: '700',
-        color: 'var(--text-muted)',
-        letterSpacing: '1px',
-        textTransform: 'uppercase',
-    };
-
-    const copyBtn = (key: string): React.CSSProperties => ({
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '22px',
-        height: '22px',
-        border: 'none',
-        borderRadius: '4px',
-        backgroundColor: copySuccess === key ? 'rgb(34,197,94)' : 'transparent',
-        color: copySuccess === key ? 'white' : 'var(--text-muted)',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        flexShrink: 0,
-    });
-
-    const textareaStyle: React.CSSProperties = {
-        flex: 1,
-        padding: '12px',
-        backgroundColor: 'var(--bg-panel)',
-        border: '1px solid var(--border-color)',
-        borderRadius: '0 0 8px 8px',
-        color: 'var(--text-primary)',
-        fontFamily: 'monospace',
-        fontSize: '12px',
-        lineHeight: '1.6',
-        resize: 'vertical',
-        minHeight: '140px',
-        outline: 'none',
-    };
+    const classeCopiar = (key: string) =>
+        `url-encode__botao-copiar${copySuccess === key ? ' url-encode__botao-copiar--copiado' : ''}`;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="url-encode">
             {/* ── Header: mode pills + swap + clear ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '8px 12px',
-                    backgroundColor: 'var(--bg-deep)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
+            <div className="url-encode__barra">
                 {(['encode', 'decode'] as Mode[]).map((m) => (
                     <button
                         key={m}
                         onClick={() => setMode(m)}
-                        style={{
-                            padding: '5px 14px',
-                            fontSize: '10px',
-                            fontWeight: '700',
-                            cursor: 'pointer',
-                            letterSpacing: '0.5px',
-                            textTransform: 'uppercase',
-                            backgroundColor: mode === m ? 'var(--accent-primary)' : 'transparent',
-                            border: `1.5px solid ${mode === m ? 'var(--accent-primary)' : 'var(--border-color)'}`,
-                            borderRadius: '20px',
-                            color: mode === m ? 'white' : 'var(--text-muted)',
-                            transition: 'all 0.15s ease',
-                        }}
+                        className={`url-encode__modo${mode === m ? ' url-encode__modo--ativo' : ''}`}
                     >
                         {m === 'encode' ? 'Codificar' : 'Decodificar'}
                     </button>
                 ))}
 
-                <div style={{ flex: 1 }} />
+                <div className="url-encode__espacador" />
 
                 {output && (
-                    <button
-                        onClick={handleSwap}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '26px',
-                            height: '26px',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '50%',
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                            e.currentTarget.style.color = 'var(--accent-primary)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
-                        title="Inverter entrada/saida"
-                    >
+                    <button onClick={handleSwap} className="url-encode__botao-redondo" title="Inverter entrada/saida">
                         <ArrowRightLeft size={11} />
                     </button>
                 )}
@@ -181,27 +87,7 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
                 {input && (
                     <button
                         onClick={() => setInput('')}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '26px',
-                            height: '26px',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '50%',
-                            backgroundColor: 'transparent',
-                            color: 'var(--text-muted)',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--danger)';
-                            e.currentTarget.style.color = 'var(--danger)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
+                        className="url-encode__botao-redondo url-encode__botao-redondo--perigo"
                     >
                         <Trash2 size={11} />
                     </button>
@@ -209,120 +95,33 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
             </div>
 
             {/* ── Example presets ── */}
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    flexWrap: 'wrap',
-                    padding: '6px 12px',
-                    backgroundColor: 'var(--bg-panel)',
-                    border: '1px solid var(--border-color)',
-                    borderRadius: '8px',
-                }}
-            >
-                <span
-                    style={{
-                        fontSize: '9px',
-                        fontWeight: '700',
-                        color: 'var(--text-muted)',
-                        letterSpacing: '1px',
-                        textTransform: 'uppercase',
-                        marginRight: '2px',
-                    }}
-                >
-                    Exemplos
-                </span>
+            <div className="url-encode__exemplos">
+                <span className="url-encode__exemplos-rotulo">Exemplos</span>
                 {EXAMPLES.map((ex, i) => (
-                    <button
-                        key={i}
-                        onClick={() => handleExample(ex)}
-                        style={{
-                            padding: '3px 10px',
-                            fontSize: '10px',
-                            fontWeight: '600',
-                            cursor: 'pointer',
-                            backgroundColor: 'transparent',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '20px',
-                            color: 'var(--text-muted)',
-                            transition: 'all 0.15s ease',
-                            whiteSpace: 'nowrap',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--accent-primary)';
-                            e.currentTarget.style.color = 'var(--accent-primary)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'var(--border-color)';
-                            e.currentTarget.style.color = 'var(--text-muted)';
-                        }}
-                    >
+                    <button key={i} onClick={() => handleExample(ex)} className="url-encode__exemplo">
                         {ex.label}
                     </button>
                 ))}
             </div>
 
             {/* ── Side-by-side panels ── */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="url-encode__paineis">
                 {/* Input panel */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={headerLabel}>Entrada</span>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontWeight: '700',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--accent-primary)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
-                                {mode === 'encode' ? 'TEXTO' : 'ENCODED'}
-                            </span>
+                <div className="url-encode__painel">
+                    <div className="url-encode__painel-cabecalho">
+                        <div className="url-encode__painel-titulo">
+                            <span className="url-encode__painel-rotulo">Entrada</span>
+                            <span className="url-encode__formato">{mode === 'encode' ? 'TEXTO' : 'ENCODED'}</span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <div className="url-encode__painel-acoes">
                             {input && (
                                 <>
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'var(--bg-panel)',
-                                            borderRadius: '3px',
-                                        }}
-                                    >
-                                        {inputLen}ch
-                                    </span>
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'var(--bg-panel)',
-                                            borderRadius: '3px',
-                                        }}
-                                    >
-                                        {inputBytes}B
-                                    </span>
+                                    <span className="url-encode__contador">{inputLen}ch</span>
+                                    <span className="url-encode__contador">{inputBytes}B</span>
                                     <button
                                         onClick={() => handleCopy(input, 'input')}
-                                        style={copyBtn('input')}
+                                        className={classeCopiar('input')}
                                         title="Copiar entrada"
-                                        onMouseEnter={(e) => {
-                                            if (copySuccess !== 'input')
-                                                e.currentTarget.style.color = 'var(--accent-primary)';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            if (copySuccess !== 'input')
-                                                e.currentTarget.style.color = 'var(--text-muted)';
-                                        }}
                                     >
                                         <Copy size={11} />
                                     </button>
@@ -339,68 +138,26 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
                                 : 'https%3A%2F%2Fexemplo.com%2Fbusca%3Fq%3Dcaf%C3%A9'
                         }
                         spellCheck={false}
-                        style={textareaStyle}
+                        className="url-encode__texto"
                     />
                 </div>
 
                 {/* Output panel */}
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div style={panelHeader}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={headerLabel}>Saida</span>
-                            <span
-                                style={{
-                                    fontSize: '9px',
-                                    fontWeight: '700',
-                                    fontFamily: 'monospace',
-                                    color: 'var(--accent-primary)',
-                                    padding: '1px 6px',
-                                    backgroundColor: 'var(--bg-panel)',
-                                    borderRadius: '3px',
-                                }}
-                            >
-                                {mode === 'encode' ? 'ENCODED' : 'TEXTO'}
-                            </span>
+                <div className="url-encode__painel">
+                    <div className="url-encode__painel-cabecalho">
+                        <div className="url-encode__painel-titulo">
+                            <span className="url-encode__painel-rotulo">Saida</span>
+                            <span className="url-encode__formato">{mode === 'encode' ? 'ENCODED' : 'TEXTO'}</span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <div className="url-encode__painel-acoes">
                             {output && (
                                 <>
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'var(--bg-panel)',
-                                            borderRadius: '3px',
-                                        }}
-                                    >
-                                        {outputLen}ch
-                                    </span>
-                                    <span
-                                        style={{
-                                            fontSize: '9px',
-                                            fontFamily: 'monospace',
-                                            color: 'var(--text-muted)',
-                                            padding: '1px 6px',
-                                            backgroundColor: 'var(--bg-panel)',
-                                            borderRadius: '3px',
-                                        }}
-                                    >
-                                        {outputBytes}B
-                                    </span>
+                                    <span className="url-encode__contador">{outputLen}ch</span>
+                                    <span className="url-encode__contador">{outputBytes}B</span>
                                     <button
                                         onClick={() => handleCopy(output, 'output')}
-                                        style={copyBtn('output')}
+                                        className={classeCopiar('output')}
                                         title="Copiar saida"
-                                        onMouseEnter={(e) => {
-                                            if (copySuccess !== 'output')
-                                                e.currentTarget.style.color = 'var(--accent-primary)';
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            if (copySuccess !== 'output')
-                                                e.currentTarget.style.color = 'var(--text-muted)';
-                                        }}
                                     >
                                         <Copy size={11} />
                                     </button>
@@ -409,24 +166,7 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
                         </div>
                     </div>
                     {error ? (
-                        <div
-                            style={{
-                                flex: 1,
-                                padding: '12px',
-                                backgroundColor: 'rgba(239,68,68,0.04)',
-                                border: '1px solid rgba(239,68,68,0.2)',
-                                borderRadius: '0 0 8px 8px',
-                                color: 'var(--danger)',
-                                fontFamily: 'monospace',
-                                fontSize: '11px',
-                                lineHeight: '1.6',
-                                whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word',
-                                minHeight: '140px',
-                            }}
-                        >
-                            {error}
-                        </div>
+                        <div className="url-encode__erro">{error}</div>
                     ) : (
                         <textarea
                             value={output}
@@ -437,7 +177,7 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
                                     : 'https://exemplo.com/busca?q=café com leite'
                             }
                             spellCheck={false}
-                            style={{ ...textareaStyle, cursor: output ? 'text' : 'default' }}
+                            className={`url-encode__resultado${output ? '' : ' url-encode__resultado--vazio'}`}
                         />
                     )}
                 </div>
@@ -445,88 +185,30 @@ export const UrlEncodeTool: React.FC<UrlEncodeToolProps> = () => {
 
             {/* ── Stats row ── */}
             {output && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '12px',
-                        padding: '6px 12px',
-                        backgroundColor: 'var(--bg-panel)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '8px',
-                    }}
-                >
-                    <span style={{ fontSize: '9px', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                <div className="url-encode__estatisticas">
+                    <span className="url-encode__estatistica">
                         {inputLen}ch → {outputLen}ch
                     </span>
                     <span
-                        style={{
-                            fontSize: '9px',
-                            fontFamily: 'monospace',
-                            color: outputBytes > inputBytes ? 'rgb(239,68,68)' : 'rgb(34,197,94)',
-                            padding: '1px 6px',
-                            backgroundColor: 'var(--bg-deep)',
-                            borderRadius: '3px',
-                            fontWeight: '700',
-                        }}
+                        className={`url-encode__variacao${outputBytes > inputBytes ? ' url-encode__variacao--maior' : ''}`}
                     >
                         {outputBytes >= inputBytes ? '+' : ''}
                         {outputBytes - inputBytes}B ({outputBytes >= inputBytes ? '+' : ''}
                         {inputBytes > 0 ? Math.round(((outputBytes - inputBytes) / inputBytes) * 100) : 0}%)
                     </span>
                     {mode === 'encode' && encodedChars > 0 && (
-                        <span
-                            style={{
-                                fontSize: '9px',
-                                fontFamily: 'monospace',
-                                color: 'var(--text-muted)',
-                                padding: '1px 6px',
-                                backgroundColor: 'var(--bg-deep)',
-                                borderRadius: '3px',
-                            }}
-                        >
-                            {encodedChars} encoded
-                        </span>
+                        <span className="url-encode__codificados">{encodedChars} encoded</span>
                     )}
                 </div>
             )}
 
             {/* ── Empty state ── */}
             {!input && !error && (
-                <div
-                    style={{
-                        textAlign: 'center',
-                        padding: '24px 20px',
-                        color: 'var(--text-muted)',
-                        fontSize: '12px',
-                    }}
-                >
-                    <div
-                        style={{
-                            width: '48px',
-                            height: '48px',
-                            borderRadius: '50%',
-                            backgroundColor: 'var(--bg-deep)',
-                            border: '2px dashed var(--border-color)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            margin: '0 auto 10px',
-                        }}
-                    >
-                        <Globe size={20} style={{ opacity: 0.35 }} />
+                <div className="url-encode__vazio">
+                    <div className="url-encode__vazio-icone">
+                        <Globe size={20} className="url-encode__vazio-simbolo" />
                     </div>
-                    <div
-                        style={{
-                            fontWeight: '600',
-                            marginBottom: '3px',
-                            color: 'var(--text-primary)',
-                            fontSize: '13px',
-                        }}
-                    >
-                        URL Encode / Decode
-                    </div>
+                    <div className="url-encode__vazio-titulo">URL Encode / Decode</div>
                     <div>Cole uma URL ou texto para codificar/decodificar, ou use um exemplo acima</div>
                 </div>
             )}

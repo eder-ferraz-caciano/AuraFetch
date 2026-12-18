@@ -1,0 +1,308 @@
+/* Contêiner raiz da ferramenta */
+/* #region Raiz */
+.qrcode-generator {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+/* #endregion */
+
+/* Barra de tamanho e cores */
+/* #region Barra */
+.qrcode-generator__barra {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background-color: var(--bg-deep);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.qrcode-generator__grupo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.qrcode-generator__rotulo {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.qrcode-generator__tamanho-controle {
+    width: 80px;
+    cursor: pointer;
+    accent-color: var(--accent-primary);
+}
+
+.qrcode-generator__tamanho-valor {
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    padding: 2px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 4px;
+    min-width: 36px;
+    text-align: center;
+}
+
+.qrcode-generator__divisor {
+    width: 1px;
+    height: 20px;
+    background-color: var(--border-color);
+}
+
+.qrcode-generator__cor {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--border-color);
+    border-radius: 50%;
+    cursor: pointer;
+    padding: 0;
+}
+/* #endregion */
+
+/* Área de entrada dos textos */
+/* #region Entrada */
+.qrcode-generator__entrada {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.qrcode-generator__entrada-cabecalho {
+    padding: 5px 10px;
+    background-color: var(--bg-deep);
+    border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.qrcode-generator__entrada-titulo {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.qrcode-generator__contagem {
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--accent-primary);
+    padding: 1px 6px;
+    background-color: var(--bg-panel);
+    border-radius: 3px;
+    font-weight: 600;
+}
+
+.qrcode-generator__texto {
+    padding: 12px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 8px 8px;
+    color: var(--text-primary);
+    font-family: monospace;
+    font-size: 12px;
+    min-height: 120px;
+    resize: vertical;
+    line-height: 1.6;
+    outline: none;
+}
+/* #endregion */
+
+/* Botões de gerar e limpar */
+/* #region Acoes */
+.qrcode-generator__acoes {
+    display: flex;
+    gap: 6px;
+}
+
+.qrcode-generator__botao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+}
+
+.qrcode-generator__botao--gerar {
+    flex: 1;
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+}
+
+.qrcode-generator__botao--gerar:disabled {
+    cursor: not-allowed;
+    background-color: transparent;
+    border-color: var(--border-color);
+    color: var(--text-muted);
+}
+/* #endregion */
+
+/* Grade de QR Codes gerados */
+/* #region Resultados */
+.qrcode-generator__resultados-cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+}
+
+.qrcode-generator__resultados-total {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgb(34, 197, 94);
+}
+
+.qrcode-generator__grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+}
+
+.qrcode-generator__cartao {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+    background-color: var(--bg-panel);
+}
+
+.qrcode-generator__cartao--erro {
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.qrcode-generator__previa {
+    padding: 10px;
+    background-color: var(--bg-deep);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qrcode-generator__previa--fundo-branco {
+    background-color: #f5f3f0;
+}
+
+.qrcode-generator__imagem {
+    width: 100%;
+    max-width: var(--qrcode-generator-largura-maxima);
+    height: auto;
+    display: block;
+}
+
+.qrcode-generator__erro {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(239, 68, 68, 0.04);
+    color: var(--danger);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.qrcode-generator__rodape {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.qrcode-generator__valor {
+    flex: 1;
+    font-size: 10px;
+    font-family: monospace;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.qrcode-generator__cartao-acoes {
+    display: flex;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.qrcode-generator__icone-botao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 4px;
+    background-color: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.qrcode-generator__icone-botao:hover {
+    color: var(--accent-primary);
+}
+
+.qrcode-generator__icone-botao--copiar {
+    transition: all 0.15s ease;
+}
+
+.qrcode-generator__icone-botao--copiado,
+.qrcode-generator__icone-botao--copiado:hover {
+    background-color: rgb(34, 197, 94);
+    color: white;
+}
+/* #endregion */
+
+/* Estado vazio */
+/* #region Vazio */
+.qrcode-generator__vazio {
+    text-align: center;
+    padding: 24px 20px;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.qrcode-generator__vazio-icone {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--bg-deep);
+    border: 2px dashed var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 10px;
+}
+
+.qrcode-generator__vazio-svg {
+    opacity: 0.35;
+}
+
+.qrcode-generator__vazio-titulo {
+    font-weight: 600;
+    margin-bottom: 3px;
+    color: var(--text-primary);
+    font-size: 13px;
+}
+/* #endregion */
