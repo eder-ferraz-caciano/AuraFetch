@@ -1,7 +1,9 @@
 //! A tela HTTP: a coleção em árvore (workspace › pasta › requisição), o editor da
-//! requisição (URL, Params, Headers, Auth, Body), o envio em segundo plano e a resposta.
-//! Tudo o que se edita vai para a coleção e é gravado (com uma pausa) no arquivo do app.
+//! requisição (URL, Params, Headers, Auth, Body), o da pasta (auth, headers e variáveis que
+//! ela passa) e o do workspace (ambientes, globais, histórico), o envio em segundo plano, a
+//! resposta e o console. Tudo o que se edita vai para a coleção e é gravado com uma pausa.
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use aylis::prelude::handles::Handle;
@@ -13,12 +15,12 @@ use crate::generated::FrmHttp;
 use crate::modulos::http::envio::{self, Resposta};
 use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
-    self, ArquivoEscolhido, Banco, Historico, No, OAuth2, Requisicao,
+    self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
 };
 use crate::modulos::http::{armazenamento, montagem, pares};
 
 // #region Estado
-/// O estado da tela: a coleção carregada, o nó aberto e o envio em andamento.
+/// O estado da tela: a coleção carregada, o nó aberto, o envio em andamento e o console.
 #[derive(Default)]
 pub struct Data {
     banco: Banco,
@@ -32,6 +34,28 @@ pub struct Data {
     geracao: u64,
     /// A última resposta (para copiar e salvar).
     resposta: Option<Resposta>,
+    /// O id do ambiente aberto no editor de ambientes.
+    ambiente_editado: Option<String>,
+    /// Os ids dos ambientes no combo de cima, na ordem (o primeiro item é "Sem ambiente").
+    ambientes_ids: Vec<String>,
+    /// Os ids das requisições na lista do histórico, na ordem.
+    historico_ids: Vec<String>,
+    /// As linhas do console (as últimas 500).
+    console: VecDeque<String>,
+}
+
+/// Os controles de uma auth (a da requisição e a da pasta usam os mesmos passos).
+#[derive(Clone, Copy)]
+struct ControlesAuth {
+    tipo: crate::generated::ComboBox,
+    onde: crate::generated::ComboBox,
+    painel1: crate::generated::Panel,
+    painel2: crate::generated::Panel,
+    rotulo1: crate::generated::Label,
+    rotulo2: crate::generated::Label,
+    campo1: crate::generated::Edit,
+    campo2: crate::generated::Edit,
+    dica: crate::generated::Label,
 }
 
 /// Os tipos de auth na ordem do combo.
@@ -42,6 +66,8 @@ const CORPOS: [&str; 5] = ["none", "json", "urlencoded", "form-data", "binary"];
 const METODOS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /// Quantas linhas o histórico do workspace guarda.
 const HISTORICO_MAXIMO: usize = 100;
+/// Linhas guardadas no console.
+const CONSOLE_MAXIMO: usize = 500;
 // #endregion
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -64,6 +90,7 @@ impl FrmHttp {
                     ui,
                     &format!("✖ {erro} A coleção não será gravada até o arquivo ser corrigido."),
                 );
+                self.log(ui, &format!("✖ {erro}"));
             }
         }
         self.redesenhar_arvore(ui);
@@ -179,17 +206,11 @@ impl FrmHttp {
         let Some(original) = modelo::achar(&self.data.banco.collection, &id) else {
             return;
         };
-        if original.tipo == "workspace" {
-            let copia = modelo::duplicar(original);
-            let novo = copia.id.clone();
-            self.data.banco.collection.push(copia);
-            self.depois_de_mudar(ui, Some(novo));
-            return;
-        }
         let copia = modelo::duplicar(original);
         let novo = copia.id.clone();
-        let pai = self.pai_de(&id);
-        if let Some(pai) = pai {
+        if original.tipo == "workspace" {
+            self.data.banco.collection.push(copia);
+        } else if let Some(pai) = self.pai_de(&id) {
             let _ = modelo::inserir(&mut self.data.banco.collection, &pai, copia);
         }
         self.depois_de_mudar(ui, Some(novo));
@@ -203,13 +224,17 @@ impl FrmHttp {
         let Some(no) = modelo::achar(&self.data.banco.collection, &id) else {
             return;
         };
-        let quantos = contar_requisicoes(no);
+        let quantas = crate::compartilhado::texto::plural(
+            contar_requisicoes(no),
+            "requisição",
+            "requisições",
+        );
         let o_que = match no.tipo.as_str() {
             "request" => format!("a requisição \"{}\"", no.name),
-            "folder" => format!("a pasta \"{}\" e as {} requisições dela", no.name, quantos),
+            "folder" => format!("a pasta \"{}\" ({quantas})", no.name),
             _ => format!(
-                "o workspace \"{}\" e as {} requisições dele",
-                no.name, quantos
+                "o workspace \"{}\" ({quantas}, ambientes e histórico)",
+                no.name
             ),
         };
         let dono = self.form.id();
@@ -237,15 +262,16 @@ impl FrmHttp {
                 .collection
                 .push(modelo::novo_workspace("Meu workspace"));
         }
-        let destino = match self
+        let aberto = self
             .data
             .atual
             .as_deref()
             .and_then(|id| modelo::achar(&self.data.banco.collection, id))
-        {
-            Some(n) if n.tipo != "request" => n.id.clone(),
+            .cloned();
+        let destino = match aberto {
+            Some(n) if n.tipo != "request" => n.id,
             Some(n) => self
-                .pai_de(&n.id.clone())
+                .pai_de(&n.id)
                 .unwrap_or_else(|| self.data.banco.collection[0].id.clone()),
             None => self.data.banco.collection[0].id.clone(),
         };
@@ -270,59 +296,35 @@ impl FrmHttp {
     // #endregion
 
     // #region Editor
-    // Mostra o nó no editor (requisição) ou o estado vazio (pasta, workspace, nada)
+    // Mostra o nó no editor do tipo dele (requisição, pasta, workspace) ou o estado vazio
     fn abrir(&mut self, ui: &mut Ui, id: Option<String>) {
         self.data.atual = id.clone();
-        self.data.resposta = None;
         self.mostrar_sem_resposta(ui);
         let no = id
             .as_deref()
             .and_then(|i| modelo::achar(&self.data.banco.collection, i))
             .cloned();
         self.redesenhar_arvore(ui);
+        self.mostrar_ambientes_do_workspace(ui);
         let Some(no) = no else {
-            self.estado(ui, Estado::Vazio {
-                titulo: "Escolha uma requisição",
-                texto: "Escolha uma requisição na coleção à esquerda, ou crie uma com + Requisição.",
-                icone: "material:api",
-            });
+            self.painel(ui, "");
             return;
         };
-        let Some(r) = no.request.clone() else {
-            let texto = format!(
-                "{} \"{}\": {}. Escolha uma requisição dela ou crie uma com + Requisição.",
-                if no.tipo == "folder" {
-                    "Pasta"
-                } else {
-                    "Workspace"
-                },
-                no.name,
-                crate::compartilhado::texto::plural(
-                    contar_requisicoes(&no),
-                    "requisição",
-                    "requisições"
-                )
-            );
-            self.estado(
-                ui,
-                Estado::Vazio {
-                    titulo: if no.tipo == "folder" {
-                        "Pasta"
-                    } else {
-                        "Workspace"
-                    },
-                    texto: &texto,
-                    icone: if no.tipo == "folder" {
-                        "material:folder"
-                    } else {
-                        "material:workspaces"
-                    },
-                },
-            );
-            return;
-        };
-        self.estado(ui, Estado::Pronto);
         self.edtNome.set_text(ui, no.name.clone());
+        self.painel(ui, &no.tipo);
+        match no.tipo.as_str() {
+            "folder" => self.abrir_pasta(ui, &no),
+            "workspace" => self.abrir_workspace(ui, &no),
+            _ => {
+                if let Some(r) = no.request.as_ref() {
+                    self.abrir_requisicao(ui, r);
+                }
+            }
+        }
+    }
+
+    // Preenche o editor da requisição
+    fn abrir_requisicao(&mut self, ui: &mut Ui, r: &Requisicao) {
         let metodo = METODOS
             .iter()
             .position(|m| *m == r.method.to_uppercase())
@@ -335,10 +337,10 @@ impl FrmHttp {
             .set_text(ui, pares::escrever(&r.headers, ": "));
         let auth = AUTH.iter().position(|a| *a == r.auth.tipo).unwrap_or(0);
         self.cmbAuth.set_item_index(ui, auth as i64);
-        self.mostrar_auth(ui, &r);
+        self.mostrar_auth(ui, r);
         let corpo = CORPOS.iter().position(|c| *c == r.body_type).unwrap_or(1);
         self.cmbCorpo.set_item_index(ui, corpo as i64);
-        self.mostrar_corpo(ui, &r);
+        self.mostrar_corpo(ui, r);
         self.aviso(ui, "");
     }
 
@@ -365,8 +367,7 @@ impl FrmHttp {
         _sender: crate::generated::ComboBox,
         value: String,
     ) {
-        let mudou = self.alterar(|r| troca(&mut r.method, value.clone()));
-        if mudou {
+        if self.alterar(|r| troca(&mut r.method, value.clone())) {
             self.redesenhar_arvore(ui);
             self.agendar_gravacao(ui);
         }
@@ -423,7 +424,7 @@ impl FrmHttp {
     }
     // #endregion
 
-    // #region Auth
+    // #region Auth da requisição
     // Troca o tipo de auth e os campos que ele pede
     pub fn cmbAuth_change(
         &mut self,
@@ -431,11 +432,7 @@ impl FrmHttp {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        let tipo = usize::try_from(self.cmbAuth.item_index(ui))
-            .ok()
-            .and_then(|i| AUTH.get(i))
-            .copied()
-            .unwrap_or("inherit");
+        let tipo = tipo_auth(self.cmbAuth.item_index(ui));
         if self.alterar(|r| troca(&mut r.auth.tipo, tipo.to_string())) {
             self.agendar_gravacao(ui);
         }
@@ -463,84 +460,21 @@ impl FrmHttp {
 
     // O primeiro campo da auth (token, usuário, nome da chave)
     pub fn edtAuth1_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
-        let mudou = self.alterar(|r| {
-            let valor = Some(value.clone());
-            match r.auth.tipo.as_str() {
-                "bearer" => troca(&mut r.auth.token, valor),
-                "basic" => troca(&mut r.auth.username, valor),
-                "apikey" => troca(&mut r.auth.api_key_key, valor),
-                "oauth2" => {
-                    let config = r.auth.oauth2_config.get_or_insert_with(OAuth2::default);
-                    troca(&mut config.access_token, value.clone())
-                }
-                _ => false,
-            }
-        });
-        if mudou {
+        if self.alterar(|r| campo_auth(&mut r.auth, 1, &value)) {
             self.agendar_gravacao(ui);
         }
     }
 
     // O segundo campo da auth (senha, valor da chave)
     pub fn edtAuth2_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
-        let mudou = self.alterar(|r| {
-            let valor = Some(value.clone());
-            match r.auth.tipo.as_str() {
-                "basic" => troca(&mut r.auth.password, valor),
-                "apikey" => troca(&mut r.auth.api_key_value, valor),
-                _ => false,
-            }
-        });
-        if mudou {
+        if self.alterar(|r| campo_auth(&mut r.auth, 2, &value)) {
             self.agendar_gravacao(ui);
         }
     }
 
-    // Os campos e rótulos de cada tipo de auth, e o que a pasta passa quando é herdada
+    // Os campos da auth da requisição, com o que a pasta passa quando é herdada
     fn mostrar_auth(&self, ui: &mut Ui, r: &Requisicao) {
-        let a = &r.auth;
-        let texto = |o: &Option<String>| o.clone().unwrap_or_default();
-        let (um, dois, valor1, valor2) = match a.tipo.as_str() {
-            "bearer" => (Some("Token"), None, texto(&a.token), String::new()),
-            "basic" => (
-                Some("Usuário"),
-                Some("Senha"),
-                texto(&a.username),
-                texto(&a.password),
-            ),
-            "apikey" => (
-                Some("Nome da chave"),
-                Some("Valor"),
-                texto(&a.api_key_key),
-                texto(&a.api_key_value),
-            ),
-            "oauth2" => (
-                Some("Access token"),
-                None,
-                a.oauth2_config
-                    .as_ref()
-                    .map(|c| c.access_token.clone())
-                    .unwrap_or_default(),
-                String::new(),
-            ),
-            _ => (None, None, String::new(), String::new()),
-        };
-        self.pnlAuth1.set_visible(ui, um.is_some());
-        self.pnlAuth2.set_visible(ui, dois.is_some());
-        self.lblAuth1.set_text(ui, um.unwrap_or(""));
-        self.lblAuth2.set_text(ui, dois.unwrap_or(""));
-        self.edtAuth1.set_text(ui, valor1);
-        self.edtAuth2.set_text(ui, valor2);
-        self.cmbApiKeyOnde.set_visible(ui, a.tipo == "apikey");
-        self.cmbApiKeyOnde.set_item_index(
-            ui,
-            if a.api_key_in.as_deref() == Some("query") {
-                1
-            } else {
-                0
-            },
-        );
-        let dica = match a.tipo.as_str() {
+        let dica = match r.auth.tipo.as_str() {
             "inherit" => {
                 let id = self.data.atual.clone().unwrap_or_default();
                 let herdada = montagem::auth_herdada(&self.data.banco, &id);
@@ -554,7 +488,7 @@ impl FrmHttp {
             "none" => "Sem autenticação.".to_string(),
             _ => "Use {{variavel}} para não deixar o segredo na requisição.".to_string(),
         };
-        self.lblAuthHerdada.set_text(ui, dica);
+        mostrar_auth_em(ui, self.controles_requisicao(), &r.auth, &dica);
     }
     // #endregion
 
@@ -566,11 +500,8 @@ impl FrmHttp {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        let tipo = usize::try_from(self.cmbCorpo.item_index(ui))
-            .ok()
-            .and_then(|i| CORPOS.get(i))
-            .copied()
-            .unwrap_or("json");
+        let indice = usize::try_from(self.cmbCorpo.item_index(ui)).unwrap_or(1);
+        let tipo = CORPOS.get(indice).copied().unwrap_or("json");
         if self.alterar(|r| troca(&mut r.body_type, tipo.to_string())) {
             self.agendar_gravacao(ui);
         }
@@ -616,15 +547,11 @@ impl FrmHttp {
         };
         let nome = caminho.rsplit('/').next().unwrap_or(&caminho).to_string();
         self.edtArquivo.set_text(ui, caminho.clone());
-        if self.alterar(|r| {
-            troca(
-                &mut r.binary_file,
-                Some(ArquivoEscolhido {
-                    name: nome.clone(),
-                    path: caminho.clone(),
-                }),
-            )
-        }) {
+        let arquivo = Some(ArquivoEscolhido {
+            name: nome,
+            path: caminho,
+        });
+        if self.alterar(|r| troca(&mut r.binary_file, arquivo)) {
             self.agendar_gravacao(ui);
         }
     }
@@ -675,6 +602,436 @@ impl FrmHttp {
     }
     // #endregion
 
+    // #region Pasta
+    // Preenche o editor da pasta: auth, headers e variáveis que ela passa
+    fn abrir_pasta(&mut self, ui: &mut Ui, no: &No) {
+        let config = no.folder_config.clone().unwrap_or_default();
+        let auth = AUTH
+            .iter()
+            .position(|a| *a == config.auth.tipo)
+            .unwrap_or(1);
+        self.cmbAuthPasta.set_item_index(ui, auth as i64);
+        self.mostrar_auth_pasta(ui, &config.auth);
+        self.memHeadersPasta.set_text(
+            ui,
+            pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
+        );
+        self.memVariaveisPasta.set_text(
+            ui,
+            pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
+        );
+    }
+
+    // Troca o tipo de auth da pasta
+    pub fn cmbAuthPasta_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let tipo = tipo_auth(self.cmbAuthPasta.item_index(ui));
+        if self.alterar_pasta(|c| troca(&mut c.auth.tipo, tipo.to_string())) {
+            self.agendar_gravacao(ui);
+        }
+        if let Some(auth) = self.pasta_atual().map(|c| c.auth.clone()) {
+            self.mostrar_auth_pasta(ui, &auth);
+        }
+    }
+
+    // Header ou query da API key da pasta
+    pub fn cmbApiKeyOndePasta_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let onde = if self.cmbApiKeyOndePasta.item_index(ui) == 1 {
+            "query"
+        } else {
+            "header"
+        };
+        if self.alterar_pasta(|c| troca(&mut c.auth.api_key_in, Some(onde.to_string()))) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // O primeiro campo da auth da pasta
+    pub fn edtAuthPasta1_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: String,
+    ) {
+        if self.alterar_pasta(|c| campo_auth(&mut c.auth, 1, &value)) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // O segundo campo da auth da pasta
+    pub fn edtAuthPasta2_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: String,
+    ) {
+        if self.alterar_pasta(|c| campo_auth(&mut c.auth, 2, &value)) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Headers que a pasta passa
+    pub fn memHeadersPasta_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let mudou = self.alterar_pasta(|c| {
+            let novos = pares::ler(&value, ':', c.headers.as_deref().unwrap_or_default());
+            troca(&mut c.headers, Some(novos))
+        });
+        if mudou {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Variáveis da pasta
+    pub fn memVariaveisPasta_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let mudou = self.alterar_pasta(|c| {
+            let novas = pares::ler_variaveis(&value, c.variables.as_deref().unwrap_or_default());
+            troca(&mut c.variables, Some(novas))
+        });
+        if mudou {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Os campos da auth da pasta (herdar = o que a pasta de cima passa)
+    fn mostrar_auth_pasta(&self, ui: &mut Ui, auth: &Auth) {
+        let dica = match auth.tipo.as_str() {
+            "inherit" | "none" => "As requisições desta pasta usam a auth da pasta de cima (se houver).".to_string(),
+            _ => "As requisições com Auth \"Herdar da pasta\" usam esta. Use {{variavel}} para o segredo.".to_string(),
+        };
+        mostrar_auth_em(ui, self.controles_pasta(), auth, &dica);
+    }
+    // #endregion
+
+    // #region Workspace e ambientes
+    // Preenche o editor do workspace: ambientes, globais e histórico
+    fn abrir_workspace(&mut self, ui: &mut Ui, no: &No) {
+        let config = no.workspace_config.clone().unwrap_or_default();
+        let ativo = config.active_environment_id.clone();
+        let editar = ativo.or_else(|| config.environments.first().map(|a| a.id.clone()));
+        self.mostrar_ambiente_editado(ui, editar);
+        self.memGlobais
+            .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
+        self.mostrar_historico(ui);
+    }
+
+    // O combo de cima: os ambientes do workspace do nó aberto e o ativo
+    fn mostrar_ambientes_do_workspace(&mut self, ui: &mut Ui) {
+        let config = self
+            .workspace_atual()
+            .and_then(|w| w.workspace_config.clone())
+            .unwrap_or_default();
+        let mut nomes = vec!["Sem ambiente".to_string()];
+        nomes.extend(config.environments.iter().map(|a| nome_ambiente(a)));
+        self.data.ambientes_ids = config.environments.iter().map(|a| a.id.clone()).collect();
+        let indice = config
+            .active_environment_id
+            .as_deref()
+            .and_then(|id| self.data.ambientes_ids.iter().position(|a| a == id))
+            .map_or(0, |i| i + 1);
+        self.cmbAmbiente.set_items(ui, &nomes);
+        self.cmbAmbiente.set_item_index(ui, indice as i64);
+        self.cmbAmbiente
+            .set_enabled(ui, self.workspace_atual().is_some());
+    }
+
+    // Trocou o ambiente ativo
+    pub fn cmbAmbiente_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let indice = self.cmbAmbiente.item_index(ui);
+        let novo = usize::try_from(indice - 1)
+            .ok()
+            .and_then(|i| self.data.ambientes_ids.get(i))
+            .cloned();
+        let Some(config) = self
+            .workspace_atual_mut()
+            .and_then(|w| w.workspace_config.as_mut())
+        else {
+            return;
+        };
+        if troca(&mut config.active_environment_id, novo.clone()) {
+            let nome = config
+                .environments
+                .iter()
+                .find(|a| Some(&a.id) == novo.as_ref())
+                .map_or("nenhum".to_string(), nome_ambiente);
+            self.log(ui, &format!("Ambiente ativo: {nome}"));
+            self.agendar_gravacao(ui);
+            if let Some(r) = self.requisicao_atual().cloned() {
+                self.mostrar_auth(ui, &r);
+            }
+        }
+    }
+
+    // Escolheu outro ambiente para editar
+    pub fn cmbAmbienteEditar_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let indice = usize::try_from(self.cmbAmbienteEditar.item_index(ui)).ok();
+        let id = indice.and_then(|i| self.ambientes().get(i).map(|a| a.id.clone()));
+        if id != self.data.ambiente_editado {
+            self.mostrar_ambiente_editado(ui, id);
+        }
+    }
+
+    // Renomeou o ambiente editado
+    pub fn edtNomeAmbiente_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: String,
+    ) {
+        if self.alterar_ambiente(|a| troca(&mut a.name, value.clone())) {
+            let nomes: Vec<String> = self.ambientes().iter().map(nome_ambiente).collect();
+            let indice = self.cmbAmbienteEditar.item_index(ui);
+            self.cmbAmbienteEditar.set_items(ui, &nomes);
+            self.cmbAmbienteEditar.set_item_index(ui, indice);
+            self.mostrar_ambientes_do_workspace(ui);
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Variáveis do ambiente editado
+    pub fn memVariaveisAmbiente_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let mudou = self.alterar_ambiente(|a| {
+            let novas = pares::ler_variaveis(&value, &a.variables);
+            troca(&mut a.variables, novas)
+        });
+        if mudou {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Cria um ambiente (o primeiro vira o ativo)
+    pub fn btnNovoAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let numero = self.ambientes().len() + 1;
+        let novo = Ambiente {
+            id: modelo::novo_id(),
+            name: format!("Ambiente {numero}"),
+            variables: Vec::new(),
+        };
+        let id = novo.id.clone();
+        let Some(config) = self.workspace_atual_mut().and_then(|w| {
+            w.workspace_config
+                .get_or_insert_with(Default::default)
+                .into()
+        }) else {
+            return;
+        };
+        config.environments.push(novo);
+        if config.active_environment_id.is_none() {
+            config.active_environment_id = Some(id.clone());
+        }
+        self.gravar_agora(ui);
+        self.mostrar_ambiente_editado(ui, Some(id));
+        self.mostrar_ambientes_do_workspace(ui);
+    }
+
+    // Exclui o ambiente editado, depois de confirmar
+    pub fn btnExcluirAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(id) = self.data.ambiente_editado.clone() else {
+            return;
+        };
+        let nome = self
+            .ambientes()
+            .iter()
+            .find(|a| a.id == id)
+            .map(nome_ambiente)
+            .unwrap_or_default();
+        let dono = self.form.id();
+        message_dlg(
+            ui,
+            &format!("Excluir o ambiente \"{nome}\" e as variáveis dele?"),
+            DlgKind::Confirmation,
+            &[ModalResult::Yes, ModalResult::No],
+            move |ui, resposta| {
+                if resposta != ModalResult::Yes {
+                    return;
+                }
+                ui.with_form::<FrmHttp>(dono, move |form, ui| {
+                    if let Some(config) = form
+                        .workspace_atual_mut()
+                        .and_then(|w| w.workspace_config.as_mut())
+                    {
+                        config.environments.retain(|a| a.id != id);
+                        if config.active_environment_id.as_deref() == Some(id.as_str()) {
+                            config.active_environment_id =
+                                config.environments.first().map(|a| a.id.clone());
+                        }
+                    }
+                    form.gravar_agora(ui);
+                    let primeiro = form.ambientes().first().map(|a| a.id.clone());
+                    form.mostrar_ambiente_editado(ui, primeiro);
+                    form.mostrar_ambientes_do_workspace(ui);
+                });
+            },
+        );
+    }
+
+    // Variáveis globais (de todos os workspaces)
+    pub fn memGlobais_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let novas = pares::ler_variaveis(&value, &self.data.banco.globals);
+        if troca(&mut self.data.banco.globals, novas) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // Mostra um ambiente no editor (nome e variáveis)
+    fn mostrar_ambiente_editado(&mut self, ui: &mut Ui, id: Option<String>) {
+        let ambientes = self.ambientes();
+        let nomes: Vec<String> = ambientes.iter().map(nome_ambiente).collect();
+        let indice = id
+            .as_deref()
+            .and_then(|i| ambientes.iter().position(|a| a.id == i));
+        let ambiente = indice.and_then(|i| ambientes.get(i)).cloned();
+        self.data.ambiente_editado = ambiente.as_ref().map(|a| a.id.clone());
+        self.cmbAmbienteEditar.set_items(ui, &nomes);
+        self.cmbAmbienteEditar
+            .set_item_index(ui, indice.map_or(-1, |i| i as i64));
+        let tem = ambiente.is_some();
+        self.edtNomeAmbiente.set_enabled(ui, tem);
+        self.btnExcluirAmbiente.set_enabled(ui, tem);
+        let _ = ui.set_prop(self.memVariaveisAmbiente.id(), "read_only", !tem);
+        self.edtNomeAmbiente.set_text(
+            ui,
+            ambiente
+                .as_ref()
+                .map(|a| a.name.clone())
+                .unwrap_or_default(),
+        );
+        self.memVariaveisAmbiente.set_text(
+            ui,
+            ambiente
+                .map(|a| pares::escrever_variaveis(&a.variables))
+                .unwrap_or_default(),
+        );
+    }
+
+    // Os ambientes do workspace do nó aberto
+    fn ambientes(&self) -> Vec<Ambiente> {
+        self.workspace_atual()
+            .and_then(|w| w.workspace_config.as_ref())
+            .map(|c| c.environments.clone())
+            .unwrap_or_default()
+    }
+
+    // O ambiente ativo do workspace do nó aberto
+    fn ambiente_do_atual(&self) -> Option<Ambiente> {
+        self.workspace_atual().and_then(montagem::ambiente_ativo)
+    }
+
+    // Altera o ambiente editado; diz se mudou
+    fn alterar_ambiente(&mut self, mudar: impl FnOnce(&mut Ambiente) -> bool) -> bool {
+        let Some(id) = self.data.ambiente_editado.clone() else {
+            return false;
+        };
+        self.workspace_atual_mut()
+            .and_then(|w| w.workspace_config.as_mut())
+            .and_then(|c| c.environments.iter_mut().find(|a| a.id == id))
+            .is_some_and(mudar)
+    }
+    // #endregion
+
+    // #region Histórico e console
+    // A lista do histórico do workspace do nó aberto
+    fn mostrar_historico(&mut self, ui: &mut Ui) {
+        let historico = self
+            .workspace_atual()
+            .and_then(|w| w.workspace_config.as_ref())
+            .map(|c| c.history.clone())
+            .unwrap_or_default();
+        self.data.historico_ids = historico.iter().map(|h| h.request_id.clone()).collect();
+        let linhas: Vec<String> = historico.iter().map(linha_historico).collect();
+        self.lstHistorico.set_items(ui, &linhas);
+        self.btnLimparHistorico.set_enabled(ui, !linhas.is_empty());
+    }
+
+    // Clicou num envio do histórico: abre a requisição (se ainda existe)
+    pub fn lstHistorico_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        let indice = usize::try_from(self.lstHistorico.item_index(ui)).ok();
+        let Some(id) = indice.and_then(|i| self.data.historico_ids.get(i)).cloned() else {
+            return;
+        };
+        if modelo::achar(&self.data.banco.collection, &id).is_some() {
+            self.abrir(ui, Some(id));
+        } else {
+            self.lblHistorico
+                .set_text(ui, "Essa requisição foi excluída da coleção.");
+        }
+    }
+
+    // Apaga o histórico do workspace
+    pub fn btnLimparHistorico_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(config) = self
+            .workspace_atual_mut()
+            .and_then(|w| w.workspace_config.as_mut())
+        {
+            config.history.clear();
+        }
+        self.mostrar_historico(ui);
+        self.agendar_gravacao(ui);
+    }
+
+    // Esvazia o console
+    pub fn btnLimparConsole_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.data.console.clear();
+        self.memConsole.set_text(ui, "");
+    }
+
+    // Escreve uma linha no console (com a hora)
+    fn log(&mut self, ui: &mut Ui, texto: &str) {
+        let hora = chrono::Local::now().format("%H:%M:%S").to_string();
+        for linha in texto.lines() {
+            self.data.console.push_back(format!("{hora}  {linha}"));
+        }
+        while self.data.console.len() > CONSOLE_MAXIMO {
+            self.data.console.pop_front();
+        }
+        let tudo: Vec<&str> = self.data.console.iter().map(String::as_str).collect();
+        self.memConsole.set_text(ui, tudo.join("\n"));
+    }
+    // #endregion
+
     // #region Envio
     // Monta e envia a requisição aberta em segundo plano
     pub fn btnEnviar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
@@ -685,21 +1042,37 @@ impl FrmHttp {
         let pedido = match montagem::montar(&self.data.banco, &id, &r) {
             Ok(p) => p,
             Err(erro) => {
+                self.log(ui, &format!("✖ {erro}"));
                 self.aviso(ui, &format!("✖ {erro}"));
                 return;
             }
         };
+        if let Some(ambiente) = self.ambiente_do_atual() {
+            self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
+        }
         if pedido.sem_valor.is_empty() {
             self.aviso(ui, "");
         } else {
-            self.aviso(
-                ui,
-                &format!(
-                    "⚠ Sem valor: {}. Elas vão como texto; defina-as no ambiente, na pasta ou nas globais.",
-                    pedido.sem_valor.iter().map(|n| format!("{{{{{n}}}}}")).collect::<Vec<_>>().join(", ")
-                ),
+            let nomes: Vec<String> = pedido
+                .sem_valor
+                .iter()
+                .map(|n| format!("{{{{{n}}}}}"))
+                .collect();
+            let aviso = format!(
+                "⚠ Sem valor: {}. Elas vão como texto; defina-as no ambiente, na pasta ou nas globais.",
+                nomes.join(", ")
             );
+            self.log(ui, &aviso);
+            self.aviso(ui, &aviso);
         }
+        self.log(
+            ui,
+            &format!(
+                "▶ {} {}",
+                pedido.metodo,
+                crate::compartilhado::texto::valor(&pedido.url)
+            ),
+        );
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.enviando(ui, true);
@@ -725,12 +1098,17 @@ impl FrmHttp {
                     let status = resultado.as_ref().map_or(0, |r| i64::from(r.status));
                     form.registrar_historico(&id, &metodo, &url, status);
                     match resultado {
-                        Ok(resposta) => form.mostrar_resposta(ui, resposta),
+                        Ok(resposta) => {
+                            form.log(ui, &format!("◀ {}", exibicao::status(&resposta)));
+                            form.mostrar_resposta(ui, resposta);
+                        }
                         Err(erro) => {
+                            form.log(ui, &format!("✖ {erro}"));
                             form.mostrar_sem_resposta(ui);
                             form.lblStatus.set_text(ui, format!("✖ {erro}"));
                         }
                     }
+                    form.mostrar_historico(ui);
                     form.agendar_gravacao(ui);
                 });
             },
@@ -742,6 +1120,7 @@ impl FrmHttp {
         self.data.geracao += 1;
         self.enviando(ui, false);
         self.lblStatus.set_text(ui, "Cancelado.");
+        self.log(ui, "Envio cancelado.");
     }
 
     // Troca Enviar por Cancelar enquanto espera
@@ -763,9 +1142,7 @@ impl FrmHttp {
         else {
             return;
         };
-        let Some(config) = w.workspace_config.as_mut() else {
-            return;
-        };
+        let config = w.workspace_config.get_or_insert_with(Default::default);
         config.history.insert(
             0,
             Historico {
@@ -786,13 +1163,8 @@ impl FrmHttp {
     // Mostra status, corpo (ou imagem) e headers
     fn mostrar_resposta(&mut self, ui: &mut Ui, resposta: Resposta) {
         self.lblStatus.set_text(ui, exibicao::status(&resposta));
-        estados::mostrar(
-            ui,
-            self.estResposta.id(),
-            self.tabResposta.id(),
-            Estado::Pronto,
-        );
         let imagem = resposta.tipo == "image";
+        self.estResposta.set_visible(ui, false);
         self.imgResposta.set_visible(ui, imagem);
         self.memResposta.set_visible(ui, !imagem);
         if imagem {
@@ -821,13 +1193,14 @@ impl FrmHttp {
         estados::mostrar(
             ui,
             self.estResposta.id(),
-            self.tabResposta.id(),
+            self.memResposta.id(),
             Estado::Vazio {
                 titulo: "Sem resposta ainda",
                 texto: "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers.",
                 icone: "material:send",
             },
         );
+        self.imgResposta.set_visible(ui, false);
         self.lblStatus.set_text(ui, "Resposta");
         self.memResposta.set_text(ui, "");
         self.memHeadersResposta.set_text(ui, "");
@@ -921,6 +1294,7 @@ impl FrmHttp {
         }
         if let Err(erro) = armazenamento::gravar(&self.data.arquivo, &self.data.banco) {
             self.aviso(ui, &format!("✖ {erro}"));
+            self.log(ui, &format!("✖ {erro}"));
         }
     }
     // #endregion
@@ -940,10 +1314,40 @@ impl FrmHttp {
             .as_ref()
     }
 
+    // A configuração da pasta aberta
+    fn pasta_atual(&self) -> Option<&ConfigPasta> {
+        let id = self.data.atual.as_deref()?;
+        modelo::achar(&self.data.banco.collection, id)?
+            .folder_config
+            .as_ref()
+    }
+
+    // O workspace do nó aberto
+    fn workspace_atual(&self) -> Option<&No> {
+        let id = self.data.atual.as_deref()?;
+        modelo::caminho(&self.data.banco.collection, id)
+            .first()
+            .copied()
+    }
+
+    // O workspace do nó aberto, para alterar
+    fn workspace_atual_mut(&mut self) -> Option<&mut No> {
+        let id = self.workspace_atual()?.id.clone();
+        modelo::achar_mut(&mut self.data.banco.collection, &id)
+    }
+
     // Altera a requisição aberta; diz se algo mudou
     fn alterar(&mut self, mudar: impl FnOnce(&mut Requisicao) -> bool) -> bool {
         self.no_atual_mut()
             .and_then(|n| n.request.as_mut())
+            .is_some_and(mudar)
+    }
+
+    // Altera a configuração da pasta aberta; diz se algo mudou
+    fn alterar_pasta(&mut self, mudar: impl FnOnce(&mut ConfigPasta) -> bool) -> bool {
+        self.no_atual_mut()
+            .filter(|n| n.tipo == "folder")
+            .map(|n| n.folder_config.get_or_insert_with(ConfigPasta::default))
             .is_some_and(mudar)
     }
 
@@ -953,14 +1357,127 @@ impl FrmHttp {
         self.lblAviso.set_visible(ui, !texto.is_empty());
     }
 
-    // O estado do editor: vazio (sem requisição) ou pronto
-    fn estado(&self, ui: &mut Ui, estado: Estado) {
-        estados::mostrar(ui, self.estVazio.id(), self.pnlRequisicao.id(), estado);
+    // Mostra o painel do tipo do nó (requisição, pasta, workspace) ou o estado vazio
+    fn painel(&self, ui: &mut Ui, tipo: &str) {
+        self.estVazio.set_visible(ui, tipo.is_empty());
+        self.pnlNome.set_visible(ui, !tipo.is_empty());
+        self.pnlRequisicao.set_visible(ui, tipo == "request");
+        self.pnlPasta.set_visible(ui, tipo == "folder");
+        self.pnlWorkspace.set_visible(ui, tipo == "workspace");
+        let dica = match tipo {
+            "folder" => "Nome da pasta",
+            "workspace" => "Nome do workspace",
+            _ => "Nome da requisição",
+        };
+        let _ = ui.set_prop(self.edtNome.id(), "placeholder", dica);
+    }
+
+    // Os controles da auth da requisição
+    fn controles_requisicao(&self) -> ControlesAuth {
+        ControlesAuth {
+            tipo: self.cmbAuth,
+            onde: self.cmbApiKeyOnde,
+            painel1: self.pnlAuth1,
+            painel2: self.pnlAuth2,
+            rotulo1: self.lblAuth1,
+            rotulo2: self.lblAuth2,
+            campo1: self.edtAuth1,
+            campo2: self.edtAuth2,
+            dica: self.lblAuthHerdada,
+        }
+    }
+
+    // Os controles da auth da pasta
+    fn controles_pasta(&self) -> ControlesAuth {
+        ControlesAuth {
+            tipo: self.cmbAuthPasta,
+            onde: self.cmbApiKeyOndePasta,
+            painel1: self.pnlAuthPasta1,
+            painel2: self.pnlAuthPasta2,
+            rotulo1: self.lblAuthPasta1,
+            rotulo2: self.lblAuthPasta2,
+            campo1: self.edtAuthPasta1,
+            campo2: self.edtAuthPasta2,
+            dica: self.lblAuthPastaDica,
+        }
     }
     // #endregion
 }
 
 // #region Auxiliares sem tela
+// Mostra os campos e rótulos do tipo de auth nos controles dados
+fn mostrar_auth_em(ui: &mut Ui, c: ControlesAuth, a: &Auth, dica: &str) {
+    let texto = |o: &Option<String>| o.clone().unwrap_or_default();
+    let (um, dois, valor1, valor2) = match a.tipo.as_str() {
+        "bearer" => (Some("Token"), None, texto(&a.token), String::new()),
+        "basic" => (
+            Some("Usuário"),
+            Some("Senha"),
+            texto(&a.username),
+            texto(&a.password),
+        ),
+        "apikey" => (
+            Some("Nome da chave"),
+            Some("Valor"),
+            texto(&a.api_key_key),
+            texto(&a.api_key_value),
+        ),
+        "oauth2" => (
+            Some("Access token"),
+            None,
+            a.oauth2_config
+                .as_ref()
+                .map(|o| o.access_token.clone())
+                .unwrap_or_default(),
+            String::new(),
+        ),
+        _ => (None, None, String::new(), String::new()),
+    };
+    let _ = c.tipo;
+    c.painel1.set_visible(ui, um.is_some());
+    c.painel2.set_visible(ui, dois.is_some());
+    c.rotulo1.set_text(ui, um.unwrap_or(""));
+    c.rotulo2.set_text(ui, dois.unwrap_or(""));
+    c.campo1.set_text(ui, valor1);
+    c.campo2.set_text(ui, valor2);
+    c.onde.set_visible(ui, a.tipo == "apikey");
+    c.onde.set_item_index(
+        ui,
+        if a.api_key_in.as_deref() == Some("query") {
+            1
+        } else {
+            0
+        },
+    );
+    c.dica.set_text(ui, dica);
+}
+
+// Grava o campo 1 ou 2 da auth no lugar certo do tipo; diz se mudou
+fn campo_auth(auth: &mut Auth, campo: u8, valor: &str) -> bool {
+    let novo = Some(valor.to_string());
+    match (auth.tipo.as_str(), campo) {
+        ("bearer", 1) => troca(&mut auth.token, novo),
+        ("basic", 1) => troca(&mut auth.username, novo),
+        ("basic", 2) => troca(&mut auth.password, novo),
+        ("apikey", 1) => troca(&mut auth.api_key_key, novo),
+        ("apikey", 2) => troca(&mut auth.api_key_value, novo),
+        ("oauth2", 1) => {
+            let config = auth.oauth2_config.get_or_insert_with(OAuth2::default);
+            troca(&mut config.access_token, valor.to_string())
+        }
+        _ => false,
+    }
+}
+
+// O tipo de auth do índice do combo
+fn tipo_auth(indice: i64) -> &'static str {
+    usize::try_from(indice)
+        .ok()
+        .and_then(|i| AUTH.get(i))
+        .copied()
+        .unwrap_or("inherit")
+}
+
 // Troca o valor se for diferente; diz se trocou
 fn troca<T: PartialEq>(campo: &mut T, novo: T) -> bool {
     if *campo == novo {
@@ -989,6 +1506,40 @@ fn contar_requisicoes(no: &No) -> usize {
             .flatten()
             .map(contar_requisicoes)
             .sum::<usize>()
+}
+
+// O nome do ambiente (vazio aparece como "(sem nome)")
+fn nome_ambiente(a: &Ambiente) -> String {
+    if a.name.trim().is_empty() {
+        "(sem nome)".into()
+    } else {
+        a.name.clone()
+    }
+}
+
+// Uma linha do histórico: "201  POST  Criar — 18/12 10:09"
+fn linha_historico(h: &Historico) -> String {
+    let quando = chrono::DateTime::parse_from_rfc3339(&h.timestamp)
+        .map(|d| {
+            d.with_timezone(&chrono::Local)
+                .format("%d/%m %H:%M")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let status = if h.status == 0 {
+        "erro".to_string()
+    } else {
+        h.status.to_string()
+    };
+    format!(
+        "{status}  {}  {} — {quando}",
+        h.method,
+        if h.request_name.is_empty() {
+            &h.url
+        } else {
+            &h.request_name
+        }
+    )
 }
 
 // O nome do tipo de auth para mostrar

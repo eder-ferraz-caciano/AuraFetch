@@ -2,7 +2,7 @@
 //! `#` ou `//` no começo desliga a linha. Query: `chave = valor`; path param: `:id = 7`;
 //! headers: `Chave: valor`; form-data com arquivo: `campo = @/caminho/arquivo`.
 
-use super::modelo::{ArquivoEscolhido, CampoForm, Par, novo_id};
+use super::modelo::{ArquivoEscolhido, CampoForm, Par, Variavel, novo_id};
 
 // #region Texto → pares
 // Lê as linhas no separador dado (= ou :), reaproveitando os ids pela ordem
@@ -113,6 +113,33 @@ pub fn escrever_form(campos: &[CampoForm]) -> String {
 }
 // #endregion
 
+// #region Variáveis
+// Lê variáveis "chave = valor" (linhas com # ficam de fora), reaproveitando os ids pela chave
+pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
+    linhas(texto, '=')
+        .into_iter()
+        .filter(|(chave, _, ligada)| *ligada && !chave.is_empty())
+        .map(|(chave, valor, _)| Variavel {
+            id: antigas
+                .iter()
+                .find(|v| v.key == chave)
+                .map_or_else(novo_id, |v| v.id.clone()),
+            key: chave,
+            value: valor,
+        })
+        .collect()
+}
+
+// Escreve as variáveis, uma por linha
+pub fn escrever_variaveis(variaveis: &[Variavel]) -> String {
+    variaveis
+        .iter()
+        .map(|v| linha(&v.key, &v.value, " = ", true, ""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+// #endregion
+
 // #region Auxiliares
 // As linhas não vazias como (chave, valor, ligada)
 fn linhas(texto: &str, separador: char) -> Vec<(String, String, bool)> {
@@ -179,6 +206,10 @@ mod testes {
         assert_eq!(f[1].tipo, "file");
         assert_eq!(f[1].file_info.as_ref().unwrap().name, "a b.png");
         assert_eq!(escrever_form(&f), "nome = Eder\nfoto = @/tmp/a b.png");
+        let v = ler_variaveis("base_url = http://x\n# fora = 1\ntoken = a=b", &[]);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[1].value, "a=b");
+        assert_eq!(escrever_variaveis(&v), "base_url = http://x\ntoken = a=b");
     }
 }
 // #endregion

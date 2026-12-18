@@ -96,6 +96,29 @@
             ]
           },
           {
+            "class": "Panel",
+            "name": "pnlAmbiente",
+            "align": "top",
+            "height": 36,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "ComboBox",
+                "name": "cmbAmbiente",
+                "align": "client",
+                "items": "Sem ambiente",
+                "item_index": 0,
+                "hint": "Ambiente ativo do workspace: as {{variaveis}} dele valem nas requisições",
+                "on_change": "cmbAmbiente_change"
+              }
+            ]
+          },
+          {
             "class": "TreeView",
             "name": "trvColecao",
             "align": "client",
@@ -136,6 +159,22 @@
         ],
         "children": [
           {
+            "class": "Panel",
+            "name": "pnlNome",
+            "align": "top",
+            "height": 36,
+            "children": [
+              {
+                "class": "Edit",
+                "name": "edtNome",
+                "align": "client",
+                "placeholder": "Nome da requisição",
+                "on_change": "edtNome_change"
+              }
+            ],
+            "visible": false
+          },
+          {
             "class": "EmptyState",
             "name": "estVazio",
             "align": "client",
@@ -149,21 +188,6 @@
             "align": "client",
             "visible": false,
             "children": [
-              {
-                "class": "Panel",
-                "name": "pnlNome",
-                "align": "top",
-                "height": 36,
-                "children": [
-                  {
-                    "class": "Edit",
-                    "name": "edtNome",
-                    "align": "client",
-                    "placeholder": "Nome da requisição",
-                    "on_change": "edtNome_change"
-                  }
-                ]
-              },
               {
                 "class": "Panel",
                 "name": "pnlUrl",
@@ -551,18 +575,9 @@
                     ]
                   },
                   {
-                    "class": "EmptyState",
-                    "name": "estResposta",
-                    "align": "client",
-                    "icon": "material:send",
-                    "title": "Sem resposta ainda",
-                    "text": "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers."
-                  },
-                  {
                     "class": "TabControl",
                     "name": "tabResposta",
                     "align": "client",
-                    "visible": false,
                     "margins": [
                       0,
                       6,
@@ -576,6 +591,14 @@
                         "caption": "Corpo",
                         "children": [
                           {
+                            "class": "EmptyState",
+                            "name": "estResposta",
+                            "align": "client",
+                            "icon": "material:send",
+                            "title": "Sem resposta ainda",
+                            "text": "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers."
+                          },
+                          {
                             "class": "CodeEditor",
                             "name": "memResposta",
                             "align": "client",
@@ -583,7 +606,8 @@
                             "line_numbers": true,
                             "minimap": false,
                             "read_only": true,
-                            "syntax": "json"
+                            "syntax": "json",
+                            "visible": false
                           },
                           {
                             "class": "Image",
@@ -607,6 +631,375 @@
                             "read_only": true
                           }
                         ]
+                      },
+                      {
+                        "class": "TabItem",
+                        "name": "tabConsole",
+                        "caption": "Console",
+                        "children": [
+                          {
+                            "class": "Panel",
+                            "name": "pnlConsoleTopo",
+                            "align": "top",
+                            "height": 36,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblConsole",
+                                "align": "client",
+                                "text": "Envios, avisos e logs dos scripts"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnLimparConsole",
+                                "text": "Limpar",
+                                "align": "right",
+                                "width": 90,
+                                "style": "secondary",
+                                "on_click": "btnLimparConsole_click"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Memo",
+                            "name": "memConsole",
+                            "align": "client",
+                            "read_only": true,
+                            "margins": [
+                              0,
+                              6,
+                              0,
+                              0
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Panel",
+            "name": "pnlPasta",
+            "align": "client",
+            "visible": false,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "TabControl",
+                "name": "tabPasta",
+                "align": "client",
+                "children": [
+                  {
+                    "class": "TabItem",
+                    "name": "tabAuthPasta",
+                    "caption": "Auth",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAuthPastaTipo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 8,
+                        "line_gap": 8,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAuthPasta",
+                            "width": 220,
+                            "height": 36,
+                            "items": "Herdar da pasta;Nenhuma;Bearer token;Basic;API Key;OAuth 2 (token)",
+                            "item_index": 1,
+                            "on_change": "cmbAuthPasta_change"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbApiKeyOndePasta",
+                            "width": 130,
+                            "height": 36,
+                            "items": "No header;Na query",
+                            "item_index": 0,
+                            "visible": false,
+                            "on_change": "cmbApiKeyOndePasta_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlAuthPasta1",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblAuthPasta1",
+                            "align": "left",
+                            "width": 120,
+                            "text": "Token"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtAuthPasta1",
+                            "align": "client",
+                            "on_change": "edtAuthPasta1_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlAuthPasta2",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblAuthPasta2",
+                            "align": "left",
+                            "width": 120,
+                            "text": "Senha"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtAuthPasta2",
+                            "align": "client",
+                            "password": true,
+                            "on_change": "edtAuthPasta2_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAuthPastaDica",
+                        "align": "top",
+                        "auto_size": true,
+                        "wrap": true,
+                        "min_height": 22,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "text": "As requisições com Auth \"Herdar da pasta\" usam esta."
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabHeadersPasta",
+                    "caption": "Headers",
+                    "children": [
+                      {
+                        "class": "CodeEditor",
+                        "name": "memHeadersPasta",
+                        "align": "client",
+                        "placeholder": "Headers que todas as requisições da pasta recebem: Nome: valor. # desliga a linha.",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memHeadersPasta_change"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabVariaveisPasta",
+                    "caption": "Variáveis",
+                    "children": [
+                      {
+                        "class": "CodeEditor",
+                        "name": "memVariaveisPasta",
+                        "align": "client",
+                        "placeholder": "Variáveis da pasta (valem antes das do ambiente): chave = valor",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memVariaveisPasta_change"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "class": "Panel",
+            "name": "pnlWorkspace",
+            "align": "client",
+            "visible": false,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "TabControl",
+                "name": "tabWorkspace",
+                "align": "client",
+                "children": [
+                  {
+                    "class": "TabItem",
+                    "name": "tabAmbientes",
+                    "caption": "Ambientes",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAmbientesTopo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 8,
+                        "line_gap": 8,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAmbienteEditar",
+                            "width": 200,
+                            "height": 36,
+                            "items": "",
+                            "on_change": "cmbAmbienteEditar_change"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtNomeAmbiente",
+                            "width": 200,
+                            "height": 36,
+                            "placeholder": "Nome do ambiente",
+                            "on_change": "edtNomeAmbiente_change"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnNovoAmbiente",
+                            "text": "Ambiente",
+                            "icon": "material:add",
+                            "width": 120,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnNovoAmbiente_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluirAmbiente",
+                            "text": "",
+                            "icon": "material:delete",
+                            "width": 40,
+                            "height": 36,
+                            "style": "secondary",
+                            "hint": "Excluir o ambiente",
+                            "on_click": "btnExcluirAmbiente_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memVariaveisAmbiente",
+                        "align": "client",
+                        "placeholder": "Variáveis do ambiente: chave = valor (use {{chave}} na URL, headers, auth e corpo)",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "on_change": "memVariaveisAmbiente_change"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabGlobais",
+                    "caption": "Globais",
+                    "children": [
+                      {
+                        "class": "CodeEditor",
+                        "name": "memGlobais",
+                        "align": "client",
+                        "placeholder": "Variáveis globais (valem em todos os workspaces, depois da pasta e do ambiente): chave = valor",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memGlobais_change"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabHistorico",
+                    "caption": "Histórico",
+                    "children": [
+                      {
+                        "class": "Panel",
+                        "name": "pnlHistoricoTopo",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblHistorico",
+                            "align": "client",
+                            "text": "Os últimos 100 envios deste workspace. Clique para abrir a requisição."
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnLimparHistorico",
+                            "text": "Limpar",
+                            "align": "right",
+                            "width": 90,
+                            "style": "secondary",
+                            "on_click": "btnLimparHistorico_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstHistorico",
+                        "align": "client",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstHistorico_change"
                       }
                     ]
                   }

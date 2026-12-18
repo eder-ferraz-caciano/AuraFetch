@@ -56,7 +56,11 @@ fn servidor() -> (u16, std::thread::JoinHandle<()>) {
             .split_once("\r\n\r\n")
             .map(|(_, c)| c.to_string())
             .unwrap_or_default();
-        let json = serde_json::json!({ "linha": linha, "auth": auth, "corpo": corpo }).to_string();
+        let cabecalhos = texto
+            .split_once("\r\n\r\n")
+            .map(|(c, _)| c.to_ascii_lowercase())
+            .unwrap_or_default();
+        let json = serde_json::json!({ "linha": linha, "auth": auth, "corpo": corpo, "cabecalhos": cabecalhos }).to_string();
         write!(c, "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{json}", json.len()).unwrap();
     });
     (porta, t)
