@@ -142,7 +142,8 @@
               0
             ],
             "on_click": "btnCopiar_click",
-            "style": "secondary"
+            "style": "secondary",
+            "enabled": false
           },
           {
             "class": "Label",

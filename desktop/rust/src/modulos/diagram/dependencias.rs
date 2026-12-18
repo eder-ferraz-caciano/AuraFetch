@@ -1,4 +1,4 @@
-//! Dependências entre arquivos: lê os imports de JS/TS, Rust e Python e resolve para
+//! Dependências entre arquivos: lê os imports de JS/TS, Rust, Python e C/C++ e resolve para
 //! arquivos do próprio projeto (o que vem de fora, como pacotes, fica de fora).
 
 use std::collections::HashSet;
@@ -33,6 +33,9 @@ impl<'a> Resolvedor<'a> {
             }
             "rs" => self.resolver_rust(relativo, conteudo),
             "py" => self.resolver_python(relativo, conteudo),
+            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" | "inl" => {
+                self.resolver_c(relativo, conteudo)
+            }
             _ => Vec::new(),
         };
         achados.retain(|a| a != relativo);
@@ -147,6 +150,43 @@ impl<'a> Resolvedor<'a> {
         }
         achados
     }
+}
+// #endregion
+
+// #region C e C++
+impl Resolvedor<'_> {
+    // Os #include "x" e <x> que existem no projeto: ao lado do arquivo, na raiz, em include/ ou src/
+    fn resolver_c(&self, relativo: &str, conteudo: &str) -> Vec<String> {
+        let pasta = pasta_de(relativo);
+        conteudo
+            .lines()
+            .filter_map(incluido_c)
+            .filter_map(|nome| {
+                let candidatos: Vec<String> = [pasta, ".", "include", "src"]
+                    .iter()
+                    .filter_map(|base| juntar(base, nome))
+                    .collect();
+                self.primeiro_existente(&candidatos)
+            })
+            .collect()
+    }
+}
+
+// O arquivo de uma linha `#include "x.h"` ou `# include <x/y.h>`
+fn incluido_c(linha: &str) -> Option<&str> {
+    let resto = linha
+        .trim_start()
+        .strip_prefix('#')?
+        .trim_start()
+        .strip_prefix("include")?
+        .trim_start();
+    let (abre, fecha) = match resto.chars().next()? {
+        '"' => ('"', '"'),
+        '<' => ('<', '>'),
+        _ => return None,
+    };
+    let dentro = resto.strip_prefix(abre)?;
+    dentro.split(fecha).next().filter(|n| !n.is_empty())
 }
 // #endregion
 
@@ -290,6 +330,16 @@ mod testes {
         assert_eq!(
             r.dependencias("app/main.py", fonte),
             vec!["app/modelo.py", "app/servicos/__init__.py"]
+        );
+    }
+
+    #[test]
+    fn resolve_includes_c() {
+        let r = Resolvedor::novo(["src/main.c", "src/util.h", "include/lib/api.h", "stdio.h"]);
+        let codigo = "#include \"util.h\"\n#  include <lib/api.h>\n#include <stdio.h>\n#include <naoexiste.h>\n";
+        assert_eq!(
+            r.dependencias("src/main.c", codigo),
+            ["include/lib/api.h", "src/util.h", "stdio.h"]
         );
     }
 }

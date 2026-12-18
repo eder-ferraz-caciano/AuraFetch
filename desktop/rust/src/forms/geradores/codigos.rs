@@ -61,12 +61,28 @@ impl FrmCodigos {
         _value: String,
     ) {
         let indice = usize::try_from(self.lstLinhas.item_index(ui)).ok();
-        let linha = indice
-            .and_then(|i| self.data.linhas.get(i))
-            .filter(|l| l.erro.is_none())
-            .map(|l| l.texto.clone());
-        if let Some(texto) = linha {
-            self.bcdCodigo.set_text(ui, texto);
+        let Some((numero, linha)) =
+            indice.and_then(|i| self.data.linhas.get(i).map(|l| (i + 1, l.clone())))
+        else {
+            return;
+        };
+        let (vazio, codigo) = (self.estVazio.id(), self.bcdCodigo.id());
+        match linha.erro {
+            None => {
+                self.bcdCodigo.set_text(ui, linha.texto);
+                estados::mostrar(ui, vazio, codigo, Estado::Pronto);
+                self.btnSalvar.set_enabled(ui, true);
+            }
+            // Linha com erro: a prévia não pode continuar com o código de outra linha
+            Some(erro) => {
+                estados::mostrar(
+                    ui,
+                    vazio,
+                    codigo,
+                    Estado::Erro(&format!("Linha {numero}: {erro}")),
+                );
+                self.btnSalvar.set_enabled(ui, false);
+            }
         }
     }
     // #endregion
@@ -157,6 +173,7 @@ impl FrmCodigos {
             Some(primeira) => {
                 self.bcdCodigo.set_text(ui, primeira);
                 estados::mostrar(ui, vazio, codigo, Estado::Pronto);
+                self.btnSalvar.set_enabled(ui, true);
             }
             None if self.data.linhas.is_empty() => estados::mostrar(
                 ui,

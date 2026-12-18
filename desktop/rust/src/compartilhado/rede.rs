@@ -18,9 +18,21 @@ pub fn host_valido(host: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
+// "host:porta", com o IPv6 entre colchetes ([::1]:443) para não confundir com a porta
+pub fn host_porta(host: &str, porta: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{porta}")
+    } else {
+        format!("{host}:{porta}")
+    }
+}
+
 // Limpa e valida o host digitado (aceita colar uma URL: fica só o host)
 pub fn ler_host(texto: &str) -> Result<String, String> {
     let texto = texto.trim();
+    if texto.is_empty() {
+        return Err("Informe o host (nome, IP ou URL).".into());
+    }
     let sem_esquema = texto.split_once("://").map_or(texto, |(_, resto)| resto);
     let autoridade = sem_esquema
         .split(['/', '?', '#'])

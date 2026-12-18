@@ -32,7 +32,14 @@ pub fn ler_pasta(texto: &str) -> Result<std::path::PathBuf, String> {
             "{} é um arquivo, não uma pasta.",
             caminho.display()
         )),
-        Err(e) => Err(format!("Não abri {}: {e}", caminho.display())),
+        Err(e) => {
+            let motivo = match e.kind() {
+                std::io::ErrorKind::NotFound => "a pasta não existe".to_string(),
+                std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
+                _ => e.to_string(),
+            };
+            Err(format!("Não abri {}: {motivo}.", caminho.display()))
+        }
     }
 }
 // #endregion

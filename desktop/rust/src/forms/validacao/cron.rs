@@ -58,7 +58,10 @@ impl FrmCron {
     fn avaliar(&self, ui: &mut Ui) {
         let expressao = self.edtExpressao.text(ui);
         if expressao.trim().is_empty() {
-            self.lblDescricao.set_text(ui, "");
+            self.lblDescricao.set_text(
+                ui,
+                "Digite os 5 campos (minuto hora dia mês dia-da-semana), como */15 9-17 * * 1-5, ou um atalho como @daily.",
+            );
             self.memProximas.set_text(ui, "");
             return;
         }

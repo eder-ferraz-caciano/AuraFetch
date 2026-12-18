@@ -23,6 +23,11 @@ pub fn comparar(antigo: &str, novo: &str, ignorar_espacos_finais: bool) -> Difer
     } else {
         (antigo.to_string(), novo.to_string())
     };
+    // A última linha sem "\n" não é uma linha diferente: compara as duas com o "\n" e avisa
+    let sem_fim = |t: &str| !t.is_empty() && !t.ends_with('\n');
+    let (falta_antigo, falta_novo) = (sem_fim(&antigo), sem_fim(&novo));
+    let com_fim = |t: String, falta: bool| if falta { t + "\n" } else { t };
+    let (antigo, novo) = (com_fim(antigo, falta_antigo), com_fim(novo, falta_novo));
     let diff = TextDiff::from_lines(&antigo, &novo);
     let mut resultado = Diferenca::default();
     for mudanca in diff.iter_all_changes() {
@@ -37,6 +42,12 @@ pub fn comparar(antigo: &str, novo: &str, ignorar_espacos_finais: bool) -> Difer
             .texto
             .push_str(mudanca.value().trim_end_matches(['\n', '\r']));
         resultado.texto.push('\n');
+    }
+    if falta_antigo != falta_novo {
+        let qual = if falta_antigo { "antigo" } else { "novo" };
+        resultado.texto.push_str(&format!(
+            "\\ O texto {qual} não tem quebra de linha no fim\n"
+        ));
     }
     resultado
 }
@@ -85,6 +96,20 @@ mod testes {
     fn ignora_espacos_finais() {
         assert_eq!(comparar("a  \nb", "a\nb", true).removidas, 0);
         assert_eq!(comparar("a  \nb", "a\nb", false).removidas, 1);
+    }
+
+    #[test]
+    fn quebra_final_nao_vira_diferenca() {
+        let d = comparar("a\nb\nc", "a\nB\nc\nd", false);
+        assert_eq!(
+            (d.adicionadas, d.removidas, d.iguais),
+            (2, 1, 2),
+            "{}",
+            d.texto
+        );
+        let d = comparar("a", "a\n", false);
+        assert_eq!((d.adicionadas, d.removidas), (0, 0));
+        assert!(d.texto.contains("antigo não tem quebra"), "{}", d.texto);
     }
 }
 // #endregion

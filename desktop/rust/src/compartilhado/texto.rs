@@ -7,6 +7,18 @@ pub fn plural(n: usize, singular: &str, plural: &str) -> String {
 }
 // #endregion
 
+// #region Linhas longas
+// Corta um texto longo para uma lista: o começo, "…" e o tamanho total
+pub fn encurtar(texto: &str, maximo: usize) -> String {
+    let total = texto.chars().count();
+    if total <= maximo {
+        return texto.to_string();
+    }
+    let inicio: String = texto.chars().take(maximo.saturating_sub(1)).collect();
+    format!("{inicio}… ({total} caracteres)")
+}
+// #endregion
+
 // #region Dígitos largos
 // Troca dígitos e letras de largura total (１２３ＡＢ) pelos comuns (123AB)
 pub fn largura_normal(texto: &str) -> String {
@@ -32,6 +44,8 @@ mod testes {
         assert_eq!(plural(1, "linha", "linhas"), "1 linha");
         assert_eq!(plural(0, "linha", "linhas"), "0 linhas");
         assert_eq!(largura_normal("１２３ａＢ-x"), "123aB-x");
+        assert_eq!(encurtar("abcdef", 4), "abc… (6 caracteres)");
+        assert_eq!(encurtar("abc", 4), "abc");
     }
 }
 // #endregion

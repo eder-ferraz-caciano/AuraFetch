@@ -28,6 +28,32 @@ pub struct Formato {
 
 // #region Geração
 // Gera `quantidade` UUIDs (1 a 1000), um por linha
+// Aplica o formato a um UUID já gerado (maiúsculas, com ou sem hífens); outra coisa fica igual
+pub fn reformatar(linha: &str, formato: Formato) -> String {
+    let hex: String = linha.trim().chars().filter(|c| *c != '-').collect();
+    if hex.len() != 32 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return linha.to_string();
+    }
+    let hex = if formato.maiusculas {
+        hex.to_uppercase()
+    } else {
+        hex.to_lowercase()
+    };
+    if formato.sem_hifens {
+        hex
+    } else {
+        format!(
+            "{}-{}-{}-{}-{}",
+            &hex[..8],
+            &hex[8..12],
+            &hex[12..16],
+            &hex[16..20],
+            &hex[20..]
+        )
+    }
+}
+
+// Gera a lista no formato pedido
 pub fn gerar(versao: Versao, quantidade: usize, formato: Formato) -> Vec<String> {
     (0..quantidade.clamp(1, 1000))
         .map(|_| {
@@ -87,6 +113,24 @@ mod testes {
         let mut ordenada = lista.clone();
         ordenada.sort();
         assert_eq!(lista, ordenada);
+    }
+
+    #[test]
+    fn reformata_a_lista() {
+        let f = |maiusculas, sem_hifens| Formato {
+            maiusculas,
+            sem_hifens,
+        };
+        let u = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+        assert_eq!(
+            reformatar(u, f(true, true)),
+            "0190A1B2C3D47E5F8A9B0C1D2E3F4A5B"
+        );
+        assert_eq!(
+            reformatar(&reformatar(u, f(true, true)), f(false, false)),
+            u
+        );
+        assert_eq!(reformatar("lixo", f(true, true)), "lixo");
     }
 }
 // #endregion

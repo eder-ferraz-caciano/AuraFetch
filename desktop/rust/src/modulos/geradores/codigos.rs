@@ -4,6 +4,8 @@
 use aylis::core::providers::{BarcodeImage, BarcodeOptions, BarcodeProvider, ErrorCorrection};
 use aylis::providers::barcodes::BuiltinBarcodes;
 
+use crate::compartilhado::texto::encurtar;
+
 // #region Tipos
 /// Os formatos, na ordem do combo: (rótulo, nome no Aylis, dica).
 pub const FORMATOS: [(&str, &str, &str); 7] = [
@@ -48,8 +50,8 @@ pub fn descrever_lote(linhas: &[Linha]) -> String {
         .iter()
         .enumerate()
         .map(|(i, l)| match &l.erro {
-            None => format!("✔ {}  {}\n", i + 1, l.texto),
-            Some(erro) => format!("✖ {}  {}  — {erro}\n", i + 1, l.texto),
+            None => format!("✔ {}  {}\n", i + 1, encurtar(&l.texto, 80)),
+            Some(erro) => format!("✖ {}  {}  — {erro}\n", i + 1, encurtar(&l.texto, 80)),
         })
         .collect()
 }

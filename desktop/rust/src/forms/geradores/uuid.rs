@@ -21,12 +21,33 @@ impl FrmUuid {
         let indice = usize::try_from(self.cmbVersao.item_index(ui)).unwrap_or(0);
         let versao = VERSOES.get(indice).map_or(Versao::V4, |v| v.1);
         let quantidade = self.nbxQuantidade.value(ui).max(1.0) as usize;
-        let formato = Formato {
-            maiusculas: self.chkMaiusculas.checked(ui),
-            sem_hifens: self.chkSemHifens.checked(ui),
-        };
+        let formato = self.formato(ui);
         self.memUuids
             .set_text(ui, uuid::gerar(versao, quantidade, formato).join("\n"));
+    }
+
+    // Maiúsculas ou sem hífens: reformata a lista que já está na tela
+    pub fn formato_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CheckBox,
+        _value: bool,
+    ) {
+        let formato = self.formato(ui);
+        let texto = self.memUuids.text(ui);
+        let novo: Vec<String> = texto
+            .lines()
+            .map(|l| uuid::reformatar(l, formato))
+            .collect();
+        self.memUuids.set_text(ui, novo.join("\n"));
+    }
+
+    // O formato das caixas
+    fn formato(&self, ui: &Ui) -> Formato {
+        Formato {
+            maiusculas: self.chkMaiusculas.checked(ui),
+            sem_hifens: self.chkSemHifens.checked(ui),
+        }
     }
 
     // Copia a lista inteira

@@ -52,14 +52,16 @@
               0,
               0,
               0
-            ]
+            ],
+            "on_change": "formato_change"
           },
           {
             "class": "CheckBox",
             "name": "chkSemHifens",
             "text": "Sem hífens",
             "align": "left",
-            "width": 120
+            "width": 120,
+            "on_change": "formato_change"
           },
           {
             "class": "Button",

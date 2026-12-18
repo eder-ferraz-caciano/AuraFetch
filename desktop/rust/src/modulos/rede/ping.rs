@@ -107,7 +107,10 @@ pub fn testar_porta(texto: &str, porta: u16) -> Result<f64, String> {
             Err(e) => ultimo = traduzir_erro(&e),
         }
     }
-    Err(format!("{host}:{porta} fechada ou filtrada ({ultimo})."))
+    Err(format!(
+        "{} fechada ou filtrada ({ultimo}).",
+        crate::compartilhado::rede::host_porta(&host, porta)
+    ))
 }
 
 // O erro de conexão em português
@@ -140,7 +143,13 @@ pub fn ler_porta(texto: &str) -> Result<u16, String> {
 
 // Milissegundos com vírgula decimal (pt-BR): 0,4 ms
 pub fn ms(valor: f64) -> String {
-    format!("{valor:.1} ms").replace('.', ",")
+    // Abaixo de 1 ms, uma casa só dá "0,0": mostra três
+    let texto = if valor < 1.0 {
+        format!("{valor:.3} ms")
+    } else {
+        format!("{valor:.1} ms")
+    };
+    texto.replace('.', ",")
 }
 // #endregion
 
@@ -173,7 +182,7 @@ mod testes {
         for ruim in ["", "abc", "0", "99999", "-5"] {
             assert!(ler_porta(ruim).is_err(), "{ruim}");
         }
-        assert_eq!(ms(0.04), "0,0 ms");
+        assert_eq!(ms(0.03), "0,030 ms");
         assert_eq!(ms(12.34), "12,3 ms");
     }
 }

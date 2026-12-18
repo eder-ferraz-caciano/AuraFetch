@@ -44,8 +44,17 @@ impl FrmRede {
             }
         };
         let trabalho = move || {
-            ping::testar_porta(&host, porta)
-                .map(|tempo| format!("✔ {host}:{porta} aberta ({})", ping::ms(tempo)))
+            ping::testar_porta(&host, porta).map(|tempo| {
+                format!(
+                    "✔ {} aberta ({})",
+                    crate::compartilhado::rede::host_porta(
+                        &crate::compartilhado::rede::ler_host(&host)
+                            .unwrap_or_else(|_| host.clone()),
+                        porta
+                    ),
+                    ping::ms(tempo)
+                )
+            })
         };
         self.rodar(ui, sender, "Conectando…", trabalho);
     }

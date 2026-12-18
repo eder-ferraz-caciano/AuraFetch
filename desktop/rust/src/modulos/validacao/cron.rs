@@ -192,26 +192,29 @@ impl Cron {
             (m, h) => format!("{}, {}", minutos_pt(m), horas_pt(h)),
         };
         let mut texto = quando_hora;
-        if d != "*" {
-            texto.push_str(&format!(", {} do mês", com_artigo(d, "no dia", "nos dias")));
-        }
+        // Mês primeiro; dia do mês e dia da semana juntos no fim, porque o cron os soma (OU)
         if mes != "*" {
             let nomes: Vec<&str> = (1..=12)
                 .filter(|i| self.meses[*i])
                 .map(|i| MESES_PT[i - 1])
                 .collect();
-            texto.push_str(&format!(", em {}", nomes.join(", ")));
+            texto.push_str(&format!(", em {}", juntar(&nomes)));
         }
-        if s != "*" {
+        let dia = (d != "*").then(|| format!("{} do mês", com_artigo(d, "no dia", "nos dias")));
+        let semana = (s != "*").then(|| {
             let dias: Vec<&str> = (0..7)
                 .filter(|i| self.semana[*i])
                 .map(|i| DIAS_PT[i])
                 .collect();
-            texto.push_str(&format!(
-                "{} {}",
-                if d != "*" { " ou" } else { "," },
-                dias.join(", ")
-            ));
+            juntar(&dias)
+        });
+        match (dia, semana) {
+            (Some(dia), Some(semana)) => texto.push_str(&format!(
+                ", {dia} ou em qualquer {semana} (basta um dos dois)"
+            )),
+            (Some(dia), None) => texto.push_str(&format!(", {dia}")),
+            (None, Some(semana)) => texto.push_str(&format!(", {semana}")),
+            (None, None) => {}
         }
         let mut letras = texto.chars();
         letras.next().map_or(String::new(), |c| {
@@ -222,6 +225,14 @@ impl Cron {
 // #endregion
 
 // #region Descrição em português
+// "a", "a e b", "a, b e c"
+fn juntar(itens: &[&str]) -> String {
+    match itens.split_last() {
+        Some((ultimo, resto)) if !resto.is_empty() => format!("{} e {ultimo}", resto.join(", ")),
+        _ => itens.concat(),
+    }
+}
+
 // Uma parte do campo por extenso: "5" / "de 9 a 17" / "a cada 15" / "de 0 a 30 a cada 5"
 fn parte_pt(parte: &str) -> String {
     let (faixa, passo) = match parte.split_once('/') {
@@ -355,7 +366,7 @@ mod testes {
     fn le_e_descreve() {
         assert_eq!(
             ler("0 9 * * 1-5").unwrap().descrever(),
-            "Às 09:00, segunda, terça, quarta, quinta, sexta"
+            "Às 09:00, segunda, terça, quarta, quinta e sexta"
         );
         assert_eq!(ler("*/5 * * * *").unwrap().descrever(), "A cada 5 minutos");
         assert!(ler("60 * * * *").is_err());
@@ -397,7 +408,7 @@ mod testes {
             ler("0 0 * JAN,DEC *")
                 .unwrap()
                 .descrever()
-                .contains("janeiro, dezembro")
+                .contains("janeiro e dezembro")
         );
     }
 
@@ -411,6 +422,15 @@ mod testes {
             "{d}"
         );
         assert!(!d.contains('*'), "{d}");
+    }
+
+    #[test]
+    fn dia_e_semana_juntos_ficam_claros() {
+        let d = ler("0 0 1 jan-mar mon").unwrap().descrever();
+        assert_eq!(
+            d,
+            "Às 00:00, em janeiro, fevereiro e março, no dia 1 do mês ou em qualquer segunda (basta um dos dois)"
+        );
     }
 }
 // #endregion

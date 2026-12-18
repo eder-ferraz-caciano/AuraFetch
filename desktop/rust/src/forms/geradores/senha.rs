@@ -45,10 +45,12 @@ impl FrmSenha {
             Err(erro) => {
                 // Senha velha não fica na tela com opções que não a geraram
                 self.memSenhas.set_text(ui, "");
+                self.btnCopiar.set_enabled(ui, false);
                 return Err(erro);
             }
         };
         self.memSenhas.set_text(ui, senhas.join("\n"));
+        self.btnCopiar.set_enabled(ui, true);
         self.mostrar_forca(ui);
         Ok(())
     }
@@ -90,6 +92,7 @@ impl FrmSenha {
             self.lblForca
                 .set_text(ui, "✖ Marque ao menos um grupo de caracteres.");
             self.memSenhas.set_text(ui, "");
+            self.btnCopiar.set_enabled(ui, false);
             self.btnGerar.set_enabled(ui, false);
             return;
         }

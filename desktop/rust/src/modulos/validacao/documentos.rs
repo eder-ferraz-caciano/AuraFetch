@@ -87,7 +87,7 @@ pub fn validar_lote(texto: &str) -> String {
             format!(
                 "{} {}  — {}\n",
                 if r.valido { "✔" } else { "✖" },
-                r.formatado,
+                crate::compartilhado::texto::encurtar(&r.formatado, 80),
                 r.motivo
             )
         })
