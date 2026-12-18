@@ -4,9 +4,9 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmPrincipal {
     pub form: Form,
+    pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
-    pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -25,9 +25,9 @@ pub struct FrmPrincipal {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmPrincipalComponents {
     pub form: Form,
+    pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
-    pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -55,9 +55,9 @@ impl FrmPrincipal {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrErros: Timer { id: handles::resolve(ui, root, "tmrErros", "Timer", &mut problems) },
             stoPreferencias: LocalStorage { id: handles::resolve(ui, root, "stoPreferencias", "LocalStorage", &mut problems) },
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
-            tmrFilaPosts: Timer { id: handles::resolve(ui, root, "tmrFilaPosts", "Timer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
             btnTema: Button { id: handles::resolve(ui, root, "btnTema", "Button", &mut problems) },
@@ -75,9 +75,9 @@ impl FrmPrincipal {
         }
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
+            tmrErros: instance.tmrErros,
             stoPreferencias: instance.stoPreferencias,
             mcpQa: instance.mcpQa,
-            tmrFilaPosts: instance.tmrFilaPosts,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
             btnTema: instance.btnTema,
@@ -252,7 +252,7 @@ impl FrmPrincipal {
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
     pub fn find_timer(&self, name: &str) -> Option<Timer> {
         match name {
-            "tmrFilaPosts" => Some(self.tmrFilaPosts),
+            "tmrErros" => Some(self.tmrErros),
             _ => None,
         }
     }

@@ -140,7 +140,12 @@ impl FrmCodigos {
             .map(str::to_string)
             .collect();
         self.lstLinhas.set_items(ui, &itens);
-        let invalidas = self.data.linhas.len() - self.data.validas.len();
+        self.data.linhas = linhas;
+        let invalidas = self
+            .data
+            .linhas
+            .len()
+            .saturating_sub(self.data.validas.len());
         self.lblDica.set_text(
             ui,
             format!("{} válidos, {invalidas} com erro", self.data.validas.len()),

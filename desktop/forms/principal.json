@@ -9,6 +9,14 @@
     "padding": 8,
     "children": [
       {
+        "class": "Timer",
+        "name": "tmrErros",
+        "interval": 500,
+        "enabled": true,
+        "run_hidden": true,
+        "on_timer": "tmrErros_timer"
+      },
+      {
         "class": "LocalStorage",
         "name": "stoPreferencias",
         "prefix": "preferencias"
@@ -24,14 +32,6 @@
         "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
         "on_error": "mcpQa_error",
         "on_result": "mcpQa_result"
-      },
-      {
-        "class": "Timer",
-        "name": "tmrFilaPosts",
-        "interval": 1000,
-        "enabled": true,
-        "run_hidden": true,
-        "on_timer": "tmrFilaPosts_timer"
       },
       {
         "class": "NavigationRail",

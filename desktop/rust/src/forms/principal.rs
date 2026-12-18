@@ -75,15 +75,6 @@ impl FrmPrincipal {
         }
     }
 
-    // Contorno de travamento do Aylis 0.26: esvazia a fila de trabalhos de outras threads (MCP,
-    // ui.background) caso um acorde tenha se perdido e deixado `wake_pending` preso. Fila vazia: nada.
-    pub fn tmrFilaPosts_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
-        let rodados = ui.process_posted();
-        if rodados > 0 && std::env::var_os("AURAFETCH_DEBUG_FILA").is_some() {
-            eprintln!("aurafetch: o vigia rodou {rodados} trabalho(s) que estavam parados na fila");
-        }
-    }
-
     /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
     // #region Atalhos e paleta
     // Atalhos do app: Ctrl+K abre a paleta, Esc fecha, Ctrl+1…8 trocam de ferramenta
@@ -184,6 +175,11 @@ impl FrmPrincipal {
                 value.tool, value.arguments, value.elapsed_ms
             );
         }
+    }
+
+    // Mostra na tela os erros inesperados (panic) que aconteceram desde a última vez
+    pub fn tmrErros_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        crate::compartilhado::erros::mostrar_pendentes(ui);
     }
 }
 
