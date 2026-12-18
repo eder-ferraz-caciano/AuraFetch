@@ -1,5 +1,8 @@
 {
-    "info": { "name": "Loja Postman", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+    "info": {
+        "name": "Loja Postman",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
     "variable": [{ "key": "base_url", "value": "http://localhost:3000" }],
     "item": [
         {
@@ -7,7 +10,12 @@
             "item": [
                 {
                     "name": "Listar Produtos",
-                    "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }],
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] }
+                        }
+                    ],
                     "request": { "method": "GET", "url": { "raw": "{{base_url}}/produtos?limite=10" } }
                 }
             ]

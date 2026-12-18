@@ -165,6 +165,9 @@ const montarCorpo = (
         }
 
         case 'urlencoded': {
+            // O Content-Type padrão (application/json) daria corpo vazio no servidor.
+            const atual = Object.keys(headers).find((k) => k.toLowerCase() === 'content-type');
+            if (atual && /json/i.test(headers[atual])) delete headers[atual];
             const params = new URLSearchParams();
             camposAtivos
                 .filter((f) => f.type === 'text')

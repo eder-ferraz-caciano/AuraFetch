@@ -157,8 +157,9 @@ const embrulharResposta = (r: RespostaDoScript) => ({
     time: r.time,
     body: r.body,
     headers: { ...r.headers, get: (nome: string) => r.headers[nome.toLowerCase()] ?? null },
-    text: async () => r.body,
-    json: async () => JSON.parse(r.body) as unknown,
+    // Síncronos como no Postman (pm.response.json().x); "await" continua funcionando.
+    text: () => r.body,
+    json: () => JSON.parse(r.body) as unknown,
 });
 
 // Executa o código do usuário com a API aurafetch e devolve os testes.

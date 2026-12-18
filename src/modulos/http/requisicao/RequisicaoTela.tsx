@@ -32,7 +32,10 @@ const HEADERS_COMUNS = [
 ];
 
 // Largura mínima do painel da requisição ao redimensionar.
-const LARGURA_MINIMA = 400;
+const LARGURA_MINIMA = 320;
+
+// Espaço mínimo que sobra para o painel de resposta.
+const LARGURA_MINIMA_RESPOSTA = 320;
 
 // Tempo até mostrar a tela "Processando..." numa requisição demorada.
 const ATRASO_SOBREPOSICAO_MS = 3000;
@@ -53,7 +56,7 @@ export const RequisicaoTela = ({ req }: { req: RequestModel }) => {
     const [snippetAberto, setSnippetAberto] = useState(false);
     const [repetindo, setRepetindo] = useState(false);
     const [intervaloMs, setIntervaloMs] = useState(5000);
-    const [largura, setLargura] = useState(800);
+    const [largura, setLargura] = useState<number | null>(null);
     const cancelamento = useRef<AbortController | null>(null);
     const redimensionando = useRef(false);
 
@@ -136,7 +139,8 @@ export const RequisicaoTela = ({ req }: { req: RequestModel }) => {
         const mover = (e: MouseEvent) => {
             if (!redimensionando.current) return;
             const painel = document.querySelector('.editor-layout')?.getBoundingClientRect();
-            setLargura(Math.max(LARGURA_MINIMA, e.clientX - (painel?.left ?? 0)));
+            const maximo = (painel?.width ?? window.innerWidth) - LARGURA_MINIMA_RESPOSTA;
+            setLargura(Math.min(maximo, Math.max(LARGURA_MINIMA, e.clientX - (painel?.left ?? 0))));
         };
         const soltar = () => {
             if (!redimensionando.current) return;
@@ -172,7 +176,7 @@ export const RequisicaoTela = ({ req }: { req: RequestModel }) => {
             />
 
             <div className="editor-layout">
-                <div className="request-panel requisicao-tela__painel" style={{ width: largura }}>
+                <div className="request-panel requisicao-tela__painel" style={largura ? { width: largura } : undefined}>
                     {ehWs ? (
                         <ChatWebSocket
                             mensagens={req.wsMessages ?? []}

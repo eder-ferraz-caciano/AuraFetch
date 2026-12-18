@@ -2,6 +2,8 @@
 /* A largura vem do arrasto da divisória (style={{ width }}) */
 .requisicao-tela__painel {
     flex: none;
+    width: 50%;
+    min-width: 320px;
 }
 
 .requisicao-tela__conteudo {

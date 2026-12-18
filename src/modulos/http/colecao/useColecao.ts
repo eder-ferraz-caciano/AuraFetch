@@ -249,12 +249,21 @@ export const useColecao = () => {
                 ) {
                     throw new Error('formato não reconhecido');
                 }
+                const confirmado = window.confirm(
+                    `Importar "${arquivo.name}" vai substituir todas as coleções atuais. Exporte antes se quiser guardar. Continuar?`,
+                );
+                if (!confirmado) {
+                    addLog('info', 'Importação cancelada.');
+                    return;
+                }
                 setColecao(nos as CollectionNode[]);
                 if (Array.isArray(dados.globals)) setGlobais(dados.globals as EnvVar[]);
                 selecionarNo(null);
                 addLog('success', `Importação de "${arquivo.name}" concluída.`);
             } catch (erro) {
-                addLog('error', `O arquivo JSON é inválido (${mensagemDeErro(erro)}).`);
+                const mensagem = `O arquivo JSON é inválido (${mensagemDeErro(erro)}).`;
+                addLog('error', mensagem);
+                window.alert(mensagem);
             }
         },
         [setColecao, setGlobais, selecionarNo, addLog],

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Database, Download, Upload } from 'lucide-react';
 import { Modal } from '../../../componentes/Modal';
 import { useHttp } from '../http.estado';
@@ -40,8 +40,22 @@ export const ColecaoSidebar = () => {
         () => (busca.trim() ? filtrarArvore(colecao, busca.trim().toLowerCase()) : colecao),
         [colecao, busca],
     );
-    const workspaceAtivo = noAtivoId ? acharWorkspace(colecao, noAtivoId) : null;
+    const workspaceAtivo =
+        (noAtivoId ? acharWorkspace(colecao, noAtivoId) : null) ?? colecao.find((n) => n.type === 'workspace') ?? null;
     const historico = workspaceAtivo?.workspaceConfig?.history ?? [];
+
+    // Fecha o menu "..." ao clicar fora ou apertar Esc.
+    useEffect(() => {
+        if (!menuAbertoId) return;
+        const fechar = () => setMenuAbertoId(null);
+        const aoTeclar = (e: KeyboardEvent) => e.key === 'Escape' && fechar();
+        document.addEventListener('click', fechar);
+        document.addEventListener('keydown', aoTeclar);
+        return () => {
+            document.removeEventListener('click', fechar);
+            document.removeEventListener('keydown', aoTeclar);
+        };
+    }, [menuAbertoId]);
 
     // Ações repassadas para cada nó.
     const acoes: AcoesDoNo = {

@@ -71,13 +71,15 @@ describe('AuraFetch - Queries & Params Synchronization E2E', () => {
     // ────────────────────────────────────────────
     // 3. LAYOUT & DIMENSIONS
     // ────────────────────────────────────────────
-    it('Deve respeitar a largura inicial do painel (800px)', () => {
-        cy.get('.request-panel')
-            .invoke('css', 'width')
-            .then((width) => {
-                const widthVal = parseInt(width as string);
-                expect(widthVal).to.be.closeTo(800, 10); // 800px +/- 10px margem
+    it('Painel da requisição começa com metade da área e deixa a resposta visível', () => {
+        cy.get('.editor-layout').then(($layout) => {
+            const total = $layout[0].getBoundingClientRect().width;
+            cy.get('.request-panel').then(($painel) => {
+                const largura = $painel[0].getBoundingClientRect().width;
+                expect(largura).to.be.closeTo(total / 2, 10);
             });
+        });
+        cy.get('.bottom-panel-wrapper').should('be.visible');
     });
 
     // ────────────────────────────────────────────

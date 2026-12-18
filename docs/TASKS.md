@@ -181,3 +181,14 @@
 - [x] Dev Tools movidas para `src/modulos/devtools` sem erros de lint
 - [x] Estilos inline das Dev Tools extraídos para CSS por componente
 - [ ] Validar o build desktop (`npx tauri build`) e `cargo clippy` numa máquina com webkit2gtk
+
+### Pendências do teste às cegas (docs/qa/TESTE_CEGO.md)
+- [x] Importar coleção AuraFetch pede confirmação antes de substituir; JSON inválido mostra alerta
+- [x] `response.json()`/`text()` síncronos nos scripts (compatível com `pm.response.json().x`)
+- [x] Painel da requisição começa com 50% e a resposta nunca sai da tela
+- [x] urlencoded troca o Content-Type JSON padrão
+- [x] Histórico aparece após recarregar; menu "..." e modais fecham com Esc/clique fora
+- [ ] Aviso de `{{variável}}` não resolvida antes de enviar
+- [ ] Tipo de body RAW/Text (import Postman hoje converte para JSON)
+- [ ] Dica de CORS em erros de rede no navegador
+- [ ] Layout para telas estreitas (375 px)

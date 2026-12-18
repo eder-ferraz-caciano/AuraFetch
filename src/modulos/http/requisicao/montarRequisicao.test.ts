@@ -24,6 +24,18 @@ const globais = [
 ];
 
 describe('montarRequisicao', () => {
+    it('urlencoded troca o Content-Type JSON padrão', () => {
+        const { arvore, req } = cenario({
+            method: 'POST',
+            url: 'https://a.b',
+            bodyType: 'urlencoded',
+            formData: [{ id: 'f', key: 'a', value: '1', type: 'text', enabled: true }],
+        });
+        const m = montarRequisicao(req, arvore, globais);
+        const tipo = Object.entries(m.headers).filter(([k]) => k.toLowerCase() === 'content-type');
+        expect(tipo).toEqual([['Content-Type', 'application/x-www-form-urlencoded']]);
+    });
+
     it('resolve URL, path params, query sem duplicar e auth herdada', () => {
         const { arvore, req } = cenario({
             url: '{{base}}/users/:id?x=1',
