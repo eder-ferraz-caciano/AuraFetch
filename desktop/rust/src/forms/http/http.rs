@@ -2339,8 +2339,7 @@ impl FrmHttp {
                     return;
                 }
                 e.parar.store(true, std::sync::atomic::Ordering::SeqCst);
-                self.lblRunner
-                    .set_text(ui, "Parando (depois do passo em andamento)…");
+                self.lblRunner.set_text(ui, "Parando…");
                 return;
             }
             // Outro Runner rodando: diz qual, em vez de não fazer nada

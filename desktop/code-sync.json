@@ -64,7 +64,7 @@
     "frmHttp.btnNovaRequisicao_click": 1,
     "frmHttp.btnNovoAmbiente_click": 2,
     "frmHttp.btnRelatorio_click": 3,
-    "frmHttp.btnRodarRunner_click": 3,
+    "frmHttp.btnRodarRunner_click": 4,
     "frmHttp.btnSalvarResposta_click": 4,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
@@ -690,8 +690,8 @@
           "seen": 3
         },
         "frmHttp.btnRodarRunner_click": {
-          "hash": "v2:f1feb9d546e1971b",
-          "seen": 3
+          "hash": "v2:273c283b2d6edc80",
+          "seen": 4
         },
         "frmHttp.btnSalvarResposta_click": {
           "hash": "v2:57c533e12f4195a0",

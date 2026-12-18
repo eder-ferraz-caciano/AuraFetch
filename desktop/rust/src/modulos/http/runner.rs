@@ -892,7 +892,19 @@ pub fn executar(
                 interrompido = true;
                 break 'iteracoes;
             }
-            let resultado = rodar_passo(&mut banco, &dono, iteracao, pronto, prazo, &mut gravacoes);
+            // Parar no meio do envio: o passo é abandonado (a resposta, se vier, é ignorada)
+            let Some(resultado) = rodar_passo(
+                &mut banco,
+                &dono,
+                iteracao,
+                pronto,
+                prazo,
+                &mut gravacoes,
+                &parar,
+            ) else {
+                interrompido = true;
+                break 'iteracoes;
+            };
             let falhou = !resultado.passou;
             let _ = eventos.send(Evento::Passo(resultado.clone()));
             resultados.push(resultado);
@@ -926,6 +938,32 @@ pub fn executar(
     let _ = eventos.send(Evento::Fim(relatorio, gravacoes));
 }
 
+// Envia numa thread e espera em fatias: o Parar solta o passo na hora (None), como o
+// Cancelar da requisição; a thread termina sozinha no prazo e a resposta é descartada
+fn enviar_cancelavel(
+    pedido: montagem::Pedido,
+    prazo: Duration,
+    parar: &AtomicBool,
+) -> Option<Result<Resposta, String>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(envio::enviar(&pedido, prazo));
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_millis(50)) {
+            Ok(r) => return Some(r),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                return Some(Err("o envio parou sem resposta".into()));
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                if parar.load(Ordering::SeqCst) {
+                    return None;
+                }
+            }
+        }
+    }
+}
+
 // Espera o intervalo em fatias (o Parar responde logo); true se mandaram parar
 fn esperar(total: Duration, parar: &AtomicBool) -> bool {
     let fim = Instant::now() + total;
@@ -948,7 +986,8 @@ fn rodar_passo(
     pronto: &PassoPronto,
     prazo: Duration,
     gravacoes: &mut Vec<Gravacao>,
-) -> ResultadoPasso {
+    parar: &AtomicBool,
+) -> Option<ResultadoPasso> {
     let p = &pronto.passo;
     let mut resultado = ResultadoPasso {
         iteracao,
@@ -979,17 +1018,17 @@ fn rodar_passo(
         modelo::achar(&banco.collection, &pronto.id).and_then(|n| n.request.clone())
     else {
         resultado.erro = Some("a requisição não existe mais".into());
-        return resultado;
+        return Some(resultado);
     };
     if requisicao.method.eq_ignore_ascii_case("WS") {
         resultado.erro = Some("o Runner não roda WebSocket".into());
-        return resultado;
+        return Some(resultado);
     }
     let pedido = match montagem::montar(banco, &pronto.id, &requisicao) {
         Ok(p) => p,
         Err(e) => {
             resultado.erro = Some(format!("não enviado: {e}"));
-            return resultado;
+            return Some(resultado);
         }
     };
     resultado.metodo = pedido.metodo.clone();
@@ -999,11 +1038,11 @@ fn rodar_passo(
             .avisos
             .push(format!("sem valor: {}", pedido.sem_valor.join(", ")));
     }
-    let resposta = match envio::enviar(&pedido, prazo) {
+    let resposta = match enviar_cancelavel(pedido, prazo, parar)? {
         Ok(r) => r,
         Err(e) => {
             resultado.erro = Some(e);
-            return resultado;
+            return Some(resultado);
         }
     };
     resultado.status = Some(resposta.status);
@@ -1056,7 +1095,7 @@ fn rodar_passo(
             resposta.status, resposta.status
         ));
     }
-    resultado
+    Some(resultado)
 }
 
 // "json $.token", "header X", "status"

@@ -46,6 +46,9 @@ fn servidor() -> u16 {
                 let mut b = vec![0u8; 8192];
                 let n = c.read(&mut b).unwrap_or(0);
                 let pedido = String::from_utf8_lossy(&b[..n]).to_string();
+                if pedido.starts_with("GET /lento") {
+                    std::thread::sleep(std::time::Duration::from_secs(30));
+                }
                 let (status, corpo) = if pedido.starts_with("GET /erro") {
                     (
                         "500 Internal Server Error",
@@ -353,6 +356,51 @@ fn runner_extrai_confere_e_exporta() {
     assert!(!outro.exists(), "exportou o relatório de outro Runner");
     assert!(texto(&h, f.lblColecaoAviso.id()).contains("Não há relatório desta pasta"));
     esperar(&mut h, |h| texto(h, f.memConsole.id()).contains("Runner: "));
+
+    // Parar durante um passo lento: solta na hora e o relatório diz "Parado", não falha
+    abrir_workspace(&mut h, &f);
+    esperar(&mut h, |h| texto(h, f.lblRunner.id()).starts_with('✔'));
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtNome.id(), "Lento");
+    digitar(
+        &mut h,
+        f.edtUrl.id(),
+        &format!("http://127.0.0.1:{porta}/lento"),
+    );
+    abrir_workspace(&mut h, &f);
+    digitar(
+        &mut h,
+        f.memRunner.id(),
+        "passo Login\npasso Lento\npasso Perfil\n",
+    );
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    esperar(&mut h, |h| {
+        conteudo(h, f.memRelatorio.id()).contains("Login  POST")
+    });
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    let inicio = std::time::Instant::now();
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    esperar(&mut h, |h| texto(h, f.lblRunner.id()).starts_with('■'));
+    assert!(
+        inicio.elapsed() < std::time::Duration::from_secs(2),
+        "Parar levou {:?}",
+        inicio.elapsed()
+    );
+    let resumo = texto(&h, f.lblRunner.id());
+    assert!(
+        resumo.starts_with("■ Parado: 1 de 1 passos ok")
+            && resumo.contains("(2 passos não rodaram)"),
+        "{resumo}"
+    );
+    assert!(
+        !conteudo(&h, f.memRelatorio.id()).contains("Sem resposta"),
+        "{}",
+        conteudo(&h, f.memRelatorio.id())
+    );
+    assert_eq!(texto(&h, f.btnRodarRunner.id()), "Rodar");
 
     // 760×640: a barra não se sobrepõe e o resumo tem largura
     h.resize(760.0, 640.0);
