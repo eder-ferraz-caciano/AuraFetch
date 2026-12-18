@@ -32,7 +32,8 @@
         "name": "navFerramentas",
         "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas",
         "icons": "account_tree;description;videocam;lan;text_fields;auto_awesome;verified;print",
-        "on_change": "navFerramentas_change"
+        "on_change": "navFerramentas_change",
+        "fab_icon": ""
       },
       {
         "class": "FormStack",

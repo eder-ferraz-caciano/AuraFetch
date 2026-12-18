@@ -29,29 +29,17 @@ pub fn validar(texto: &str) -> Resultado {
     let (tipo, valido, motivo) = match limpo.len() {
         11 if limpo.chars().all(|c| c.is_ascii_digit()) => {
             let ok = cpf_valido(&limpo);
-            (
-                Some(Tipo::Cpf),
-                ok,
-                if ok {
-                    "CPF válido"
-                } else {
-                    "CPF com dígitos verificadores errados"
-                },
-            )
+            (Some(Tipo::Cpf), ok, motivo(ok, &limpo, "CPF"))
         }
         14 => {
             let ok = cnpj_valido(&limpo);
-            (
-                Some(Tipo::Cnpj),
-                ok,
-                if ok {
-                    "CNPJ válido"
-                } else {
-                    "CNPJ com dígitos verificadores errados"
-                },
-            )
+            (Some(Tipo::Cnpj), ok, motivo(ok, &limpo, "CNPJ"))
         }
-        _ => (None, false, "Não tem 11 (CPF) nem 14 (CNPJ) caracteres"),
+        _ => (
+            None,
+            false,
+            "Não tem 11 (CPF) nem 14 (CNPJ) caracteres".to_string(),
+        ),
     };
     let formatado = match tipo {
         Some(Tipo::Cpf) => format!(
@@ -129,6 +117,16 @@ pub fn gerar_cnpj() -> String {
 // #endregion
 
 // #region Auxiliares
+// Por que o documento é ou não válido (todos iguais é recusado mesmo com a conta certa)
+fn motivo(ok: bool, limpo: &str, nome: &str) -> String {
+    let iguais = limpo.chars().all(|c| Some(c) == limpo.chars().next());
+    match (ok, iguais) {
+        (true, _) => format!("{nome} válido"),
+        (false, true) => format!("{nome} inválido: todos os dígitos são iguais"),
+        (false, false) => format!("{nome} com dígitos verificadores errados"),
+    }
+}
+
 // Tira pontuação e passa letras para maiúsculas
 fn limpar(texto: &str) -> String {
     texto
@@ -206,6 +204,22 @@ mod testes {
             assert!(validar(&gerar_cnpj()).valido);
         }
         assert!(validar_lote("529.982.247-25\n\nabc").starts_with("✔ 529.982.247-25"));
+    }
+
+    #[test]
+    fn digitos_iguais_tem_mensagem_propria() {
+        assert_eq!(
+            validar("111.111.111-11").motivo,
+            "CPF inválido: todos os dígitos são iguais"
+        );
+        assert_eq!(
+            validar("00.000.000/0000-00").motivo,
+            "CNPJ inválido: todos os dígitos são iguais"
+        );
+        assert_eq!(
+            validar("529.982.247-24").motivo,
+            "CPF com dígitos verificadores errados"
+        );
     }
 }
 // #endregion
