@@ -233,6 +233,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.trvColecao_change", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_change));
     ui.register_handler("frmHttp.trvColecao_expand", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_expand));
     ui.register_handler("frmHttp.trvColecao_collapse", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_collapse));
+    ui.register_handler("frmHttp.trvColecao_keyDown", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_keyDown));
+    ui.register_handler("frmHttp.btnConfirmaNao_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaNao_click));
+    ui.register_handler("frmHttp.btnConfirmaSim_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaSim_click));
     ui.register_handler("frmHttp.btnCurlFechar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlFechar_click));
     ui.register_handler("frmHttp.btnCurlCriar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlCriar_click));
     ui.register_handler("frmHttp.edtNome_change", aylis::prelude::instances::form_handler(FrmHttp::edtNome_change));

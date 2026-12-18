@@ -38,6 +38,8 @@ pub struct Data {
     ambiente_editado: Option<String>,
     /// Os ids dos ambientes no combo de cima, na ordem (o primeiro item é "Sem ambiente").
     ambientes_ids: Vec<String>,
+    /// O que a barra de confirmação vai fazer se o usuário confirmar.
+    confirmar: Option<Acao>,
     /// Os ids das requisições na lista do histórico, na ordem.
     historico_ids: Vec<String>,
     /// As linhas do console (as últimas 500).
@@ -47,6 +49,13 @@ pub struct Data {
     ws_req: Option<String>,
     /// A conexão que está fechando (para ler o último evento).
     ws_fechando: Option<websocket::Conexao>,
+}
+
+/// O que espera confirmação na barra do topo.
+enum Acao {
+    ExcluirNo(String),
+    ExcluirAmbiente(String),
+    LimparHistorico,
 }
 
 /// Os controles de uma auth (a da requisição e a da pasta usam os mesmos passos).
@@ -232,40 +241,7 @@ impl FrmHttp {
 
     // Exclui o nó aberto, depois de confirmar
     pub fn btnExcluir_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let Some(id) = self.data.atual.clone() else {
-            return;
-        };
-        let Some(no) = modelo::achar(&self.data.banco.collection, &id) else {
-            return;
-        };
-        let quantas = crate::compartilhado::texto::plural(
-            contar_requisicoes(no),
-            "requisição",
-            "requisições",
-        );
-        let o_que = match no.tipo.as_str() {
-            "request" => format!("a requisição \"{}\"", no.name),
-            "folder" => format!("a pasta \"{}\" ({quantas})", no.name),
-            _ => format!(
-                "o workspace \"{}\" ({quantas}, ambientes e histórico)",
-                no.name
-            ),
-        };
-        let dono = self.form.id();
-        message_dlg(
-            ui,
-            &format!("Excluir {o_que}? Não dá para desfazer."),
-            DlgKind::Confirmation,
-            &[ModalResult::Yes, ModalResult::No],
-            move |ui, resposta| {
-                if resposta == ModalResult::Yes {
-                    ui.with_form::<FrmHttp>(dono, move |form, ui| {
-                        modelo::remover(&mut form.data.banco.collection, &id);
-                        form.depois_de_mudar(ui, None);
-                    });
-                }
-            },
-        );
+        self.pedir_exclusao(ui);
     }
 
     // Põe um nó novo na pasta ou workspace do nó aberto (sem workspace, cria um)
@@ -319,6 +295,7 @@ impl FrmHttp {
             }
         }
         self.data.atual = id.clone();
+        self.fechar_confirmacao(ui);
         self.mostrar_sem_resposta(ui);
         let no = id
             .as_deref()
@@ -910,34 +887,8 @@ impl FrmHttp {
             .find(|a| a.id == id)
             .map(nome_ambiente)
             .unwrap_or_default();
-        let dono = self.form.id();
-        message_dlg(
-            ui,
-            &format!("Excluir o ambiente \"{nome}\" e as variáveis dele?"),
-            DlgKind::Confirmation,
-            &[ModalResult::Yes, ModalResult::No],
-            move |ui, resposta| {
-                if resposta != ModalResult::Yes {
-                    return;
-                }
-                ui.with_form::<FrmHttp>(dono, move |form, ui| {
-                    if let Some(config) = form
-                        .workspace_atual_mut()
-                        .and_then(|w| w.workspace_config.as_mut())
-                    {
-                        config.environments.retain(|a| a.id != id);
-                        if config.active_environment_id.as_deref() == Some(id.as_str()) {
-                            config.active_environment_id =
-                                config.environments.first().map(|a| a.id.clone());
-                        }
-                    }
-                    form.gravar_agora(ui);
-                    let primeiro = form.ambientes().first().map(|a| a.id.clone());
-                    form.mostrar_ambiente_editado(ui, primeiro);
-                    form.mostrar_ambientes_do_workspace(ui);
-                });
-            },
-        );
+        let pergunta = format!("Excluir o ambiente \"{nome}\" e as variáveis dele?");
+        self.confirmar(ui, Acao::ExcluirAmbiente(id), &pergunta, "Excluir");
     }
 
     // Variáveis globais (de todos os workspaces)
@@ -1044,14 +995,12 @@ impl FrmHttp {
 
     // Apaga o histórico do workspace
     pub fn btnLimparHistorico_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        if let Some(config) = self
-            .workspace_atual_mut()
-            .and_then(|w| w.workspace_config.as_mut())
-        {
-            config.history.clear();
-        }
-        self.mostrar_historico(ui);
-        self.agendar_gravacao(ui);
+        let n = self.data.historico_ids.len();
+        let pergunta = format!(
+            "Apagar {} do histórico deste workspace?",
+            crate::compartilhado::texto::plural(n, "envio", "envios")
+        );
+        self.confirmar(ui, Acao::LimparHistorico, &pergunta, "Apagar");
     }
 
     // Esvazia o console
@@ -2017,6 +1966,116 @@ impl FrmHttp {
         }
         self.mostrar_ambientes_do_workspace(ui);
         self.gravar_agora(ui);
+    }
+    // #endregion
+
+    /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
+
+    // #region Confirmação
+    // Delete na árvore exclui o nó escolhido (com a confirmação); Escape fecha a confirmação
+    pub fn trvColecao_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::TreeView,
+        value: KeyEvent,
+    ) -> Result<(), String> {
+        match value.key {
+            Key::Delete => self.pedir_exclusao(ui),
+            Key::Escape => self.fechar_confirmacao(ui),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    // Desistiu
+    pub fn btnConfirmaNao_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.fechar_confirmacao(ui);
+    }
+
+    // Confirmou: faz o que estava pedido
+    pub fn btnConfirmaSim_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(acao) = self.data.confirmar.take() else {
+            return self.fechar_confirmacao(ui);
+        };
+        self.fechar_confirmacao(ui);
+        match acao {
+            Acao::ExcluirNo(id) => {
+                let nome = modelo::achar(&self.data.banco.collection, &id)
+                    .map(|n| n.name.clone())
+                    .unwrap_or_default();
+                let pai = self.pai_de(&id);
+                modelo::remover(&mut self.data.banco.collection, &id);
+                self.log(ui, &format!("Excluído: {nome}"));
+                crate::compartilhado::avisos::sucesso(ui, "Excluído", &nome);
+                self.depois_de_mudar(ui, pai);
+            }
+            Acao::ExcluirAmbiente(id) => {
+                if let Some(config) = self
+                    .workspace_atual_mut()
+                    .and_then(|w| w.workspace_config.as_mut())
+                {
+                    config.environments.retain(|a| a.id != id);
+                    if config.active_environment_id.as_deref() == Some(id.as_str()) {
+                        config.active_environment_id =
+                            config.environments.first().map(|a| a.id.clone());
+                    }
+                }
+                self.gravar_agora(ui);
+                let primeiro = self.ambientes().first().map(|a| a.id.clone());
+                self.mostrar_ambiente_editado(ui, primeiro);
+                self.mostrar_ambientes_do_workspace(ui);
+            }
+            Acao::LimparHistorico => {
+                if let Some(config) = self
+                    .workspace_atual_mut()
+                    .and_then(|w| w.workspace_config.as_mut())
+                {
+                    config.history.clear();
+                }
+                self.mostrar_historico(ui);
+                self.gravar_agora(ui);
+            }
+        }
+    }
+
+    // Mostra a barra de confirmação no topo do editor (sem diálogo do sistema)
+    fn confirmar(&mut self, ui: &mut Ui, acao: Acao, pergunta: &str, botao: &str) {
+        self.data.confirmar = Some(acao);
+        self.lblConfirma.set_text(ui, pergunta);
+        self.btnConfirmaSim.set_text(ui, botao);
+        self.pnlConfirma.set_visible(ui, true);
+        ui.set_focus(self.btnConfirmaNao.id());
+    }
+
+    // Esconde a barra e esquece o pedido
+    fn fechar_confirmacao(&mut self, ui: &mut Ui) {
+        self.data.confirmar = None;
+        self.pnlConfirma.set_visible(ui, false);
+    }
+
+    // Pede para excluir o nó aberto
+    fn pedir_exclusao(&mut self, ui: &mut Ui) {
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        let Some(no) = modelo::achar(&self.data.banco.collection, &id) else {
+            return;
+        };
+        let quantas = crate::compartilhado::texto::plural(
+            contar_requisicoes(no),
+            "requisição",
+            "requisições",
+        );
+        let o_que = match no.tipo.as_str() {
+            "request" => format!("a requisição \"{}\"", no.name),
+            "folder" => format!("a pasta \"{}\" ({quantas})", no.name),
+            _ => format!(
+                "o workspace \"{}\" ({quantas}, ambientes e histórico)",
+                no.name
+            ),
+        };
+        let pergunta = format!("Excluir {o_que}? Não dá para desfazer.");
+        self.confirmar(ui, Acao::ExcluirNo(id), &pergunta, "Excluir");
     }
     // #endregion
 }

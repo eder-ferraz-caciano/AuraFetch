@@ -47,18 +47,20 @@
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnCancelar_click": 2,
     "frmHttp.btnColarCurl_click": 1,
+    "frmHttp.btnConfirmaNao_click": 1,
+    "frmHttp.btnConfirmaSim_click": 1,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
     "frmHttp.btnCurlCriar_click": 1,
     "frmHttp.btnCurlFechar_click": 1,
     "frmHttp.btnDuplicar_click": 4,
     "frmHttp.btnEnviar_click": 3,
-    "frmHttp.btnExcluirAmbiente_click": 2,
-    "frmHttp.btnExcluir_click": 4,
+    "frmHttp.btnExcluirAmbiente_click": 4,
+    "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 1,
     "frmHttp.btnImportar_click": 1,
     "frmHttp.btnLimparConsole_click": 1,
-    "frmHttp.btnLimparHistorico_click": 1,
+    "frmHttp.btnLimparHistorico_click": 2,
     "frmHttp.btnNovaPasta_click": 1,
     "frmHttp.btnNovaRequisicao_click": 1,
     "frmHttp.btnNovoAmbiente_click": 2,
@@ -106,6 +108,7 @@
     "frmHttp.trvColecao_change": 1,
     "frmHttp.trvColecao_collapse": 1,
     "frmHttp.trvColecao_expand": 1,
+    "frmHttp.trvColecao_keyDown": 1,
     "frmIngest.btnAbrirCaminho_click": 2,
     "frmIngest.btnCancelar_click": 1,
     "frmIngest.btnCopiar_click": 2,
@@ -245,6 +248,8 @@
         "frmHttp/btnArquivo.on_click": "btnArquivo_click",
         "frmHttp/btnCancelar.on_click": "btnCancelar_click",
         "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
+        "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+        "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
         "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
         "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
         "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
@@ -304,6 +309,7 @@
         "frmHttp/trvColecao.on_change": "trvColecao_change",
         "frmHttp/trvColecao.on_collapse": "trvColecao_collapse",
         "frmHttp/trvColecao.on_expand": "trvColecao_expand",
+        "frmHttp/trvColecao.on_key_down": "trvColecao_keyDown",
         "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmIngest/btnCancelar.on_click": "btnCancelar_click",
         "frmIngest/btnCopiar.on_click": "btnCopiar_click",
@@ -607,6 +613,14 @@
           "hash": "v2:bce0b81dff7c47bd",
           "seen": 1
         },
+        "frmHttp.btnConfirmaNao_click": {
+          "hash": "v2:b514d99eee98eb5d",
+          "seen": 1
+        },
+        "frmHttp.btnConfirmaSim_click": {
+          "hash": "v2:88d5d47e15c8486d",
+          "seen": 1
+        },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
           "seen": 1
@@ -632,12 +646,12 @@
           "seen": 3
         },
         "frmHttp.btnExcluirAmbiente_click": {
-          "hash": "v2:01d272737de662b2",
-          "seen": 2
+          "hash": "v2:00b3cf1d896c19ba",
+          "seen": 4
         },
         "frmHttp.btnExcluir_click": {
-          "hash": "v2:69baf3a27c9a904d",
-          "seen": 4
+          "hash": "v2:ba67635fb5a00724",
+          "seen": 5
         },
         "frmHttp.btnExportar_click": {
           "hash": "v2:6537b3a8fe1412ca",
@@ -652,8 +666,8 @@
           "seen": 1
         },
         "frmHttp.btnLimparHistorico_click": {
-          "hash": "v2:71892444c5492101",
-          "seen": 1
+          "hash": "v2:63d6a71bd1f6d92e",
+          "seen": 2
         },
         "frmHttp.btnNovaPasta_click": {
           "hash": "v2:18f78849f561f1de",
@@ -841,6 +855,10 @@
         },
         "frmHttp.trvColecao_expand": {
           "hash": "v2:f710406d378758ae",
+          "seen": 1
+        },
+        "frmHttp.trvColecao_keyDown": {
+          "hash": "v2:6efb0d22fb475c39",
           "seen": 1
         },
         "frmIngest.btnAbrirCaminho_click": {
@@ -1204,6 +1222,8 @@
     "btnCancelar",
     "btnCima",
     "btnColarCurl",
+    "btnConfirmaNao",
+    "btnConfirmaSim",
     "btnCopiar",
     "btnCopiarCodigo",
     "btnCopiarResposta",
@@ -1373,6 +1393,7 @@
     "lblAuthPastaDica",
     "lblAviso",
     "lblCodigo",
+    "lblConfirma",
     "lblConsole",
     "lblCurl",
     "lblDescricao",
@@ -1469,6 +1490,7 @@
     "pnlCodigo",
     "pnlCodigoTopo",
     "pnlColecao",
+    "pnlConfirma",
     "pnlConsoleTopo",
     "pnlCorpo",
     "pnlCorpoTipo",

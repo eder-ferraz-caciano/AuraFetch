@@ -186,7 +186,8 @@
             "item_height": 30,
             "on_change": "trvColecao_change",
             "on_expand": "trvColecao_expand",
-            "on_collapse": "trvColecao_collapse"
+            "on_collapse": "trvColecao_collapse",
+            "on_key_down": "trvColecao_keyDown"
           }
         ]
       },
@@ -213,6 +214,65 @@
           0
         ],
         "children": [
+          {
+            "class": "Panel",
+            "name": "pnlConfirma",
+            "align": "top",
+            "height": 48,
+            "visible": false,
+            "style": "card",
+            "margins": [
+              0,
+              0,
+              0,
+              8
+            ],
+            "padding": 6,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblConfirma",
+                "align": "client",
+                "wrap": true,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "text": ""
+              },
+              {
+                "class": "Button",
+                "name": "btnConfirmaNao",
+                "text": "Cancelar",
+                "align": "right",
+                "width": 100,
+                "style": "secondary",
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnConfirmaNao_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnConfirmaSim",
+                "text": "Excluir",
+                "align": "right",
+                "width": 110,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnConfirmaSim_click"
+              }
+            ]
+          },
           {
             "class": "Panel",
             "name": "pnlCurl",
