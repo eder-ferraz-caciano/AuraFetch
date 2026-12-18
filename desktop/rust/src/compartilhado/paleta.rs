@@ -1,6 +1,33 @@
 //! Os comandos da paleta (Ctrl+K): uma entrada por ferramenta, com o id "categoria.aba".
 
 // #region Comandos
+/// Título e descrição de cada destino do trilho, na ordem dos itens.
+pub const CABECALHOS: [(&str, &str); 8] = [
+    (
+        "Diagram",
+        "Mapa da arquitetura de um projeto local: pastas, arquivos e dependências",
+    ),
+    (
+        "Ingest",
+        "Um texto único do projeto para colar num LLM, com o RESUMO.md",
+    ),
+    (
+        "RTSP",
+        "Câmeras IP: vídeo ao vivo, foto, MJPEG, PTZ (ONVIF e Yoosee) e zoom digital",
+    ),
+    ("Rede", "Ping, porta TCP, DNS e o seu IP público"),
+    (
+        "Texto e dados",
+        "Codificar, hash, JSON ↔ YAML, diff e regex",
+    ),
+    ("Geradores", "UUID, senhas e QR Code / códigos de barras"),
+    ("Validação", "CPF/CNPJ, JWT e expressões cron"),
+    (
+        "Etiquetas",
+        "Editor e prévia de etiquetas ZPL e DPL, com impressão pela rede",
+    ),
+];
+
 /// (id, nome, categoria, descrição, ícone, atalho)
 pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
     (

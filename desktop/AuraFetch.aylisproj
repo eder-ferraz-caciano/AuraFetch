@@ -128,5 +128,24 @@
     "web": "layout"
   },
   "sdk": "crates.io",
-  "theme": "themes/aurafetch-dark.json"
+  "theme": "themes/aurafetch-dark.json",
+  "icons": [
+    "material:account_tree",
+    "material:badge",
+    "material:contrast",
+    "material:data_object",
+    "material:description",
+    "material:difference",
+    "material:fingerprint",
+    "material:key",
+    "material:lan",
+    "material:print",
+    "material:qr_code",
+    "material:regular_expression",
+    "material:schedule",
+    "material:tag",
+    "material:text_fields",
+    "material:token",
+    "material:videocam"
+  ]
 }

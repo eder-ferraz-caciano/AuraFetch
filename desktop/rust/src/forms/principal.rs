@@ -5,6 +5,7 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::paleta::CABECALHOS;
 use crate::compartilhado::tema;
 use crate::generated::{FrmEtiquetas, FrmGeradores, FrmPrincipal, FrmTexto, FrmValidacao};
 
@@ -14,33 +15,6 @@ pub struct Data {}
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
-/// Título e descrição de cada destino do trilho, na ordem dos itens.
-const CABECALHOS: [(&str, &str); 8] = [
-    (
-        "Diagram",
-        "Mapa da arquitetura de um projeto local: pastas, arquivos e dependências",
-    ),
-    (
-        "Ingest",
-        "Um texto único do projeto para colar num LLM, com o RESUMO.md",
-    ),
-    (
-        "RTSP",
-        "Câmeras IP: vídeo ao vivo, foto, MJPEG, PTZ (ONVIF e Yoosee) e zoom digital",
-    ),
-    ("Rede", "Ping, porta TCP, DNS e o seu IP público"),
-    (
-        "Texto e dados",
-        "Codificar, hash, JSON ↔ YAML, diff e regex",
-    ),
-    ("Geradores", "UUID, senhas e QR Code / códigos de barras"),
-    ("Validação", "CPF/CNPJ, JWT e expressões cron"),
-    (
-        "Etiquetas",
-        "Editor e prévia de etiquetas ZPL e DPL, com impressão pela rede",
-    ),
-];
-
 #[allow(non_snake_case)]
 impl FrmPrincipal {
     // #region Navegação
@@ -108,7 +82,9 @@ impl FrmPrincipal {
         let ctrl = value.modifiers.ctrl || value.modifiers.meta;
         match value.key {
             Key::Char('l') if ctrl && value.modifiers.shift => {
-                self.alternar_tema(ui)?;
+                ui.poster().post(|ui| {
+                    let _ = alternar_tema(ui);
+                });
                 ui.suppress_key();
             }
             Key::Char('k') if ctrl => {
@@ -121,7 +97,7 @@ impl FrmPrincipal {
                 ui.suppress_key();
             }
             Key::Char(c @ '1'..='8') if ctrl => {
-                self.ir_para(ui, i64::from(c as u8 - b'1'), None);
+                agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
                 ui.suppress_key();
             }
             _ => {}
@@ -138,12 +114,14 @@ impl FrmPrincipal {
     ) {
         self.mostrar_paleta(ui, false);
         if value.id == "tema" {
-            let _ = self.alternar_tema(ui);
+            ui.poster().post(|ui| {
+                let _ = alternar_tema(ui);
+            });
             return;
         }
         let mut partes = value.id.split('.').map(|p| p.parse::<i64>().ok());
         if let Some(Some(categoria)) = partes.next() {
-            self.ir_para(ui, categoria, partes.next().flatten());
+            agendar_navegacao(ui, categoria, partes.next().flatten());
         }
     }
 
@@ -164,23 +142,6 @@ impl FrmPrincipal {
         }
     }
 
-    // Abre a categoria do trilho e, se veio, a aba da ferramenta dentro dela
-    pub fn ir_para(&self, ui: &mut Ui, categoria: i64, aba: Option<i64>) {
-        if !(0..8).contains(&categoria) {
-            return;
-        }
-        self.navFerramentas.set_item_index(ui, categoria);
-        self.pilhaFerramentas.set_tab_index(ui, categoria);
-        self.mostrar_cabecalho(ui, categoria);
-        let Some(aba) = aba else { return };
-        let _ = match categoria {
-            4 => FrmTexto::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
-            5 => FrmGeradores::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
-            6 => FrmValidacao::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
-            7 => FrmEtiquetas::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
-            _ => None,
-        };
-    }
     // #endregion
 
     // Alterna entre o tema claro e o escuro
@@ -189,25 +150,54 @@ impl FrmPrincipal {
         ui: &mut Ui,
         _sender: crate::generated::Button,
     ) -> Result<(), String> {
-        self.alternar_tema(ui)
-    }
-
-    // Troca o tema e o rótulo do botão (que diz para onde vai)
-    fn alternar_tema(&self, ui: &mut Ui) -> Result<(), String> {
-        let escuro = !tema::escuro(ui);
-        tema::aplicar(ui, escuro)?;
-        self.atualizar_botao_tema(ui, escuro);
-        Ok(())
-    }
-
-    // O botão mostra o tema para o qual ele leva
-    fn atualizar_botao_tema(&self, ui: &mut Ui, escuro: bool) {
-        let (icone, texto) = if escuro {
-            ("material:light_mode", "Tema claro")
-        } else {
-            ("material:dark_mode", "Tema escuro")
-        };
-        let _ = ui.set_prop(self.btnTema.id(), "icon", icone);
-        self.btnTema.set_text(ui, texto);
+        alternar_tema(ui)
     }
 }
+
+// #region Navegação
+// Agenda a troca de ferramenta para depois do handler atual. Trocar o trilho dentro de um
+// handler do próprio frmPrincipal dispara o on_change dele no mesmo form, que o Aylis adia; no
+// handler de tecla (um evento-pergunta) isso travou o app no QA. Fora de qualquer handler, o
+// on_change do trilho roda normal.
+pub fn agendar_navegacao(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
+    ui.poster().post(move |ui| navegar(ui, categoria, aba));
+}
+
+// Abre a categoria do trilho (o on_change dele troca a pilha e o cabeçalho) e a aba, se veio
+pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
+    if !(0..8).contains(&categoria) {
+        return;
+    }
+    let Some(principal) = FrmPrincipal::components(ui) else {
+        return;
+    };
+    principal.navFerramentas.set_item_index(ui, categoria);
+    let Some(aba) = aba else { return };
+    let _ = match categoria {
+        4 => FrmTexto::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        5 => FrmGeradores::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        6 => FrmValidacao::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        7 => FrmEtiquetas::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        _ => None,
+    };
+}
+// #endregion
+
+// #region Tema
+// Troca o tema e o rótulo do botão (que diz para onde vai)
+pub fn alternar_tema(ui: &mut Ui) -> Result<(), String> {
+    let escuro = !tema::escuro(ui);
+    tema::aplicar(ui, escuro)?;
+    let Some(principal) = FrmPrincipal::components(ui) else {
+        return Ok(());
+    };
+    let (icone, texto) = if escuro {
+        ("material:light_mode", "Tema claro")
+    } else {
+        ("material:dark_mode", "Tema escuro")
+    };
+    let _ = ui.set_prop(principal.btnTema.id(), "icon", icone);
+    principal.btnTema.set_text(ui, texto);
+    Ok(())
+}
+// #endregion

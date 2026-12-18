@@ -50,9 +50,9 @@
     "frmJwt.btnCopiar_click": 2,
     "frmJwt.edtSegredo_change": 2,
     "frmJwt.memToken_change": 1,
-    "frmPrincipal.btnTema_click": 1,
-    "frmPrincipal.cmdPaleta_select": 2,
-    "frmPrincipal.frmPrincipal_keyDown": 2,
+    "frmPrincipal.btnTema_click": 2,
+    "frmPrincipal.cmdPaleta_select": 3,
+    "frmPrincipal.frmPrincipal_keyDown": 3,
     "frmPrincipal.frmPrincipal_show": 2,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.navFerramentas_change": 2,
@@ -440,16 +440,16 @@
           "seen": 1
         },
         "frmPrincipal.btnTema_click": {
-          "hash": "v2:b2b049a9d1ac8937",
-          "seen": 1
+          "hash": "v2:a316e47168010935",
+          "seen": 2
         },
         "frmPrincipal.cmdPaleta_select": {
-          "hash": "v2:f5dd28e36cb3eb33",
-          "seen": 2
+          "hash": "v2:80857d6dfe8e63a3",
+          "seen": 3
         },
         "frmPrincipal.frmPrincipal_keyDown": {
-          "hash": "v2:3416c08f84222d0b",
-          "seen": 2
+          "hash": "v2:964d5e1d4239c8e1",
+          "seen": 3
         },
         "frmPrincipal.frmPrincipal_show": {
           "hash": "v2:516eb9bf9d8345b5",
