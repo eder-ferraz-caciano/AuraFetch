@@ -4,7 +4,20 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmIngest {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub dlgPasta: OpenDialog,
+    pub dlgSalvarTexto: SaveDialog,
+    pub dlgSalvarResumo: SaveDialog,
+    pub clpArea: Clipboard,
+    pub pnlTopo: Panel,
+    pub btnEscolher: Button,
+    pub btnCopiar: Button,
+    pub btnSalvarTexto: Button,
+    pub btnSalvarResumo: Button,
+    pub lblSituacao: Label,
+    pub pnlResumo: Panel,
+    pub lblResumo: Label,
+    pub memResumo: Memo,
+    pub memTexto: Memo,
     pub data: super::ingest_ingest::Data,
 }
 
@@ -13,7 +26,20 @@ pub struct FrmIngest {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmIngestComponents {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub dlgPasta: OpenDialog,
+    pub dlgSalvarTexto: SaveDialog,
+    pub dlgSalvarResumo: SaveDialog,
+    pub clpArea: Clipboard,
+    pub pnlTopo: Panel,
+    pub btnEscolher: Button,
+    pub btnCopiar: Button,
+    pub btnSalvarTexto: Button,
+    pub btnSalvarResumo: Button,
+    pub lblSituacao: Label,
+    pub pnlResumo: Panel,
+    pub lblResumo: Label,
+    pub memResumo: Memo,
+    pub memTexto: Memo,
 }
 
 impl std::ops::Deref for FrmIngest {
@@ -31,7 +57,20 @@ impl FrmIngest {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            lblTitulo: Label { id: handles::resolve(ui, root, "lblTitulo", "Label", &mut problems) },
+            dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
+            dlgSalvarTexto: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarTexto", "SaveDialog", &mut problems) },
+            dlgSalvarResumo: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarResumo", "SaveDialog", &mut problems) },
+            clpArea: Clipboard { id: handles::resolve(ui, root, "clpArea", "Clipboard", &mut problems) },
+            pnlTopo: Panel { id: handles::resolve(ui, root, "pnlTopo", "Panel", &mut problems) },
+            btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
+            btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
+            btnSalvarTexto: Button { id: handles::resolve(ui, root, "btnSalvarTexto", "Button", &mut problems) },
+            btnSalvarResumo: Button { id: handles::resolve(ui, root, "btnSalvarResumo", "Button", &mut problems) },
+            lblSituacao: Label { id: handles::resolve(ui, root, "lblSituacao", "Label", &mut problems) },
+            pnlResumo: Panel { id: handles::resolve(ui, root, "pnlResumo", "Panel", &mut problems) },
+            lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
+            memResumo: Memo { id: handles::resolve(ui, root, "memResumo", "Memo", &mut problems) },
+            memTexto: Memo { id: handles::resolve(ui, root, "memTexto", "Memo", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -39,7 +78,20 @@ impl FrmIngest {
         }
         ui.set_form_components(root, Box::new(FrmIngestComponents {
             form: instance.form,
-            lblTitulo: instance.lblTitulo,
+            dlgPasta: instance.dlgPasta,
+            dlgSalvarTexto: instance.dlgSalvarTexto,
+            dlgSalvarResumo: instance.dlgSalvarResumo,
+            clpArea: instance.clpArea,
+            pnlTopo: instance.pnlTopo,
+            btnEscolher: instance.btnEscolher,
+            btnCopiar: instance.btnCopiar,
+            btnSalvarTexto: instance.btnSalvarTexto,
+            btnSalvarResumo: instance.btnSalvarResumo,
+            lblSituacao: instance.lblSituacao,
+            pnlResumo: instance.pnlResumo,
+            lblResumo: instance.lblResumo,
+            memResumo: instance.memResumo,
+            memTexto: instance.memTexto,
         }));
         Ok(Box::new(instance))
     }
@@ -94,10 +146,40 @@ impl FrmIngest {
         ui.form_instance_mut(form)
     }
 
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnEscolher" => Some(self.btnEscolher),
+            "btnCopiar" => Some(self.btnCopiar),
+            "btnSalvarTexto" => Some(self.btnSalvarTexto),
+            "btnSalvarResumo" => Some(self.btnSalvarResumo),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
+    /// O Clipboard deste form com o nome (`None` se não há um Clipboard com ele).
+    pub fn find_clipboard(&self, name: &str) -> Option<Clipboard> {
+        match name {
+            "clpArea" => Some(self.clpArea),
+            _ => None,
+        }
+    }
+
+    /// O Clipboard que disparou o evento (`None` se o `sender` não é um Clipboard deste form).
+    pub fn sender_as_clipboard(&self, ui: &Ui, sender: ComponentId) -> Option<Clipboard> {
+        self.find_clipboard(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
-            "lblTitulo" => Some(self.lblTitulo),
+            "lblSituacao" => Some(self.lblSituacao),
+            "lblResumo" => Some(self.lblResumo),
             _ => None,
         }
     }
@@ -105,5 +187,60 @@ impl FrmIngest {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
+    }
+
+    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
+    pub fn find_memo(&self, name: &str) -> Option<Memo> {
+        match name {
+            "memResumo" => Some(self.memResumo),
+            "memTexto" => Some(self.memTexto),
+            _ => None,
+        }
+    }
+
+    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
+    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
+        self.find_memo(ui.name(sender)?)
+    }
+
+    /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
+    pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
+        match name {
+            "dlgPasta" => Some(self.dlgPasta),
+            _ => None,
+        }
+    }
+
+    /// O OpenDialog que disparou o evento (`None` se o `sender` não é um OpenDialog deste form).
+    pub fn sender_as_open_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<OpenDialog> {
+        self.find_open_dialog(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlTopo" => Some(self.pnlTopo),
+            "pnlResumo" => Some(self.pnlResumo),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
+    }
+
+    /// O SaveDialog deste form com o nome (`None` se não há um SaveDialog com ele).
+    pub fn find_save_dialog(&self, name: &str) -> Option<SaveDialog> {
+        match name {
+            "dlgSalvarTexto" => Some(self.dlgSalvarTexto),
+            "dlgSalvarResumo" => Some(self.dlgSalvarResumo),
+            _ => None,
+        }
+    }
+
+    /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
+    pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
+        self.find_save_dialog(ui.name(sender)?)
     }
 }

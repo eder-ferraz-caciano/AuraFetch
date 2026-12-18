@@ -1,16 +1,193 @@
-//! Os eventos do form frmIngest: o código é seu. A IDE só acrescenta, no fim do `impl`,
-//! os handlers novos (os componentes e o registro ficam em `generated/`).
+//! Tela do Ingest: escolhe uma pasta e gera o texto único para colar num LLM (com a
+//! contagem de tokens) e o RESUMO.md com o mapa do projeto.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
 use crate::generated::FrmIngest;
+use crate::modulos::ingest::resumo::gerar_resumo;
+use crate::modulos::ingest::texto::{self, Ingest};
+use crate::modulos::ingest::tokens::formatar_tokens;
 
-/// O estado do form: cada janela aberta dele tem o seu (`self.data`).
+// #region Estado
+/// O último Ingest gerado e a pasta dele.
 #[derive(Default)]
-pub struct Data {}
+pub struct Data {
+    pasta: String,
+    ingest: Option<Ingest>,
+    resumo: String,
+}
+
+/// O Memo mostra até este tamanho; copiar e salvar usam o texto inteiro.
+const LIMITE_TELA: usize = 1_000_000;
+// #endregion
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmIngest {
+    // #region Gerar
+    // Abre o diálogo de escolha de pasta
+    pub fn btnEscolher_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.dlgPasta.execute(ui);
+    }
+
+    // Gera o texto e o resumo em segundo plano
+    pub fn dlgPasta_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::OpenDialog,
+        value: Vec<String>,
+    ) {
+        let Some(pasta) = value.into_iter().next() else {
+            return;
+        };
+        self.lblSituacao.set_text(ui, format!("Lendo {pasta}…"));
+        self.habilitar(ui, false);
+        self.btnEscolher.set_enabled(ui, false);
+        let dono = self.form.id();
+        let caminho = std::path::PathBuf::from(&pasta);
+        let trabalho = move || {
+            texto::gerar(&caminho).map(|ingest| {
+                let resumo = gerar_resumo(&caminho, &ingest.nome, &ingest.arquivos, ingest.tokens);
+                (ingest, resumo)
+            })
+        };
+        ui.background(dono, trabalho, move |ui, resultado| {
+            ui.with_form::<FrmIngest>(dono, move |form, ui| form.receber(ui, pasta, resultado));
+        });
+    }
+    // #endregion
+
+    // #region Copiar e salvar
+    // Copia o texto inteiro para a área de transferência
+    pub fn btnCopiar_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let Some(ingest) = self.data.ingest.as_ref() else {
+            return Ok(());
+        };
+        if !self.clpArea.copy_text(ui, &ingest.texto)? {
+            return Err("A área de transferência recusou o texto.".into());
+        }
+        self.lblSituacao.set_text(
+            ui,
+            format!("Copiado: {} tokens.", formatar_tokens(ingest.tokens)),
+        );
+        Ok(())
+    }
+
+    // Pergunta onde salvar o texto
+    pub fn btnSalvarTexto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let nome = self
+            .data
+            .ingest
+            .as_ref()
+            .map_or("ingest".into(), |i| i.nome.clone());
+        self.dlgSalvarTexto
+            .set_file_name(ui, format!("{nome}-ingest.txt"));
+        self.dlgSalvarTexto.execute(ui);
+    }
+
+    // Grava o texto no arquivo escolhido
+    pub fn dlgSalvarTexto_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::SaveDialog,
+        value: Vec<String>,
+    ) -> Result<(), String> {
+        let (Some(destino), Some(ingest)) = (value.first(), self.data.ingest.as_ref()) else {
+            return Ok(());
+        };
+        std::fs::write(destino, &ingest.texto)
+            .map_err(|e| format!("Não foi possível gravar {destino}: {e}"))?;
+        self.lblSituacao
+            .set_text(ui, format!("Texto salvo em {destino}"));
+        Ok(())
+    }
+
+    // Pergunta onde salvar o RESUMO.md, sugerindo a pasta do projeto
+    pub fn btnSalvarResumo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.dlgSalvarResumo
+            .set_initial_dir(ui, self.data.pasta.clone());
+        self.dlgSalvarResumo.set_file_name(ui, "RESUMO.md");
+        self.dlgSalvarResumo.execute(ui);
+    }
+
+    // Grava o RESUMO.md no arquivo escolhido
+    pub fn dlgSalvarResumo_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::SaveDialog,
+        value: Vec<String>,
+    ) -> Result<(), String> {
+        let Some(destino) = value.first() else {
+            return Ok(());
+        };
+        std::fs::write(destino, &self.data.resumo)
+            .map_err(|e| format!("Não foi possível gravar {destino}: {e}"))?;
+        self.lblSituacao
+            .set_text(ui, format!("RESUMO.md salvo em {destino}"));
+        Ok(())
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // Mostra o resultado da geração (ou o erro)
+    fn receber(&mut self, ui: &mut Ui, pasta: String, resultado: Result<(Ingest, String), String>) {
+        self.btnEscolher.set_enabled(ui, true);
+        let (ingest, resumo) = match resultado {
+            Ok(par) => par,
+            Err(erro) => {
+                self.lblSituacao
+                    .set_text(ui, "Não foi possível ler a pasta.");
+                message_dlg(ui, &erro, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+                return;
+            }
+        };
+        let mut situacao = format!(
+            "{} arquivos · {} tokens",
+            ingest.incluidos,
+            formatar_tokens(ingest.tokens)
+        );
+        if !ingest.omitidos.is_empty() {
+            situacao.push_str(&format!(" · {} só na árvore", ingest.omitidos.len()));
+        }
+        self.lblSituacao.set_text(ui, situacao);
+        self.memTexto.set_text(ui, para_tela(&ingest.texto));
+        self.memResumo.set_text(ui, resumo.clone());
+        self.data = Data {
+            pasta,
+            ingest: Some(ingest),
+            resumo,
+        };
+        self.habilitar(ui, true);
+    }
+
+    // Liga ou desliga os botões que dependem de um Ingest pronto
+    fn habilitar(&self, ui: &mut Ui, pronto: bool) {
+        for botao in [self.btnCopiar, self.btnSalvarTexto, self.btnSalvarResumo] {
+            botao.set_enabled(ui, pronto);
+        }
+    }
+    // #endregion
 }
+
+// #region Auxiliares sem tela
+// Corta o texto para o Memo (num limite de caractere) e avisa que o resto vai no copiar/salvar
+fn para_tela(texto: &str) -> String {
+    if texto.len() <= LIMITE_TELA {
+        return texto.to_string();
+    }
+    let mut corte = LIMITE_TELA;
+    while !texto.is_char_boundary(corte) {
+        corte -= 1;
+    }
+    format!(
+        "{}\n\n[… texto cortado na tela; Copiar e Salvar levam ele inteiro]",
+        &texto[..corte]
+    )
+}
+// #endregion

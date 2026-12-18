@@ -3,18 +3,120 @@
   "root": {
     "class": "Form",
     "name": "frmIngest",
-    "caption": "frmIngest",
-    "width": 800,
-    "height": 600,
+    "caption": "Ingest",
+    "width": 1000,
+    "height": 700,
     "padding": 8,
     "children": [
       {
-        "class": "Label",
-        "name": "lblTitulo",
-        "text": "Ingest — código em texto para LLM (em construção)",
-        "bold": true,
+        "class": "OpenDialog",
+        "name": "dlgPasta",
+        "title": "Escolha a pasta do projeto",
+        "kind": "folder",
+        "on_select": "dlgPasta_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgSalvarTexto",
+        "title": "Salvar o texto para o LLM",
+        "filter": "Texto|*.txt",
+        "file_name": "ingest.txt",
+        "on_select": "dlgSalvarTexto_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgSalvarResumo",
+        "title": "Salvar o RESUMO.md",
+        "filter": "Markdown|*.md",
+        "file_name": "RESUMO.md",
+        "on_select": "dlgSalvarResumo_select"
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlTopo",
         "align": "top",
-        "font_size": 20
+        "height": 44,
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnEscolher",
+            "text": "Escolher pasta…",
+            "align": "left",
+            "width": 160,
+            "on_click": "btnEscolher_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar texto",
+            "align": "left",
+            "width": 130,
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvarTexto",
+            "text": "Salvar .txt…",
+            "align": "left",
+            "width": 130,
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "on_click": "btnSalvarTexto_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvarResumo",
+            "text": "Salvar RESUMO.md…",
+            "align": "left",
+            "width": 170,
+            "margins": [8, 0, 0, 0],
+            "enabled": false,
+            "on_click": "btnSalvarResumo_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblSituacao",
+            "text": "Escolha a pasta de um projeto para gerar o texto.",
+            "align": "client",
+            "margins": [12, 0, 0, 0]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlResumo",
+        "align": "right",
+        "width": 420,
+        "margins": [8, 8, 0, 0],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblResumo",
+            "text": "RESUMO.md",
+            "bold": true,
+            "align": "top",
+            "height": 28
+          },
+          {
+            "class": "Memo",
+            "name": "memResumo",
+            "align": "client",
+            "read_only": true
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memTexto",
+        "align": "client",
+        "margins": [0, 8, 0, 0],
+        "read_only": true
       }
     ]
   }

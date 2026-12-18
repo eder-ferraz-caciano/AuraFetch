@@ -578,6 +578,7 @@ impl Default for TextRange {
     }
 }
 include!("components/classes/Button.rs");
+include!("components/classes/Clipboard.rs");
 include!("components/classes/Form.rs");
 include!("components/classes/FormStack.rs");
 include!("components/classes/Label.rs");
@@ -586,6 +587,7 @@ include!("components/classes/NavigationRail.rs");
 include!("components/classes/NodeGraph.rs");
 include!("components/classes/OpenDialog.rs");
 include!("components/classes/Panel.rs");
+include!("components/classes/SaveDialog.rs");
 include!("components/forms/principal.rs");
 include!("components/forms/diagram_diagram.rs");
 include!("components/forms/ingest_ingest.rs");

@@ -19,6 +19,10 @@ path = "src/main.rs"
 aylis = { version = "0.26.0", default-features = false, features = ["ui"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
+# Contagem de tokens do Ingest (vocabulário o200k)
+tiktoken-rs = "0.7"
+# Leitura do package.json no RESUMO.md
+serde_json = "1"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

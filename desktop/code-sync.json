@@ -4,6 +4,13 @@
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
+    "frmIngest.btnCopiar_click": 1,
+    "frmIngest.btnEscolher_click": 1,
+    "frmIngest.btnSalvarResumo_click": 1,
+    "frmIngest.btnSalvarTexto_click": 1,
+    "frmIngest.dlgPasta_select": 1,
+    "frmIngest.dlgSalvarResumo_select": 1,
+    "frmIngest.dlgSalvarTexto_select": 1,
     "frmPrincipal.navFerramentas_change": 1
   },
   "languages": {
@@ -13,6 +20,13 @@
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
+        "frmIngest/btnCopiar.on_click": "btnCopiar_click",
+        "frmIngest/btnEscolher.on_click": "btnEscolher_click",
+        "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
+        "frmIngest/btnSalvarTexto.on_click": "btnSalvarTexto_click",
+        "frmIngest/dlgPasta.on_select": "dlgPasta_select",
+        "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
+        "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change"
       },
       "handlers": {
@@ -32,6 +46,34 @@
           "hash": "v2:2d544edf7d43fb2c",
           "seen": 1
         },
+        "frmIngest.btnCopiar_click": {
+          "hash": "v2:a0f105bb2af539be",
+          "seen": 1
+        },
+        "frmIngest.btnEscolher_click": {
+          "hash": "v2:b372a4e10a5eb190",
+          "seen": 1
+        },
+        "frmIngest.btnSalvarResumo_click": {
+          "hash": "v2:dbb260ef6a3dbbd8",
+          "seen": 1
+        },
+        "frmIngest.btnSalvarTexto_click": {
+          "hash": "v2:a33d64496d43de90",
+          "seen": 1
+        },
+        "frmIngest.dlgPasta_select": {
+          "hash": "v2:65a38d456d92119e",
+          "seen": 1
+        },
+        "frmIngest.dlgSalvarResumo_select": {
+          "hash": "v2:762420a6c15a6a0d",
+          "seen": 1
+        },
+        "frmIngest.dlgSalvarTexto_select": {
+          "hash": "v2:dfcb235556204d58",
+          "seen": 1
+        },
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:044487f456822210",
           "seen": 1
@@ -40,9 +82,15 @@
     }
   },
   "components": [
+    "btnCopiar",
     "btnEscolher",
+    "btnSalvarResumo",
+    "btnSalvarTexto",
     "btnVisaoGeral",
+    "clpArea",
     "dlgPasta",
+    "dlgSalvarResumo",
+    "dlgSalvarTexto",
     "frmDiagram",
     "frmIngest",
     "frmPrincipal",
@@ -50,11 +98,16 @@
     "grfDiagrama",
     "lblDetalhes",
     "lblPasta",
+    "lblResumo",
+    "lblSituacao",
     "lblTitulo",
     "memDetalhes",
+    "memResumo",
+    "memTexto",
     "navFerramentas",
     "pilhaFerramentas",
     "pnlDetalhes",
+    "pnlResumo",
     "pnlTopo"
   ]
 }
