@@ -422,7 +422,7 @@
                     "name": "cmbMetodo",
                     "align": "left",
                     "width": 84,
-                    "items": "GET;POST;PUT;PATCH;DELETE;WS",
+                    "items": "GET;POST;PUT;PATCH;DELETE;WS;HEAD;OPTIONS",
                     "item_index": 0,
                     "on_change": "cmbMetodo_change"
                   },

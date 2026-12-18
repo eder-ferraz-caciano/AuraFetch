@@ -239,6 +239,12 @@ pub fn montar_com(
     aplicar_auth(auth, &v, &mut headers, &mut url);
 
     let metodo = r.method.to_uppercase();
+    if !METODOS_HTTP.contains(&metodo.as_str()) {
+        return Err(format!(
+            "Método {} não suportado: escolha GET, POST, PUT, PATCH, DELETE, HEAD ou OPTIONS.",
+            crate::compartilhado::texto::valor(&metodo)
+        ));
+    }
     let corpo = if matches!(metodo.as_str(), "POST" | "PUT" | "PATCH" | "DELETE") {
         corpo(r, &v, &mut headers)?
     } else {
@@ -330,6 +336,9 @@ fn credenciais_da_url(url: &mut String, headers: &mut Vec<(String, String)>) {
     }
     *url = format!("{esquema}://{}", &resto[arroba + 1..]);
 }
+
+/// Os métodos HTTP que o AuraFetch envia (o WS vai pelo WebSocket).
+pub const METODOS_HTTP: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 // Confere nome e valor de cada header: HTTP só aceita ASCII visível (e espaço/tab no valor)
 pub fn validar_headers(headers: &[(String, String)]) -> Result<(), String> {
@@ -590,29 +599,18 @@ fn codificar_form(texto: &str) -> String {
 
 // Lê um arquivo para enviar, com o limite de 50 MB
 fn ler_arquivo(caminho: &str, nome: &str) -> Result<Vec<u8>, String> {
-    let tamanho = std::fs::metadata(caminho)
-        .map_err(|e| {
-            format!(
-                "Não li o arquivo {}: {}",
-                crate::compartilhado::texto::valor(nome),
-                crate::compartilhado::rede::erro_pt(&e.to_string())
-            )
-        })?
+    use crate::compartilhado::arquivo;
+    let nome = arquivo::nome_para_mensagem(nome, caminho);
+    let tamanho = arquivo::conferir_arquivo(caminho)
+        .map_err(|e| format!("Não li o arquivo {nome}: {e}."))?
         .len();
     if tamanho > LIMITE_ARQUIVO {
         return Err(format!(
-            "O arquivo {} tem {} MB; o limite é 50 MB.",
-            crate::compartilhado::texto::valor(nome),
+            "O arquivo {nome} tem {} MB; o limite é 50 MB.",
             tamanho / 1024 / 1024
         ));
     }
-    std::fs::read(caminho).map_err(|e| {
-        format!(
-            "Não li o arquivo {}: {}",
-            crate::compartilhado::texto::valor(nome),
-            crate::compartilhado::rede::erro_pt(&e.to_string())
-        )
-    })
+    std::fs::read(caminho).map_err(|e| format!("Não li o arquivo {nome}: {}.", arquivo::erro(&e)))
 }
 // #endregion
 
@@ -680,6 +678,30 @@ mod testes {
             p.headers
                 .iter()
                 .any(|(k, v)| k == "Content-Type" && v == "application/xml")
+        );
+    }
+
+    #[test]
+    fn metodo_fora_da_lista_e_recusado() {
+        let mut r = Requisicao {
+            url: "http://h".into(),
+            method: "FOO".into(),
+            ..Default::default()
+        };
+        let e = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(
+            e.starts_with("Método \"FOO\" não suportado")
+                || e.starts_with("Método FOO não suportado"),
+            "{e}"
+        );
+        r.method = "HEAD".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+        r.method = "POST".into();
+        r.body_type = "binary".into();
+        let e = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(
+            !e.contains("No such") && !e.contains("Is a directory"),
+            "{e}"
         );
     }
 

@@ -66,6 +66,51 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
         outro => panic!("{outro:?}"),
     };
     assert!(aviso(&h).starts_with("✔ Exportado em "), "{}", aviso(&h));
+    // Gravado só para o dono (tem tokens e senhas)
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&destino).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    // Exportar de novo no mesmo caminho pergunta antes; Cancelar não mexe no arquivo
+    std::fs::write(&destino, "anterior").unwrap();
+    assert!(h.ui.click(f.btnExportar.id()));
+    h.settle();
+    assert_eq!(
+        h.ui.get_prop(f.pnlConfirma.id(), "visible").unwrap(),
+        PropValue::Bool(true)
+    );
+    assert!(h.ui.click(f.btnConfirmaNao.id()));
+    h.settle();
+    assert_eq!(std::fs::read_to_string(&destino).unwrap(), "anterior");
+    assert!(h.ui.click(f.btnExportar.id()));
+    h.settle();
+    assert!(h.ui.click(f.btnConfirmaSim.id()));
+    h.settle();
+    assert!(
+        std::fs::read_to_string(&destino)
+            .unwrap()
+            .contains("\"workspace\"")
+    );
+    // Uma pasta no lugar do arquivo: mensagem em português
+    h.ui.set_prop(
+        f.edtQaCaminho.id(),
+        "text",
+        pasta.to_string_lossy().to_string(),
+    )
+    .unwrap();
+    assert!(h.ui.click(f.btnExportar.id()));
+    h.settle();
+    assert_eq!(aviso(&h), "✖ Não exportou: é uma pasta, não um arquivo");
+    h.ui.set_prop(
+        f.edtQaCaminho.id(),
+        "text",
+        destino.to_string_lossy().to_string(),
+    )
+    .unwrap();
 
     // Importa o mesmo arquivo: entra um workspace a mais
     let antes = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
@@ -99,7 +144,11 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
     .unwrap();
     assert!(h.ui.click(f.btnImportar.id()));
     h.settle();
-    assert!(aviso(&h).starts_with("✖ Não importou: "), "{}", aviso(&h));
+    assert!(
+        aviso(&h).ends_with("o arquivo não existe."),
+        "{}",
+        aviso(&h)
+    );
 
     std::fs::remove_dir_all(&pasta).ok();
     std::fs::remove_dir_all(antes.parent().unwrap()).ok();

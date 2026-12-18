@@ -32,8 +32,10 @@ pub struct Data {
     caminhos: Caminhos,
     /// O número do envio: a resposta de um envio cancelado é descartada.
     geracao: u64,
-    /// Há uma requisição em andamento (o botão está como Cancelar).
-    em_voo: bool,
+    /// A requisição sendo enviada agora (o botão dela vira Cancelar).
+    em_voo: Option<String>,
+    /// As últimas respostas (ou erros) por requisição, para voltar a elas ao reabrir o item.
+    ultimas: Vec<(String, Result<Resposta, String>)>,
     /// A última resposta (para copiar e salvar).
     resposta: Option<Resposta>,
     /// O id do ambiente aberto no editor de ambientes.
@@ -58,6 +60,7 @@ enum Acao {
     ExcluirNo(String),
     ExcluirAmbiente(String),
     LimparHistorico,
+    SobrescreverExportacao(String),
 }
 
 /// Os controles de uma auth (a da requisição e a da pasta usam os mesmos passos).
@@ -88,7 +91,9 @@ const CORPOS: [&str; 8] = [
     "xml",
 ];
 /// Os métodos na ordem do combo.
-const METODOS: [&str; 6] = ["GET", "POST", "PUT", "PATCH", "DELETE", "WS"];
+const METODOS: [&str; 8] = [
+    "GET", "POST", "PUT", "PATCH", "DELETE", "WS", "HEAD", "OPTIONS",
+];
 /// Mensagens de WebSocket guardadas por requisição.
 const WS_MAXIMO: usize = 200;
 /// Quantas linhas o histórico do workspace guarda.
@@ -311,13 +316,12 @@ impl FrmHttp {
                 self.data.ws_fechando = Some(c);
             }
         }
-        if self.data.em_voo && self.data.atual != id {
-            self.cancelar_envio(ui);
-        }
+        // Trocar de item não cancela o envio: a resposta fica guardada para a requisição dela
         self.data.atual = id.clone();
         self.fechar_confirmacao(ui);
         self.edtQaCaminho.set_visible(ui, modo_qa());
         self.mostrar_sem_resposta(ui);
+        self.restaurar_resposta(ui);
         let no = id
             .as_deref()
             .and_then(|i| modelo::achar(&self.data.banco.collection, i))
@@ -343,6 +347,16 @@ impl FrmHttp {
 
     // Preenche o editor da requisição
     fn abrir_requisicao(&mut self, ui: &mut Ui, r: &Requisicao) {
+        // Método fora da lista (arquivo editado à mão): avisa, o envio recusa com mensagem
+        if !METODOS.contains(&r.method.to_uppercase().as_str()) {
+            self.aviso(
+                ui,
+                &format!(
+                    "⚠ Método {} não suportado: escolha um no combo.",
+                    crate::compartilhado::texto::valor(&r.method)
+                ),
+            );
+        }
         let metodo = METODOS
             .iter()
             .position(|m| *m == r.method.to_uppercase())
@@ -412,7 +426,7 @@ impl FrmHttp {
         value: KeyEvent,
     ) -> Result<(), String> {
         // Enter não cancela: só envia quando não há envio em andamento
-        if !self.data.em_voo {
+        if self.data.em_voo.is_none() {
             crate::compartilhado::teclas::enter_clica(ui, &value, self.btnEnviar.id());
         }
         Ok(())
@@ -1066,8 +1080,18 @@ impl FrmHttp {
         else {
             return;
         };
-        if self.data.em_voo {
+        if self.data.em_voo.as_ref() == Some(&id) {
             return self.cancelar_envio(ui);
+        }
+        if let Some(outra) = self.data.em_voo.clone() {
+            let nome = modelo::achar(&self.data.banco.collection, &outra)
+                .map_or(String::new(), |n| n.name.clone());
+            return self.aviso(
+                ui,
+                &format!(
+                    "⚠ \"{nome}\" ainda está sendo enviada: espere a resposta ou cancele nela."
+                ),
+            );
         }
         if r.method == "WS" || self.data.ws.is_some() {
             return self.alternar_ws(ui, id, r);
@@ -1104,7 +1128,7 @@ impl FrmHttp {
         );
         self.data.geracao += 1;
         let geracao = self.data.geracao;
-        self.enviando(ui, true);
+        self.enviando(ui, Some(id.clone()));
         self.lblStatus.set_text(
             ui,
             format!(
@@ -1123,19 +1147,24 @@ impl FrmHttp {
                     if form.data.geracao != geracao {
                         return;
                     }
-                    form.enviando(ui, false);
+                    form.enviando(ui, None);
                     let status = resultado.as_ref().map_or(0, |r| i64::from(r.status));
                     form.registrar_historico(&id, &metodo, &url, status);
-                    match resultado {
-                        Ok(resposta) => {
-                            form.log(ui, &format!("◀ {}", exibicao::status(&resposta)));
-                            form.mostrar_resposta(ui, resposta);
-                        }
-                        Err(erro) => {
-                            form.log(ui, &format!("✖ {erro}"));
-                            form.mostrar_sem_resposta(ui);
-                            form.lblStatus.set_text(ui, format!("✖ {erro}"));
-                        }
+                    match &resultado {
+                        Ok(resposta) => form.log(ui, &format!("◀ {}", exibicao::status(resposta))),
+                        Err(erro) => form.log(ui, &format!("✖ {erro}")),
+                    }
+                    form.guardar_resposta(&id, resultado);
+                    if form.data.atual.as_deref() == Some(id.as_str()) {
+                        form.restaurar_resposta(ui);
+                    } else {
+                        let nome = modelo::achar(&form.data.banco.collection, &id)
+                            .map_or(String::new(), |n| n.name.clone());
+                        crate::compartilhado::avisos::sucesso(
+                            ui,
+                            "Resposta recebida",
+                            &format!("{nome}: abra a requisição para ver."),
+                        );
                     }
                     form.mostrar_historico(ui);
                     form.agendar_gravacao(ui);
@@ -1148,16 +1177,68 @@ impl FrmHttp {
     // interrompe uma requisição em andamento; o socket fecha sozinho no prazo)
     fn cancelar_envio(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
-        self.enviando(ui, false);
+        self.enviando(ui, None);
         self.lblStatus.set_text(ui, "Cancelado.");
         self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
     }
 
     // Enquanto espera, o Enviar vira Cancelar (um clique nunca dispara outra requisição)
-    fn enviando(&mut self, ui: &mut Ui, sim: bool) {
-        self.data.em_voo = sim;
-        self.btnEnviar
-            .set_text(ui, if sim { "Cancelar" } else { "Enviar" });
+    fn enviando(&mut self, ui: &mut Ui, requisicao: Option<String>) {
+        self.data.em_voo = requisicao;
+        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
+        self.modo_ws(ui, ws);
+    }
+
+    /// Quantas respostas ficam guardadas por requisição (as mais recentes).
+    const RESPOSTAS_GUARDADAS: usize = 10;
+
+    // Guarda a resposta (ou o erro) da requisição, substituindo a anterior dela
+    fn guardar_resposta(&mut self, id: &str, resultado: Result<Resposta, String>) {
+        self.data.ultimas.retain(|(i, _)| i != id);
+        self.data.ultimas.push((id.to_string(), resultado));
+        let sobra = self
+            .data
+            .ultimas
+            .len()
+            .saturating_sub(Self::RESPOSTAS_GUARDADAS);
+        self.data.ultimas.drain(..sobra);
+    }
+
+    // Mostra o que a requisição aberta já tem: envio em andamento, resposta ou erro guardado
+    fn restaurar_resposta(&mut self, ui: &mut Ui) {
+        let Some(atual) = self.data.atual.clone() else {
+            return;
+        };
+        if self.data.em_voo.as_ref() == Some(&atual) {
+            self.lblStatus.set_text(ui, "Enviando…");
+            estados::mostrar(
+                ui,
+                self.estResposta.id(),
+                self.memResposta.id(),
+                Estado::Carregando("Esperando a resposta (Cancelar interrompe a espera)."),
+            );
+            return;
+        }
+        let guardada = self
+            .data
+            .ultimas
+            .iter()
+            .find(|(i, _)| *i == atual)
+            .map(|(_, r)| r.clone());
+        match guardada {
+            Some(Ok(resposta)) => self.mostrar_resposta(ui, resposta),
+            Some(Err(erro)) => {
+                self.mostrar_sem_resposta(ui);
+                estados::mostrar(
+                    ui,
+                    self.estResposta.id(),
+                    self.memResposta.id(),
+                    Estado::Erro(&erro),
+                );
+                self.lblStatus.set_text(ui, format!("✖ {erro}"));
+            }
+            None => {}
+        }
     }
 
     // Guarda o envio no histórico do workspace
@@ -1528,14 +1609,16 @@ impl FrmHttp {
 
     // Importa um arquivo de coleção; diz no console e num aviso o que entrou
     pub fn importar_arquivo(&mut self, ui: &mut Ui, caminho: &str) {
-        let lido = std::fs::metadata(caminho)
-            .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))
+        use crate::compartilhado::arquivo;
+        let nome = arquivo::nome_para_mensagem("", caminho);
+        let lido = arquivo::conferir_arquivo(caminho)
+            .map_err(|e| format!("{nome}: {e}."))
             .and_then(|m| {
                 if m.len() > 50 * 1024 * 1024 {
-                    Err("O arquivo passa de 50 MB.".to_string())
+                    Err(format!("{nome} passa de 50 MB."))
                 } else {
                     std::fs::read_to_string(caminho)
-                        .map_err(|_| "O arquivo não é texto UTF-8.".to_string())
+                        .map_err(|e| format!("{nome}: {}.", arquivo::erro(&e)))
                 }
             })
             .and_then(|texto| intercambio::importar(&texto));
@@ -1614,10 +1697,28 @@ impl FrmHttp {
         let Some(destino) = value.into_iter().next() else {
             return;
         };
+        // Já existe: pergunta antes de substituir (na própria tela)
+        if std::path::Path::new(&destino).is_file() {
+            let pergunta = format!(
+                "Já existe {}. Substituir pelo export?",
+                crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
+            );
+            return self.confirmar(
+                ui,
+                Acao::SobrescreverExportacao(destino),
+                &pergunta,
+                "Substituir",
+            );
+        }
+        self.gravar_exportacao(ui, &destino);
+    }
+
+    // Grava o export só para o dono (0600: pode ter tokens e senhas)
+    fn gravar_exportacao(&mut self, ui: &mut Ui, destino: &str) {
+        let destino = destino.to_string();
         let id = self.workspace_atual().map(|w| w.id.clone());
         let resultado = intercambio::exportar(&self.data.banco, id.as_deref()).and_then(|texto| {
-            std::fs::write(&destino, texto)
-                .map_err(|e| crate::compartilhado::rede::erro_pt(&e.to_string()))
+            crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
         });
         match resultado {
             Ok(()) => {
@@ -1893,6 +1994,8 @@ impl FrmHttp {
             ui,
             if conectada {
                 "Desconectar"
+            } else if self.data.em_voo.is_some() && self.data.em_voo == self.data.atual {
+                "Cancelar"
             } else if ws {
                 "Conectar"
             } else {
@@ -2118,6 +2221,7 @@ impl FrmHttp {
                 self.mostrar_ambiente_editado(ui, primeiro);
                 self.mostrar_ambientes_do_workspace(ui);
             }
+            Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
             Acao::LimparHistorico => {
                 if let Some(config) = self
                     .workspace_atual_mut()

@@ -47,13 +47,13 @@
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
-    "frmHttp.btnConfirmaSim_click": 1,
+    "frmHttp.btnConfirmaSim_click": 2,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
     "frmHttp.btnCurlCriar_click": 2,
     "frmHttp.btnCurlFechar_click": 2,
     "frmHttp.btnDuplicar_click": 4,
-    "frmHttp.btnEnviar_click": 6,
+    "frmHttp.btnEnviar_click": 7,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 2,
@@ -77,7 +77,7 @@
     "frmHttp.cmbCorpo_change": 2,
     "frmHttp.cmbMetodo_change": 3,
     "frmHttp.dlgArquivo_select": 4,
-    "frmHttp.dlgExportar_select": 3,
+    "frmHttp.dlgExportar_select": 4,
     "frmHttp.dlgImportar_select": 2,
     "frmHttp.dlgSalvarResposta_select": 4,
     "frmHttp.edtAuth1_change": 2,
@@ -87,7 +87,7 @@
     "frmHttp.edtNomeAmbiente_change": 1,
     "frmHttp.edtNome_change": 4,
     "frmHttp.edtUrl_change": 1,
-    "frmHttp.edtUrl_keyDown": 2,
+    "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.frmHttp_resize": 5,
     "frmHttp.frmHttp_show": 2,
@@ -614,8 +614,8 @@
           "seen": 1
         },
         "frmHttp.btnConfirmaSim_click": {
-          "hash": "v2:88d5d47e15c8486d",
-          "seen": 1
+          "hash": "v2:8d5c33e498d43981",
+          "seen": 2
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -638,8 +638,8 @@
           "seen": 4
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:23170485f19d8170",
-          "seen": 6
+          "hash": "v2:6af6b0567d131eb9",
+          "seen": 7
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -734,8 +734,8 @@
           "seen": 4
         },
         "frmHttp.dlgExportar_select": {
-          "hash": "v2:ca4f3274786a3eab",
-          "seen": 3
+          "hash": "v2:1973e2e40e41d13f",
+          "seen": 4
         },
         "frmHttp.dlgImportar_select": {
           "hash": "v2:677b138e187f9362",
@@ -774,8 +774,8 @@
           "seen": 1
         },
         "frmHttp.edtUrl_keyDown": {
-          "hash": "v2:efd01aece79192a9",
-          "seen": 2
+          "hash": "v2:ad21e8df616784ca",
+          "seen": 3
         },
         "frmHttp.edtWsMensagem_keyDown": {
           "hash": "v2:fbf066010bd1f1ce",

@@ -109,7 +109,7 @@ fn curl_codigo_exportar_e_importar() {
         texto(&h, f.memConsole.id())
             .contains("1 workspace importado de AuraFetch (Meu workspace).")
     );
-    assert_eq!(texto(&h, f.edtNome.id()), "Meu workspace");
+    assert_eq!(texto(&h, f.edtNome.id()), "Meu workspace (2)");
 
     // Arquivo ruim: erro em português no console
     let ruim = arquivo.with_file_name("ruim.json");

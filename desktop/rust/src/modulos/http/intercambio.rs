@@ -392,6 +392,8 @@ pub const AUTHS_SUPORTADAS: [&str; 6] = ["inherit", "none", "bearer", "basic", "
 
 // Lê um arquivo de coleção: o JSON do AuraFetch (React ou desktop) ou do Postman
 pub fn importar(texto: &str) -> Result<Importado, String> {
+    // Editores no Windows salvam com BOM: não faz parte do JSON
+    let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
     let valor: Value = serde_json::from_str(texto).map_err(|e| {
         format!(
             "O arquivo não é um JSON válido (linha {}, coluna {}).",
@@ -451,7 +453,18 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
 pub fn juntar(banco: &mut Banco, importado: Importado) -> usize {
     let quantos = importado.workspaces.len();
     for w in importado.workspaces {
-        banco.collection.push(modelo::duplicar_mantendo_nome(&w));
+        let mut copia = modelo::duplicar_mantendo_nome(&w);
+        // Mesmo nome de um que já existe: ganha " (2)", " (3)"… para dar para distinguir
+        let existe = |nome: &str, banco: &Banco| banco.collection.iter().any(|x| x.name == nome);
+        if existe(&copia.name, banco) {
+            let base = copia.name.clone();
+            let mut n = 2;
+            while existe(&format!("{base} ({n})"), banco) {
+                n += 1;
+            }
+            copia.name = format!("{base} ({n})");
+        }
+        banco.collection.push(copia);
     }
     for g in importado.globais {
         if !banco.globals.iter().any(|v| v.key == g.key) {
@@ -491,6 +504,18 @@ fn sanear_auths(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
         } else {
             format!("{pai} / {}", no.name)
         };
+        if let Some(r) = no.request.as_mut() {
+            let metodo = r.method.to_uppercase();
+            if metodo != "WS" && !super::montagem::METODOS_HTTP.contains(&metodo.as_str()) {
+                avisos.push(format!(
+                    "Método {} não suportado em \"{caminho}\": ficou GET.",
+                    crate::compartilhado::texto::valor(&r.method)
+                ));
+                r.method = "GET".into();
+            } else {
+                r.method = metodo;
+            }
+        }
         let auths = [
             no.request.as_mut().map(|r| &mut r.auth),
             no.folder_config.as_mut().map(|c| &mut c.auth),
@@ -955,6 +980,34 @@ mod testes {
     }
 
     #[test]
+    fn bom_metodo_e_nome_repetido() {
+        let json = "\u{feff}{\"collection\": [{\"id\": \"w\", \"name\": \"W\", \"type\": \"workspace\", \"children\": [{\"id\": \"r\", \"name\": \"R\", \"type\": \"request\", \"request\": {\"id\": \"r\", \"name\": \"R\", \"method\": \"foo\", \"url\": \"http://h\"}}]}]}";
+        let i = importar(json).expect("BOM aceito");
+        assert_eq!(
+            i.workspaces[0].children.as_ref().unwrap()[0]
+                .request
+                .as_ref()
+                .unwrap()
+                .method,
+            "GET"
+        );
+        assert!(
+            i.avisos
+                .iter()
+                .any(|a| a.starts_with("Método \"foo\" não suportado em \"W / R\""))
+                || i.avisos.iter().any(|a| a.contains("foo")),
+            "{:?}",
+            i.avisos
+        );
+        let mut banco = Banco::default();
+        juntar(&mut banco, importar(json).unwrap());
+        juntar(&mut banco, importar(json).unwrap());
+        juntar(&mut banco, importar(json).unwrap());
+        let nomes: Vec<&str> = banco.collection.iter().map(|w| w.name.as_str()).collect();
+        assert_eq!(nomes, ["W", "W (2)", "W (3)"]);
+    }
+
+    #[test]
     fn postman_avisa_o_que_fica_de_fora() {
         let texto = r#"{
           "info": {"name": "C", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
@@ -1099,7 +1152,10 @@ mod testes {
         assert_eq!(juntar(&mut banco, i), 1);
         assert_eq!(banco.collection.len(), 2);
         assert_ne!(banco.collection[0].id, banco.collection[1].id);
-        assert_eq!(banco.collection[1].name, "A");
+        assert_eq!(
+            banco.collection[1].name, "A (2)",
+            "reimportado ganha sufixo (QA r12)"
+        );
         assert_eq!(banco.globals.len(), 1);
         // Lista solta de requisições vira um workspace
         let r = serde_json::to_string(&vec![modelo::nova_requisicao("x")]).unwrap();

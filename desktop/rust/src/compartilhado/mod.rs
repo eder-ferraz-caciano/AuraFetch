@@ -1,5 +1,6 @@
 //! Código usado por mais de uma ferramenta.
 
+pub mod arquivo;
 pub mod arquivos;
 pub mod avisos;
 pub mod datas;
