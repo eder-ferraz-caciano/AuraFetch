@@ -67,7 +67,7 @@ pub fn modelo(linguagem: Linguagem, largura_cm: f64, altura_cm: f64) -> String {
             format!("1A100030{:04}025SKU: PRD-001234", sep_y + 107),
             format!("1A10{preco_x:04}{:04}055R$ 29,90", sep_y + 75),
             format!("LO0030{sep2_y:04}{:04}002", w - 60),
-            format!("1B1020030{barras_y:04}0802007891234567890"),
+            format!("1B1020030{barras_y:04}08027891234567890"),
             "E".into(),
         ]
         .join("\n"),

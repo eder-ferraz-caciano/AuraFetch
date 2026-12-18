@@ -47,7 +47,8 @@
             "width": 150,
             "on_click": "btnCopiar_click",
             "style": "secondary",
-            "height": 36
+            "height": 36,
+            "enabled": false
           }
         ],
         "auto_size": true,
@@ -87,7 +88,8 @@
         "read_only": true,
         "placeholder": "Resultado",
         "line_numbers": true,
-        "minimap": false
+        "minimap": false,
+        "on_change": "memSaida_change"
       },
       {
         "class": "CodeEditor",

@@ -164,7 +164,10 @@ impl FrmCodigos {
             .saturating_sub(self.data.validas.len());
         self.lblDica.set_text(
             ui,
-            format!("{} válidos, {invalidas} com erro", self.data.validas.len()),
+            format!(
+                "{}, {invalidas} com erro",
+                crate::compartilhado::texto::plural(self.data.validas.len(), "válido", "válidos")
+            ),
         );
         self.btnSalvarLote
             .set_enabled(ui, !self.data.validas.is_empty());
@@ -175,22 +178,30 @@ impl FrmCodigos {
                 estados::mostrar(ui, vazio, codigo, Estado::Pronto);
                 self.btnSalvar.set_enabled(ui, true);
             }
-            None if self.data.linhas.is_empty() => estados::mostrar(
-                ui,
-                vazio,
-                codigo,
-                Estado::Vazio {
-                    titulo: "Nada para mostrar ainda",
-                    texto: "Digite um código por linha à esquerda: a prévia aparece aqui.",
-                    icone: "material:qr_code_2",
-                },
-            ),
-            None => estados::mostrar(
-                ui,
-                vazio,
-                codigo,
-                Estado::Erro("Nenhuma linha vale neste formato: veja o erro de cada uma na lista."),
-            ),
+            None if self.data.linhas.is_empty() => {
+                self.btnSalvar.set_enabled(ui, false);
+                estados::mostrar(
+                    ui,
+                    vazio,
+                    codigo,
+                    Estado::Vazio {
+                        titulo: "Nada para mostrar ainda",
+                        texto: "Digite um código por linha à esquerda: a prévia aparece aqui.",
+                        icone: "material:qr_code_2",
+                    },
+                )
+            }
+            None => {
+                self.btnSalvar.set_enabled(ui, false);
+                estados::mostrar(
+                    ui,
+                    vazio,
+                    codigo,
+                    Estado::Erro(
+                        "Nenhuma linha vale neste formato: veja o erro de cada uma na lista.",
+                    ),
+                )
+            }
         }
     }
 

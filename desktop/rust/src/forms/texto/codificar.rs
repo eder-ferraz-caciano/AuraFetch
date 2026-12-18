@@ -94,9 +94,13 @@ impl FrmCodificar {
                 self.lblInfo.set_text(
                     ui,
                     format!(
-                        "{} → {} caracteres",
+                        "{} → {}",
                         entrada.chars().count(),
-                        saida.chars().count()
+                        crate::compartilhado::texto::plural(
+                            saida.chars().count(),
+                            "caractere",
+                            "caracteres"
+                        )
                     ),
                 );
                 self.memSaida.set_text(ui, saida);
@@ -119,4 +123,14 @@ impl FrmCodificar {
         self.cmbSentido.item_index(ui) != 1
     }
     // #endregion
+
+    // Copiar só fica ativo quando há resultado
+    pub fn memSaida_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
+    }
 }

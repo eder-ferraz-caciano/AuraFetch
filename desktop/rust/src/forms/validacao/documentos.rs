@@ -31,8 +31,13 @@ impl FrmDocumentos {
         let resultado = documentos::validar_lote(&self.memDocumentos.text(ui));
         let validos = resultado.lines().filter(|l| l.starts_with('✔')).count();
         let total = resultado.lines().count();
-        self.lblResumo
-            .set_text(ui, format!("{validos} de {total} válidos"));
+        self.lblResumo.set_text(
+            ui,
+            format!(
+                "{} de {total}",
+                crate::compartilhado::texto::plural(validos, "válido", "válidos")
+            ),
+        );
         self.memResultado.set_text(ui, resultado);
     }
 
@@ -72,4 +77,14 @@ impl FrmDocumentos {
         self.validar(ui);
     }
     // #endregion
+
+    // Copiar só fica ativo quando há resultado
+    pub fn memResultado_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Memo,
+        value: String,
+    ) {
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
+    }
 }

@@ -76,10 +76,10 @@ impl FrmZplDpl {
         self.ler(ui);
         let nomes = |l: Linguagem| if l == Linguagem::Zpl { "ZPL" } else { "DPL" };
         let mut situacao = format!(
-            "✔ Convertido de {} para {} ({} elementos)",
+            "✔ Convertido de {} para {} ({})",
             antiga.map_or("", nomes),
             nomes(nova),
-            self.data.lista.len()
+            crate::compartilhado::texto::plural(self.data.lista.len(), "elemento", "elementos")
         );
         for aviso in feito.avisos {
             situacao.push_str(&format!(" · ⚠ {aviso}"));
@@ -236,7 +236,12 @@ impl FrmZplDpl {
                     ui,
                     resultado.map_or_else(
                         |erro| format!("✖ {erro}"),
-                        |n| format!("✔ {n} bytes enviados"),
+                        |n| {
+                            format!(
+                                "✔ {} enviados",
+                                crate::compartilhado::texto::plural(n, "byte", "bytes")
+                            )
+                        },
                     ),
                 );
             },
@@ -342,7 +347,7 @@ impl FrmZplDpl {
                     "⚠ O código está em {de}, não em {para}: escolha {de} para editar, ou Inserir modelo para começar em {para}."
                 )
             }
-            _ => format!("{} elementos", itens.len()),
+            _ => crate::compartilhado::texto::plural(itens.len(), "elemento", "elementos"),
         };
         self.lblSituacao.set_text(ui, situacao);
         self.desenhar(ui);

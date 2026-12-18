@@ -26,6 +26,26 @@ impl FrmUuid {
             .set_text(ui, uuid::gerar(versao, quantidade, formato).join("\n"));
     }
 
+    // Outra versão: gera de novo na versão escolhida
+    pub fn cmbVersao_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        self.btnGerar_click(ui, self.btnGerar);
+    }
+
+    // Outra quantidade (digitada ou pelas setas): gera de novo
+    pub fn nbxQuantidade_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::NumberBox,
+        _value: f64,
+    ) {
+        self.btnGerar_click(ui, self.btnGerar);
+    }
+
     // Maiúsculas ou sem hífens: reformata a lista que já está na tela
     pub fn formato_change(
         &mut self,

@@ -23,7 +23,8 @@
             "width": 240,
             "items": "v4 — aleatório;v7 — ordenável pelo tempo;v1 — tempo + nó aleatório",
             "item_index": 0,
-            "height": 36
+            "height": 36,
+            "on_change": "cmbVersao_change"
           },
           {
             "class": "NumberBox",
@@ -32,7 +33,8 @@
             "min": 1,
             "max": 1000,
             "value": 5,
-            "height": 36
+            "height": 36,
+            "on_change": "nbxQuantidade_change"
           },
           {
             "class": "CheckBox",

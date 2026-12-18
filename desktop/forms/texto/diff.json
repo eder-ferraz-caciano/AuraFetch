@@ -39,7 +39,8 @@
               0
             ],
             "on_click": "btnCopiar_click",
-            "style": "secondary"
+            "style": "secondary",
+            "enabled": false
           },
           {
             "class": "Label",
@@ -105,7 +106,8 @@
           0
         ],
         "read_only": true,
-        "placeholder": "As diferenças aparecem aqui (+ adicionada, − removida)"
+        "placeholder": "As diferenças aparecem aqui (+ adicionada, − removida)",
+        "on_change": "memDiferenca_change"
       }
     ]
   }

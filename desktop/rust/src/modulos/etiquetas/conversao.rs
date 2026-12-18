@@ -51,12 +51,15 @@ pub fn converter(
     }
     if qr > 0 {
         avisos.push(format!(
-            "{qr} QR Code ficou de fora (o editor não monta QR em DPL)"
+            "{qr} QR Code {} de fora (o editor não monta QR em DPL)",
+            if qr == 1 { "ficou" } else { "ficaram" }
         ));
     }
     if outros > 0 {
         avisos.push(format!(
-            "{outros} comando(s) sem equivalente ficaram de fora"
+            "{} sem equivalente {} de fora",
+            crate::compartilhado::texto::plural(outros, "comando", "comandos"),
+            if outros == 1 { "ficou" } else { "ficaram" }
         ));
     }
     // As configurações (tamanho, início e fim) vêm do modelo da outra linguagem

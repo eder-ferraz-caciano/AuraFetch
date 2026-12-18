@@ -54,7 +54,10 @@ impl FrmRegex {
         };
         match regex::testar(&padrao, &texto, opcoes) {
             Ok((total, lista)) => {
-                self.lblTotal.set_text(ui, format!("{total} ocorrência(s)"));
+                self.lblTotal.set_text(
+                    ui,
+                    crate::compartilhado::texto::plural(total, "ocorrência", "ocorrências"),
+                );
                 self.memOcorrencias.set_text(ui, lista);
                 let substituido = if padrao.is_empty() {
                     String::new()

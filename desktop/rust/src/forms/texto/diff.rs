@@ -61,4 +61,14 @@ impl FrmDiff {
         self.memDiferenca.set_text(ui, resultado.texto);
     }
     // #endregion
+
+    // Copiar só fica ativo quando há resultado
+    pub fn memDiferenca_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Memo,
+        value: String,
+    ) {
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
+    }
 }

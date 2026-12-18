@@ -21,9 +21,10 @@ impl FrmCron {
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::Edit,
-        _value: String,
+        value: String,
     ) {
         self.avaliar(ui);
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
     }
 
     // Um atalho põe a expressão dele no campo

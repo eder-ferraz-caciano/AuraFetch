@@ -24,7 +24,8 @@
                 "align": "client",
                 "form": "frmUuid"
               }
-            ]
+            ],
+            "on_show": "abaUuid_show"
           },
           {
             "class": "TabItem",
@@ -55,6 +56,7 @@
           }
         ]
       }
-    ]
+    ],
+    "on_show": "frmGeradores_show"
   }
 }

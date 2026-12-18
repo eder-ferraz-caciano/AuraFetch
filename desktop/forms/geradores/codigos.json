@@ -53,7 +53,8 @@
             "width": 130,
             "on_click": "btnSalvar_click",
             "style": "secondary",
-            "height": 36
+            "height": 36,
+            "enabled": false
           },
           {
             "class": "Button",
@@ -62,7 +63,8 @@
             "width": 130,
             "on_click": "btnSalvarLote_click",
             "style": "secondary",
-            "height": 36
+            "height": 36,
+            "enabled": false
           }
         ],
         "auto_size": true,

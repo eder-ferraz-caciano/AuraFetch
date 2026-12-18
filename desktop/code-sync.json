@@ -5,6 +5,7 @@
     "frmCodificar.cmbFormato_change": 1,
     "frmCodificar.cmbSentido_change": 1,
     "frmCodificar.memEntrada_change": 1,
+    "frmCodificar.memSaida_change": 1,
     "frmCodigos.btnSalvarLote_click": 1,
     "frmCodigos.btnSalvar_click": 1,
     "frmCodigos.cmbCorrecao_change": 1,
@@ -15,7 +16,7 @@
     "frmCodigos.memLote_change": 1,
     "frmCron.btnCopiar_click": 2,
     "frmCron.cmbAtalhos_change": 1,
-    "frmCron.edtExpressao_change": 1,
+    "frmCron.edtExpressao_change": 2,
     "frmDiagram.btnAbrirCaminho_click": 2,
     "frmDiagram.btnCancelar_click": 1,
     "frmDiagram.btnEscolher_click": 1,
@@ -27,16 +28,21 @@
     "frmDiagram.tmrProgresso_timer": 1,
     "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
+    "frmDiff.memDiferenca_change": 1,
     "frmDiff.memTexto_change": 1,
     "frmDocumentos.btnCopiar_click": 2,
     "frmDocumentos.btnGerarCnpj_click": 1,
     "frmDocumentos.btnGerarCpf_click": 1,
     "frmDocumentos.memDocumentos_change": 2,
-    "frmGeradores.abaSenha_show": 1,
+    "frmDocumentos.memResultado_change": 1,
+    "frmGeradores.abaSenha_show": 2,
+    "frmGeradores.abaUuid_show": 1,
+    "frmGeradores.frmGeradores_show": 1,
     "frmHash.btnArquivo_click": 1,
     "frmHash.btnCopiar_click": 2,
     "frmHash.dlgArquivo_select": 1,
     "frmHash.edtSalt_change": 1,
+    "frmHash.memHashes_change": 1,
     "frmHash.memTexto_change": 1,
     "frmIngest.btnAbrirCaminho_click": 2,
     "frmIngest.btnCancelar_click": 1,
@@ -58,7 +64,7 @@
     "frmJwt.btnCopiar_click": 2,
     "frmJwt.edtSegredo_change": 2,
     "frmJwt.memPayload_change": 1,
-    "frmJwt.memToken_change": 1,
+    "frmJwt.memToken_change": 2,
     "frmPrincipal.btnTema_click": 2,
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 3,
@@ -107,15 +113,17 @@
     "frmSenha.opcao_change": 2,
     "frmUuid.btnCopiar_click": 2,
     "frmUuid.btnGerar_click": 2,
+    "frmUuid.cmbVersao_change": 1,
     "frmUuid.formato_change": 1,
+    "frmUuid.nbxQuantidade_change": 1,
     "frmZplDpl.btnBaixo_click": 1,
     "frmZplDpl.btnCima_click": 1,
     "frmZplDpl.btnDireita_click": 1,
     "frmZplDpl.btnEsquerda_click": 1,
-    "frmZplDpl.btnImprimir_click": 1,
+    "frmZplDpl.btnImprimir_click": 3,
     "frmZplDpl.btnLabelary_click": 1,
     "frmZplDpl.btnModelo_click": 2,
-    "frmZplDpl.cmbLinguagem_change": 3,
+    "frmZplDpl.cmbLinguagem_change": 4,
     "frmZplDpl.cmbTamanho_change": 1,
     "frmZplDpl.edtDado_change": 2,
     "frmZplDpl.edtImpressora_keyDown": 1,
@@ -131,6 +139,7 @@
         "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
         "frmCodificar/cmbSentido.on_change": "cmbSentido_change",
         "frmCodificar/memEntrada.on_change": "memEntrada_change",
+        "frmCodificar/memSaida.on_change": "memSaida_change",
         "frmCodigos/btnSalvar.on_click": "btnSalvar_click",
         "frmCodigos/btnSalvarLote.on_click": "btnSalvarLote_click",
         "frmCodigos/cmbCorrecao.on_change": "cmbCorrecao_change",
@@ -154,16 +163,21 @@
         "frmDiff/btnCopiar.on_click": "btnCopiar_click",
         "frmDiff/chkEspacos.on_change": "chkEspacos_change",
         "frmDiff/memAntigo.on_change": "memTexto_change",
+        "frmDiff/memDiferenca.on_change": "memDiferenca_change",
         "frmDiff/memNovo.on_change": "memTexto_change",
         "frmDocumentos/btnCopiar.on_click": "btnCopiar_click",
         "frmDocumentos/btnGerarCnpj.on_click": "btnGerarCnpj_click",
         "frmDocumentos/btnGerarCpf.on_click": "btnGerarCpf_click",
         "frmDocumentos/memDocumentos.on_change": "memDocumentos_change",
+        "frmDocumentos/memResultado.on_change": "memResultado_change",
+        "frmGeradores/frmGeradores.on_show": "frmGeradores_show",
         "frmGeradores/tabSenha.on_show": "abaSenha_show",
+        "frmGeradores/tabUuid.on_show": "abaUuid_show",
         "frmHash/btnArquivo.on_click": "btnArquivo_click",
         "frmHash/btnCopiar.on_click": "btnCopiar_click",
         "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
         "frmHash/edtSalt.on_change": "edtSalt_change",
+        "frmHash/memHashes.on_change": "memHashes_change",
         "frmHash/memTexto.on_change": "memTexto_change",
         "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmIngest/btnCancelar.on_click": "btnCancelar_click",
@@ -255,11 +269,14 @@
         "frmSenha/chkSemAmbiguos.on_change": "opcao_change",
         "frmSenha/chkSimbolos.on_change": "opcao_change",
         "frmSenha/frmSenha.on_show": "frmSenha_show",
+        "frmSenha/nbxQuantidade.on_change": "nbxTamanho_change",
         "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
         "frmUuid/btnCopiar.on_click": "btnCopiar_click",
         "frmUuid/btnGerar.on_click": "btnGerar_click",
         "frmUuid/chkMaiusculas.on_change": "formato_change",
         "frmUuid/chkSemHifens.on_change": "formato_change",
+        "frmUuid/cmbVersao.on_change": "cmbVersao_change",
+        "frmUuid/nbxQuantidade.on_change": "nbxQuantidade_change",
         "frmZplDpl/btnBaixo.on_click": "btnBaixo_click",
         "frmZplDpl/btnCima.on_click": "btnCima_click",
         "frmZplDpl/btnDireita.on_click": "btnDireita_click",
@@ -294,6 +311,10 @@
         },
         "frmCodificar.memEntrada_change": {
           "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
+        "frmCodificar.memSaida_change": {
+          "hash": "v2:5bcaebf959255879",
           "seen": 1
         },
         "frmCodigos.btnSalvarLote_click": {
@@ -337,8 +358,8 @@
           "seen": 1
         },
         "frmCron.edtExpressao_change": {
-          "hash": "v2:36fbe6be5da16d2f",
-          "seen": 1
+          "hash": "v2:bfe96d473f4327e3",
+          "seen": 2
         },
         "frmDiagram.btnAbrirCaminho_click": {
           "hash": "v2:39eec8f1af8189f3",
@@ -384,6 +405,10 @@
           "hash": "v2:8e292afb04afc52a",
           "seen": 1
         },
+        "frmDiff.memDiferenca_change": {
+          "hash": "v2:5bcaebf959255879",
+          "seen": 1
+        },
         "frmDiff.memTexto_change": {
           "hash": "v2:8e292afb04afc52a",
           "seen": 1
@@ -404,8 +429,20 @@
           "hash": "v2:b3929c4a76a0a156",
           "seen": 2
         },
+        "frmDocumentos.memResultado_change": {
+          "hash": "v2:5bcaebf959255879",
+          "seen": 1
+        },
         "frmGeradores.abaSenha_show": {
-          "hash": "v2:9bee48016581081c",
+          "hash": "v2:0ad5dccebded2b95",
+          "seen": 2
+        },
+        "frmGeradores.abaUuid_show": {
+          "hash": "v2:ba652460ac753785",
+          "seen": 1
+        },
+        "frmGeradores.frmGeradores_show": {
+          "hash": "v2:ba652460ac753785",
           "seen": 1
         },
         "frmHash.btnArquivo_click": {
@@ -422,6 +459,10 @@
         },
         "frmHash.edtSalt_change": {
           "hash": "v2:990b0afb4f6790ff",
+          "seen": 1
+        },
+        "frmHash.memHashes_change": {
+          "hash": "v2:5bcaebf959255879",
           "seen": 1
         },
         "frmHash.memTexto_change": {
@@ -509,8 +550,8 @@
           "seen": 1
         },
         "frmJwt.memToken_change": {
-          "hash": "v2:657310516d1aa649",
-          "seen": 1
+          "hash": "v2:7169d39324b4644d",
+          "seen": 2
         },
         "frmPrincipal.btnTema_click": {
           "hash": "v2:a316e47168010935",
@@ -704,8 +745,16 @@
           "hash": "v2:f2bba1a090fd1b39",
           "seen": 2
         },
+        "frmUuid.cmbVersao_change": {
+          "hash": "v2:4f55979f9c44f2b0",
+          "seen": 1
+        },
         "frmUuid.formato_change": {
           "hash": "v2:7acae31bb1aeeb62",
+          "seen": 1
+        },
+        "frmUuid.nbxQuantidade_change": {
+          "hash": "v2:4f55979f9c44f2b0",
           "seen": 1
         },
         "frmZplDpl.btnBaixo_click": {
@@ -725,8 +774,8 @@
           "seen": 1
         },
         "frmZplDpl.btnImprimir_click": {
-          "hash": "v2:a3ab8483688a0ef6",
-          "seen": 1
+          "hash": "v2:b299315a8f6b036d",
+          "seen": 3
         },
         "frmZplDpl.btnLabelary_click": {
           "hash": "v2:48764824d37461dc",
@@ -737,8 +786,8 @@
           "seen": 2
         },
         "frmZplDpl.cmbLinguagem_change": {
-          "hash": "v2:23cd3979b8bb046d",
-          "seen": 3
+          "hash": "v2:49769a2e47b431d3",
+          "seen": 4
         },
         "frmZplDpl.cmbTamanho_change": {
           "hash": "v2:db8667ffa22af219",

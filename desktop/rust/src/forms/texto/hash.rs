@@ -86,4 +86,14 @@ impl FrmHash {
         self.memHashes.set_text(ui, hash::descrever(&hashes));
     }
     // #endregion
+
+    // Copiar só fica ativo quando há resultado
+    pub fn memHashes_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Memo,
+        value: String,
+    ) {
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
+    }
 }

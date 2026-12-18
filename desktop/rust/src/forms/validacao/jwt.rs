@@ -19,13 +19,9 @@ pub struct Data {}
 impl FrmJwt {
     // #region Abrir e conferir
     // O token mudou: abre de novo
-    pub fn memToken_change(
-        &mut self,
-        ui: &mut Ui,
-        _sender: crate::generated::Memo,
-        _value: String,
-    ) {
+    pub fn memToken_change(&mut self, ui: &mut Ui, _sender: crate::generated::Memo, value: String) {
         self.abrir(ui);
+        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
     }
 
     // O payload foi editado: as datas seguem o texto, e a situação avisa que falta assinar

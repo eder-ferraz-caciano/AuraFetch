@@ -14,7 +14,7 @@ pub fn sucesso(ui: &mut Ui, titulo: &str, texto: &str) {
 pub fn copiado(ui: &mut Ui, texto: &str) {
     let linhas = texto.lines().count().max(1);
     let resumo = match linhas {
-        1 => format!("{} caracteres", texto.chars().count()),
+        1 => super::texto::plural(texto.chars().count(), "caractere", "caracteres"),
         n => format!("{n} linhas"),
     };
     sucesso(ui, "Copiado", &resumo);

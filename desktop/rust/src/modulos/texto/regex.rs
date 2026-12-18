@@ -116,6 +116,10 @@ fn erro_regex(erro: &regex::Error) -> String {
         ),
         ("exceeds size limit", "o padrão ficou grande demais"),
         (
+            "duplicate capture group name",
+            "dois grupos com o mesmo nome (?<nome>): cada nome só pode aparecer uma vez",
+        ),
+        (
             "invalid repetition count range",
             "no {mín,máx} o mínimo é maior que o máximo",
         ),

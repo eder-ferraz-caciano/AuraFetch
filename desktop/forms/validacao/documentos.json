@@ -54,7 +54,8 @@
               0
             ],
             "on_click": "btnCopiar_click",
-            "style": "secondary"
+            "style": "secondary",
+            "enabled": false
           },
           {
             "class": "Label",
@@ -93,7 +94,8 @@
           0,
           0
         ],
-        "read_only": true
+        "read_only": true,
+        "on_change": "memResultado_change"
       }
     ]
   }
