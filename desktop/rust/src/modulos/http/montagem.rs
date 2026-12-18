@@ -1,0 +1,638 @@
+//! Do nó da coleção ao pedido pronto: variáveis `{{x}}` (pasta, ambiente, globais), path
+//! params, query, headers e auth herdados das pastas, e o corpo de cada tipo. Igual ao React.
+
+use base64::Engine;
+
+use super::modelo::{Ambiente, Auth, Banco, No, Par, Requisicao, Variavel, caminho};
+
+// #region Tipos
+/// O pedido pronto para enviar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pedido {
+    pub metodo: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub corpo: Vec<u8>,
+    /// Variáveis `{{x}}` que ficaram sem valor (para avisar no console).
+    pub sem_valor: Vec<String>,
+}
+
+/// Onde procurar as variáveis: pastas (da mais funda para a raiz), ambiente ativo e globais.
+#[derive(Debug, Clone, Default)]
+pub struct Escopo {
+    pub pastas: Vec<Vec<Variavel>>,
+    pub ambiente: Option<Ambiente>,
+    pub globais: Vec<Variavel>,
+}
+
+/// Maior arquivo enviado (form-data ou binary), como no React.
+pub const LIMITE_ARQUIVO: u64 = 50 * 1024 * 1024;
+// #endregion
+
+// #region Variáveis
+// O escopo de variáveis do nó: as pastas do caminho, o ambiente ativo do workspace e as globais
+pub fn escopo(banco: &Banco, id: &str) -> Escopo {
+    let trilha = caminho(&banco.collection, id);
+    let pastas = trilha
+        .iter()
+        .rev()
+        .filter(|n| n.tipo == "folder")
+        .filter_map(|n| n.folder_config.as_ref().and_then(|c| c.variables.clone()))
+        .collect();
+    Escopo {
+        pastas,
+        ambiente: trilha.first().and_then(|w| ambiente_ativo(w)),
+        globais: banco.globals.clone(),
+    }
+}
+
+// O ambiente ativo de um workspace
+pub fn ambiente_ativo(workspace: &No) -> Option<Ambiente> {
+    let config = workspace.workspace_config.as_ref()?;
+    let ativo = config.active_environment_id.as_deref()?;
+    config.environments.iter().find(|a| a.id == ativo).cloned()
+}
+
+impl Escopo {
+    // O valor da variável (pasta mais funda primeiro, depois ambiente, depois globais)
+    pub fn valor(&self, chave: &str) -> Option<String> {
+        let procurar = |lista: &[Variavel]| {
+            lista
+                .iter()
+                .find(|v| v.key == chave)
+                .map(|v| v.value.clone())
+        };
+        self.pastas
+            .iter()
+            .find_map(|p| procurar(p))
+            .or_else(|| self.ambiente.as_ref().and_then(|a| procurar(&a.variables)))
+            .or_else(|| procurar(&self.globais))
+    }
+
+    // Troca os {{x}} pelo valor (até 5 voltas, para variável que aponta para variável)
+    pub fn aplicar(&self, texto: &str) -> String {
+        let mut atual = texto.to_string();
+        for _ in 0..5 {
+            if !atual.contains("{{") {
+                break;
+            }
+            let novo = self.uma_volta(&atual);
+            if novo == atual {
+                break;
+            }
+            atual = novo;
+        }
+        atual
+    }
+
+    // Uma passada de substituição
+    fn uma_volta(&self, texto: &str) -> String {
+        let mut saida = String::with_capacity(texto.len());
+        let mut resto = texto;
+        while let Some(inicio) = resto.find("{{") {
+            saida.push_str(&resto[..inicio]);
+            let depois = &resto[inicio + 2..];
+            match depois.find("}}") {
+                Some(fim) if !depois[..fim].contains('}') => {
+                    let chave = depois[..fim].trim();
+                    match self.valor(chave) {
+                        Some(v) => saida.push_str(&v),
+                        None => saida.push_str(&resto[inicio..inicio + 4 + fim]),
+                    }
+                    resto = &depois[fim + 2..];
+                }
+                _ => {
+                    saida.push_str("{{");
+                    resto = depois;
+                }
+            }
+        }
+        saida.push_str(resto);
+        saida
+    }
+}
+
+// Os nomes {{x}} que sobraram num texto já resolvido
+pub fn sem_valor(texto: &str) -> Vec<String> {
+    let mut nomes = Vec::new();
+    let mut resto = texto;
+    while let Some(inicio) = resto.find("{{") {
+        let depois = &resto[inicio + 2..];
+        let Some(fim) = depois.find("}}") else { break };
+        let nome = depois[..fim].trim().to_string();
+        if !nome.is_empty() && !nomes.contains(&nome) {
+            nomes.push(nome);
+        }
+        resto = &depois[fim + 2..];
+    }
+    nomes
+}
+// #endregion
+
+// #region Herança
+// A auth que vale para o nó: a dele, ou (com inherit) a da pasta mais funda que define uma
+pub fn auth_efetiva(banco: &Banco, id: &str) -> Auth {
+    let trilha = caminho(&banco.collection, id);
+    let mut herdada = Auth::default();
+    for no in &trilha {
+        if no.id == id {
+            if let Some(r) = &no.request {
+                return if r.auth.tipo == "inherit" {
+                    herdada
+                } else {
+                    r.auth.clone()
+                };
+            }
+            return no
+                .folder_config
+                .as_ref()
+                .map_or(herdada, |c| c.auth.clone());
+        }
+        if let Some(c) = &no.folder_config {
+            if c.auth.tipo != "none" && c.auth.tipo != "inherit" {
+                herdada = c.auth.clone();
+            }
+        }
+    }
+    herdada
+}
+
+// A auth que as pastas acima do nó passam para ele
+pub fn auth_herdada(banco: &Banco, id: &str) -> Auth {
+    let mut herdada = Auth::default();
+    for no in caminho(&banco.collection, id).iter().filter(|n| n.id != id) {
+        if let Some(c) = &no.folder_config {
+            if c.auth.tipo != "none" && c.auth.tipo != "inherit" {
+                herdada = c.auth.clone();
+            }
+        }
+    }
+    herdada
+}
+
+// Os headers das pastas do caminho, da raiz para dentro
+pub fn headers_herdados(banco: &Banco, id: &str) -> Vec<Par> {
+    caminho(&banco.collection, id)
+        .iter()
+        .filter(|n| n.id != id || n.tipo == "folder")
+        .filter_map(|n| n.folder_config.as_ref().and_then(|c| c.headers.clone()))
+        .flatten()
+        .collect()
+}
+// #endregion
+
+// #region Montagem
+// Monta o pedido de uma requisição da coleção
+pub fn montar(banco: &Banco, id: &str, requisicao: &Requisicao) -> Result<Pedido, String> {
+    let escopo = escopo(banco, id);
+    // A auth da requisição em edição; com inherit, a da pasta
+    let auth = if requisicao.auth.tipo == "inherit" {
+        auth_herdada(banco, id)
+    } else {
+        requisicao.auth.clone()
+    };
+    let herdados = headers_herdados(banco, id);
+    montar_com(requisicao, &escopo, &auth, &herdados)
+}
+
+// Monta o pedido com escopo, auth e headers já resolvidos (os scripts também usam)
+pub fn montar_com(
+    r: &Requisicao,
+    escopo: &Escopo,
+    auth: &Auth,
+    herdados: &[Par],
+) -> Result<Pedido, String> {
+    let v = |t: &str| escopo.aplicar(t);
+    let mut url = v(r.url.trim());
+    for p in r
+        .params
+        .iter()
+        .filter(|p| p.enabled && !p.key.trim().is_empty())
+    {
+        let chave = p.key.trim();
+        let valor = v(p.value.trim());
+        url = url
+            .replace(&format!(":{chave}"), &valor)
+            .replace(&format!("{{{chave}}}"), &valor);
+    }
+    let query: Vec<String> = r
+        .query_params
+        .iter()
+        .filter(|q| q.enabled && !q.key.trim().is_empty())
+        .map(|q| {
+            format!(
+                "{}={}",
+                codificar(&v(q.key.trim())),
+                codificar(&v(q.value.trim()))
+            )
+        })
+        .collect();
+    juntar_query(&mut url, &query);
+
+    let mut headers: Vec<(String, String)> = Vec::new();
+    for h in herdados.iter().chain(&r.headers) {
+        if h.enabled && !h.key.trim().is_empty() && !h.value.trim().is_empty() {
+            definir(&mut headers, &v(h.key.trim()), &v(h.value.trim()));
+        }
+    }
+    aplicar_auth(auth, &v, &mut headers, &mut url);
+
+    let metodo = r.method.to_uppercase();
+    let corpo = if matches!(metodo.as_str(), "POST" | "PUT" | "PATCH" | "DELETE") {
+        corpo(r, &v, &mut headers)?
+    } else {
+        Vec::new()
+    };
+
+    if !url.contains("://") {
+        return Err(if url.starts_with("{{") {
+            format!(
+                "A variável {} não tem valor: escolha um ambiente ativo ou defina-a.",
+                crate::compartilhado::texto::valor(&url)
+            )
+        } else {
+            format!(
+                "A URL {} não começa com http:// ou https://.",
+                crate::compartilhado::texto::valor(&url)
+            )
+        });
+    }
+    let mut faltando = sem_valor(&url);
+    for (k, valor) in &headers {
+        faltando.extend(sem_valor(k).into_iter().chain(sem_valor(valor)));
+    }
+    faltando.dedup();
+    Ok(Pedido {
+        metodo,
+        url,
+        headers,
+        corpo,
+        sem_valor: faltando,
+    })
+}
+
+// Põe a autenticação nos headers (ou na query, para API key em query)
+fn aplicar_auth(
+    auth: &Auth,
+    v: &dyn Fn(&str) -> String,
+    headers: &mut Vec<(String, String)>,
+    url: &mut String,
+) {
+    let texto = |o: &Option<String>| o.as_deref().unwrap_or("").to_string();
+    match auth.tipo.as_str() {
+        "bearer" if !texto(&auth.token).is_empty() => {
+            definir(
+                headers,
+                "Authorization",
+                &format!("Bearer {}", v(&texto(&auth.token))),
+            );
+        }
+        "oauth2" => {
+            if let Some(t) = auth
+                .oauth2_config
+                .as_ref()
+                .map(|c| c.access_token.clone())
+                .filter(|t| !t.is_empty())
+            {
+                definir(headers, "Authorization", &format!("Bearer {}", v(&t)));
+            }
+        }
+        "basic" if !texto(&auth.username).is_empty() => {
+            let par = format!(
+                "{}:{}",
+                v(&texto(&auth.username)),
+                v(&texto(&auth.password))
+            );
+            let b64 = base64::engine::general_purpose::STANDARD.encode(par);
+            definir(headers, "Authorization", &format!("Basic {b64}"));
+        }
+        "apikey"
+            if !texto(&auth.api_key_key).is_empty() && !texto(&auth.api_key_value).is_empty() =>
+        {
+            let (chave, valor) = (v(&texto(&auth.api_key_key)), v(&texto(&auth.api_key_value)));
+            if auth.api_key_in.as_deref() == Some("header") {
+                definir(headers, &chave, &valor);
+            } else {
+                juntar_query(
+                    url,
+                    &[format!("{}={}", codificar(&chave), codificar(&valor))],
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
+// O corpo de cada tipo, com o Content-Type quando o usuário não pôs um
+fn corpo(
+    r: &Requisicao,
+    v: &dyn Fn(&str) -> String,
+    headers: &mut Vec<(String, String)>,
+) -> Result<Vec<u8>, String> {
+    let ativos = || {
+        r.form_data
+            .iter()
+            .filter(|f| f.enabled && !f.key.is_empty())
+    };
+    Ok(match r.body_type.as_str() {
+        "json" if !r.body.is_empty() => {
+            padrao(headers, "application/json");
+            v(&r.body).into_bytes()
+        }
+        "graphql" if r.graphql_query.as_deref().is_some_and(|q| !q.is_empty()) => {
+            let variaveis = match r
+                .graphql_variables
+                .as_deref()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+            {
+                Some(t) => serde_json::from_str::<serde_json::Value>(&v(t)).map_err(|e| {
+                    format!(
+                        "As variáveis do GraphQL não são JSON válido (linha {}, coluna {}).",
+                        e.line(),
+                        e.column()
+                    )
+                })?,
+                None => serde_json::json!({}),
+            };
+            padrao(headers, "application/json");
+            serde_json::json!({ "query": v(r.graphql_query.as_deref().unwrap_or("")), "variables": variaveis })
+                .to_string()
+                .into_bytes()
+        }
+        "urlencoded" => {
+            padrao(headers, "application/x-www-form-urlencoded");
+            ativos()
+                .map(|f| {
+                    format!(
+                        "{}={}",
+                        codificar_form(&v(&f.key)),
+                        codificar_form(&v(&f.value))
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("&")
+                .into_bytes()
+        }
+        "binary" => match &r.binary_file {
+            Some(a) if !a.path.is_empty() => {
+                padrao(headers, "application/octet-stream");
+                ler_arquivo(&a.path, &a.name)?
+            }
+            _ => return Err("Escolha o arquivo do corpo binário.".into()),
+        },
+        "form-data" => {
+            let fronteira = format!("----AuraFetch{}", uuid::Uuid::new_v4().simple());
+            let mut saida = Vec::new();
+            for f in ativos() {
+                let chave = v(&f.key).replace('"', "%22");
+                saida.extend(format!("--{fronteira}\r\n").into_bytes());
+                if f.tipo == "file" {
+                    let Some(info) = f.file_info.as_ref().filter(|i| !i.path.is_empty()) else {
+                        return Err(format!(
+                            "Escolha o arquivo do campo {}.",
+                            crate::compartilhado::texto::valor(&f.key)
+                        ));
+                    };
+                    saida.extend(
+                        format!(
+                            "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: application/octet-stream\r\n\r\n",
+                            info.name.replace('"', "%22")
+                        )
+                        .into_bytes(),
+                    );
+                    saida.extend(ler_arquivo(&info.path, &info.name)?);
+                } else {
+                    saida.extend(
+                        format!(
+                            "Content-Disposition: form-data; name=\"{chave}\"\r\n\r\n{}",
+                            v(&f.value)
+                        )
+                        .into_bytes(),
+                    );
+                }
+                saida.extend(b"\r\n");
+            }
+            saida.extend(format!("--{fronteira}--\r\n").into_bytes());
+            headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
+            headers.push((
+                "Content-Type".into(),
+                format!("multipart/form-data; boundary={fronteira}"),
+            ));
+            saida
+        }
+        _ => Vec::new(),
+    })
+}
+// #endregion
+
+// #region Auxiliares
+// Define o header (troca o valor de um com o mesmo nome, sem diferenciar maiúsculas)
+fn definir(headers: &mut Vec<(String, String)>, chave: &str, valor: &str) {
+    match headers
+        .iter_mut()
+        .find(|(k, _)| k.eq_ignore_ascii_case(chave))
+    {
+        Some(h) => h.1 = valor.to_string(),
+        None => headers.push((chave.to_string(), valor.to_string())),
+    }
+}
+
+// Põe o Content-Type só se ainda não há um
+fn padrao(headers: &mut Vec<(String, String)>, tipo: &str) {
+    if !headers
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+    {
+        headers.push(("Content-Type".into(), tipo.into()));
+    }
+}
+
+// Junta partes de query na URL (com ? ou &)
+fn juntar_query(url: &mut String, partes: &[String]) {
+    if partes.is_empty() {
+        return;
+    }
+    url.push(if url.contains('?') { '&' } else { '?' });
+    url.push_str(&partes.join("&"));
+}
+
+// encodeURIComponent
+pub fn codificar(texto: &str) -> String {
+    let mut saida = String::new();
+    for b in texto.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            saida.push(b as char);
+        } else {
+            saida.push_str(&format!("%{b:02X}"));
+        }
+    }
+    saida
+}
+
+// Codificação de formulário (espaço vira +)
+fn codificar_form(texto: &str) -> String {
+    codificar(texto).replace("%20", "+")
+}
+
+// Lê um arquivo para enviar, com o limite de 50 MB
+fn ler_arquivo(caminho: &str, nome: &str) -> Result<Vec<u8>, String> {
+    let tamanho = std::fs::metadata(caminho)
+        .map_err(|e| {
+            format!(
+                "Não li o arquivo {}: {}",
+                crate::compartilhado::texto::valor(nome),
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?
+        .len();
+    if tamanho > LIMITE_ARQUIVO {
+        return Err(format!(
+            "O arquivo {} tem {} MB; o limite é 50 MB.",
+            crate::compartilhado::texto::valor(nome),
+            tamanho / 1024 / 1024
+        ));
+    }
+    std::fs::read(caminho).map_err(|e| {
+        format!(
+            "Não li o arquivo {}: {}",
+            crate::compartilhado::texto::valor(nome),
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modulos::http::modelo::*;
+
+    // Workspace com ambiente (base_url, token), pasta com bearer e variável, requisição
+    fn banco() -> Banco {
+        let mut w = novo_workspace("W");
+        let amb = &mut w.workspace_config.as_mut().unwrap().environments[0];
+        amb.variables = vec![
+            Variavel {
+                id: "1".into(),
+                key: "base_url".into(),
+                value: "http://h:1".into(),
+            },
+            Variavel {
+                id: "2".into(),
+                key: "token".into(),
+                value: "{{segredo}}".into(),
+            },
+        ];
+        let mut pasta = nova_pasta("P");
+        let c = pasta.folder_config.as_mut().unwrap();
+        c.auth = Auth {
+            tipo: "bearer".into(),
+            token: Some("{{token}}".into()),
+            ..Auth::default()
+        };
+        c.variables = Some(vec![Variavel {
+            id: "3".into(),
+            key: "id".into(),
+            value: "7".into(),
+        }]);
+        c.headers = Some(vec![par("X-Pasta", "sim")]);
+        let mut req = nova_requisicao("R");
+        req.id = "r".into();
+        let r = req.request.as_mut().unwrap();
+        r.url = "{{base_url}}/users/:id".into();
+        r.params = vec![par("id", "{{id}}")];
+        r.query_params = vec![par("q", "a b&c")];
+        pasta.children = Some(vec![req]);
+        w.children = Some(vec![pasta]);
+        Banco {
+            collection: vec![w],
+            globals: vec![Variavel {
+                id: "g".into(),
+                key: "segredo".into(),
+                value: "xyz".into(),
+            }],
+        }
+    }
+
+    #[test]
+    fn resolve_variaveis_auth_e_headers_herdados() {
+        let b = banco();
+        let r = achar(&b.collection, "r").unwrap().request.clone().unwrap();
+        let p = montar(&b, "r", &r).unwrap();
+        assert_eq!(p.url, "http://h:1/users/7?q=a%20b%26c");
+        assert!(
+            p.headers
+                .contains(&("Authorization".into(), "Bearer xyz".into()))
+        );
+        assert!(p.headers.contains(&("X-Pasta".into(), "sim".into())));
+        assert!(p.corpo.is_empty());
+        assert!(p.sem_valor.is_empty());
+    }
+
+    #[test]
+    fn corpos_e_auth_propria() {
+        let b = banco();
+        let mut r = achar(&b.collection, "r").unwrap().request.clone().unwrap();
+        r.method = "post".into();
+        r.headers.clear();
+        r.auth = Auth {
+            tipo: "basic".into(),
+            username: Some("u".into()),
+            password: Some("p".into()),
+            ..Auth::default()
+        };
+        r.body_type = "urlencoded".into();
+        r.form_data = vec![CampoForm {
+            key: "a b".into(),
+            value: "ç".into(),
+            tipo: "text".into(),
+            enabled: true,
+            ..CampoForm::default()
+        }];
+        let p = montar(&b, "r", &r).unwrap();
+        assert_eq!(String::from_utf8(p.corpo).unwrap(), "a+b=%C3%A7");
+        assert!(
+            p.headers
+                .contains(&("Authorization".into(), "Basic dTpw".into()))
+        );
+        r.body_type = "graphql".into();
+        r.graphql_query = Some("{ x }".into());
+        r.graphql_variables = Some("{oops".into());
+        assert!(montar(&b, "r", &r).unwrap_err().contains("GraphQL"));
+        r.body_type = "form-data".into();
+        let p = montar(&b, "r", &r).unwrap();
+        assert!(String::from_utf8_lossy(&p.corpo).contains("name=\"a b\"\r\n\r\nç"));
+        assert!(
+            p.headers.iter().any(
+                |(k, v)| k == "Content-Type" && v.starts_with("multipart/form-data; boundary=")
+            )
+        );
+    }
+
+    #[test]
+    fn avisa_o_que_falta() {
+        let mut b = banco();
+        b.collection[0]
+            .workspace_config
+            .as_mut()
+            .unwrap()
+            .active_environment_id = None;
+        let r = achar(&b.collection, "r").unwrap().request.clone().unwrap();
+        assert!(montar(&b, "r", &r).unwrap_err().contains("base_url"));
+        let mut r2 = r.clone();
+        r2.url = "http://x/{{nada}}".into();
+        assert!(
+            montar(&b, "r", &r2)
+                .unwrap()
+                .sem_valor
+                .contains(&"nada".to_string())
+        );
+        assert_eq!(
+            Escopo::default().aplicar("{{a}} {{ b }} {x}}"),
+            "{{a}} {{ b }} {x}}"
+        );
+    }
+}
+// #endregion

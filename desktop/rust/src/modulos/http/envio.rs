@@ -1,0 +1,279 @@
+//! Envia o pedido (ureq, em segundo plano) e classifica a resposta pelo Content-Type,
+//! como o React: json, image, pdf, html, text ou binary.
+
+use std::io::Read;
+use std::time::{Duration, Instant};
+
+use super::montagem::Pedido;
+
+// #region Tipos
+/// A resposta recebida.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Resposta {
+    pub status: u16,
+    pub status_texto: String,
+    pub tempo_ms: u128,
+    pub headers: Vec<(String, String)>,
+    pub content_type: String,
+    pub corpo: Vec<u8>,
+    /// json, image, pdf, html, text ou binary.
+    pub tipo: &'static str,
+    /// O corpo passou do limite e foi cortado.
+    pub cortado: bool,
+}
+
+/// Prazo padrão de uma requisição (o mesmo do React).
+pub const PRAZO_PADRAO: Duration = Duration::from_secs(30);
+
+/// Maior corpo de resposta guardado.
+pub const LIMITE_RESPOSTA: u64 = 50 * 1024 * 1024;
+// #endregion
+
+// #region Envio
+// Envia o pedido e espera a resposta inteira (4xx/5xx também são resposta, não erro)
+pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
+    let agente = ureq::AgentBuilder::new()
+        .timeout(prazo)
+        .redirects(5)
+        .user_agent("AuraFetch")
+        .build();
+    let mut req = agente.request(&pedido.metodo, &pedido.url);
+    for (k, v) in &pedido.headers {
+        req = req.set(k, v);
+    }
+    let inicio = Instant::now();
+    let resultado =
+        if pedido.corpo.is_empty() && !matches!(pedido.metodo.as_str(), "POST" | "PUT" | "PATCH") {
+            req.call()
+        } else {
+            req.send_bytes(&pedido.corpo)
+        };
+    let resposta = match resultado {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(ureq::Error::Transport(t)) => return Err(erro_transporte(&t, prazo)),
+    };
+    let status = resposta.status();
+    let status_texto = resposta.status_text().to_string();
+    let headers: Vec<(String, String)> = resposta
+        .headers_names()
+        .into_iter()
+        .flat_map(|n| {
+            resposta
+                .all(&n)
+                .into_iter()
+                .map(move |v| (n.clone(), v.to_string()))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let content_type = resposta.header("content-type").unwrap_or("").to_string();
+    let mut corpo = Vec::new();
+    resposta
+        .into_reader()
+        .take(LIMITE_RESPOSTA + 1)
+        .read_to_end(&mut corpo)
+        .map_err(|e| {
+            format!(
+                "A resposta foi interrompida: {}",
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?;
+    let cortado = corpo.len() as u64 > LIMITE_RESPOSTA;
+    corpo.truncate(LIMITE_RESPOSTA as usize);
+    let tipo = classificar(&content_type, &corpo);
+    Ok(Resposta {
+        status,
+        status_texto,
+        tempo_ms: inicio.elapsed().as_millis(),
+        headers,
+        content_type,
+        corpo,
+        tipo,
+        cortado,
+    })
+}
+
+// O tipo da resposta pelo Content-Type (sem tipo: JSON se o texto for JSON)
+pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
+    let ct = content_type.to_ascii_lowercase();
+    if ct.contains("image/") {
+        return "image";
+    }
+    if ct.contains("application/pdf") {
+        return "pdf";
+    }
+    let texto = ct.contains("text/")
+        || ct.contains("json")
+        || ct.contains("xml")
+        || ct.contains("javascript");
+    if !texto && (ct.contains("application/") || ct.contains("font/")) {
+        return "binary";
+    }
+    let e_json = || serde_json::from_slice::<serde_json::Value>(corpo).is_ok();
+    if ct.contains("json") {
+        return if e_json() { "json" } else { "text" };
+    }
+    if ct.contains("text/html") {
+        return "html";
+    }
+    if !corpo.is_empty() && e_json() {
+        "json"
+    } else {
+        "text"
+    }
+}
+// #endregion
+
+// #region Auxiliares
+// Falha de rede em português
+fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
+    let texto = t.to_string();
+    let minusculo = texto.to_ascii_lowercase();
+    if minusculo.contains("timed out")
+        || minusculo.contains("would block")
+        || minusculo.contains("temporarily unavailable")
+    {
+        return format!(
+            "Sem resposta em {} s (prazo da requisição).",
+            prazo.as_secs()
+        );
+    }
+    match t.kind() {
+        ureq::ErrorKind::Dns => format!(
+            "Não achei o servidor (DNS): {}",
+            crate::compartilhado::rede::erro_pt(&texto)
+        ),
+        ureq::ErrorKind::ConnectionFailed => format!(
+            "Sem conexão: {}",
+            crate::compartilhado::rede::erro_pt(&texto)
+        ),
+        ureq::ErrorKind::InvalidUrl | ureq::ErrorKind::UnknownScheme => {
+            "URL inválida: use http:// ou https:// e um host.".into()
+        }
+        ureq::ErrorKind::TooManyRedirects => "Redirecionamentos demais (mais de 5).".into(),
+        _ => format!(
+            "Falha na requisição: {}",
+            crate::compartilhado::rede::erro_pt(&texto)
+        ),
+    }
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use std::io::Write;
+    use std::net::TcpListener;
+
+    // Servidor de um pedido: devolve o que recebeu como corpo, com o status pedido
+    fn servidor(
+        status: &'static str,
+        tipo: &'static str,
+    ) -> (String, std::thread::JoinHandle<String>) {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let t = std::thread::spawn(move || {
+            let (mut c, _) = ouvinte.accept().unwrap();
+            c.set_read_timeout(Some(Duration::from_millis(500)))
+                .unwrap();
+            let mut recebido = Vec::new();
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = c.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                recebido.extend_from_slice(&buf[..n]);
+                let texto = String::from_utf8_lossy(&recebido);
+                if let Some(fim) = texto.find("\r\n\r\n") {
+                    let tamanho = texto
+                        .lines()
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                        })
+                        .unwrap_or(0);
+                    if recebido.len() >= fim + 4 + tamanho {
+                        break;
+                    }
+                }
+            }
+            let corpo = if tipo.contains("json") {
+                "{\"ok\":true}".to_string()
+            } else {
+                "oi".to_string()
+            };
+            write!(c, "HTTP/1.1 {status}\r\nContent-Type: {tipo}\r\nContent-Length: {}\r\nX-Teste: 1\r\n\r\n{corpo}", corpo.len()).unwrap();
+            String::from_utf8_lossy(&recebido).to_string()
+        });
+        (format!("http://127.0.0.1:{porta}"), t)
+    }
+
+    #[test]
+    fn envia_e_classifica() {
+        let (url, t) = servidor("201 Created", "application/json");
+        let p = Pedido {
+            metodo: "POST".into(),
+            url: format!("{url}/x"),
+            headers: vec![("Content-Type".into(), "application/json".into())],
+            corpo: b"{\"a\":1}".to_vec(),
+            sem_valor: vec![],
+        };
+        let r = enviar(&p, PRAZO_PADRAO).unwrap();
+        assert_eq!((r.status, r.tipo), (201, "json"));
+        assert!(
+            r.headers
+                .iter()
+                .any(|(k, v)| k.eq_ignore_ascii_case("x-teste") && v == "1")
+        );
+        let recebido = t.join().unwrap();
+        assert!(recebido.starts_with("POST /x HTTP/1.1"));
+        assert!(recebido.ends_with("{\"a\":1}"));
+    }
+
+    #[test]
+    fn erro_http_e_resposta_e_recusa_e_erro() {
+        let (url, t) = servidor("404 Not Found", "text/plain");
+        let p = Pedido {
+            metodo: "GET".into(),
+            url,
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let r = enviar(&p, PRAZO_PADRAO).unwrap();
+        assert_eq!(
+            (r.status, r.tipo, r.corpo.as_slice()),
+            (404, "text", &b"oi"[..])
+        );
+        t.join().unwrap();
+        let fechado = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let p = Pedido {
+            metodo: "GET".into(),
+            url: format!("http://127.0.0.1:{fechado}"),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        assert!(
+            enviar(&p, PRAZO_PADRAO)
+                .unwrap_err()
+                .starts_with("Sem conexão")
+        );
+    }
+
+    #[test]
+    fn classificacao() {
+        assert_eq!(classificar("image/png", b""), "image");
+        assert_eq!(classificar("application/octet-stream", b""), "binary");
+        assert_eq!(classificar("", b"[1]"), "json");
+        assert_eq!(classificar("application/json", b"x"), "text");
+        assert_eq!(classificar("text/html; charset=utf-8", b"<p>"), "html");
+    }
+}
+// #endregion
