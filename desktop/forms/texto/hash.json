@@ -1,0 +1,105 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmHash",
+    "caption": "Hash",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "OpenDialog",
+        "name": "dlgArquivo",
+        "title": "Escolha o arquivo",
+        "on_select": "dlgArquivo_select"
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtSalt",
+            "align": "left",
+            "width": 260,
+            "placeholder": "Salt (opcional, vai no fim)",
+            "on_change": "edtSalt_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnArquivo",
+            "text": "Hash de arquivo…",
+            "align": "left",
+            "width": 160,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnArquivo_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar",
+            "align": "left",
+            "width": 110,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblOrigem",
+            "text": "Hashes do texto",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memHashes",
+        "align": "bottom",
+        "height": 150,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true
+      },
+      {
+        "class": "Memo",
+        "name": "memTexto",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "placeholder": "Texto para gerar os hashes",
+        "on_change": "memTexto_change"
+      }
+    ]
+  }
+}

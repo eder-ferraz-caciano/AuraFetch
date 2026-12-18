@@ -491,6 +491,7 @@ dependencies = [
  "md-5",
  "serde_json",
  "sha1",
+ "sha2",
  "tiktoken-rs",
  "ureq 2.12.1",
 ]

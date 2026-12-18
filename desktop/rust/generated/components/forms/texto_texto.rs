@@ -7,6 +7,8 @@ pub struct FrmTexto {
     pub tabFerramentas: TabControl,
     pub tabCodificar: TabItem,
     pub frmCodificarQuadro: Frame,
+    pub tabHash: TabItem,
+    pub frmHashQuadro: Frame,
     pub data: super::texto_texto::Data,
 }
 
@@ -18,6 +20,8 @@ pub struct FrmTextoComponents {
     pub tabFerramentas: TabControl,
     pub tabCodificar: TabItem,
     pub frmCodificarQuadro: Frame,
+    pub tabHash: TabItem,
+    pub frmHashQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmTexto {
@@ -38,6 +42,8 @@ impl FrmTexto {
             tabFerramentas: TabControl { id: handles::resolve(ui, root, "tabFerramentas", "TabControl", &mut problems) },
             tabCodificar: TabItem { id: handles::resolve(ui, root, "tabCodificar", "TabItem", &mut problems) },
             frmCodificarQuadro: Frame { id: handles::resolve(ui, root, "frmCodificarQuadro", "Frame", &mut problems) },
+            tabHash: TabItem { id: handles::resolve(ui, root, "tabHash", "TabItem", &mut problems) },
+            frmHashQuadro: Frame { id: handles::resolve(ui, root, "frmHashQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -48,6 +54,8 @@ impl FrmTexto {
             tabFerramentas: instance.tabFerramentas,
             tabCodificar: instance.tabCodificar,
             frmCodificarQuadro: instance.frmCodificarQuadro,
+            tabHash: instance.tabHash,
+            frmHashQuadro: instance.frmHashQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -106,6 +114,7 @@ impl FrmTexto {
     pub fn find_frame(&self, name: &str) -> Option<Frame> {
         match name {
             "frmCodificarQuadro" => Some(self.frmCodificarQuadro),
+            "frmHashQuadro" => Some(self.frmHashQuadro),
             _ => None,
         }
     }
@@ -132,6 +141,7 @@ impl FrmTexto {
     pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
         match name {
             "tabCodificar" => Some(self.tabCodificar),
+            "tabHash" => Some(self.tabHash),
             _ => None,
         }
     }

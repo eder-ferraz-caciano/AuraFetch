@@ -28,6 +28,9 @@ pub mod texto_texto;
 #[path = "../src/forms/texto/codificar.rs"]
 pub mod texto_codificar;
 
+#[path = "../src/forms/texto/hash.rs"]
+pub mod texto_hash;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -73,4 +76,10 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmCodificar.btnInverter_click", aylis::prelude::instances::form_handler(FrmCodificar::btnInverter_click));
     ui.register_handler("frmCodificar.btnCopiar_click", aylis::prelude::instances::form_handler(FrmCodificar::btnCopiar_click));
     ui.register_handler("frmCodificar.memEntrada_change", aylis::prelude::instances::form_handler(FrmCodificar::memEntrada_change));
+    ui.register_form_class("frmHash", FrmHash::bind);
+    ui.register_handler("frmHash.dlgArquivo_select", aylis::prelude::instances::form_handler(FrmHash::dlgArquivo_select));
+    ui.register_handler("frmHash.edtSalt_change", aylis::prelude::instances::form_handler(FrmHash::edtSalt_change));
+    ui.register_handler("frmHash.btnArquivo_click", aylis::prelude::instances::form_handler(FrmHash::btnArquivo_click));
+    ui.register_handler("frmHash.btnCopiar_click", aylis::prelude::instances::form_handler(FrmHash::btnCopiar_click));
+    ui.register_handler("frmHash.memTexto_change", aylis::prelude::instances::form_handler(FrmHash::memTexto_change));
 }

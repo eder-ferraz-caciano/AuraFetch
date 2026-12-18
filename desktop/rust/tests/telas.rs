@@ -16,11 +16,13 @@ fn telas_abrem() {
     FrmTexto::create(ui).expect("texto");
 }
 
+
 // A aba de Texto e dados traz a ferramenta Codificar montada no Frame
 #[test]
 fn abas_montam_ferramentas() {
     let mut app = aura_fetch::app().expect("app");
     FrmTexto::create(&mut app.ui).expect("texto");
     assert!(FrmCodificar::components(&app.ui).is_some(), "o Frame não criou o frmCodificar");
+    assert!(FrmHash::components(&app.ui).is_some(), "o Frame não criou o frmHash");
 }
 // #endregion

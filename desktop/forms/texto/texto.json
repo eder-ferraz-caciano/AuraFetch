@@ -25,6 +25,19 @@
                 "form": "frmCodificar"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabHash",
+            "caption": "Hash",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmHashQuadro",
+                "align": "client",
+                "form": "frmHash"
+              }
+            ]
           }
         ]
       }

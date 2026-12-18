@@ -38,6 +38,11 @@
       "name": "frmCodificar",
       "file": "forms/texto/codificar.json",
       "auto_create": false
+    },
+    {
+      "name": "frmHash",
+      "file": "forms/texto/hash.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

@@ -1,3 +1,4 @@
 //! Texto e dados: conversões e cálculos sobre texto, sem tela.
 
 pub mod codificar;
+pub mod hash;

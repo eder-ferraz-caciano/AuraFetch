@@ -9,6 +9,11 @@
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
+    "frmHash.btnArquivo_click": 1,
+    "frmHash.btnCopiar_click": 1,
+    "frmHash.dlgArquivo_select": 1,
+    "frmHash.edtSalt_change": 1,
+    "frmHash.memTexto_change": 1,
     "frmIngest.btnCopiar_click": 1,
     "frmIngest.btnEscolher_click": 1,
     "frmIngest.btnSalvarResumo_click": 1,
@@ -48,6 +53,11 @@
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
+        "frmHash/btnArquivo.on_click": "btnArquivo_click",
+        "frmHash/btnCopiar.on_click": "btnCopiar_click",
+        "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
+        "frmHash/edtSalt.on_change": "edtSalt_change",
+        "frmHash/memTexto.on_change": "memTexto_change",
         "frmIngest/btnCopiar.on_click": "btnCopiar_click",
         "frmIngest/btnEscolher.on_click": "btnEscolher_click",
         "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
@@ -124,6 +134,26 @@
         },
         "frmDiagram.grfDiagrama_node_click": {
           "hash": "v2:2d544edf7d43fb2c",
+          "seen": 1
+        },
+        "frmHash.btnArquivo_click": {
+          "hash": "v2:806ee636661299f0",
+          "seen": 1
+        },
+        "frmHash.btnCopiar_click": {
+          "hash": "v2:fcd75e321b4155cf",
+          "seen": 1
+        },
+        "frmHash.dlgArquivo_select": {
+          "hash": "v2:411c40e7e6f61ccc",
+          "seen": 1
+        },
+        "frmHash.edtSalt_change": {
+          "hash": "v2:990b0afb4f6790ff",
+          "seen": 1
+        },
+        "frmHash.memTexto_change": {
+          "hash": "v2:990b0afb4f6790ff",
           "seen": 1
         },
         "frmIngest.btnCopiar_click": {
@@ -235,6 +265,7 @@
   },
   "components": [
     "btnAoVivo",
+    "btnArquivo",
     "btnCopiar",
     "btnDescobrir",
     "btnDns",
@@ -264,16 +295,20 @@
     "cmbSalvas",
     "cmbSentido",
     "cmbTipoDns",
+    "dlgArquivo",
     "dlgPasta",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
     "edtHost",
     "edtPorta",
     "edtPortaOnvif",
+    "edtSalt",
     "edtUrl",
     "frmCodificar",
     "frmCodificarQuadro",
     "frmDiagram",
+    "frmHash",
+    "frmHashQuadro",
     "frmIngest",
     "frmPrincipal",
     "frmRede",
@@ -285,6 +320,7 @@
     "lblDiagnostico",
     "lblDns",
     "lblInfo",
+    "lblOrigem",
     "lblPasta",
     "lblPorta",
     "lblPtz",
@@ -294,6 +330,7 @@
     "memDetalhes",
     "memDiagnostico",
     "memEntrada",
+    "memHashes",
     "memResultado",
     "memResumo",
     "memSaida",
@@ -315,6 +352,7 @@
     "stoCameras",
     "tabCodificar",
     "tabFerramentas",
+    "tabHash",
     "trkVelocidade",
     "vidCamera"
   ]

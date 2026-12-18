@@ -26,6 +26,7 @@ serde_json = "1"
 # RTSP: autenticação Digest (md5), WS-Security do ONVIF (sha1) e Basic (base64)
 md-5 = "0.10"
 sha1 = "0.10"
+sha2 = "0.10"
 base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }

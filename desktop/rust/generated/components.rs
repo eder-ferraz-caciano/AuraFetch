@@ -123,12 +123,13 @@ pub enum FormName {
     FrmRede,
     FrmTexto,
     FrmCodificar,
+    FrmHash,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -832,3 +833,4 @@ include!("components/forms/rtsp_rtsp.rs");
 include!("components/forms/rede_rede.rs");
 include!("components/forms/texto_texto.rs");
 include!("components/forms/texto_codificar.rs");
+include!("components/forms/texto_hash.rs");
