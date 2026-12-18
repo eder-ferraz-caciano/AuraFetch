@@ -2,7 +2,6 @@
 //! inexistente aparece como pasta, cancelar a substituição apaga o aviso antigo, e o "&" da
 //! URL aparece na linha de erro (sem virar mnemônico).
 
-
 use aura_fetch::generated::*;
 use aylis::headless::Headless;
 use aylis::prelude::handles::Handle;

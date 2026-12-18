@@ -96,6 +96,52 @@ pub fn ajuste(monitores: &[aylis::core::monitors::Monitor]) -> Ajuste {
         .map_or(Ajuste::Canto, Ajuste::Centralizar)
 }
 
+// O ponto que centraliza a janela (largura × altura físicas) na área dada, nunca negativo
+pub fn centro(area: (i32, i32, u32, u32), janela: (u32, u32)) -> (i32, i32) {
+    let (x, y, largura, altura) = area;
+    let meio = |inicio: i32, tela: u32, lado: u32| inicio + (tela.saturating_sub(lado) / 2) as i32;
+    (
+        meio(x, largura, janela.0).max(x),
+        meio(y, altura, janela.1).max(y),
+    )
+}
+
+// A área do monitor principal pelo próprio X11 (RandR; senão a tela inteira). Reaberto pelo
+// X11, o Aylis pode não receber o tamanho do monitor (a janela ficava no canto, −599,−399).
+#[cfg(target_os = "linux")]
+pub fn area_x11() -> Option<(i32, i32, u32, u32)> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::randr::ConnectionExt as _;
+    let (conexao, tela) = x11rb::connect(None).ok()?;
+    let raiz = conexao.setup().roots.get(tela)?;
+    let monitores = conexao
+        .randr_get_monitors(raiz.root, true)
+        .ok()
+        .and_then(|c| c.reply().ok())
+        .map(|r| r.monitors)
+        .unwrap_or_default();
+    let validos: Vec<_> = monitores
+        .iter()
+        .filter(|m| m.width > 0 && m.height > 0)
+        .collect();
+    let escolhido = validos.iter().find(|m| m.primary).or(validos.first());
+    match escolhido {
+        Some(m) => Some((m.x.into(), m.y.into(), m.width.into(), m.height.into())),
+        None if raiz.width_in_pixels > 0 && raiz.height_in_pixels > 0 => Some((
+            0,
+            0,
+            raiz.width_in_pixels.into(),
+            raiz.height_in_pixels.into(),
+        )),
+        None => None,
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn area_x11() -> Option<(i32, i32, u32, u32)> {
+    None
+}
+
 // Troca este processo pelo mesmo executável sem WAYLAND_DISPLAY (os sockets fecham no exec)
 fn reabrir_em_x11() {
     #[cfg(unix)]
@@ -114,3 +160,16 @@ fn reabrir_em_x11() {
     }
 }
 // #endregion
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn centro_da_area() {
+        assert_eq!(centro((0, 0, 1920, 1080), (1200, 800)), (360, 140));
+        assert_eq!(centro((1920, 30, 2560, 1410), (1200, 800)), (2600, 335));
+        // Janela maior que a tela: o canto, nunca negativo
+        assert_eq!(centro((0, 0, 1024, 600), (1200, 800)), (0, 0));
+    }
+}

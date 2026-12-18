@@ -197,16 +197,31 @@ impl FrmPrincipal {
             return;
         }
         let ajuste = janela::ajuste(ui.monitors());
-        let comando = match ajuste {
-            Ajuste::Centralizar(i) => aylis::prelude::WindowCommand::MoveToMonitor(i),
-            Ajuste::Canto => aylis::prelude::WindowCommand::MoveTo(0, 0),
+        // A conta é feita aqui (área útil do monitor, ou a tela pelo X11), em pixels físicos
+        let escala = ui.monitors().first().map_or(1.0, |m| m.scale.max(1.0));
+        let tamanho = |prop: &str, padrao: f64| match ui.get_prop(self.form.id(), prop) {
+            Ok(aylis::prelude::PropValue::Float(v)) => v,
+            Ok(aylis::prelude::PropValue::Int(v)) => v as f64,
+            _ => padrao,
         };
-        if self.data.ultimo_ajuste.as_ref() != Some(&ajuste) {
-            eprintln!("aurafetch[inicio] janela reaberta pelo X11: {ajuste:?}");
-            ui.window_command(self.form.id(), comando);
+        let janela_px = (
+            (tamanho("width", 1200.0) * escala).round() as u32,
+            (tamanho("height", 800.0) * escala).round() as u32,
+        );
+        let area = match ajuste {
+            Ajuste::Centralizar(i) => {
+                let m = &ui.monitors()[i];
+                Some((m.work_x, m.work_y, m.work_width, m.work_height))
+            }
+            Ajuste::Canto => janela::area_x11(),
+        };
+        let (x, y) = area.map_or((0, 0), |a| janela::centro(a, janela_px));
+        if self.data.ultimo_ajuste.as_ref() != Some(&ajuste) || area.is_some() {
+            eprintln!("aurafetch[inicio] janela reaberta pelo X11: {ajuste:?} em {x},{y}");
+            ui.window_command(self.form.id(), aylis::prelude::WindowCommand::MoveTo(x, y));
         }
-        // Centralizou: acabou; no canto, o timer segue até o monitor aparecer
-        self.data.janela_ajustada = matches!(ajuste, Ajuste::Centralizar(_));
+        // Centralizou (pelo Aylis ou pelo X11): acabou; senão o timer tenta de novo
+        self.data.janela_ajustada = area.is_some();
         self.data.ultimo_ajuste = Some(ajuste);
         if self.data.janela_ajustada {
             self.tmrJanela.set_enabled(ui, false);

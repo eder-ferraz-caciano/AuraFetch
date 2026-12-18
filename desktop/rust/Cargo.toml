@@ -88,3 +88,9 @@ aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", 
 aylis = { version = "0.26.0", default-features = false, features = ["skia-metal", "skia-cpu"] }
 
 # aylis:render-end
+
+# Tamanho da tela pelo X11 (RandR) quando o Aylis ainda não sabe o do monitor (fora do bloco
+# gerado pelo aylis, que reescreve as dependências de render)
+[target.'cfg(target_os = "linux")'.dependencies.x11rb]
+version = "0.13"
+features = ["randr"]

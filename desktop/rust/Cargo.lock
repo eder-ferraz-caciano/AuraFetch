@@ -508,6 +508,7 @@ dependencies = [
  "ureq 2.12.1",
  "uuid",
  "webpki-roots 1.0.12",
+ "x11rb",
 ]
 
 [[package]]
