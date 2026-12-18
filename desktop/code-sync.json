@@ -32,6 +32,7 @@
     "frmDocumentos.btnGerarCnpj_click": 1,
     "frmDocumentos.btnGerarCpf_click": 1,
     "frmDocumentos.memDocumentos_change": 2,
+    "frmGeradores.abaSenha_show": 1,
     "frmHash.btnArquivo_click": 1,
     "frmHash.btnCopiar_click": 2,
     "frmHash.dlgArquivo_select": 1,
@@ -156,6 +157,7 @@
         "frmDocumentos/btnGerarCnpj.on_click": "btnGerarCnpj_click",
         "frmDocumentos/btnGerarCpf.on_click": "btnGerarCpf_click",
         "frmDocumentos/memDocumentos.on_change": "memDocumentos_change",
+        "frmGeradores/tabSenha.on_show": "abaSenha_show",
         "frmHash/btnArquivo.on_click": "btnArquivo_click",
         "frmHash/btnCopiar.on_click": "btnCopiar_click",
         "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
@@ -397,6 +399,10 @@
         "frmDocumentos.memDocumentos_change": {
           "hash": "v2:b3929c4a76a0a156",
           "seen": 2
+        },
+        "frmGeradores.abaSenha_show": {
+          "hash": "v2:9bee48016581081c",
+          "seen": 1
         },
         "frmHash.btnArquivo_click": {
           "hash": "v2:806ee636661299f0",

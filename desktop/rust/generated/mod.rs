@@ -162,6 +162,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRegex.flag_change", aylis::prelude::instances::form_handler(FrmRegex::flag_change));
     ui.register_handler("frmRegex.memTexto_change", aylis::prelude::instances::form_handler(FrmRegex::memTexto_change));
     ui.register_form_class("frmGeradores", FrmGeradores::bind);
+    ui.register_handler("frmGeradores.abaSenha_show", aylis::prelude::instances::form_handler(FrmGeradores::abaSenha_show));
     ui.register_form_class("frmUuid", FrmUuid::bind);
     ui.register_handler("frmUuid.formato_change", aylis::prelude::instances::form_handler(FrmUuid::formato_change));
     ui.register_handler("frmUuid.btnGerar_click", aylis::prelude::instances::form_handler(FrmUuid::btnGerar_click));

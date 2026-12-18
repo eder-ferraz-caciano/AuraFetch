@@ -37,7 +37,8 @@
                 "align": "client",
                 "form": "frmSenha"
               }
-            ]
+            ],
+            "on_show": "abaSenha_show"
           },
           {
             "class": "TabItem",
