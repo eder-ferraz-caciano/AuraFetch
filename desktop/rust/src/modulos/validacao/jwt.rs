@@ -23,7 +23,7 @@ pub struct Decodificado {
 // #region Decodificação
 // Abre as três partes do token (sem conferir a assinatura)
 pub fn decodificar(token: &str) -> Result<Decodificado, String> {
-    let partes: Vec<&str> = token.trim().split('.').collect();
+    let partes: Vec<&str> = limpar(token).split('.').collect();
     if partes.len() != 3 {
         return Err("O JWT precisa de 3 partes separadas por ponto.".into());
     }
@@ -34,7 +34,8 @@ pub fn decodificar(token: &str) -> Result<Decodificado, String> {
     })
 }
 
-// As datas do payload (exp, iat, nbf) por extenso e se já venceu, comparando com `agora`
+// As datas do payload (exp, iat, nbf) por extenso e a validade, comparando com `agora`.
+// Data que não é um número inteiro de segundos vira aviso, e não some
 pub fn datas(payload: &Value, agora: i64) -> String {
     let mut texto = String::new();
     for (campo, nome) in [
@@ -42,18 +43,53 @@ pub fn datas(payload: &Value, agora: i64) -> String {
         ("nbf", "Vale a partir de"),
         ("exp", "Expira em"),
     ] {
-        if let Some(segundos) = payload[campo].as_i64() {
-            texto.push_str(&format!("{nome}: {} UTC\n", data_utc(segundos)));
+        match segundos(payload, campo) {
+            Some(Ok(s)) => texto.push_str(&format!("{nome}: {} UTC\n", data_utc(s))),
+            Some(Err(())) => texto.push_str(&format!(
+                "⚠ {campo} inválido: {} (precisa ser segundos inteiros)\n",
+                payload[campo]
+            )),
+            None => {}
         }
     }
-    match payload["exp"].as_i64() {
-        Some(exp) if exp < agora => {
+    if let Some(Ok(nbf)) = segundos(payload, "nbf")
+        && nbf > agora
+    {
+        texto.push_str(&format!(
+            "✖ Ainda não vale: começa em {}\n",
+            duracao(nbf - agora)
+        ));
+    }
+    match segundos(payload, "exp") {
+        Some(Ok(exp)) if exp < agora => {
             texto.push_str(&format!("✖ Vencido há {}\n", duracao(agora - exp)))
         }
-        Some(exp) => texto.push_str(&format!("✔ Vale por mais {}\n", duracao(exp - agora))),
+        Some(Ok(exp)) => texto.push_str(&format!("✔ Vale por mais {}\n", duracao(exp - agora))),
+        Some(Err(())) => texto.push_str("✖ exp inválido: não dá para saber se venceu\n"),
         None => texto.push_str("Sem exp: não vence\n"),
     }
     texto
+}
+
+// Um campo de data: ausente (None), segundos inteiros (Ok) ou outra coisa (Err)
+fn segundos(payload: &Value, campo: &str) -> Option<Result<i64, ()>> {
+    let valor = payload.get(campo)?;
+    // Datas além do ano 9999 não são datas de verdade
+    Some(
+        valor
+            .as_i64()
+            .filter(|s| (-62_135_596_800..=253_402_300_799).contains(s))
+            .ok_or(()),
+    )
+}
+
+// Tira espaços e o prefixo "Bearer " que vem junto ao copiar de um cabeçalho HTTP
+pub fn limpar(token: &str) -> &str {
+    let t = token.trim();
+    match t.get(..7) {
+        Some(p) if p.eq_ignore_ascii_case("bearer ") => t[7..].trim(),
+        _ => t,
+    }
 }
 // #endregion
 
@@ -67,8 +103,7 @@ pub fn conferir(token: &str, segredo: &str) -> Result<bool, String> {
             "Só sei conferir HS256, HS384 e HS512 (o token usa {algoritmo})."
         ));
     }
-    let (conteudo, _) = token
-        .trim()
+    let (conteudo, _) = limpar(token)
         .rsplit_once('.')
         .ok_or("Token sem assinatura.")?;
     Ok(hmac_base64(algoritmo, segredo, conteudo)? == aberto.assinatura)
@@ -174,6 +209,23 @@ mod testes {
         }
         assert!(assinar("[1]", "HS256", "s").is_err());
         assert!(decodificar("a.b").is_err());
+    }
+
+    #[test]
+    fn casos_do_qa() {
+        assert_eq!(
+            decodificar(&format!("Bearer {TOKEN}")).unwrap().payload["name"],
+            "John Doe"
+        );
+        assert!(conferir(&format!("bearer  {TOKEN}"), "your-256-bit-secret").unwrap());
+        let futuro = datas(&serde_json::json!({ "nbf": 1000 }), 10);
+        assert!(futuro.contains("Ainda não vale"), "{futuro}");
+        let ruim = datas(&serde_json::json!({ "exp": 1e300, "iat": "x" }), 10);
+        assert!(
+            ruim.contains("exp inválido") && ruim.contains("iat inválido"),
+            "{ruim}"
+        );
+        assert!(!ruim.contains("Sem exp"));
     }
 }
 // #endregion

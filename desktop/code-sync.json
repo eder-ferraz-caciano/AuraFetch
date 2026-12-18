@@ -42,9 +42,9 @@
     "frmJsonYaml.btnCopiar_click": 1,
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.memEntrada_change": 1,
-    "frmJwt.btnAssinar_click": 1,
+    "frmJwt.btnAssinar_click": 2,
     "frmJwt.btnCopiar_click": 1,
-    "frmJwt.edtSegredo_change": 1,
+    "frmJwt.edtSegredo_change": 2,
     "frmJwt.memToken_change": 1,
     "frmPrincipal.frmPrincipal_show": 1,
     "frmPrincipal.mcpQa_error": 1,
@@ -392,16 +392,16 @@
           "seen": 1
         },
         "frmJwt.btnAssinar_click": {
-          "hash": "v2:d6eef18b59d83c75",
-          "seen": 1
+          "hash": "v2:953c02c7a74e8443",
+          "seen": 2
         },
         "frmJwt.btnCopiar_click": {
           "hash": "v2:4c364d6131c43227",
           "seen": 1
         },
         "frmJwt.edtSegredo_change": {
-          "hash": "v2:657310516d1aa649",
-          "seen": 1
+          "hash": "v2:5164f8e78c56b46d",
+          "seen": 2
         },
         "frmJwt.memToken_change": {
           "hash": "v2:657310516d1aa649",
