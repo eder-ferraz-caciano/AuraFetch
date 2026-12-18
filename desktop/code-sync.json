@@ -45,7 +45,6 @@
     "frmHash.memHashes_change": 1,
     "frmHash.memTexto_change": 1,
     "frmHttp.btnArquivo_click": 1,
-    "frmHttp.btnCancelar_click": 2,
     "frmHttp.btnColarCurl_click": 1,
     "frmHttp.btnConfirmaNao_click": 1,
     "frmHttp.btnConfirmaSim_click": 1,
@@ -54,7 +53,7 @@
     "frmHttp.btnCurlCriar_click": 1,
     "frmHttp.btnCurlFechar_click": 1,
     "frmHttp.btnDuplicar_click": 4,
-    "frmHttp.btnEnviar_click": 3,
+    "frmHttp.btnEnviar_click": 4,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 1,
@@ -88,7 +87,7 @@
     "frmHttp.edtNomeAmbiente_change": 1,
     "frmHttp.edtNome_change": 4,
     "frmHttp.edtUrl_change": 1,
-    "frmHttp.edtUrl_keyDown": 1,
+    "frmHttp.edtUrl_keyDown": 2,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.frmHttp_resize": 1,
     "frmHttp.frmHttp_show": 2,
@@ -246,7 +245,6 @@
         "frmHash/memHashes.on_change": "memHashes_change",
         "frmHash/memTexto.on_change": "memTexto_change",
         "frmHttp/btnArquivo.on_click": "btnArquivo_click",
-        "frmHttp/btnCancelar.on_click": "btnCancelar_click",
         "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
         "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
         "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
@@ -605,10 +603,6 @@
           "hash": "v2:806ee636661299f0",
           "seen": 1
         },
-        "frmHttp.btnCancelar_click": {
-          "hash": "v2:7a40f66dba139b7f",
-          "seen": 2
-        },
         "frmHttp.btnColarCurl_click": {
           "hash": "v2:bce0b81dff7c47bd",
           "seen": 1
@@ -642,8 +636,8 @@
           "seen": 4
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:89a499d720b0550d",
-          "seen": 3
+          "hash": "v2:fdf80e51739b89d2",
+          "seen": 4
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -778,8 +772,8 @@
           "seen": 1
         },
         "frmHttp.edtUrl_keyDown": {
-          "hash": "v2:f41ea9f2d6196f44",
-          "seen": 1
+          "hash": "v2:efd01aece79192a9",
+          "seen": 2
         },
         "frmHttp.edtWsMensagem_keyDown": {
           "hash": "v2:fbf066010bd1f1ce",

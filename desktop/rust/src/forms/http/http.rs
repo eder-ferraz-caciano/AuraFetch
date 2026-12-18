@@ -32,6 +32,8 @@ pub struct Data {
     caminhos: Caminhos,
     /// O número do envio: a resposta de um envio cancelado é descartada.
     geracao: u64,
+    /// Há uma requisição em andamento (o botão está como Cancelar).
+    em_voo: bool,
     /// A última resposta (para copiar e salvar).
     resposta: Option<Resposta>,
     /// O id do ambiente aberto no editor de ambientes.
@@ -294,6 +296,9 @@ impl FrmHttp {
                 self.data.ws_fechando = Some(c);
             }
         }
+        if self.data.em_voo && self.data.atual != id {
+            self.cancelar_envio(ui);
+        }
         self.data.atual = id.clone();
         self.fechar_confirmacao(ui);
         self.mostrar_sem_resposta(ui);
@@ -390,7 +395,10 @@ impl FrmHttp {
         _sender: crate::generated::Edit,
         value: KeyEvent,
     ) -> Result<(), String> {
-        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnEnviar.id());
+        // Enter não cancela: só envia quando não há envio em andamento
+        if !self.data.em_voo {
+            crate::compartilhado::teclas::enter_clica(ui, &value, self.btnEnviar.id());
+        }
         Ok(())
     }
 
@@ -1030,6 +1038,9 @@ impl FrmHttp {
         else {
             return;
         };
+        if self.data.em_voo {
+            return self.cancelar_envio(ui);
+        }
         if r.method == "WS" || self.data.ws.is_some() {
             return self.alternar_ws(ui, id, r);
         }
@@ -1109,18 +1120,20 @@ impl FrmHttp {
         );
     }
 
-    // Cancela a espera: a resposta, se chegar, é descartada
-    pub fn btnCancelar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+    // Cancela a espera: a tela volta na hora e a resposta, se chegar, é descartada (o ureq não
+    // interrompe uma requisição em andamento; o socket fecha sozinho no prazo)
+    fn cancelar_envio(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
         self.enviando(ui, false);
         self.lblStatus.set_text(ui, "Cancelado.");
-        self.log(ui, "Envio cancelado.");
+        self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
     }
 
-    // Troca Enviar por Cancelar enquanto espera
-    fn enviando(&self, ui: &mut Ui, sim: bool) {
-        self.btnEnviar.set_visible(ui, !sim);
-        self.btnCancelar.set_visible(ui, sim);
+    // Enquanto espera, o Enviar vira Cancelar (um clique nunca dispara outra requisição)
+    fn enviando(&mut self, ui: &mut Ui, sim: bool) {
+        self.data.em_voo = sim;
+        self.btnEnviar
+            .set_text(ui, if sim { "Cancelar" } else { "Enviar" });
     }
 
     // Guarda o envio no histórico do workspace

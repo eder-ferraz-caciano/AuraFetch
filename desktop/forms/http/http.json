@@ -424,22 +424,6 @@
                       0
                     ],
                     "on_click": "btnEnviar_click"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnCancelar",
-                    "text": "Cancelar",
-                    "align": "right",
-                    "width": 110,
-                    "margins": [
-                      8,
-                      0,
-                      0,
-                      0
-                    ],
-                    "style": "secondary",
-                    "visible": false,
-                    "on_click": "btnCancelar_click"
                   }
                 ]
               },

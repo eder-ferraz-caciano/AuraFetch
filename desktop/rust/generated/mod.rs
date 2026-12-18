@@ -243,7 +243,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.edtUrl_change", aylis::prelude::instances::form_handler(FrmHttp::edtUrl_change));
     ui.register_handler("frmHttp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmHttp::edtUrl_keyDown));
     ui.register_handler("frmHttp.btnEnviar_click", aylis::prelude::instances::form_handler(FrmHttp::btnEnviar_click));
-    ui.register_handler("frmHttp.btnCancelar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCancelar_click));
     ui.register_handler("frmHttp.memParams_change", aylis::prelude::instances::form_handler(FrmHttp::memParams_change));
     ui.register_handler("frmHttp.memHeaders_change", aylis::prelude::instances::form_handler(FrmHttp::memHeaders_change));
     ui.register_handler("frmHttp.cmbAuth_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAuth_change));
