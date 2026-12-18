@@ -161,10 +161,7 @@ impl Default for Requisicao {
                 tipo: "inherit".into(),
                 ..Auth::default()
             },
-            headers: vec![
-                par("Content-Type", "application/json"),
-                par("Accept", "application/json"),
-            ],
+            headers: vec![par("Accept", "application/json")],
             query_params: Vec::new(),
             params: Vec::new(),
             body: String::new(),
@@ -486,7 +483,7 @@ mod testes {
                 .unwrap();
         let r = no.request.unwrap();
         assert_eq!(r.url, "http://a");
-        assert!(r.headers.len() == 2 || r.headers.is_empty());
+        assert!(r.headers.len() == 1 || r.headers.is_empty());
     }
 
     #[test]

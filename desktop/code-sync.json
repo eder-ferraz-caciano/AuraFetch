@@ -92,7 +92,7 @@
     "frmHttp.frmHttp_resize": 3,
     "frmHttp.frmHttp_show": 2,
     "frmHttp.lstHistorico_change": 2,
-    "frmHttp.memCorpo_change": 2,
+    "frmHttp.memCorpo_change": 3,
     "frmHttp.memGlobais_change": 1,
     "frmHttp.memGraphqlVariaveis_change": 1,
     "frmHttp.memHeadersPasta_change": 1,
@@ -794,8 +794,8 @@
           "seen": 2
         },
         "frmHttp.memCorpo_change": {
-          "hash": "v2:8ef19d4c2b36d8c1",
-          "seen": 2
+          "hash": "v2:70371e093e060baf",
+          "seen": 3
         },
         "frmHttp.memGlobais_change": {
           "hash": "v2:cb3df579eda96a11",

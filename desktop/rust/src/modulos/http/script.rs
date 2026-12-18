@@ -518,6 +518,12 @@ fn mudar(onde: &str, chave: &str, valor: Option<String>) {
             ),
             _ => (&mut e.entrada.globais, &mut e.saida.globais, "global"),
         };
+        if onde == "ambiente" && nome == "global" && e.saida.logs.len() < LIMITE_LOGS {
+            e.saida.logs.push(Log {
+                tipo: "warn".into(),
+                texto: format!("Nenhum ambiente ativo: '{chave}' vai para as Globais. Escolha um ambiente no topo da coleção para gravar nele."),
+            });
+        }
         match &valor {
             Some(v) => match lista.iter_mut().find(|x| x.key == chave) {
                 Some(x) => x.value = v.clone(),
@@ -656,6 +662,7 @@ fn traduzir(erro: &str) -> String {
         "ReferenceError" => format!("Erro de referência: {resto}"),
         "TypeError" => format!("Erro de tipo: {resto}"),
         "RangeError" => format!("Erro de intervalo: {resto}"),
+        "ErroDeRede" => format!("Erro de rede: {resto}"),
         "RuntimeLimit" => format!("Limite do script: {resto}"),
         "Error" => format!("Erro: {resto}"),
         "" => format!("Erro no script: {resto}"),
@@ -758,7 +765,7 @@ const PRELUDIO: &str = r#"
       else body = JSON.stringify(body);
     }
     const r = JSON.parse(__af_fetch(JSON.stringify({ url: String(url), method: String(o.method || 'GET'), headers: h, body: body == null ? null : String(body) })));
-    if (r.erro) throw new TypeError(r.erro);
+    if (r.erro) { const e = new Error(r.erro); e.name = 'ErroDeRede'; throw e; }
     return resposta(r);
   };
   // fetch devolve a resposta com text()/json() que também funcionam com await
@@ -943,6 +950,24 @@ mod testes {
                 .any(|l| l.texto.starts_with("fetch: a URL precisa começar com http")),
             "{:?}",
             s.logs
+        );
+        // Erro de rede sai como "Erro de rede", não "Erro de tipo"
+        let s = executar(&entrada("await fetch('http://127.0.0.1:1/x');"));
+        assert!(
+            s.erro.as_deref().unwrap().starts_with("Erro de rede: "),
+            "{:?}",
+            s.erro
+        );
+        // Sem ambiente, setEnv vai para as Globais com aviso
+        let s = executar(&Entrada {
+            codigo: "aurafetch.setEnv('k', 1)".into(),
+            ..Default::default()
+        });
+        assert_eq!(s.globais, vec![("k".into(), Some("1".into()))]);
+        assert!(
+            s.logs
+                .iter()
+                .any(|l| l.tipo == "warn" && l.texto.starts_with("Nenhum ambiente ativo: 'k'"))
         );
     }
 

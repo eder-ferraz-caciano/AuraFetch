@@ -621,7 +621,7 @@
                             "name": "cmbCorpo",
                             "align": "left",
                             "width": 200,
-                            "items": "Nenhum;JSON;Form URL-encoded;Form-data;Binário;GraphQL",
+                            "items": "Nenhum;JSON;Form URL-encoded;Form-data;Binário;GraphQL;Texto;XML",
                             "item_index": 1,
                             "on_change": "cmbCorpo_change"
                           },

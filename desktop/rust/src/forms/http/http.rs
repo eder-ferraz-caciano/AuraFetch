@@ -77,13 +77,15 @@ struct ControlesAuth {
 /// Os tipos de auth na ordem do combo.
 const AUTH: [&str; 6] = ["inherit", "none", "bearer", "basic", "apikey", "oauth2"];
 /// Os tipos de corpo na ordem do combo.
-const CORPOS: [&str; 6] = [
+const CORPOS: [&str; 8] = [
     "none",
     "json",
     "urlencoded",
     "form-data",
     "binary",
     "graphql",
+    "text",
+    "xml",
 ];
 /// Os métodos na ordem do combo.
 const METODOS: [&str; 6] = ["GET", "POST", "PUT", "PATCH", "DELETE", "WS"];
@@ -530,7 +532,7 @@ impl FrmHttp {
         value: String,
     ) {
         let mudou = self.alterar(|r| match r.body_type.as_str() {
-            "json" => troca(&mut r.body, value.clone()),
+            "json" | "text" | "xml" => troca(&mut r.body, value.clone()),
             "graphql" => troca(&mut r.graphql_query, Some(value.clone())),
             "urlencoded" | "form-data" => {
                 let campos = pares::ler_form(&value, &r.form_data);
@@ -604,6 +606,18 @@ impl FrmHttp {
                 pares::escrever_form(&r.form_data),
                 "",
                 "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo. # desliga a linha.",
+                true,
+            ),
+            "text" => (
+                r.body.clone(),
+                "",
+                "Corpo em texto puro (text/plain; aceita {{variaveis}})",
+                true,
+            ),
+            "xml" => (
+                r.body.clone(),
+                "xml",
+                "Corpo XML (application/xml; aceita {{variaveis}})",
                 true,
             ),
             "graphql" => (

@@ -17,7 +17,7 @@ pub struct Pedido {
     pub sem_valor: Vec<String>,
 }
 
-/// Onde procurar as variáveis: pastas (da mais funda para a raiz), ambiente ativo e globais.
+/// Onde procurar as variáveis: ambiente ativo, pastas (da mais funda para a raiz) e globais.
 #[derive(Debug, Clone, Default)]
 pub struct Escopo {
     pub pastas: Vec<Vec<Variavel>>,
@@ -54,7 +54,8 @@ pub fn ambiente_ativo(workspace: &No) -> Option<Ambiente> {
 }
 
 impl Escopo {
-    // O valor da variável (pasta mais funda primeiro, depois ambiente, depois globais)
+    // O valor da variável, como no Postman: ambiente ativo, depois pastas (da mais funda para
+    // a raiz, como as variáveis de coleção), depois globais
     pub fn valor(&self, chave: &str) -> Option<String> {
         let procurar = |lista: &[Variavel]| {
             lista
@@ -62,10 +63,10 @@ impl Escopo {
                 .find(|v| v.key == chave)
                 .map(|v| v.value.clone())
         };
-        self.pastas
-            .iter()
-            .find_map(|p| procurar(p))
-            .or_else(|| self.ambiente.as_ref().and_then(|a| procurar(&a.variables)))
+        self.ambiente
+            .as_ref()
+            .and_then(|a| procurar(&a.variables))
+            .or_else(|| self.pastas.iter().find_map(|p| procurar(p)))
             .or_else(|| procurar(&self.globais))
     }
 
@@ -262,6 +263,11 @@ pub fn montar_com(
             )
         });
     }
+    // Content-Type só vai quando há corpo (o GET sem corpo não declara tipo)
+    if corpo.is_empty() {
+        headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
+    }
+    credenciais_da_url(&mut url, &mut headers);
     validar_headers(&headers)?;
     let mut faltando = sem_valor(&url);
     for (k, valor) in &headers {
@@ -275,6 +281,54 @@ pub fn montar_com(
         corpo,
         sem_valor: faltando,
     })
+}
+
+// usuário:senha@ na URL vira auth Basic (se a requisição não tiver outra) e sai da URL
+fn credenciais_da_url(url: &mut String, headers: &mut Vec<(String, String)>) {
+    let Some((esquema, resto)) = url.split_once("://") else {
+        return;
+    };
+    let fim_host = resto.find(['/', '?', '#']).unwrap_or(resto.len());
+    let Some(arroba) = resto[..fim_host].rfind('@') else {
+        return;
+    };
+    let credencial = &resto[..arroba];
+    let (usuario, senha) = credencial.split_once(':').unwrap_or((credencial, ""));
+    let decodificar = |t: &str| {
+        let mut bytes = Vec::new();
+        let b = t.as_bytes();
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'%' && i + 2 < b.len() {
+                if let Some(x) = std::str::from_utf8(&b[i + 1..i + 3])
+                    .ok()
+                    .and_then(|h| u8::from_str_radix(h, 16).ok())
+                {
+                    bytes.push(x);
+                    i += 3;
+                    continue;
+                }
+            }
+            bytes.push(b[i]);
+            i += 1;
+        }
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+    if !headers
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+    {
+        use base64::Engine;
+        let par = format!("{}:{}", decodificar(usuario), decodificar(senha));
+        headers.push((
+            "Authorization".into(),
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(par)
+            ),
+        ));
+    }
+    *url = format!("{esquema}://{}", &resto[arroba + 1..]);
 }
 
 // Confere nome e valor de cada header: HTTP só aceita ASCII visível (e espaço/tab no valor)
@@ -385,6 +439,17 @@ fn corpo(
     Ok(match r.body_type.as_str() {
         "json" if !r.body.is_empty() => {
             padrao(headers, "application/json");
+            v(&r.body).into_bytes()
+        }
+        "text" | "xml" if !r.body.is_empty() => {
+            padrao(
+                headers,
+                if r.body_type == "xml" {
+                    "application/xml"
+                } else {
+                    "text/plain; charset=utf-8"
+                },
+            );
             v(&r.body).into_bytes()
         }
         "graphql" if r.graphql_query.as_deref().is_some_and(|q| !q.is_empty()) => {
@@ -555,6 +620,68 @@ fn ler_arquivo(caminho: &str, nome: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn baixos_do_qa_r11() {
+        let escopo = Escopo {
+            pastas: vec![vec![Variavel {
+                id: "p".into(),
+                key: "rota".into(),
+                value: "echo".into(),
+            }]],
+            ambiente: Some(Ambiente {
+                id: "a".into(),
+                name: "A".into(),
+                variables: vec![Variavel {
+                    id: "e".into(),
+                    key: "rota".into(),
+                    value: "env".into(),
+                }],
+            }),
+            globais: vec![],
+        };
+        assert_eq!(
+            escopo.aplicar("/{{rota}}"),
+            "/env",
+            "o ambiente vence a pasta, como no Postman"
+        );
+        let mut r = Requisicao {
+            url: "http://eu:s%40nha@h/x".into(),
+            method: "GET".into(),
+            ..Default::default()
+        };
+        r.headers = vec![Par {
+            id: "1".into(),
+            key: "Content-Type".into(),
+            value: "application/json".into(),
+            enabled: true,
+        }];
+        let p = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap();
+        assert_eq!(p.url, "http://h/x");
+        assert!(
+            p.headers.iter().all(|(k, _)| k != "Content-Type"),
+            "GET sem corpo não leva Content-Type"
+        );
+        assert_eq!(
+            p.headers
+                .iter()
+                .find(|(k, _)| k == "Authorization")
+                .unwrap()
+                .1,
+            "Basic ZXU6c0BuaGE="
+        );
+        r.method = "POST".into();
+        r.body_type = "xml".into();
+        r.body = "<a/>".into();
+        r.headers.clear();
+        let p = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap();
+        assert_eq!(p.corpo, b"<a/>");
+        assert!(
+            p.headers
+                .iter()
+                .any(|(k, v)| k == "Content-Type" && v == "application/xml")
+        );
+    }
 
     #[test]
     fn headers_com_acento_dao_erro_claro() {

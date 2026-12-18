@@ -25,6 +25,8 @@ Ctrl+Shift+L alterna o tema claro/escuro.
 - A coleção fica em `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/...`), com
   permissão 0600, no mesmo formato do AuraFetch React (importa e exporta sem conversão).
   `AURAFETCH_DADOS=<pasta>` usa outra pasta. Importar junta workspaces; nada é apagado.
+- Variáveis `{{x}}`: como no Postman, o ambiente ativo vence as variáveis das pastas (da mais
+  funda para a raiz), que vencem as globais. `usuário:senha@` na URL vira auth Basic.
 - Os scripts de pasta rodam no motor boa_engine num processo filho (o próprio executável com
   `AURAFETCH_SCRIPT=1`), sem variáveis de ambiente do app, sem arquivo nem processo, com
   512 MB de memória, 10 s de CPU e 60 s de relógio. A rede é só `fetch`/`pm.sendRequest`, que

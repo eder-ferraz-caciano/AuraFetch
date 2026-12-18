@@ -98,6 +98,24 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
     if r.url.is_empty() {
         return Err("O comando curl não tem URL.".into());
     }
+    if let Some((esquema, _)) = r.url.split_once("://") {
+        let esquema = esquema.to_ascii_lowercase();
+        if !matches!(esquema.as_str(), "http" | "https" | "ws" | "wss") && !esquema.contains("{{") {
+            // Só cita o esquema se for um nome válido (letras, números, + - .), nunca lixo colado
+            let valido = esquema.len() <= 16
+                && esquema.starts_with(|c: char| c.is_ascii_alphabetic())
+                && esquema
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c));
+            return Err(if valido {
+                format!(
+                    "O cURL usa {esquema}://; o AuraFetch só envia http://, https:// (e ws:// no WebSocket)."
+                )
+            } else {
+                "A URL do cURL não começa com http:// ou https://.".into()
+            });
+        }
+    }
     // Bearer no header vira a auth da requisição (o segredo fica fora da lista de headers)
     if let Some(i) = r
         .headers
@@ -577,7 +595,15 @@ fn requisicao_postman(nome: &str, req: &Value, item: &Value) -> No {
     if let Some(corpo) = req.get("body") {
         match corpo.get("mode").and_then(Value::as_str).unwrap_or("") {
             "raw" => {
-                r.body_type = "json".into();
+                r.body_type = match corpo
+                    .pointer("/options/raw/language")
+                    .and_then(Value::as_str)
+                {
+                    Some("xml") => "xml",
+                    Some("text") | Some("html") | Some("javascript") => "text",
+                    _ => "json",
+                }
+                .into();
                 r.body = texto_de(corpo.get("raw"));
             }
             "urlencoded" | "formdata" => {
@@ -812,6 +838,11 @@ mod testes {
             ("urlencoded", "x y")
         );
         assert!(de_curl("wget http://x").is_err());
+        assert!(
+            de_curl("curl -X GET ftp://x/y")
+                .unwrap_err()
+                .starts_with("O cURL usa ftp://")
+        );
         assert!(de_curl("curl 'http://x").is_err());
         assert!(de_curl("curl -H").is_err());
     }
