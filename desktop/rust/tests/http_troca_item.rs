@@ -232,11 +232,23 @@ fn respostas_grandes_antigas_nao_ficam_na_memoria() {
     h.press(Key::Up);
     h.settle();
     assert_eq!(texto(&h, f.edtNome.id()), "G1");
+    let status = texto(&h, f.lblStatus.id());
     assert!(
-        texto(&h, f.lblStatus.id()).contains("não ficou guardada, para economizar memória"),
-        "{}",
-        texto(&h, f.lblStatus.id())
+        status.starts_with("A resposta (2,0 MB) não ficou guardada, para economizar memória."),
+        "{status}"
     );
+    assert!(!status.contains('✖') && !status.ends_with(','), "{status}");
+    let prop = |h: &Headless, n: &str| match h.ui.get_prop(f.estResposta.id(), n).unwrap() {
+        PropValue::String(t) => t,
+        outro => panic!("{outro:?}"),
+    };
+    assert_eq!(prop(&h, "title"), "Resposta não guardada");
+    assert_eq!(prop(&h, "action"), "Enviar de novo");
+    // O botão reenvia e a resposta volta
+    h.ui.with_form::<FrmHttp>(f.form.id(), |form, ui| {
+        form.estResposta_action(ui, form.estResposta)
+    });
+    esperar(&mut h, |h| texto(h, f.lblStatus.id()).contains("200"));
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }

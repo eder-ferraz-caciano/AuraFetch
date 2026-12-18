@@ -257,6 +257,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.btnSalvarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnSalvarResposta_click));
     ui.register_handler("frmHttp.btnCopiarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnCopiarResposta_click));
     ui.register_handler("frmHttp.tabResposta_change", aylis::prelude::instances::form_handler(FrmHttp::tabResposta_change));
+    ui.register_handler("frmHttp.estResposta_action", aylis::prelude::instances::form_handler(FrmHttp::estResposta_action));
     ui.register_handler("frmHttp.btnLimparConsole_click", aylis::prelude::instances::form_handler(FrmHttp::btnLimparConsole_click));
     ui.register_handler("frmHttp.cmbCodigo_change", aylis::prelude::instances::form_handler(FrmHttp::cmbCodigo_change));
     ui.register_handler("frmHttp.btnCopiarCodigo_click", aylis::prelude::instances::form_handler(FrmHttp::btnCopiarCodigo_click));

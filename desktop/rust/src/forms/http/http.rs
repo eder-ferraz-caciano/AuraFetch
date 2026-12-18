@@ -175,6 +175,15 @@ impl FrmHttp {
             let editor = largura - colecao - 120.0;
             self.pnlGraphqlVars
                 .set_width(ui, (editor * 0.4).clamp(150.0, 420.0).round());
+            // Binário em janela estreita: combo menor e "Escolher…" só com o ícone, para o
+            // caminho do arquivo continuar legível (QA r16: 97 px em 760×640)
+            let estreito = editor < 600.0;
+            self.cmbCorpo
+                .set_width(ui, if estreito { 130.0 } else { 200.0 });
+            self.btnArquivo
+                .set_width(ui, if estreito { 40.0 } else { 110.0 });
+            self.btnArquivo
+                .set_text(ui, if estreito { "" } else { "Escolher…" });
         }
         if altura > 0.0 {
             // Com o painel de cURL aberto, ele e as abas da requisição encolhem para a resposta
@@ -1108,6 +1117,11 @@ impl FrmHttp {
     // #endregion
 
     // #region Envio
+    // "Enviar de novo" da resposta descartada
+    pub fn estResposta_action(&mut self, ui: &mut Ui, _sender: crate::generated::EmptyState) {
+        self.btnEnviar_click(ui, self.btnEnviar);
+    }
+
     // Monta e envia a requisição aberta em segundo plano
     pub fn btnEnviar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
@@ -1227,6 +1241,8 @@ impl FrmHttp {
     const RESPOSTAS_GUARDADAS: usize = 10;
     /// Acima disso, só as 2 respostas mais novas guardam o corpo.
     const CORPO_GUARDADO: usize = 1024 * 1024;
+    /// Marca, no começo do texto, a resposta descartada (não é erro).
+    const DESCARTADA: &'static str = "\u{1}";
 
     // Guarda a resposta (ou o erro) da requisição, substituindo a anterior dela
     fn guardar_resposta(&mut self, id: &str, resultado: Result<Resposta, String>) {
@@ -1238,11 +1254,12 @@ impl FrmHttp {
             if let Ok(r) = guardada
                 && r.corpo.len() > Self::CORPO_GUARDADO
             {
+                let tamanho =
+                    format!("{:.1}", r.corpo.len() as f64 / 1_048_576.0).replace('.', ",");
                 *guardada = Err(format!(
-                    "A resposta ({:.1} MB) não ficou guardada, para economizar memória: envie de novo.",
-                    r.corpo.len() as f64 / 1_048_576.0
-                )
-                .replace('.', ","));
+                    "{}A resposta ({tamanho} MB) não ficou guardada, para economizar memória.",
+                    Self::DESCARTADA
+                ));
             }
         }
         self.data.ultimas.push((id.to_string(), resultado));
@@ -1277,6 +1294,22 @@ impl FrmHttp {
             .map(|(_, r)| r.clone());
         match guardada {
             Some(Ok(resposta)) => self.mostrar_resposta(ui, resposta),
+            Some(Err(aviso)) if aviso.starts_with(Self::DESCARTADA) => {
+                // Descartada para economizar memória: informação, com "Enviar de novo"
+                let aviso = &aviso[Self::DESCARTADA.len()..];
+                self.mostrar_sem_resposta(ui);
+                estados::mostrar(
+                    ui,
+                    self.estResposta.id(),
+                    self.memResposta.id(),
+                    Estado::Info {
+                        titulo: "Resposta não guardada",
+                        texto: aviso,
+                        acao: "Enviar de novo",
+                    },
+                );
+                self.lblStatus.set_text(ui, aviso);
+            }
             Some(Err(erro)) => {
                 self.mostrar_sem_resposta(ui);
                 estados::mostrar(

@@ -92,7 +92,8 @@
     "frmHttp.edtUrl_change": 1,
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
-    "frmHttp.frmHttp_resize": 6,
+    "frmHttp.estResposta_action": 1,
+    "frmHttp.frmHttp_resize": 7,
     "frmHttp.frmHttp_show": 2,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
@@ -297,6 +298,7 @@
         "frmHttp/edtUrl.on_change": "edtUrl_change",
         "frmHttp/edtUrl.on_key_down": "edtUrl_keyDown",
         "frmHttp/edtWsMensagem.on_key_down": "edtWsMensagem_keyDown",
+        "frmHttp/estResposta.on_action": "estResposta_action",
         "frmHttp/frmHttp.on_resize": "frmHttp_resize",
         "frmHttp/frmHttp.on_show": "frmHttp_show",
         "frmHttp/lstHistorico.on_change": "lstHistorico_change",
@@ -801,9 +803,13 @@
           "hash": "v2:fbf066010bd1f1ce",
           "seen": 1
         },
+        "frmHttp.estResposta_action": {
+          "hash": "v2:5aba303939dc6af8",
+          "seen": 1
+        },
         "frmHttp.frmHttp_resize": {
-          "hash": "v2:1fb5c4748b782d6f",
-          "seen": 6
+          "hash": "v2:8b55c6c76b7653e1",
+          "seen": 7
         },
         "frmHttp.frmHttp_show": {
           "hash": "v2:4915356e3e1a44a7",

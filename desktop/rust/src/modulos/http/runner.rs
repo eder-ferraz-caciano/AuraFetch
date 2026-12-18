@@ -523,6 +523,9 @@ pub struct Relatorio {
     pub assercoes: usize,
     pub assercoes_com_falha: usize,
     pub interrompido: bool,
+    /// O passo que o Parar soltou no meio do envio.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parado_em: Option<String>,
     /// Parou no primeiro passo que falhou ("parar na falha").
     pub parou_na_falha: bool,
     /// Passos que não chegaram a rodar (parada ou falha).
@@ -860,6 +863,7 @@ pub fn executar(
     let mut gravacoes = Vec::new();
     let mut resultados = Vec::new();
     let mut interrompido = false;
+    let mut parado_em = None;
     let mut parou_na_falha = false;
     let mut definicoes = Vec::new();
     'iteracoes: for iteracao in 1..=plano.repetir {
@@ -903,6 +907,7 @@ pub fn executar(
                 &parar,
             ) else {
                 interrompido = true;
+                parado_em = Some(pronto.passo.requisicao.clone());
                 break 'iteracoes;
             };
             let falhou = !resultado.passou;
@@ -929,6 +934,7 @@ pub fn executar(
         assercoes,
         assercoes_com_falha: falhas_assercao,
         interrompido,
+        parado_em,
         parou_na_falha,
         passos_nao_executados: (passos.len() * plano.repetir as usize)
             .saturating_sub(resultados.len()),
@@ -1198,7 +1204,9 @@ pub fn resumo(r: &Relatorio) -> String {
         1 => " (1 passo não rodou)".into(),
         n => format!(" ({n} passos não rodaram)"),
     };
-    if r.interrompido {
+    if let Some(passo) = r.parado_em.as_deref().filter(|_| r.interrompido) {
+        format!("■ Parado em {passo} (passo interrompido): {base}{faltou}.")
+    } else if r.interrompido {
         format!("■ Parado: {base}{faltou}.")
     } else if r.parou_na_falha {
         format!("✖ Parou na falha: {base}{faltou}.")

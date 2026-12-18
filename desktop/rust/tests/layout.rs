@@ -262,6 +262,7 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
                     "memGraphqlVariaveis",
                     "lblGraphqlVars",
                     "pnlGraphqlVars",
+                    "edtArquivo",
                 ]
                 .into_iter()
                 .map(|n| (n, h.ui.find_path(&format!("frmHttp.{n}")).expect(n)))
@@ -288,6 +289,16 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
                             erros.push(format!(
                                 "{tamanho:?} corpo {tipo}: frmHttp.{editor} com {:.0}×{:.0} (mínimo 140×80)",
                                 r.width, r.height
+                            ));
+                        }
+                    }
+                    // Binário: o caminho do arquivo cabe legível (QA r16: estreito em 760 px)
+                    if tipo == 4 {
+                        let r = h.ui.absolute_rect(caminho("edtArquivo")).expect("rect");
+                        if r.width < 220.0 {
+                            erros.push(format!(
+                                "{tamanho:?} corpo binário: frmHttp.edtArquivo com {:.0} px (mínimo 220)",
+                                r.width
                             ));
                         }
                     }

@@ -391,7 +391,7 @@ fn runner_extrai_confere_e_exporta() {
     );
     let resumo = texto(&h, f.lblRunner.id());
     assert!(
-        resumo.starts_with("■ Parado: 1 de 1 passos ok")
+        resumo.starts_with("■ Parado em Lento (passo interrompido): 1 de 1 passos ok")
             && resumo.contains("(2 passos não rodaram)"),
         "{resumo}"
     );

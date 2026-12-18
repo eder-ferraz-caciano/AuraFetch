@@ -686,7 +686,9 @@
                             ],
                             "style": "secondary",
                             "visible": false,
-                            "on_click": "btnArquivo_click"
+                            "on_click": "btnArquivo_click",
+                            "icon": "material:folder",
+                            "hint": "Escolher o arquivo do corpo"
                           }
                         ]
                       },
@@ -834,7 +836,8 @@
                             "align": "client",
                             "icon": "material:send",
                             "title": "Sem resposta ainda",
-                            "text": "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers."
+                            "text": "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers.",
+                            "on_action": "estResposta_action"
                           },
                           {
                             "class": "CodeEditor",
