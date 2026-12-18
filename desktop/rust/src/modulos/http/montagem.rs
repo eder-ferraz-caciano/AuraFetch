@@ -244,6 +244,11 @@ pub fn montar_com(
         Vec::new()
     };
 
+    if url.is_empty() {
+        return Err(
+            "A URL está vazia: digite o endereço, como https://api.exemplo.com/users.".into(),
+        );
+    }
     if !url.contains("://") {
         return Err(if url.starts_with("{{") {
             format!(
@@ -257,6 +262,7 @@ pub fn montar_com(
             )
         });
     }
+    validar_headers(&headers)?;
     let mut faltando = sem_valor(&url);
     for (k, valor) in &headers {
         faltando.extend(sem_valor(k).into_iter().chain(sem_valor(valor)));
@@ -269,6 +275,48 @@ pub fn montar_com(
         corpo,
         sem_valor: faltando,
     })
+}
+
+// Confere nome e valor de cada header: HTTP só aceita ASCII visível (e espaço/tab no valor)
+pub fn validar_headers(headers: &[(String, String)]) -> Result<(), String> {
+    for (nome, valor) in headers {
+        let origem = if nome.eq_ignore_ascii_case("authorization") {
+            "O header Authorization (montado pela Auth)".to_string()
+        } else {
+            format!("O header \"{}\"", crate::compartilhado::texto::valor(nome))
+        };
+        if let Some(c) = nome
+            .chars()
+            .find(|c| !(c.is_ascii_graphic() && !"()<>@,;:\\\"/[]?={}".contains(*c)))
+        {
+            return Err(format!(
+                "{origem} tem um caractere inválido no nome ({}). Use só letras sem acento, números e - _ .",
+                mostrar_caractere(c)
+            ));
+        }
+        if let Some(c) = valor
+            .chars()
+            .find(|c| !(c.is_ascii_graphic() || *c == ' ' || *c == '\t'))
+        {
+            return Err(format!(
+                "{origem} tem um caractere fora do ASCII no valor ({}). HTTP não aceita acento ou emoji em header: tire o caractere ou codifique o valor (por exemplo, com %XX ou Base64).",
+                mostrar_caractere(c)
+            ));
+        }
+    }
+    Ok(())
+}
+
+// Um caractere para a mensagem (invisível vira U+XXXX)
+fn mostrar_caractere(c: char) -> String {
+    if c.is_control()
+        || c.is_whitespace()
+        || matches!(c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2069 | 0xFEFF)
+    {
+        format!("U+{:04X}", c as u32)
+    } else {
+        format!("\"{c}\"")
+    }
 }
 
 // Põe a autenticação nos headers (ou na query, para API key em query)
@@ -507,6 +555,35 @@ fn ler_arquivo(caminho: &str, nome: &str) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn headers_com_acento_dao_erro_claro() {
+        let e = validar_headers(&[("X-Acento".into(), "ção".into())]).unwrap_err();
+        assert!(
+            e.starts_with("O header \"X-Acento\" tem um caractere fora do ASCII no valor (\"ç\")"),
+            "{e}"
+        );
+        let e = validar_headers(&[("Authorization".into(), "Bearer tok ção".into())]).unwrap_err();
+        assert!(
+            e.starts_with("O header Authorization (montado pela Auth)"),
+            "{e}"
+        );
+        let e = validar_headers(&[("Nome Ruim".into(), "x".into())]).unwrap_err();
+        assert!(e.contains("caractere inválido no nome (U+0020)"), "{e}");
+        assert!(validar_headers(&[("X-Ok".into(), "a b\tc".into())]).is_ok());
+        let mut r = Requisicao {
+            url: String::new(),
+            method: "GET".into(),
+            ..Default::default()
+        };
+        assert!(
+            montar_com(&r, &Escopo::default(), &Auth::default(), &[])
+                .unwrap_err()
+                .starts_with("A URL está vazia")
+        );
+        r.url = "http://h".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+    }
     use crate::modulos::http::modelo::*;
 
     // Workspace com ambiente (base_url, token), pasta com bearer e variável, requisição

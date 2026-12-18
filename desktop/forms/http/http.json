@@ -392,7 +392,7 @@
                     "class": "ComboBox",
                     "name": "cmbMetodo",
                     "align": "left",
-                    "width": 110,
+                    "width": 84,
                     "items": "GET;POST;PUT;PATCH;DELETE;WS",
                     "item_index": 0,
                     "on_change": "cmbMetodo_change"
@@ -402,7 +402,7 @@
                     "name": "edtUrl",
                     "align": "client",
                     "margins": [
-                      8,
+                      4,
                       0,
                       0,
                       0
@@ -416,9 +416,9 @@
                     "name": "btnEnviar",
                     "text": "Enviar",
                     "align": "right",
-                    "width": 110,
+                    "width": 96,
                     "margins": [
-                      8,
+                      4,
                       0,
                       0,
                       0

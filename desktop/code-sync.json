@@ -53,7 +53,7 @@
     "frmHttp.btnCurlCriar_click": 1,
     "frmHttp.btnCurlFechar_click": 1,
     "frmHttp.btnDuplicar_click": 4,
-    "frmHttp.btnEnviar_click": 4,
+    "frmHttp.btnEnviar_click": 5,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 1,
@@ -89,7 +89,7 @@
     "frmHttp.edtUrl_change": 1,
     "frmHttp.edtUrl_keyDown": 2,
     "frmHttp.edtWsMensagem_keyDown": 1,
-    "frmHttp.frmHttp_resize": 1,
+    "frmHttp.frmHttp_resize": 3,
     "frmHttp.frmHttp_show": 2,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 2,
@@ -638,8 +638,8 @@
           "seen": 4
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:fdf80e51739b89d2",
-          "seen": 4
+          "hash": "v2:7689be9ef8939c25",
+          "seen": 5
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -782,8 +782,8 @@
           "seen": 1
         },
         "frmHttp.frmHttp_resize": {
-          "hash": "v2:a34aec73dbc7ff77",
-          "seen": 1
+          "hash": "v2:bd2db860fd2b4134",
+          "seen": 3
         },
         "frmHttp.frmHttp_show": {
           "hash": "v2:4915356e3e1a44a7",

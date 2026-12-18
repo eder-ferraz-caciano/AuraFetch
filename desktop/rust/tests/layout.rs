@@ -242,6 +242,16 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
                 h.advance(0.3);
                 let _ = h.render_rgba();
             }
+            // A URL do HTTP precisa mostrar um endereço típico (QA r11: 152 px em 760×640)
+            if *form == "frmHttp" {
+                let id = h.ui.find_path("frmHttp.edtUrl").expect("edtUrl");
+                let largura = h.ui.absolute_rect(id).map_or(0.0, |r| r.width);
+                if largura < 250.0 {
+                    erros.push(format!(
+                        "{tamanho:?} frmHttp.edtUrl com {largura} px (mínimo 250)"
+                    ));
+                }
+            }
             let texto = std::fs::read_to_string(pasta.join(arquivo)).expect(arquivo);
             let json: serde_json::Value = serde_json::from_str(&texto).expect("json");
             let mut lista = Vec::new();

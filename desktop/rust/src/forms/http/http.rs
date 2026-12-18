@@ -123,7 +123,8 @@ impl FrmHttp {
         self.abrir(ui, primeira);
     }
 
-    // Colunas proporcionais à largura e editor da requisição proporcional à altura
+    // Colunas proporcionais à largura (a coleção encolhe até 170 px para a URL ter ≥ 250 px
+    // em 760×640) e editor da requisição proporcional à altura
     pub fn frmHttp_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
         let Some(r) = ui.absolute_rect(self.form.id()) else {
             return;
@@ -131,7 +132,7 @@ impl FrmHttp {
         let (largura, altura) = (f64::from(r.width), f64::from(r.height));
         if largura > 0.0 {
             self.pnlColecao
-                .set_width(ui, (largura * 0.27).clamp(230.0, 340.0).round());
+                .set_width(ui, (largura * 0.27).clamp(170.0, 340.0).round());
         }
         if altura > 0.0 {
             self.tabRequisicao
@@ -1047,7 +1048,10 @@ impl FrmHttp {
         let pedido = match montagem::montar(&self.data.banco, &id, &r) {
             Ok(p) => p,
             Err(erro) => {
+                // Falhou antes de sair: o status não pode continuar mostrando a resposta anterior
                 self.log(ui, &format!("✖ {erro}"));
+                self.mostrar_sem_resposta(ui);
+                self.lblStatus.set_text(ui, "✖ Não enviado");
                 self.aviso(ui, &format!("✖ {erro}"));
                 return;
             }
