@@ -258,3 +258,18 @@ mod testes {
     }
 }
 // #endregion
+
+// O caso do QA de 2026-12-17: a conta é instantânea (o travamento era da fila do Aylis)
+#[cfg(test)]
+mod reproducao_qa {
+    use super::*;
+
+    #[test]
+    fn expressao_do_qa_termina_rapido() {
+        let inicio = std::time::Instant::now();
+        let lida = ler("*/15 9-17 * * 1-5").unwrap();
+        let texto = proximas_locais(&lida, 10);
+        assert_eq!(texto.lines().count(), 10, "{texto}");
+        assert!(inicio.elapsed().as_millis() < 500, "{:?}", inicio.elapsed());
+    }
+}

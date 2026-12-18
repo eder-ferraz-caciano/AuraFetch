@@ -5,6 +5,7 @@
 pub struct FrmPrincipal {
     pub form: Form,
     pub mcpQa: McpServer,
+    pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pilhaFerramentas: FormStack,
     pub data: super::principal::Data,
@@ -16,6 +17,7 @@ pub struct FrmPrincipal {
 pub struct FrmPrincipalComponents {
     pub form: Form,
     pub mcpQa: McpServer,
+    pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pilhaFerramentas: FormStack,
 }
@@ -36,6 +38,7 @@ impl FrmPrincipal {
         let instance = Self {
             form: Form { id: root },
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
+            tmrFilaPosts: Timer { id: handles::resolve(ui, root, "tmrFilaPosts", "Timer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pilhaFerramentas: FormStack { id: handles::resolve(ui, root, "pilhaFerramentas", "FormStack", &mut problems) },
             data: Default::default(),
@@ -46,6 +49,7 @@ impl FrmPrincipal {
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
             mcpQa: instance.mcpQa,
+            tmrFilaPosts: instance.tmrFilaPosts,
             navFerramentas: instance.navFerramentas,
             pilhaFerramentas: instance.pilhaFerramentas,
         }));
@@ -139,5 +143,18 @@ impl FrmPrincipal {
     /// O NavigationRail que disparou o evento (`None` se o `sender` não é um NavigationRail deste form).
     pub fn sender_as_navigation_rail(&self, ui: &Ui, sender: ComponentId) -> Option<NavigationRail> {
         self.find_navigation_rail(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrFilaPosts" => Some(self.tmrFilaPosts),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
     }
 }

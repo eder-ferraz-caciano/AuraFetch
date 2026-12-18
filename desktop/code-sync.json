@@ -49,6 +49,7 @@
     "frmPrincipal.frmPrincipal_show": 1,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.navFerramentas_change": 1,
+    "frmPrincipal.tmrFilaPosts_timer": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 1,
@@ -149,6 +150,7 @@
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
+        "frmPrincipal/tmrFilaPosts.on_timer": "tmrFilaPosts_timer",
         "frmRede/btnDns.on_click": "btnDns_click",
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
         "frmRede/btnPing.on_click": "btnPing_click",
@@ -415,6 +417,10 @@
         },
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:044487f456822210",
+          "seen": 1
+        },
+        "frmPrincipal.tmrFilaPosts_timer": {
+          "hash": "v2:f486182e41b87ebe",
           "seen": 1
         },
         "frmRede.btnDns_click": {
@@ -829,6 +835,7 @@
     "tabSenha",
     "tabUuid",
     "tabZplDpl",
+    "tmrFilaPosts",
     "trkPanX",
     "trkPanY",
     "trkVelocidade",

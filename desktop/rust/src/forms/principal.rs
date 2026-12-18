@@ -44,4 +44,13 @@ impl FrmPrincipal {
             self.mcpQa.set_active(ui, true);
         }
     }
+
+    // Contorno de travamento do Aylis 0.26: esvazia a fila de trabalhos de outras threads (MCP,
+    // ui.background) caso um acorde tenha se perdido e deixado `wake_pending` preso. Fila vazia: nada.
+    pub fn tmrFilaPosts_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let rodados = ui.process_posted();
+        if rodados > 0 && std::env::var_os("AURAFETCH_DEBUG_FILA").is_some() {
+            eprintln!("aurafetch: o vigia rodou {rodados} trabalho(s) que estavam parados na fila");
+        }
+    }
 }

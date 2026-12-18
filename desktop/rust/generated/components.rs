@@ -947,6 +947,7 @@ include!("components/classes/Splitter.rs");
 include!("components/classes/Svg.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
+include!("components/classes/Timer.rs");
 include!("components/classes/TrackBar.rs");
 include!("components/classes/VideoPlayer.rs");
 include!("components/forms/principal.rs");

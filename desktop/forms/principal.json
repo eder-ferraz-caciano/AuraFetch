@@ -20,6 +20,14 @@
         "on_error": "mcpQa_error"
       },
       {
+        "class": "Timer",
+        "name": "tmrFilaPosts",
+        "interval": 1000,
+        "enabled": true,
+        "run_hidden": true,
+        "on_timer": "tmrFilaPosts_timer"
+      },
+      {
         "class": "NavigationRail",
         "name": "navFerramentas",
         "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas",
