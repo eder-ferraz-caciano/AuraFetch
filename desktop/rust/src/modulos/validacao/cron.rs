@@ -33,6 +33,32 @@ const NOMES_MES: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 const NOMES_SEMANA: [&str; 7] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const MESES_PT: [&str; 12] = [
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+];
+/// Os atalhos `@` do crontab e a expressão de 5 campos de cada um.
+const MACROS: [(&str, &str); 7] = [
+    ("@yearly", "0 0 1 1 *"),
+    ("@annually", "0 0 1 1 *"),
+    ("@monthly", "0 0 1 * *"),
+    ("@weekly", "0 0 * * 0"),
+    ("@daily", "0 0 * * *"),
+    ("@midnight", "0 0 * * *"),
+    ("@hourly", "0 * * * *"),
+];
+/// O aviso do @reboot, que não tem horário.
+pub const REBOOT: &str = "@reboot roda uma vez, quando o sistema (ou o serviço cron) inicia: não tem horário nem próximas execuções.";
 const DIAS_PT: [&str; 7] = [
     "domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado",
 ];
@@ -41,22 +67,42 @@ const DIAS_PT: [&str; 7] = [
 // #region Leitura
 // Lê e valida a expressão
 pub fn ler(expressao: &str) -> Result<Cron, String> {
+    let expressao = expressao.trim();
+    if expressao.starts_with('@') {
+        if expressao.eq_ignore_ascii_case("@reboot") {
+            return Err(REBOOT.into());
+        }
+        return match MACROS
+            .iter()
+            .find(|(m, _)| m.eq_ignore_ascii_case(expressao))
+        {
+            Some((_, cinco)) => ler(cinco),
+            None => Err(format!(
+                "Atalho desconhecido: {expressao} (use @yearly, @monthly, @weekly, @daily, @hourly ou @reboot)."
+            )),
+        };
+    }
     let campos: Vec<&str> = expressao.split_whitespace().collect();
     if campos.len() != 5 {
         return Err(format!(
-            "A expressão precisa de 5 campos (tem {}).",
+            "A expressão precisa de 5 campos: minuto, hora, dia, mês e dia da semana (tem {}).",
             campos.len()
         ));
     }
+    // Na ordem dos campos, para o erro apontar o primeiro campo errado
+    let minutos = campo(campos[0], 0, 59, &[], "minuto")?;
+    let horas = campo(campos[1], 0, 23, &[], "hora")?;
+    let dias = campo(campos[2], 1, 31, &[], "dia")?;
+    let meses = campo(campos[3], 1, 12, &NOMES_MES, "mês")?;
     let mut semana = campo(campos[4], 0, 7, &NOMES_SEMANA, "dia da semana")?;
     if semana[7] {
         semana[0] = true;
     }
     Ok(Cron {
-        minutos: campo(campos[0], 0, 59, &[], "minuto")?,
-        horas: campo(campos[1], 0, 23, &[], "hora")?,
-        dias: campo(campos[2], 1, 31, &[], "dia")?,
-        meses: campo(campos[3], 1, 12, &NOMES_MES, "mês")?,
+        minutos,
+        horas,
+        dias,
+        meses,
         semana,
         dia_livre: campos[2] == "*",
         semana_livre: campos[4] == "*",
@@ -87,14 +133,22 @@ fn campo(
         let (inicio, fim) = if faixa == "*" {
             (minimo, maximo)
         } else if let Some((a, b)) = faixa.split_once('-') {
-            (valor(a, nomes, minimo)?, valor(b, nomes, minimo)?)
+            (
+                valor(a, nomes, minimo, nome)?,
+                valor(b, nomes, minimo, nome)?,
+            )
         } else {
-            let v = valor(faixa, nomes, minimo)?;
+            let v = valor(faixa, nomes, minimo, nome)?;
             (v, if passo > 1 { maximo } else { v })
         };
-        if inicio < minimo || fim > maximo || inicio > fim {
+        if inicio < minimo || fim > maximo {
             return Err(format!(
-                "Valor fora da faixa no {nome}: {parte} (vai de {minimo} a {maximo})"
+                "Valor fora da faixa no {nome}: {parte} (vai de {minimo} a {maximo})."
+            ));
+        }
+        if inicio > fim {
+            return Err(format!(
+                "Faixa invertida no {nome}: {parte} (o início precisa ser menor que o fim)."
             ));
         }
         for v in (inicio..=fim).step_by(passo as usize) {
@@ -105,13 +159,13 @@ fn campo(
 }
 
 // Um número ou nome (JAN, MON...)
-fn valor(texto: &str, nomes: &[&str], minimo: u32) -> Result<u32, String> {
+fn valor(texto: &str, nomes: &[&str], minimo: u32, campo: &str) -> Result<u32, String> {
     if let Some(i) = nomes.iter().position(|n| n.eq_ignore_ascii_case(texto)) {
         return Ok(i as u32 + minimo);
     }
     texto
         .parse()
-        .map_err(|_| format!("Valor inválido: {texto}"))
+        .map_err(|_| format!("Valor inválido no {campo}: \"{texto}\" não é um número."))
 }
 // #endregion
 
@@ -135,7 +189,11 @@ impl Cron {
             texto.push_str(&format!(", no dia {d} do mês"));
         }
         if mes != "*" {
-            texto.push_str(&format!(", no mês {mes}"));
+            let nomes: Vec<&str> = (1..=12)
+                .filter(|i| self.meses[*i])
+                .map(|i| MESES_PT[i - 1])
+                .collect();
+            texto.push_str(&format!(", em {}", nomes.join(", ")));
         }
         if s != "*" {
             let dias: Vec<&str> = (0..7)
@@ -255,6 +313,25 @@ mod testes {
         assert_eq!(natal[1].format("%Y-%m-%d").to_string(), "2027-12-25");
         let bissexto = ler("0 0 29 2 *").unwrap().proximas(inicio, 1);
         assert_eq!(bissexto[0].format("%Y-%m-%d").to_string(), "2028-02-29");
+    }
+
+    #[test]
+    fn atalhos_e_mensagens() {
+        assert_eq!(ler("@daily").unwrap(), ler("0 0 * * *").unwrap());
+        assert_eq!(ler("@HOURLY").unwrap(), ler("0 * * * *").unwrap());
+        assert_eq!(ler("@reboot").unwrap_err(), REBOOT);
+        assert!(
+            ler("5-1 * * * *")
+                .unwrap_err()
+                .contains("Faixa invertida no minuto")
+        );
+        assert!(ler("a b c d e").unwrap_err().contains("no minuto"));
+        assert!(
+            ler("0 0 * JAN,DEC *")
+                .unwrap()
+                .descrever()
+                .contains("janeiro, dezembro")
+        );
     }
 }
 // #endregion

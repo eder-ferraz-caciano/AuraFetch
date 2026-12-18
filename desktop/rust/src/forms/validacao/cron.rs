@@ -69,7 +69,9 @@ impl FrmCron {
                     .set_text(ui, cron::proximas_locais(&lida, 10));
             }
             Err(erro) => {
-                self.lblDescricao.set_text(ui, format!("✖ {erro}"));
+                // O @reboot é válido, só não tem horário: aviso, não erro
+                let marca = if erro == cron::REBOOT { "ℹ" } else { "✖" };
+                self.lblDescricao.set_text(ui, format!("{marca} {erro}"));
                 self.memProximas.set_text(ui, "");
             }
         }

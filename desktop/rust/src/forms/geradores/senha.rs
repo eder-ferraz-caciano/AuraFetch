@@ -40,7 +40,14 @@ impl FrmSenha {
         _sender: crate::generated::Button,
     ) -> Result<(), String> {
         let quantidade = self.nbxQuantidade.value(ui).max(1.0) as usize;
-        let senhas = senha::gerar(self.grupos(ui), self.tamanho(ui), quantidade)?;
+        let senhas = match senha::gerar(self.grupos(ui), self.tamanho(ui), quantidade) {
+            Ok(senhas) => senhas,
+            Err(erro) => {
+                // Senha velha não fica na tela com opções que não a geraram
+                self.memSenhas.set_text(ui, "");
+                return Err(erro);
+            }
+        };
         self.memSenhas.set_text(ui, senhas.join("\n"));
         self.mostrar_forca(ui);
         Ok(())
@@ -78,7 +85,16 @@ impl FrmSenha {
 
     // Escreve a entropia e a força
     fn mostrar_forca(&self, ui: &mut Ui) {
-        let (bits, rotulo) = senha::forca(self.grupos(ui), self.tamanho(ui));
+        let grupos = self.grupos(ui);
+        if !(grupos.minusculas || grupos.maiusculas || grupos.numeros || grupos.simbolos) {
+            self.lblForca
+                .set_text(ui, "✖ Marque ao menos um grupo de caracteres.");
+            self.memSenhas.set_text(ui, "");
+            self.btnGerar.set_enabled(ui, false);
+            return;
+        }
+        self.btnGerar.set_enabled(ui, true);
+        let (bits, rotulo) = senha::forca(grupos, self.tamanho(ui));
         self.lblForca
             .set_text(ui, format!("{bits} bits — {rotulo}"));
     }

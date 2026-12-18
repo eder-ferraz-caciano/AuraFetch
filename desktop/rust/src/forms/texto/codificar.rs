@@ -49,6 +49,16 @@ impl FrmCodificar {
     // Põe o resultado na entrada e troca o sentido
     pub fn btnInverter_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         let saida = self.memSaida.text(ui);
+        // Sem resultado (entrada vazia ou com erro): inverter apagaria a entrada
+        if saida.is_empty() {
+            if !self.memEntrada.text(ui).is_empty() {
+                self.lblInfo.set_text(
+                    ui,
+                    "✖ Não há resultado para inverter: corrija a entrada primeiro.",
+                );
+            }
+            return;
+        }
         let sentido = if self.codificando(ui) { 1 } else { 0 };
         self.cmbSentido.set_item_index(ui, sentido);
         self.memEntrada.set_text(ui, saida);
