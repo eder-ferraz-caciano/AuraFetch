@@ -18,4 +18,33 @@ fn timer_da_janela_avisa_o_vigia() {
         ["wayland", "x11"].contains(&janela::backend()) || janela::backend().starts_with("nenhum")
     );
 }
+
+// Reaberto pelo X11: centraliza no monitor que tem tamanho; sem nenhum, vai para o canto
+#[test]
+fn ajuste_da_janela_reaberta() {
+    use aylis::core::monitors::Monitor;
+    use janela::Ajuste;
+    let vazio = Monitor {
+        primary: true,
+        ..Default::default()
+    };
+    let bom = Monitor {
+        width: 1920,
+        height: 1080,
+        ..Default::default()
+    };
+    let principal = Monitor {
+        primary: true,
+        width: 2560,
+        height: 1440,
+        ..Default::default()
+    };
+    assert_eq!(janela::ajuste(&[]), Ajuste::Canto);
+    assert_eq!(janela::ajuste(&[vazio.clone()]), Ajuste::Canto);
+    assert_eq!(
+        janela::ajuste(&[vazio, bom.clone()]),
+        Ajuste::Centralizar(1)
+    );
+    assert_eq!(janela::ajuste(&[bom, principal]), Ajuste::Centralizar(1));
+}
 // #endregion

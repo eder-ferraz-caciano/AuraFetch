@@ -71,6 +71,31 @@ pub fn vigiar_abertura() {
     });
 }
 
+// Reaberto pelo X11 por causa do Wayland?
+pub fn caiu_para_x11() -> bool {
+    std::env::var_os(MARCA_X11).is_some()
+}
+
+/// O que fazer com a janela reaberta pelo X11: o Aylis centraliza com o monitor que o
+/// sistema informa, e com a tela apagada ele vem com tamanho 0 (a janela abria em −599,−399).
+#[derive(Debug, PartialEq)]
+pub enum Ajuste {
+    /// Centraliza no monitor deste índice (área útil, nunca negativa).
+    Centralizar(usize),
+    /// Monitor ainda sem tamanho: canto de cima à esquerda, e tenta de novo depois.
+    Canto,
+}
+
+// Escolhe o ajuste: o monitor principal (ou o primeiro) com tamanho; senão, o canto
+pub fn ajuste(monitores: &[aylis::core::monitors::Monitor]) -> Ajuste {
+    let validos = |m: &&aylis::core::monitors::Monitor| m.width > 0 && m.height > 0;
+    monitores
+        .iter()
+        .position(|m| m.primary && validos(&m))
+        .or_else(|| monitores.iter().position(|m| validos(&m)))
+        .map_or(Ajuste::Canto, Ajuste::Centralizar)
+}
+
 // Troca este processo pelo mesmo executável sem WAYLAND_DISPLAY (os sockets fecham no exec)
 fn reabrir_em_x11() {
     #[cfg(unix)]

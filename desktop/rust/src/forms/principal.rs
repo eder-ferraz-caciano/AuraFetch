@@ -11,7 +11,12 @@ use crate::generated::{FrmEtiquetas, FrmGeradores, FrmPrincipal, FrmTexto, FrmVa
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
-pub struct Data {}
+pub struct Data {
+    /// A janela reaberta pelo X11 já foi centralizada.
+    janela_ajustada: bool,
+    /// O último ajuste feito (para não repetir o comando a cada tique).
+    ultimo_ajuste: Option<crate::compartilhado::janela::Ajuste>,
+}
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
@@ -183,9 +188,29 @@ impl FrmPrincipal {
     }
 
     // O primeiro tique prova que a janela abriu (o vigia do Wayland para de esperar)
+    // Reaberto pelo X11, põe a janela dentro da tela (centraliza quando o monitor tiver tamanho)
     pub fn tmrJanela_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
-        crate::compartilhado::janela::janela_abriu();
-        self.tmrJanela.set_enabled(ui, false);
+        use crate::compartilhado::janela::{self, Ajuste};
+        janela::janela_abriu();
+        if !janela::caiu_para_x11() || self.data.janela_ajustada {
+            self.tmrJanela.set_enabled(ui, false);
+            return;
+        }
+        let ajuste = janela::ajuste(ui.monitors());
+        let comando = match ajuste {
+            Ajuste::Centralizar(i) => aylis::prelude::WindowCommand::MoveToMonitor(i),
+            Ajuste::Canto => aylis::prelude::WindowCommand::MoveTo(0, 0),
+        };
+        if self.data.ultimo_ajuste.as_ref() != Some(&ajuste) {
+            eprintln!("aurafetch[inicio] janela reaberta pelo X11: {ajuste:?}");
+            ui.window_command(self.form.id(), comando);
+        }
+        // Centralizou: acabou; no canto, o timer segue até o monitor aparecer
+        self.data.janela_ajustada = matches!(ajuste, Ajuste::Centralizar(_));
+        self.data.ultimo_ajuste = Some(ajuste);
+        if self.data.janela_ajustada {
+            self.tmrJanela.set_enabled(ui, false);
+        }
     }
 }
 

@@ -137,7 +137,7 @@
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
     "frmPrincipal.tmrErros_timer": 1,
-    "frmPrincipal.tmrJanela_timer": 1,
+    "frmPrincipal.tmrJanela_timer": 2,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 2,
@@ -974,8 +974,8 @@
           "seen": 1
         },
         "frmPrincipal.tmrJanela_timer": {
-          "hash": "v2:e0742acbf2615d48",
-          "seen": 1
+          "hash": "v2:84f1ffb103523ccc",
+          "seen": 2
         },
         "frmRede.btnDns_click": {
           "hash": "v2:bb5e61cacee5c3cc",
