@@ -8,7 +8,7 @@ use aylis::prelude::*;
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
-use crate::modulos::rtsp::{http, salvas, sonda, yoosee};
+use crate::modulos::rtsp::{http, salvas, sonda, yoosee, zoom};
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -36,6 +36,7 @@ impl FrmRtsp {
         let texto = self.stoCameras.read(ui, CHAVE_SALVAS, "")?;
         self.data.salvas = salvas::ler_lista(&texto);
         self.atualizar_salvas(ui);
+        self.enquadrar(ui);
         Ok(())
     }
 
@@ -241,6 +242,39 @@ impl FrmRtsp {
         self.memDiagnostico
             .set_text(ui, format!("Foto salva em {destino}"));
         Ok(())
+    }
+    // #endregion
+
+    // #region Zoom digital
+    // Zoom ou enquadramento mudou: reposiciona o player
+    pub fn trkZoom_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::TrackBar,
+        _value: f64,
+    ) {
+        self.enquadrar(ui);
+    }
+
+    // O quadro mudou de tamanho: reposiciona o player
+    pub fn pnlVideo_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Panel) {
+        self.enquadrar(ui);
+    }
+
+    // Põe o player do tamanho e na posição do zoom
+    fn enquadrar(&self, ui: &mut Ui) {
+        let (largura, altura) = (self.pnlVideo.width(ui), self.pnlVideo.height(ui));
+        let e = zoom::enquadrar(
+            largura,
+            altura,
+            self.trkZoom.value(ui),
+            self.trkPanX.value(ui),
+            self.trkPanY.value(ui),
+        );
+        self.vidCamera.set_left(ui, e.esquerda);
+        self.vidCamera.set_top(ui, e.topo);
+        self.vidCamera.set_width(ui, e.largura);
+        self.vidCamera.set_height(ui, e.altura);
     }
     // #endregion
 

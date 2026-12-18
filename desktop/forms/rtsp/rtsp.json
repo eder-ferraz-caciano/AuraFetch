@@ -386,27 +386,103 @@
         ]
       },
       {
-        "class": "VideoPlayer",
-        "name": "vidCamera",
-        "align": "client",
-        "margins": [
-          0,
-          8,
-          0,
-          0
-        ],
-        "fit": "contain",
-        "muted": true,
-        "on_ready": "vidCamera_ready",
-        "on_error": "vidCamera_error"
+        "class": "Panel",
+        "name": "pnlZoom",
+        "align": "top",
+        "height": 36,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblZoom",
+            "text": "Zoom digital",
+            "align": "left",
+            "width": 110
+          },
+          {
+            "class": "TrackBar",
+            "name": "trkZoom",
+            "align": "left",
+            "width": 180,
+            "min": 1,
+            "max": 4,
+            "value": 1,
+            "on_change": "trkZoom_change"
+          },
+          {
+            "class": "Label",
+            "name": "lblPan",
+            "text": "Enquadrar ↔ ↕",
+            "align": "left",
+            "width": 120,
+            "margins": [
+              16,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "class": "TrackBar",
+            "name": "trkPanX",
+            "align": "left",
+            "width": 150,
+            "min": -1,
+            "max": 1,
+            "value": 0,
+            "on_change": "trkZoom_change"
+          },
+          {
+            "class": "TrackBar",
+            "name": "trkPanY",
+            "align": "left",
+            "width": 150,
+            "min": -1,
+            "max": 1,
+            "value": 0,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_change": "trkZoom_change"
+          }
+        ]
       },
       {
-        "class": "Image",
-        "name": "imgFoto",
+        "class": "Panel",
+        "name": "pnlVideo",
         "align": "client",
-        "fit": "contain",
-        "zoomable": true,
-        "visible": false
+        "clip_children": true,
+        "on_resize": "pnlVideo_resize",
+        "children": [
+          {
+            "class": "VideoPlayer",
+            "name": "vidCamera",
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "fit": "contain",
+            "muted": true,
+            "on_ready": "vidCamera_ready",
+            "on_error": "vidCamera_error",
+            "left": 0,
+            "top": 0,
+            "width": 640,
+            "height": 360
+          },
+          {
+            "class": "Image",
+            "name": "imgFoto",
+            "align": "client",
+            "fit": "contain",
+            "zoomable": true,
+            "visible": false
+          }
+        ]
       }
     ]
   }

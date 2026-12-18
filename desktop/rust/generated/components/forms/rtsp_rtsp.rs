@@ -41,6 +41,13 @@ pub struct FrmRtsp {
     pub btnPtzSudEste: Button,
     pub trkVelocidade: TrackBar,
     pub chkSom: CheckBox,
+    pub pnlZoom: Panel,
+    pub lblZoom: Label,
+    pub trkZoom: TrackBar,
+    pub lblPan: Label,
+    pub trkPanX: TrackBar,
+    pub trkPanY: TrackBar,
+    pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
     pub data: super::rtsp_rtsp::Data,
@@ -88,6 +95,13 @@ pub struct FrmRtspComponents {
     pub btnPtzSudEste: Button,
     pub trkVelocidade: TrackBar,
     pub chkSom: CheckBox,
+    pub pnlZoom: Panel,
+    pub lblZoom: Label,
+    pub trkZoom: TrackBar,
+    pub lblPan: Label,
+    pub trkPanX: TrackBar,
+    pub trkPanY: TrackBar,
+    pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
 }
@@ -144,6 +158,13 @@ impl FrmRtsp {
             btnPtzSudEste: Button { id: handles::resolve(ui, root, "btnPtzSudEste", "Button", &mut problems) },
             trkVelocidade: TrackBar { id: handles::resolve(ui, root, "trkVelocidade", "TrackBar", &mut problems) },
             chkSom: CheckBox { id: handles::resolve(ui, root, "chkSom", "CheckBox", &mut problems) },
+            pnlZoom: Panel { id: handles::resolve(ui, root, "pnlZoom", "Panel", &mut problems) },
+            lblZoom: Label { id: handles::resolve(ui, root, "lblZoom", "Label", &mut problems) },
+            trkZoom: TrackBar { id: handles::resolve(ui, root, "trkZoom", "TrackBar", &mut problems) },
+            lblPan: Label { id: handles::resolve(ui, root, "lblPan", "Label", &mut problems) },
+            trkPanX: TrackBar { id: handles::resolve(ui, root, "trkPanX", "TrackBar", &mut problems) },
+            trkPanY: TrackBar { id: handles::resolve(ui, root, "trkPanY", "TrackBar", &mut problems) },
+            pnlVideo: Panel { id: handles::resolve(ui, root, "pnlVideo", "Panel", &mut problems) },
             vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
             data: Default::default(),
@@ -190,6 +211,13 @@ impl FrmRtsp {
             btnPtzSudEste: instance.btnPtzSudEste,
             trkVelocidade: instance.trkVelocidade,
             chkSom: instance.chkSom,
+            pnlZoom: instance.pnlZoom,
+            lblZoom: instance.lblZoom,
+            trkZoom: instance.trkZoom,
+            lblPan: instance.lblPan,
+            trkPanX: instance.trkPanX,
+            trkPanY: instance.trkPanY,
+            pnlVideo: instance.pnlVideo,
             vidCamera: instance.vidCamera,
             imgFoto: instance.imgFoto,
         }));
@@ -348,6 +376,8 @@ impl FrmRtsp {
             "lblHttp" => Some(self.lblHttp),
             "lblDiagnostico" => Some(self.lblDiagnostico),
             "lblPtz" => Some(self.lblPtz),
+            "lblZoom" => Some(self.lblZoom),
+            "lblPan" => Some(self.lblPan),
             _ => None,
         }
     }
@@ -405,6 +435,8 @@ impl FrmRtsp {
             "pnlLateral" => Some(self.pnlLateral),
             "pnlPtz" => Some(self.pnlPtz),
             "pnlPortaOnvif" => Some(self.pnlPortaOnvif),
+            "pnlZoom" => Some(self.pnlZoom),
+            "pnlVideo" => Some(self.pnlVideo),
             _ => None,
         }
     }
@@ -431,6 +463,9 @@ impl FrmRtsp {
     pub fn find_track_bar(&self, name: &str) -> Option<TrackBar> {
         match name {
             "trkVelocidade" => Some(self.trkVelocidade),
+            "trkZoom" => Some(self.trkZoom),
+            "trkPanX" => Some(self.trkPanX),
+            "trkPanY" => Some(self.trkPanY),
             _ => None,
         }
     }

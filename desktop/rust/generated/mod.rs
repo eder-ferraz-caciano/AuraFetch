@@ -106,6 +106,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.btnPtz_pointer_up", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_up));
     ui.register_handler("frmRtsp.btnPtzParar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnPtzParar_click));
     ui.register_handler("frmRtsp.chkSom_change", aylis::prelude::instances::form_handler(FrmRtsp::chkSom_change));
+    ui.register_handler("frmRtsp.trkZoom_change", aylis::prelude::instances::form_handler(FrmRtsp::trkZoom_change));
+    ui.register_handler("frmRtsp.pnlVideo_resize", aylis::prelude::instances::form_handler(FrmRtsp::pnlVideo_resize));
     ui.register_handler("frmRtsp.vidCamera_ready", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_ready));
     ui.register_handler("frmRtsp.vidCamera_error", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_error));
     ui.register_form_class("frmRede", FrmRede::bind);

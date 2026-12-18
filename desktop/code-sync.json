@@ -70,7 +70,9 @@
     "frmRtsp.cmbSalvas_change": 1,
     "frmRtsp.dlgSalvarFoto_select": 1,
     "frmRtsp.edtUrl_change": 1,
-    "frmRtsp.frmRtsp_show": 1,
+    "frmRtsp.frmRtsp_show": 2,
+    "frmRtsp.pnlVideo_resize": 1,
+    "frmRtsp.trkZoom_change": 1,
     "frmRtsp.vidCamera_error": 2,
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 1,
@@ -185,6 +187,10 @@
         "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
+        "frmRtsp/pnlVideo.on_resize": "pnlVideo_resize",
+        "frmRtsp/trkPanX.on_change": "trkZoom_change",
+        "frmRtsp/trkPanY.on_change": "trkZoom_change",
+        "frmRtsp/trkZoom.on_change": "trkZoom_change",
         "frmRtsp/vidCamera.on_error": "vidCamera_error",
         "frmRtsp/vidCamera.on_ready": "vidCamera_ready",
         "frmSenha/btnCopiar.on_click": "btnCopiar_click",
@@ -492,7 +498,15 @@
           "seen": 1
         },
         "frmRtsp.frmRtsp_show": {
-          "hash": "v2:bf26bc847e0bd0d2",
+          "hash": "v2:95b6b429cebd5e4b",
+          "seen": 2
+        },
+        "frmRtsp.pnlVideo_resize": {
+          "hash": "v2:e96de54ec63ee882",
+          "seen": 1
+        },
+        "frmRtsp.trkZoom_change": {
+          "hash": "v2:e96de54ec63ee882",
           "seen": 1
         },
         "frmRtsp.vidCamera_error": {
@@ -708,6 +722,7 @@
     "lblHttp",
     "lblInfo",
     "lblOrigem",
+    "lblPan",
     "lblPasta",
     "lblPorta",
     "lblPrevia",
@@ -719,6 +734,7 @@
     "lblTamanho",
     "lblTitulo",
     "lblTotal",
+    "lblZoom",
     "lstElementos",
     "lstLinhas",
     "memAntigo",
@@ -782,6 +798,8 @@
     "pnlToken",
     "pnlTopo",
     "pnlTroca",
+    "pnlVideo",
+    "pnlZoom",
     "splDivisao",
     "stoCameras",
     "svgPrevia",
@@ -798,7 +816,10 @@
     "tabSenha",
     "tabUuid",
     "tabZplDpl",
+    "trkPanX",
+    "trkPanY",
     "trkVelocidade",
+    "trkZoom",
     "vidCamera"
   ]
 }
