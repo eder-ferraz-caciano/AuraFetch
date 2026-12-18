@@ -489,6 +489,7 @@ dependencies = [
  "base64 0.22.1",
  "ignore",
  "md-5",
+ "regex",
  "serde_json",
  "serde_yaml",
  "sha1",

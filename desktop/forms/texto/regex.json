@@ -1,0 +1,148 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmRegex",
+    "caption": "Regex",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlPadrao",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtPadrao",
+            "align": "client",
+            "placeholder": "Padrão, ex.: (\\d{4})-(\\d{2})",
+            "on_change": "campo_change"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlFlags",
+        "align": "top",
+        "height": 36,
+        "margins": [
+          0,
+          4,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkGlobal",
+            "text": "g  todas",
+            "align": "left",
+            "width": 110,
+            "checked": true,
+            "on_change": "flag_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkCaixa",
+            "text": "i  ignora caixa",
+            "align": "left",
+            "width": 150,
+            "on_change": "flag_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkMultilinha",
+            "text": "m  multilinha",
+            "align": "left",
+            "width": 140,
+            "on_change": "flag_change"
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkPonto",
+            "text": "s  ponto pega quebra",
+            "align": "left",
+            "width": 190,
+            "on_change": "flag_change"
+          },
+          {
+            "class": "Label",
+            "name": "lblTotal",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memTexto",
+        "align": "top",
+        "height": 180,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "placeholder": "Texto de teste",
+        "on_change": "memTexto_change"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlTroca",
+        "align": "top",
+        "height": 44,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtTroca",
+            "align": "client",
+            "placeholder": "Substituir por ($1, ${nome})",
+            "on_change": "campo_change"
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memSubstituido",
+        "align": "bottom",
+        "height": 120,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true,
+        "placeholder": "Texto com a substituição"
+      },
+      {
+        "class": "Memo",
+        "name": "memOcorrencias",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true,
+        "placeholder": "Ocorrências"
+      }
+    ]
+  }
+}

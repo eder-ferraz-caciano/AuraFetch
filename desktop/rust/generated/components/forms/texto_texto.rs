@@ -13,6 +13,8 @@ pub struct FrmTexto {
     pub frmJsonYamlQuadro: Frame,
     pub tabDiff: TabItem,
     pub frmDiffQuadro: Frame,
+    pub tabRegex: TabItem,
+    pub frmRegexQuadro: Frame,
     pub data: super::texto_texto::Data,
 }
 
@@ -30,6 +32,8 @@ pub struct FrmTextoComponents {
     pub frmJsonYamlQuadro: Frame,
     pub tabDiff: TabItem,
     pub frmDiffQuadro: Frame,
+    pub tabRegex: TabItem,
+    pub frmRegexQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmTexto {
@@ -56,6 +60,8 @@ impl FrmTexto {
             frmJsonYamlQuadro: Frame { id: handles::resolve(ui, root, "frmJsonYamlQuadro", "Frame", &mut problems) },
             tabDiff: TabItem { id: handles::resolve(ui, root, "tabDiff", "TabItem", &mut problems) },
             frmDiffQuadro: Frame { id: handles::resolve(ui, root, "frmDiffQuadro", "Frame", &mut problems) },
+            tabRegex: TabItem { id: handles::resolve(ui, root, "tabRegex", "TabItem", &mut problems) },
+            frmRegexQuadro: Frame { id: handles::resolve(ui, root, "frmRegexQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -72,6 +78,8 @@ impl FrmTexto {
             frmJsonYamlQuadro: instance.frmJsonYamlQuadro,
             tabDiff: instance.tabDiff,
             frmDiffQuadro: instance.frmDiffQuadro,
+            tabRegex: instance.tabRegex,
+            frmRegexQuadro: instance.frmRegexQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -133,6 +141,7 @@ impl FrmTexto {
             "frmHashQuadro" => Some(self.frmHashQuadro),
             "frmJsonYamlQuadro" => Some(self.frmJsonYamlQuadro),
             "frmDiffQuadro" => Some(self.frmDiffQuadro),
+            "frmRegexQuadro" => Some(self.frmRegexQuadro),
             _ => None,
         }
     }
@@ -162,6 +171,7 @@ impl FrmTexto {
             "tabHash" => Some(self.tabHash),
             "tabJsonYaml" => Some(self.tabJsonYaml),
             "tabDiff" => Some(self.tabDiff),
+            "tabRegex" => Some(self.tabRegex),
             _ => None,
         }
     }

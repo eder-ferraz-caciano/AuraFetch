@@ -4,3 +4,4 @@ pub mod codificar;
 pub mod diff;
 pub mod hash;
 pub mod json_yaml;
+pub mod regex;

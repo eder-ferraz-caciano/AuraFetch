@@ -53,6 +53,11 @@
       "name": "frmDiff",
       "file": "forms/texto/diff.json",
       "auto_create": false
+    },
+    {
+      "name": "frmRegex",
+      "file": "forms/texto/regex.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

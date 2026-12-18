@@ -26,5 +26,6 @@ fn abas_montam_ferramentas() {
     assert!(FrmHash::components(&app.ui).is_some(), "o Frame não criou o frmHash");
     assert!(FrmJsonYaml::components(&app.ui).is_some(), "o Frame não criou o frmJsonYaml");
     assert!(FrmDiff::components(&app.ui).is_some(), "o Frame não criou o frmDiff");
+    assert!(FrmRegex::components(&app.ui).is_some(), "o Frame não criou o frmRegex");
 }
 // #endregion

@@ -126,12 +126,13 @@ pub enum FormName {
     FrmHash,
     FrmJsonYaml,
     FrmDiff,
+    FrmRegex,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -856,3 +857,4 @@ include!("components/forms/texto_codificar.rs");
 include!("components/forms/texto_hash.rs");
 include!("components/forms/texto_jsonyaml.rs");
 include!("components/forms/texto_diff.rs");
+include!("components/forms/texto_regex.rs");

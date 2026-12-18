@@ -37,6 +37,9 @@ pub mod texto_jsonyaml;
 #[path = "../src/forms/texto/diff.rs"]
 pub mod texto_diff;
 
+#[path = "../src/forms/texto/regex.rs"]
+pub mod texto_regex;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -96,4 +99,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDiff.chkEspacos_change", aylis::prelude::instances::form_handler(FrmDiff::chkEspacos_change));
     ui.register_handler("frmDiff.btnCopiar_click", aylis::prelude::instances::form_handler(FrmDiff::btnCopiar_click));
     ui.register_handler("frmDiff.memTexto_change", aylis::prelude::instances::form_handler(FrmDiff::memTexto_change));
+    ui.register_form_class("frmRegex", FrmRegex::bind);
+    ui.register_handler("frmRegex.campo_change", aylis::prelude::instances::form_handler(FrmRegex::campo_change));
+    ui.register_handler("frmRegex.flag_change", aylis::prelude::instances::form_handler(FrmRegex::flag_change));
+    ui.register_handler("frmRegex.memTexto_change", aylis::prelude::instances::form_handler(FrmRegex::memTexto_change));
 }

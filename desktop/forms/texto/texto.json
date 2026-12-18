@@ -64,6 +64,19 @@
                 "form": "frmDiff"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabRegex",
+            "caption": "Regex",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmRegexQuadro",
+                "align": "client",
+                "form": "frmRegex"
+              }
+            ]
           }
         ]
       }
