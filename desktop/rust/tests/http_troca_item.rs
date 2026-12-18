@@ -173,3 +173,70 @@ fn trocar_de_item_mantem_ws_e_resposta() {
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion
+
+// Respostas grandes: só as 2 mais novas guardam o corpo; a antiga pede para enviar de novo
+#[test]
+fn respostas_grandes_antigas_nao_ficam_na_memoria() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let corpo = "x".repeat(2 * 1024 * 1024);
+        for c in ouvinte.incoming() {
+            let Ok(mut c) = c else { break };
+            let mut b = [0u8; 4096];
+            let _ = c.read(&mut b);
+            let _ = write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{corpo}",
+                corpo.len()
+            );
+        }
+    });
+    for nome in ["G1", "G2", "G3"] {
+        assert!(h.ui.click(f.btnNovaRequisicao.id()));
+        h.settle();
+        digitar(&mut h, f.edtNome.id(), nome);
+        digitar(
+            &mut h,
+            f.edtUrl.id(),
+            &format!("http://127.0.0.1:{porta}/{nome}"),
+        );
+        assert!(h.ui.click(f.btnEnviar.id()));
+        esperar(&mut h, |h| texto(h, f.lblStatus.id()).contains("200"));
+    }
+    // G1 (a mais antiga) não guardou o corpo; G2 guardou
+    assert!(h.ui.set_focus(f.trvColecao.id()));
+    h.press(Key::Up);
+    h.settle();
+    assert_eq!(texto(&h, f.edtNome.id()), "G2");
+    assert!(
+        texto(&h, f.lblStatus.id()).contains("200"),
+        "{}",
+        texto(&h, f.lblStatus.id())
+    );
+    h.press(Key::Up);
+    h.settle();
+    assert_eq!(texto(&h, f.edtNome.id()), "G1");
+    assert!(
+        texto(&h, f.lblStatus.id()).contains("não ficou guardada, para economizar memória"),
+        "{}",
+        texto(&h, f.lblStatus.id())
+    );
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}

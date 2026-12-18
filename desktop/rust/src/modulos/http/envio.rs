@@ -32,6 +32,11 @@ pub const LIMITE_RESPOSTA: u64 = 50 * 1024 * 1024;
 // #region Envio
 // Envia o pedido e espera a resposta inteira (4xx/5xx também são resposta, não erro)
 pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
+    // ws:// com método HTTP: aponta o método certo em vez de "URL inválida"
+    let esquema = pedido.url.trim_start().to_ascii_lowercase();
+    if esquema.starts_with("ws://") || esquema.starts_with("wss://") {
+        return Err("Esta URL é de WebSocket (ws://): escolha WS no método.".into());
+    }
     let agente = ureq::AgentBuilder::new()
         .timeout(prazo)
         .redirects(5)
@@ -174,6 +179,21 @@ fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn ws_com_metodo_http_sugere_ws() {
+        let pedido = Pedido {
+            metodo: "GET".into(),
+            url: "ws://127.0.0.1:1/x".into(),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        assert_eq!(
+            enviar(&pedido, Duration::from_secs(1)).unwrap_err(),
+            "Esta URL é de WebSocket (ws://): escolha WS no método."
+        );
+    }
     use std::io::Write;
     use std::net::TcpListener;
 

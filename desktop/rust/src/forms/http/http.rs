@@ -1225,10 +1225,26 @@ impl FrmHttp {
 
     /// Quantas respostas ficam guardadas por requisição (as mais recentes).
     const RESPOSTAS_GUARDADAS: usize = 10;
+    /// Acima disso, só as 2 respostas mais novas guardam o corpo.
+    const CORPO_GUARDADO: usize = 1024 * 1024;
 
     // Guarda a resposta (ou o erro) da requisição, substituindo a anterior dela
     fn guardar_resposta(&mut self, id: &str, resultado: Result<Resposta, String>) {
         self.data.ultimas.retain(|(i, _)| i != id);
+        // Memória: só as 2 últimas guardam um corpo grande inteiro (8 envios de 5,7 MB
+        // deixavam o app em 240 MB); as mais antigas viram um aviso para enviar de novo
+        let total = self.data.ultimas.len();
+        for (_, guardada) in self.data.ultimas.iter_mut().take(total.saturating_sub(1)) {
+            if let Ok(r) = guardada
+                && r.corpo.len() > Self::CORPO_GUARDADO
+            {
+                *guardada = Err(format!(
+                    "A resposta ({:.1} MB) não ficou guardada, para economizar memória: envie de novo.",
+                    r.corpo.len() as f64 / 1_048_576.0
+                )
+                .replace('.', ","));
+            }
+        }
         self.data.ultimas.push((id.to_string(), resultado));
         let sobra = self
             .data

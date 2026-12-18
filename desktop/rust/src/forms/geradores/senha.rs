@@ -60,10 +60,12 @@ impl FrmSenha {
         let senhas = match senha::gerar(self.grupos(ui), self.tamanho(ui), quantidade) {
             Ok(senhas) => senhas,
             Err(erro) => {
-                // Senha velha não fica na tela com opções que não a geraram
+                // Senha velha não fica na tela com opções que não a geraram; o aviso vai para a
+                // tela (devolver Err escrevia também no stderr)
                 self.memSenhas.set_text(ui, "");
                 self.btnCopiar.set_enabled(ui, false);
-                return Err(erro);
+                crate::compartilhado::avisos::erro(ui, "Senha", &erro);
+                return Ok(());
             }
         };
         self.memSenhas.set_text(ui, senhas.join("\n"));

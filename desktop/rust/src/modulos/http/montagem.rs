@@ -477,6 +477,12 @@ fn corpo(
                 })?,
                 None => serde_json::json!({}),
             };
+            // A especificação do GraphQL pede um objeto (nome → valor)
+            if !variaveis.is_object() {
+                return Err(
+                    "As variáveis do GraphQL precisam ser um objeto JSON, como {\"id\": 1}.".into(),
+                );
+            }
             padrao(headers, "application/json");
             serde_json::json!({ "query": v(r.graphql_query.as_deref().unwrap_or("")), "variables": variaveis })
                 .to_string()
@@ -827,6 +833,12 @@ mod testes {
         r.graphql_query = Some("{ x }".into());
         r.graphql_variables = Some("{oops".into());
         assert!(montar(&b, "r", &r).unwrap_err().contains("GraphQL"));
+        r.graphql_variables = Some("[1, 2]".into());
+        assert!(
+            montar(&b, "r", &r)
+                .unwrap_err()
+                .contains("precisam ser um objeto JSON")
+        );
         r.body_type = "form-data".into();
         let p = montar(&b, "r", &r).unwrap();
         assert!(String::from_utf8_lossy(&p.corpo).contains("name=\"a b\"\r\n\r\nç"));

@@ -297,6 +297,10 @@ fn traduzir(erro: &str) -> String {
             "found character that cannot start any token",
             "caractere que não pode começar um valor (tab na indentação?)",
         ),
+        (
+            "recursion limit exceeded",
+            "aninhamento fundo demais (mais de 128 níveis de [ ou {)",
+        ),
     ];
     TRADUCOES
         .iter()
@@ -465,6 +469,16 @@ fn restaurar_numeros(valor: &mut Value) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn aninhamento_fundo_em_portugues() {
+        let fundo = format!("{}{}", "[".repeat(300), "]".repeat(300));
+        let e = converter(&fundo, Operacao::JsonParaYaml).unwrap_err();
+        assert!(
+            e.ends_with("aninhamento fundo demais (mais de 128 níveis de [ ou {)"),
+            "{e}"
+        );
+    }
 
     #[test]
     fn converte_mantendo_a_ordem() {

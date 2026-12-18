@@ -177,7 +177,7 @@
     "frmRtsp.vidCamera_error": 2,
     "frmRtsp.vidCamera_ready": 2,
     "frmSenha.btnCopiar_click": 2,
-    "frmSenha.btnGerar_click": 3,
+    "frmSenha.btnGerar_click": 4,
     "frmSenha.frmSenha_show": 1,
     "frmSenha.nbxTamanho_change": 2,
     "frmSenha.opcao_change": 2,
@@ -1142,8 +1142,8 @@
           "seen": 2
         },
         "frmSenha.btnGerar_click": {
-          "hash": "v2:86ade1da61fcaf5f",
-          "seen": 3
+          "hash": "v2:ef62756ec9ffb999",
+          "seen": 4
         },
         "frmSenha.frmSenha_show": {
           "hash": "v2:5687676c30c0b2d3",

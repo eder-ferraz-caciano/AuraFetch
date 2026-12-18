@@ -214,7 +214,10 @@ fn laco(
                 return;
             }
             Err(e) => {
-                let _ = eventos.send(Evento::Fechada(format!("A conexão caiu: {e}.")));
+                let _ = eventos.send(Evento::Fechada(format!(
+                    "A conexão caiu: {}.",
+                    erro_leitura(&e)
+                )));
                 return;
             }
         }
@@ -242,6 +245,22 @@ fn erro_tcp(e: &std::io::Error) -> String {
         ErrorKind::ConnectionRefused => "conexão recusada (nada escutando nessa porta)".into(),
         ErrorKind::TimedOut | ErrorKind::WouldBlock => "o prazo acabou".into(),
         _ => crate::compartilhado::rede::erro_pt(&e.to_string()),
+    }
+}
+
+// O erro da conexão aberta em português (o tungstenite fala inglês)
+fn erro_leitura(e: &tungstenite::Error) -> String {
+    use tungstenite::error::ProtocolError;
+    match e {
+        tungstenite::Error::Protocol(ProtocolError::ResetWithoutClosingHandshake) => {
+            "o servidor derrubou a conexão sem o fechamento do WebSocket".into()
+        }
+        tungstenite::Error::Protocol(_) => "o servidor quebrou o protocolo WebSocket".into(),
+        tungstenite::Error::Capacity(_) => "mensagem maior que o limite".into(),
+        tungstenite::Error::Utf8(_) => "mensagem de texto com UTF-8 inválido".into(),
+        tungstenite::Error::Io(io) => erro_tcp(io),
+        tungstenite::Error::Tls(t) => crate::compartilhado::tls::erro_tls(&format!("{t:?} {t}")),
+        _ => "falha na conexão".into(),
     }
 }
 
@@ -286,6 +305,22 @@ pub fn cortar(texto: &str) -> String {
 mod testes {
     use super::*;
     use std::net::TcpListener;
+
+    #[test]
+    fn erro_de_protocolo_em_portugues() {
+        use tungstenite::error::ProtocolError;
+        let e = erro_leitura(&tungstenite::Error::Protocol(
+            ProtocolError::ResetWithoutClosingHandshake,
+        ));
+        assert_eq!(
+            e,
+            "o servidor derrubou a conexão sem o fechamento do WebSocket"
+        );
+        let e = erro_leitura(&tungstenite::Error::Protocol(
+            ProtocolError::NonZeroReservedBits,
+        ));
+        assert_eq!(e, "o servidor quebrou o protocolo WebSocket");
+    }
 
     // Servidor de eco de uma conexão
     fn eco() -> u16 {

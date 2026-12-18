@@ -67,7 +67,7 @@
             "class": "Button",
             "name": "btnTema",
             "align": "right",
-            "width": 120,
+            "width": 150,
             "style": "ghost",
             "icon": "material:light_mode",
             "text": "Tema claro",
