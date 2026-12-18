@@ -5,6 +5,7 @@ pub mod avisos;
 pub mod datas;
 pub mod erros;
 pub mod estados;
+pub mod janela;
 pub mod paleta;
 pub mod realce;
 pub mod rede;

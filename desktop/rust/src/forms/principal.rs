@@ -181,6 +181,12 @@ impl FrmPrincipal {
     pub fn tmrErros_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         crate::compartilhado::erros::mostrar_pendentes(ui);
     }
+
+    // O primeiro tique prova que a janela abriu (o vigia do Wayland para de esperar)
+    pub fn tmrJanela_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        crate::compartilhado::janela::janela_abriu();
+        self.tmrJanela.set_enabled(ui, false);
+    }
 }
 
 // #region Navegação

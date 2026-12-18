@@ -7,5 +7,6 @@ fn main() -> Result<(), aylis::Error> {
     if aura_fetch::modulos::http::script::e_filho() {
         std::process::exit(aura_fetch::modulos::http::script::filho());
     }
+    aura_fetch::compartilhado::janela::vigiar_abertura();
     aura_fetch::app()?.run()
 }

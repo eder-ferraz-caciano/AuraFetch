@@ -137,6 +137,7 @@
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
     "frmPrincipal.tmrErros_timer": 1,
+    "frmPrincipal.tmrJanela_timer": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 2,
@@ -337,6 +338,7 @@
         "frmPrincipal/mcpQa.on_result": "mcpQa_result",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
+        "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
         "frmRede/btnDns.on_click": "btnDns_click",
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
         "frmRede/btnPing.on_click": "btnPing_click",
@@ -971,6 +973,10 @@
           "hash": "v2:4fcb12adbeed499d",
           "seen": 1
         },
+        "frmPrincipal.tmrJanela_timer": {
+          "hash": "v2:e0742acbf2615d48",
+          "seen": 1
+        },
         "frmRede.btnDns_click": {
           "hash": "v2:bb5e61cacee5c3cc",
           "seen": 1
@@ -1578,6 +1584,7 @@
     "tmrErros",
     "tmrFilaPosts",
     "tmrGravar",
+    "tmrJanela",
     "tmrProgresso",
     "tmrWs",
     "trkPanX",

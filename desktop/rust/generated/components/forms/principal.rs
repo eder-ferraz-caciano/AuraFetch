@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmPrincipal {
     pub form: Form,
+    pub tmrJanela: Timer,
     pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
@@ -25,6 +26,7 @@ pub struct FrmPrincipal {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmPrincipalComponents {
     pub form: Form,
+    pub tmrJanela: Timer,
     pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
@@ -55,6 +57,7 @@ impl FrmPrincipal {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrJanela: Timer { id: handles::resolve(ui, root, "tmrJanela", "Timer", &mut problems) },
             tmrErros: Timer { id: handles::resolve(ui, root, "tmrErros", "Timer", &mut problems) },
             stoPreferencias: LocalStorage { id: handles::resolve(ui, root, "stoPreferencias", "LocalStorage", &mut problems) },
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
@@ -75,6 +78,7 @@ impl FrmPrincipal {
         }
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
+            tmrJanela: instance.tmrJanela,
             tmrErros: instance.tmrErros,
             stoPreferencias: instance.stoPreferencias,
             mcpQa: instance.mcpQa,
@@ -252,6 +256,7 @@ impl FrmPrincipal {
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
     pub fn find_timer(&self, name: &str) -> Option<Timer> {
         match name {
+            "tmrJanela" => Some(self.tmrJanela),
             "tmrErros" => Some(self.tmrErros),
             _ => None,
         }

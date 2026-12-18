@@ -61,6 +61,9 @@ cargo run --release
 
 O binário sai em `~/.cache/aylis/target/release/aura_fetch` (o Aylis usa um alvo comum).
 
+No Wayland, se o compositor não abrir a janela em 5 s (por exemplo, com a tela apagada), o app
+registra no log e se reabre pelo X11 (Xwayland). A primeira linha do log diz o backend usado.
+
 ## Testar
 
 ```bash
