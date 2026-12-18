@@ -169,8 +169,12 @@ impl FrmHttp {
         };
         let (largura, altura) = (f64::from(r.width), f64::from(r.height));
         if largura > 0.0 {
-            self.pnlColecao
-                .set_width(ui, (largura * 0.27).clamp(170.0, 340.0).round());
+            let colecao = (largura * 0.27).clamp(170.0, 340.0).round();
+            self.pnlColecao.set_width(ui, colecao);
+            // GraphQL: as variáveis ao lado da query (embaixo, a query ficava com 0–17 px)
+            let editor = largura - colecao - 120.0;
+            self.pnlGraphqlVars
+                .set_width(ui, (editor * 0.4).clamp(150.0, 420.0).round());
         }
         if altura > 0.0 {
             // Com o painel de cURL aberto, ele e as abas da requisição encolhem para a resposta
@@ -183,7 +187,7 @@ impl FrmHttp {
             let (resto, fator, minimo) = if aberto {
                 (altura - curl, 0.24, 96.0)
             } else {
-                (altura, 0.36, 190.0)
+                (altura, 0.38, 240.0)
             };
             self.tabRequisicao
                 .set_height(ui, (resto * fator).clamp(minimo, 320.0).round());

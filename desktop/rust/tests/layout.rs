@@ -3,10 +3,12 @@
 //! largura 0). As barras quebram linha (FlowLayout) em vez de depender do mínimo da janela.
 
 use aylis::headless::Headless;
+use aylis::prelude::PropValue;
 use aylis::prelude::{Key, KeyEvent, Modifiers};
 
 /// O tamanho mínimo da janela (o `min_width`/`min_height` do frmPrincipal) e outros comuns.
-const TAMANHOS: [(f32, f32); 4] = [
+const TAMANHOS: [(f32, f32); 5] = [
+    (1200.0, 763.0),
     (760.0, 640.0),
     (1000.0, 700.0),
     (1366.0, 768.0),
@@ -251,6 +253,60 @@ fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
                         "{tamanho:?} frmHttp.edtUrl com {largura} px (mínimo 250)"
                     ));
                 }
+                // Cada tipo de corpo deixa área útil para o editor (QA r15: a query do GraphQL
+                // tinha 17 px, e 0 px em 760×640)
+                let ids: std::collections::HashMap<&str, _> = [
+                    "tabRequisicao",
+                    "cmbCorpo",
+                    "memCorpo",
+                    "memGraphqlVariaveis",
+                    "lblGraphqlVars",
+                    "pnlGraphqlVars",
+                ]
+                .into_iter()
+                .map(|n| (n, h.ui.find_path(&format!("frmHttp.{n}")).expect(n)))
+                .collect();
+                let caminho = |n: &str| ids[n];
+                let _ = h.ui.set_prop(caminho("tabRequisicao"), "tab_index", 3i64);
+                for tipo in 0..8i64 {
+                    let _ = h.ui.set_prop(caminho("cmbCorpo"), "item_index", tipo);
+                    h.settle();
+                    let _ = h.render_rgba();
+                    for editor in ["memCorpo", "memGraphqlVariaveis"] {
+                        let id = caminho(editor);
+                        // As variáveis valem só com o painel delas à mostra
+                        let painel = if editor == "memCorpo" {
+                            id
+                        } else {
+                            caminho("pnlGraphqlVars")
+                        };
+                        if h.ui.get_prop(painel, "visible").ok() != Some(PropValue::Bool(true)) {
+                            continue;
+                        }
+                        let r = h.ui.absolute_rect(id).expect("rect");
+                        if r.height < 80.0 || r.width < 140.0 {
+                            erros.push(format!(
+                                "{tamanho:?} corpo {tipo}: frmHttp.{editor} com {:.0}×{:.0} (mínimo 140×80)",
+                                r.width, r.height
+                            ));
+                        }
+                    }
+                    let rotulo = caminho("lblGraphqlVars");
+                    if h.ui.get_prop(caminho("pnlGraphqlVars"), "visible").ok()
+                        == Some(PropValue::Bool(true))
+                    {
+                        let a = h.ui.absolute_rect(rotulo).unwrap();
+                        let b = h.ui.absolute_rect(caminho("cmbCorpo")).unwrap();
+                        if cobrem(&a, &b) {
+                            erros.push(format!(
+                                "{tamanho:?} corpo {tipo}: lblGraphqlVars cobre cmbCorpo"
+                            ));
+                        }
+                    }
+                }
+                let _ = h.ui.set_prop(caminho("cmbCorpo"), "item_index", 1i64);
+                let _ = h.ui.set_prop(caminho("tabRequisicao"), "tab_index", 0i64);
+                h.settle();
             }
             let texto = std::fs::read_to_string(pasta.join(arquivo)).expect(arquivo);
             let json: serde_json::Value = serde_json::from_str(&texto).expect("json");

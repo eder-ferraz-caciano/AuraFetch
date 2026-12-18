@@ -92,7 +92,7 @@
     "frmHttp.edtUrl_change": 1,
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
-    "frmHttp.frmHttp_resize": 5,
+    "frmHttp.frmHttp_resize": 6,
     "frmHttp.frmHttp_show": 2,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
@@ -802,8 +802,8 @@
           "seen": 1
         },
         "frmHttp.frmHttp_resize": {
-          "hash": "v2:f6e9e7db078cecaa",
-          "seen": 5
+          "hash": "v2:1fb5c4748b782d6f",
+          "seen": 6
         },
         "frmHttp.frmHttp_show": {
           "hash": "v2:4915356e3e1a44a7",

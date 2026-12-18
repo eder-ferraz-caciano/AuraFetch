@@ -693,12 +693,11 @@
                       {
                         "class": "Panel",
                         "name": "pnlGraphqlVars",
-                        "align": "bottom",
-                        "height": 110,
+                        "align": "right",
                         "visible": false,
                         "margins": [
-                          0,
                           8,
+                          0,
                           0,
                           0
                         ],
@@ -708,7 +707,7 @@
                             "name": "lblGraphqlVars",
                             "align": "top",
                             "height": 22,
-                            "text": "Variáveis (JSON)"
+                            "text": "Variáveis (objeto JSON)"
                           },
                           {
                             "class": "CodeEditor",
@@ -720,7 +719,8 @@
                             "placeholder": "{ \"id\": 1 }",
                             "on_change": "memGraphqlVariaveis_change"
                           }
-                        ]
+                        ],
+                        "width": 240
                       },
                       {
                         "class": "CodeEditor",
