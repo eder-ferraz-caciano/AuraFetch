@@ -104,4 +104,14 @@ impl FrmJsonYaml {
         }
     }
     // #endregion
+
+    // #region Tamanho
+    // Entrada e saída dividem a largura meio a meio (o divisor fica entre elas)
+    pub fn frmJsonYaml_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if let Some(r) = ui.absolute_rect(self.form.id()) {
+            self.memSaida
+                .set_width(ui, ((r.width as f64 - 30.0) / 2.0).round().max(140.0));
+        }
+    }
+    // #endregion
 }

@@ -15,8 +15,9 @@ pub struct FrmRegex {
     pub memTexto: CodeEditor,
     pub pnlTroca: Panel,
     pub edtTroca: Edit,
-    pub memSubstituido: Memo,
+    pub pnlResultados: Panel,
     pub memOcorrencias: Memo,
+    pub memSubstituido: Memo,
     pub data: super::texto_regex::Data,
 }
 
@@ -36,8 +37,9 @@ pub struct FrmRegexComponents {
     pub memTexto: CodeEditor,
     pub pnlTroca: Panel,
     pub edtTroca: Edit,
-    pub memSubstituido: Memo,
+    pub pnlResultados: Panel,
     pub memOcorrencias: Memo,
+    pub memSubstituido: Memo,
 }
 
 impl std::ops::Deref for FrmRegex {
@@ -66,8 +68,9 @@ impl FrmRegex {
             memTexto: CodeEditor { id: handles::resolve(ui, root, "memTexto", "CodeEditor", &mut problems) },
             pnlTroca: Panel { id: handles::resolve(ui, root, "pnlTroca", "Panel", &mut problems) },
             edtTroca: Edit { id: handles::resolve(ui, root, "edtTroca", "Edit", &mut problems) },
-            memSubstituido: Memo { id: handles::resolve(ui, root, "memSubstituido", "Memo", &mut problems) },
+            pnlResultados: Panel { id: handles::resolve(ui, root, "pnlResultados", "Panel", &mut problems) },
             memOcorrencias: Memo { id: handles::resolve(ui, root, "memOcorrencias", "Memo", &mut problems) },
+            memSubstituido: Memo { id: handles::resolve(ui, root, "memSubstituido", "Memo", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -86,8 +89,9 @@ impl FrmRegex {
             memTexto: instance.memTexto,
             pnlTroca: instance.pnlTroca,
             edtTroca: instance.edtTroca,
-            memSubstituido: instance.memSubstituido,
+            pnlResultados: instance.pnlResultados,
             memOcorrencias: instance.memOcorrencias,
+            memSubstituido: instance.memSubstituido,
         }));
         Ok(Box::new(instance))
     }
@@ -214,8 +218,8 @@ impl FrmRegex {
     /// O Memo deste form com o nome (`None` se não há um Memo com ele).
     pub fn find_memo(&self, name: &str) -> Option<Memo> {
         match name {
-            "memSubstituido" => Some(self.memSubstituido),
             "memOcorrencias" => Some(self.memOcorrencias),
+            "memSubstituido" => Some(self.memSubstituido),
             _ => None,
         }
     }
@@ -230,6 +234,7 @@ impl FrmRegex {
         match name {
             "pnlPadrao" => Some(self.pnlPadrao),
             "pnlTroca" => Some(self.pnlTroca),
+            "pnlResultados" => Some(self.pnlResultados),
             _ => None,
         }
     }

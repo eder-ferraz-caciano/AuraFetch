@@ -160,15 +160,24 @@ const FERRAMENTAS: &[(char, Option<i64>, &str, &str)] = &[
     ('8', None, "frmZplDpl", "etiquetas/zpldpl.json"),
 ];
 
-/// A largura mínima útil por classe de controle
-fn largura_minima(classe: &str) -> Option<f32> {
+/// A largura e a altura mínimas úteis por classe de controle
+fn tamanho_minimo(classe: &str) -> Option<(f32, f32)> {
     match classe {
-        "Memo" | "CodeEditor" | "ListBox" | "DataGrid" | "TreeView" => Some(140.0),
-        "Edit" | "ComboBox" => Some(80.0),
-        "NumberBox" => Some(60.0),
-        "Label" | "CheckBox" | "Button" => Some(36.0),
+        "Memo" | "CodeEditor" | "ListBox" | "DataGrid" | "TreeView" => Some((140.0, 60.0)),
+        "Svg" | "NodeGraph" | "Image" | "Barcode" => Some((180.0, 80.0)),
+        "Edit" | "ComboBox" => Some((80.0, 24.0)),
+        "NumberBox" => Some((60.0, 24.0)),
+        "CheckBox" | "Button" | "TrackBar" => Some((36.0, 20.0)),
+        "Label" => Some((36.0, 14.0)),
         _ => None,
     }
+}
+
+// Dois retângulos se cobrem (mais que a borda de 1 px)
+fn cobrem(a: &aylis::prelude::RectF, b: &aylis::prelude::RectF) -> bool {
+    let x = (a.x + a.width).min(b.x + b.width) - a.x.max(b.x);
+    let y = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
+    x > 1.0 && y > 1.0
 }
 
 // Os controles do form (com a cadeia de pais), fora os que já nascem escondidos
@@ -207,7 +216,7 @@ fn visivel(h: &Headless, form: &str, pais: &[String], nome: &str) -> bool {
 
 // Nenhum controle de conteúdo fica estreito demais em nenhum tamanho, em nenhuma ferramenta
 #[test]
-fn nenhum_controle_fica_estreito() {
+fn nenhum_controle_fica_estreito_baixo_ou_coberto() {
     let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../forms");
     let mut erros = Vec::new();
     for tamanho in TAMANHOS {
@@ -235,29 +244,44 @@ fn nenhum_controle_fica_estreito() {
             let json: serde_json::Value = serde_json::from_str(&texto).expect("json");
             let mut lista = Vec::new();
             controles(&json["root"], &mut Vec::new(), &mut lista);
+            // (pai, nome, retângulo) dos visíveis, para conferir sobreposição entre irmãos
+            let mut vistos: Vec<(Vec<String>, String, aylis::prelude::RectF)> = Vec::new();
             for (pais, nome, classe) in lista {
-                let Some(minimo) = largura_minima(&classe) else {
-                    continue;
-                };
                 if !visivel(&h, form, &pais, &nome) {
                     continue;
                 }
                 let Some(id) = h.ui.find_path(&format!("{form}.{nome}")) else {
                     continue;
                 };
-                let r = h.ui.absolute_rect(id).expect("rect");
-                if r.width < minimo || r.x + r.width > tamanho.0 + 1.0 {
+                let Some(r) = h.ui.absolute_rect(id) else {
+                    continue;
+                };
+                if r.width > 0.0 && r.height > 0.0 {
+                    vistos.push((pais.clone(), nome.clone(), r));
+                }
+                let Some((largura, altura)) = tamanho_minimo(&classe) else {
+                    continue;
+                };
+                let fora = r.x + r.width > tamanho.0 + 1.0 || r.y + r.height > tamanho.1 + 1.0;
+                if r.width < largura || r.height < altura || fora {
                     erros.push(format!(
-                        "{tamanho:?} {form}.{nome} ({classe}): x {:.0}, largura {:.0} (mínimo {minimo})",
-                        r.x, r.width
+                        "{tamanho:?} {form}.{nome} ({classe}): [{:.0}, {:.0}, {:.0}, {:.0}] (mínimo {largura}×{altura})",
+                        r.x, r.y, r.width, r.height
                     ));
+                }
+            }
+            for (i, (pai_a, a, ra)) in vistos.iter().enumerate() {
+                for (pai_b, b, rb) in &vistos[i + 1..] {
+                    if pai_a == pai_b && cobrem(ra, rb) {
+                        erros.push(format!("{tamanho:?} {form}: {a} e {b} se cobrem"));
+                    }
                 }
             }
         }
     }
     assert!(
         erros.is_empty(),
-        "controles estreitos:\n{}",
+        "controles estreitos, baixos ou cobertos:\n{}",
         erros.join("\n")
     );
 }

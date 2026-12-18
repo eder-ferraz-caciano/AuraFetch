@@ -52,6 +52,7 @@
     "frmIngest.tmrProgresso_timer": 1,
     "frmJsonYaml.btnCopiar_click": 2,
     "frmJsonYaml.cmbOperacao_change": 1,
+    "frmJsonYaml.frmJsonYaml_resize": 1,
     "frmJsonYaml.memEntrada_change": 1,
     "frmJwt.btnAssinar_click": 2,
     "frmJwt.btnCopiar_click": 2,
@@ -75,6 +76,7 @@
     "frmRede.memResultado_change": 1,
     "frmRegex.campo_change": 1,
     "frmRegex.flag_change": 1,
+    "frmRegex.frmRegex_resize": 1,
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAoVivo_click": 3,
     "frmRtsp.btnDescobrir_click": 2,
@@ -117,7 +119,7 @@
     "frmZplDpl.cmbTamanho_change": 1,
     "frmZplDpl.edtDado_change": 2,
     "frmZplDpl.edtImpressora_keyDown": 1,
-    "frmZplDpl.frmZplDpl_resize": 3,
+    "frmZplDpl.frmZplDpl_resize": 4,
     "frmZplDpl.lstElementos_change": 2,
     "frmZplDpl.memCodigo_change": 2
   },
@@ -177,6 +179,7 @@
         "frmIngest/tmrProgresso.on_timer": "tmrProgresso_timer",
         "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
         "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
+        "frmJsonYaml/frmJsonYaml.on_resize": "frmJsonYaml_resize",
         "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
         "frmJwt/btnAssinar.on_click": "btnAssinar_click",
         "frmJwt/btnCopiar.on_click": "btnCopiar_click",
@@ -204,6 +207,7 @@
         "frmRegex/chkPonto.on_change": "flag_change",
         "frmRegex/edtPadrao.on_change": "campo_change",
         "frmRegex/edtTroca.on_change": "campo_change",
+        "frmRegex/frmRegex.on_resize": "frmRegex_resize",
         "frmRegex/memTexto.on_change": "memTexto_change",
         "frmRtsp/btnAoVivo.on_click": "btnAoVivo_click",
         "frmRtsp/btnDescobrir.on_click": "btnDescobrir_click",
@@ -480,6 +484,10 @@
           "hash": "v2:6e79b9e6f7f00f71",
           "seen": 1
         },
+        "frmJsonYaml.frmJsonYaml_resize": {
+          "hash": "v2:65a16579dcf413ac",
+          "seen": 1
+        },
         "frmJsonYaml.memEntrada_change": {
           "hash": "v2:6e79b9e6f7f00f71",
           "seen": 1
@@ -570,6 +578,10 @@
         },
         "frmRegex.flag_change": {
           "hash": "v2:36fbe6be5da16d2f",
+          "seen": 1
+        },
+        "frmRegex.frmRegex_resize": {
+          "hash": "v2:b390fbdc3f6e52e5",
           "seen": 1
         },
         "frmRegex.memTexto_change": {
@@ -741,8 +753,8 @@
           "seen": 1
         },
         "frmZplDpl.frmZplDpl_resize": {
-          "hash": "v2:41bb6aae9a2411bf",
-          "seen": 3
+          "hash": "v2:5ecbfac833fd03cc",
+          "seen": 4
         },
         "frmZplDpl.lstElementos_change": {
           "hash": "v2:eca1fe590432f834",
@@ -967,6 +979,7 @@
     "pnlPortaOnvif",
     "pnlPrevia",
     "pnlPtz",
+    "pnlResultados",
     "pnlResumo",
     "pnlSalvas",
     "pnlSegredo",

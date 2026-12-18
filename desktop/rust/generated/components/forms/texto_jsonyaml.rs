@@ -9,8 +9,8 @@ pub struct FrmJsonYaml {
     pub cmbOperacao: ComboBox,
     pub btnCopiar: Button,
     pub lblInfo: Label,
-    pub splDivisao: Splitter,
     pub memSaida: CodeEditor,
+    pub splDivisao: Splitter,
     pub memEntrada: CodeEditor,
     pub data: super::texto_jsonyaml::Data,
 }
@@ -25,8 +25,8 @@ pub struct FrmJsonYamlComponents {
     pub cmbOperacao: ComboBox,
     pub btnCopiar: Button,
     pub lblInfo: Label,
-    pub splDivisao: Splitter,
     pub memSaida: CodeEditor,
+    pub splDivisao: Splitter,
     pub memEntrada: CodeEditor,
 }
 
@@ -50,8 +50,8 @@ impl FrmJsonYaml {
             cmbOperacao: ComboBox { id: handles::resolve(ui, root, "cmbOperacao", "ComboBox", &mut problems) },
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             lblInfo: Label { id: handles::resolve(ui, root, "lblInfo", "Label", &mut problems) },
-            splDivisao: Splitter { id: handles::resolve(ui, root, "splDivisao", "Splitter", &mut problems) },
             memSaida: CodeEditor { id: handles::resolve(ui, root, "memSaida", "CodeEditor", &mut problems) },
+            splDivisao: Splitter { id: handles::resolve(ui, root, "splDivisao", "Splitter", &mut problems) },
             memEntrada: CodeEditor { id: handles::resolve(ui, root, "memEntrada", "CodeEditor", &mut problems) },
             data: Default::default(),
         };
@@ -65,8 +65,8 @@ impl FrmJsonYaml {
             cmbOperacao: instance.cmbOperacao,
             btnCopiar: instance.btnCopiar,
             lblInfo: instance.lblInfo,
-            splDivisao: instance.splDivisao,
             memSaida: instance.memSaida,
+            splDivisao: instance.splDivisao,
             memEntrada: instance.memEntrada,
         }));
         Ok(Box::new(instance))

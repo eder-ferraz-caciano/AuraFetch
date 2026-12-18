@@ -1,5 +1,6 @@
 //! Tela Regex: mostra as ocorrências e a substituição a cada mudança.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
@@ -67,6 +68,16 @@ impl FrmRegex {
                 self.memOcorrencias.set_text(ui, "");
                 self.memSubstituido.set_text(ui, "");
             }
+        }
+    }
+    // #endregion
+
+    // #region Tamanho
+    // As ocorrências e o resultado da troca dividem a largura meio a meio
+    pub fn frmRegex_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if let Some(r) = ui.absolute_rect(self.form.id()) {
+            self.memOcorrencias
+                .set_width(ui, ((r.width as f64 - 24.0) / 2.0).round().max(140.0));
         }
     }
     // #endregion

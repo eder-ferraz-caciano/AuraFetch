@@ -94,10 +94,12 @@ impl FrmZplDpl {
             .absolute_rect(self.form.id())
             .map_or(0.0, |r| r.width as f64);
         if largura > 0.0 {
-            self.pnlCodigo.set_width(ui, (largura * 0.32).round());
-            // 4 botões de mover e o passo precisam de uns 270 px
+            // A prévia fica com uns 220 px no mínimo: o código cede até 150
+            let codigo = (largura * 0.32).min(largura - 250.0 - 236.0).max(150.0);
+            self.pnlCodigo.set_width(ui, codigo.round());
+            // 4 botões de mover e o passo precisam de uns 250 px
             self.pnlElementos
-                .set_width(ui, (largura * 0.26).round().max(270.0));
+                .set_width(ui, (largura * 0.26).round().max(250.0));
         }
     }
 

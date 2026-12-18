@@ -56,12 +56,6 @@
         ]
       },
       {
-        "class": "Splitter",
-        "name": "splDivisao",
-        "align": "right",
-        "width": 6
-      },
-      {
         "class": "CodeEditor",
         "name": "memSaida",
         "align": "right",
@@ -79,6 +73,18 @@
         "minimap": false
       },
       {
+        "class": "Splitter",
+        "name": "splDivisao",
+        "align": "right",
+        "width": 6,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ]
+      },
+      {
         "class": "CodeEditor",
         "name": "memEntrada",
         "align": "client",
@@ -94,6 +100,7 @@
         "syntax": "json",
         "minimap": false
       }
-    ]
+    ],
+    "on_resize": "frmJsonYaml_resize"
   }
 }

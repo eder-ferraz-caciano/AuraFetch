@@ -150,6 +150,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHash.btnCopiar_click", aylis::prelude::instances::form_handler(FrmHash::btnCopiar_click));
     ui.register_handler("frmHash.memTexto_change", aylis::prelude::instances::form_handler(FrmHash::memTexto_change));
     ui.register_form_class("frmJsonYaml", FrmJsonYaml::bind);
+    ui.register_handler("frmJsonYaml.frmJsonYaml_resize", aylis::prelude::instances::form_handler(FrmJsonYaml::frmJsonYaml_resize));
     ui.register_handler("frmJsonYaml.cmbOperacao_change", aylis::prelude::instances::form_handler(FrmJsonYaml::cmbOperacao_change));
     ui.register_handler("frmJsonYaml.btnCopiar_click", aylis::prelude::instances::form_handler(FrmJsonYaml::btnCopiar_click));
     ui.register_handler("frmJsonYaml.memEntrada_change", aylis::prelude::instances::form_handler(FrmJsonYaml::memEntrada_change));
@@ -158,6 +159,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDiff.btnCopiar_click", aylis::prelude::instances::form_handler(FrmDiff::btnCopiar_click));
     ui.register_handler("frmDiff.memTexto_change", aylis::prelude::instances::form_handler(FrmDiff::memTexto_change));
     ui.register_form_class("frmRegex", FrmRegex::bind);
+    ui.register_handler("frmRegex.frmRegex_resize", aylis::prelude::instances::form_handler(FrmRegex::frmRegex_resize));
     ui.register_handler("frmRegex.campo_change", aylis::prelude::instances::form_handler(FrmRegex::campo_change));
     ui.register_handler("frmRegex.flag_change", aylis::prelude::instances::form_handler(FrmRegex::flag_change));
     ui.register_handler("frmRegex.memTexto_change", aylis::prelude::instances::form_handler(FrmRegex::memTexto_change));

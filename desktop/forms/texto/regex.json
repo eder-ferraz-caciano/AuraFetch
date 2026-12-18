@@ -91,7 +91,7 @@
         "class": "CodeEditor",
         "name": "memTexto",
         "align": "top",
-        "height": 180,
+        "height": 140,
         "margins": [
           0,
           8,
@@ -125,22 +125,8 @@
         ]
       },
       {
-        "class": "Memo",
-        "name": "memSubstituido",
-        "align": "bottom",
-        "height": 120,
-        "margins": [
-          0,
-          8,
-          0,
-          0
-        ],
-        "read_only": true,
-        "placeholder": "Texto com a substituição"
-      },
-      {
-        "class": "Memo",
-        "name": "memOcorrencias",
+        "class": "Panel",
+        "name": "pnlResultados",
         "align": "client",
         "margins": [
           0,
@@ -148,9 +134,37 @@
           0,
           0
         ],
-        "read_only": true,
-        "placeholder": "Ocorrências"
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memOcorrencias",
+            "align": "left",
+            "margins": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "read_only": true,
+            "placeholder": "Ocorrências",
+            "width": 300
+          },
+          {
+            "class": "Memo",
+            "name": "memSubstituido",
+            "align": "client",
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "read_only": true,
+            "placeholder": "Texto com a substituição"
+          }
+        ]
       }
-    ]
+    ],
+    "on_resize": "frmRegex_resize"
   }
 }
