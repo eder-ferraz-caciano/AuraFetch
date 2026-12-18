@@ -123,11 +123,11 @@
     "frmZplDpl.btnImprimir_click": 3,
     "frmZplDpl.btnLabelary_click": 1,
     "frmZplDpl.btnModelo_click": 2,
-    "frmZplDpl.cmbLinguagem_change": 4,
-    "frmZplDpl.cmbTamanho_change": 1,
+    "frmZplDpl.cmbLinguagem_change": 5,
+    "frmZplDpl.cmbTamanho_change": 2,
     "frmZplDpl.edtDado_change": 3,
     "frmZplDpl.edtImpressora_keyDown": 1,
-    "frmZplDpl.frmZplDpl_resize": 4,
+    "frmZplDpl.frmZplDpl_resize": 6,
     "frmZplDpl.lstElementos_change": 2,
     "frmZplDpl.memCodigo_change": 2
   },
@@ -786,12 +786,12 @@
           "seen": 2
         },
         "frmZplDpl.cmbLinguagem_change": {
-          "hash": "v2:49769a2e47b431d3",
-          "seen": 4
+          "hash": "v2:35a666a42ce2102a",
+          "seen": 5
         },
         "frmZplDpl.cmbTamanho_change": {
-          "hash": "v2:db8667ffa22af219",
-          "seen": 1
+          "hash": "v2:fd0f593b526e877b",
+          "seen": 2
         },
         "frmZplDpl.edtDado_change": {
           "hash": "v2:611977ecf6d81e1e",
@@ -802,8 +802,8 @@
           "seen": 1
         },
         "frmZplDpl.frmZplDpl_resize": {
-          "hash": "v2:5ecbfac833fd03cc",
-          "seen": 4
+          "hash": "v2:5fd9895b55cdfa1e",
+          "seen": 6
         },
         "frmZplDpl.lstElementos_change": {
           "hash": "v2:eca1fe590432f834",

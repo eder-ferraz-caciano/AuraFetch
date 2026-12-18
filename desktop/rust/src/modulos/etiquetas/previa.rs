@@ -40,7 +40,8 @@ fn desenhar(e: &Elemento) -> (String, Option<(i32, i32, i32, i32)>) {
             )
         }
         Tipo::Texto => {
-            let h = e.altura.max(10);
+            // Sem fonte (altura 0) a prévia usa um tamanho comum
+            let h = if e.altura > 0 { e.altura.max(10) } else { 20 };
             let w = (e.dado.chars().count() as f64 * h as f64 * 0.55) as i32;
             let linha = format!(
                 "<rect x=\"{}\" y=\"{}\" width=\"{w}\" height=\"{h}\" fill=\"#cfd8dc\"/>\n<rect x=\"{}\" y=\"{}\" width=\"{w}\" height=\"{}\" fill=\"#455a64\"/>\n",

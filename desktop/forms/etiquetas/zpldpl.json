@@ -62,7 +62,8 @@
             "text": "Imprimir",
             "width": 110,
             "on_click": "btnImprimir_click",
-            "height": 36
+            "height": 36,
+            "enabled": false
           }
         ],
         "auto_size": true,
@@ -275,7 +276,8 @@
                 "align": "top",
                 "width": 180,
                 "on_click": "btnLabelary_click",
-                "height": 36
+                "height": 36,
+                "enabled": false
               }
             ],
             "auto_size": true

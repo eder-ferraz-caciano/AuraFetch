@@ -23,6 +23,53 @@ pub fn parece(codigo: &str) -> Option<Linguagem> {
 }
 // #endregion
 
+// #region Tamanho
+// Põe o tamanho escolhido nas configurações da etiqueta (^PW/^LL no ZPL, H e c no DPL), sem
+// mexer nos campos; devolve o resumo do que mudou
+pub fn aplicar_tamanho(
+    lista: &mut Vec<Elemento>,
+    linguagem: Linguagem,
+    largura_cm: f64,
+    altura_cm: f64,
+) -> String {
+    let (w, h) = (modelos::dots(largura_cm), modelos::dots(altura_cm));
+    let pares = match linguagem {
+        Linguagem::Zpl => vec![("PW", w.to_string()), ("LL", h.to_string())],
+        Linguagem::Dpl => vec![
+            ("H", format!("{h:04}")),
+            ("c", ((w as f64 / 203.0).ceil() as i32).to_string()),
+        ],
+    };
+    for (chave, valor) in &pares {
+        match lista
+            .iter_mut()
+            .find(|e| e.tipo == Tipo::Config && e.chave == *chave)
+        {
+            Some(e) => e.valor = valor.clone(),
+            None => {
+                let mut novo = Elemento::novo(Tipo::Config, "");
+                (novo.chave, novo.valor) = (chave.to_string(), valor.clone());
+                // No DPL as configurações vêm logo depois do início (STX L)
+                let lugar = match linguagem {
+                    Linguagem::Zpl => 0,
+                    Linguagem::Dpl => lista
+                        .iter()
+                        .position(|e| e.chave == "STX")
+                        .map_or(0, |i| i + 1),
+                };
+                lista.insert(lugar, novo);
+            }
+        }
+    }
+    let prefixo = if linguagem == Linguagem::Zpl { "^" } else { "" };
+    pares
+        .iter()
+        .map(|(c, v)| format!("{prefixo}{c}{v}"))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+// #endregion
+
 // #region Conversão
 /// O código na outra linguagem e os avisos do que não deu para levar.
 pub struct Convertido {
@@ -93,6 +140,10 @@ fn campo(e: &Elemento, para: Linguagem) -> Elemento {
     match (e.tipo, para) {
         (Tipo::Texto, Linguagem::Dpl) => {
             (novo.fonte, novo.rotacao) = (1, 0);
+            // Texto ZPL sem ^A (fonte padrão): o DPL precisa de uma altura
+            if novo.altura == 0 {
+                novo.altura = 25;
+            }
         }
         (Tipo::Texto, Linguagem::Zpl) => novo.largura = e.altura,
         (Tipo::Linha, Linguagem::Dpl) => novo.valor = "3".into(),
@@ -164,6 +215,52 @@ mod testes {
             Some(Linguagem::Dpl)
         );
         assert_eq!(parece("qualquer coisa"), None);
+    }
+
+    #[test]
+    fn tamanho_muda_so_a_configuracao() {
+        let mut z = zpl::ler(&modelos::modelo(Linguagem::Zpl, 10.0, 5.0));
+        let campos: Vec<String> = z
+            .iter()
+            .filter(|e| e.tipo != Tipo::Config)
+            .map(|e| e.dado.clone())
+            .collect();
+        assert_eq!(
+            aplicar_tamanho(&mut z, Linguagem::Zpl, 5.0, 2.5),
+            "^PW400 ^LL200"
+        );
+        let codigo = zpl::montar(&z);
+        assert!(
+            codigo.contains("^PW400") && codigo.contains("^LL200") && !codigo.contains("^PW800"),
+            "{codigo}"
+        );
+        let depois: Vec<String> = zpl::ler(&codigo)
+            .iter()
+            .filter(|e| e.tipo != Tipo::Config)
+            .map(|e| e.dado.clone())
+            .collect();
+        assert_eq!(campos, depois);
+        let mut d = dpl::ler(&modelos::modelo(Linguagem::Dpl, 10.0, 5.0));
+        assert_eq!(
+            aplicar_tamanho(&mut d, Linguagem::Dpl, 10.0, 15.0),
+            "H1200 c4"
+        );
+        assert!(dpl::montar(&d).contains("\nH1200\n"));
+        let mut so_campo = zpl::ler("^XA^FO1,1^FDx^FS^XZ");
+        aplicar_tamanho(&mut so_campo, Linguagem::Zpl, 10.0, 5.0);
+        assert!(zpl::montar(&so_campo).contains("^PW800"));
+    }
+
+    #[test]
+    fn texto_sem_fonte_e_texto() {
+        let l = zpl::ler("^XA^FO10,10^FDação^FS^XZ");
+        assert_eq!(
+            l.iter()
+                .find(|e| e.tipo == Tipo::Texto)
+                .map(|e| e.dado.as_str()),
+            Some("ação")
+        );
+        assert_eq!(zpl::montar(&l), "^XA\n^CI28\n^FO10,10^FDação^FS\n^XZ");
     }
 }
 // #endregion

@@ -81,7 +81,8 @@ fn campo(bloco: &str) -> Elemento {
         e.tipo = Tipo::Linha;
         e.largura = numero(&c, 1);
         e.altura = numero(&c, 2);
-    } else if bloco.contains("^A") && bloco.contains("^FD") {
+    } else if bloco.contains("^FD") {
+        // Sem ^A vale a fonte padrão da impressora: altura 0 (o montar não põe o ^A)
         e.tipo = Tipo::Texto;
         if let Some(c) = FONTE.captures(bloco) {
             e.altura = numero(&c, 1);
@@ -135,14 +136,14 @@ fn desfazer_hex(dado: &str) -> String {
 // O código de um elemento
 pub fn montar_elemento(e: &Elemento) -> String {
     match e.tipo {
-        Tipo::Texto => format!(
-            "^FO{},{}^A0N,{},{}{}^FS",
-            e.x,
-            e.y,
-            e.altura,
-            e.largura,
-            campo_dado(&e.dado)
-        ),
+        Tipo::Texto => {
+            let fonte = if e.altura > 0 {
+                format!("^A0N,{},{}", e.altura, e.largura)
+            } else {
+                String::new()
+            };
+            format!("^FO{},{}{fonte}{}^FS", e.x, e.y, campo_dado(&e.dado))
+        }
         Tipo::Linha => format!(
             "^FO{},{}^GB{},{},{}^FS",
             e.x, e.y, e.largura, e.altura, e.altura

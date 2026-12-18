@@ -60,7 +60,6 @@ impl FrmZplDpl {
     ) {
         let nova = self.linguagem(ui);
         self.memReferencia.set_text(ui, modelos::referencia(nova));
-        self.btnLabelary.set_enabled(ui, nova == Linguagem::Zpl);
         self.esquecer_escolha(ui);
         let antiga = self.data.lida_em;
         let codigo = self.memCodigo.text(ui);
@@ -94,8 +93,8 @@ impl FrmZplDpl {
             .absolute_rect(self.form.id())
             .map_or(0.0, |r| r.width as f64);
         if largura > 0.0 {
-            // A prévia fica com uns 220 px no mínimo: o código cede até 150
-            let codigo = (largura * 0.32).min(largura - 250.0 - 236.0).max(150.0);
+            // A prévia fica com uns 180 px no mínimo: o código cede até 150
+            let codigo = (largura * 0.32).min(largura - 250.0 - 216.0).max(150.0);
             self.pnlCodigo.set_width(ui, codigo.round());
             // 4 botões de mover e o passo precisam de uns 250 px
             self.pnlElementos
@@ -110,7 +109,20 @@ impl FrmZplDpl {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        self.desenhar(ui);
+        // Com uma etiqueta da linguagem escolhida no editor, o tamanho vai para o código
+        // (^PW/^LL ou H/c) sem perder as edições dos campos
+        let linguagem = self.linguagem(ui);
+        let codigo = self.memCodigo.text(ui);
+        if conversao::parece(&codigo) == Some(linguagem) {
+            let (largura, altura) = self.tamanho_cm(ui);
+            let resumo =
+                conversao::aplicar_tamanho(&mut self.data.lista, linguagem, largura, altura);
+            self.reescrever(ui);
+            self.lblSituacao
+                .set_text(ui, format!("✔ Tamanho aplicado ao código: {resumo}"));
+        } else {
+            self.desenhar(ui);
+        }
     }
 
     // Põe o modelo de exemplo do tamanho escolhido
@@ -332,7 +344,13 @@ impl FrmZplDpl {
         }
         // Código da outra linguagem não é lido como "? ^XA": avisa em vez de contar elementos
         let atual = self.linguagem(ui);
-        let situacao = match conversao::parece(&self.memCodigo.text(ui)) {
+        let codigo = self.memCodigo.text(ui);
+        // Imprimir e a prévia exata só com código no editor
+        let tem_codigo = !codigo.trim().is_empty();
+        self.btnImprimir.set_enabled(ui, tem_codigo);
+        self.btnLabelary
+            .set_enabled(ui, tem_codigo && atual == Linguagem::Zpl);
+        let situacao = match conversao::parece(&codigo) {
             Some(outra) if outra != atual => {
                 let (de, para) = if outra == Linguagem::Zpl {
                     ("ZPL", "DPL")
@@ -343,6 +361,9 @@ impl FrmZplDpl {
                     "⚠ O código está em {de}, não em {para}: escolha {de} para editar, ou Inserir modelo para começar em {para}."
                 )
             }
+            None if tem_codigo => format!(
+                "⚠ Não reconheci ZPL nem DPL neste código: ZPL começa com ^XA e campos ^FO…^FS; DPL começa com <STX>L. Use Inserir modelo para ver um exemplo."
+            ),
             _ => crate::compartilhado::texto::plural(itens.len(), "elemento", "elementos"),
         };
         self.lblSituacao.set_text(ui, situacao);
