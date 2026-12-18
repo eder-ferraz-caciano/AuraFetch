@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmPrincipal {
     pub form: Form,
+    pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
@@ -24,6 +25,7 @@ pub struct FrmPrincipal {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmPrincipalComponents {
     pub form: Form,
+    pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
@@ -53,6 +55,7 @@ impl FrmPrincipal {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            stoPreferencias: LocalStorage { id: handles::resolve(ui, root, "stoPreferencias", "LocalStorage", &mut problems) },
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
             tmrFilaPosts: Timer { id: handles::resolve(ui, root, "tmrFilaPosts", "Timer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
@@ -72,6 +75,7 @@ impl FrmPrincipal {
         }
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
+            stoPreferencias: instance.stoPreferencias,
             mcpQa: instance.mcpQa,
             tmrFilaPosts: instance.tmrFilaPosts,
             navFerramentas: instance.navFerramentas,
@@ -189,6 +193,19 @@ impl FrmPrincipal {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
+    }
+
+    /// O LocalStorage deste form com o nome (`None` se não há um LocalStorage com ele).
+    pub fn find_local_storage(&self, name: &str) -> Option<LocalStorage> {
+        match name {
+            "stoPreferencias" => Some(self.stoPreferencias),
+            _ => None,
+        }
+    }
+
+    /// O LocalStorage que disparou o evento (`None` se o `sender` não é um LocalStorage deste form).
+    pub fn sender_as_local_storage(&self, ui: &Ui, sender: ComponentId) -> Option<LocalStorage> {
+        self.find_local_storage(ui.name(sender)?)
     }
 
     /// O McpServer deste form com o nome (`None` se não há um McpServer com ele).

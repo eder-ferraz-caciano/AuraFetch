@@ -129,5 +129,17 @@ fn tema_pelo_atalho_e_o_app_responde() {
     );
     ctrl(&mut h, '7');
     conferir(&mut h, 6, "Ctrl+7 depois do tema");
+    // Volta ao escuro: a troca fica gravada nas preferências de quem roda o teste
+    h.press_with(KeyEvent {
+        key: Key::Char('l'),
+        modifiers: Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    h.settle();
+    assert!(aura_fetch::compartilhado::tema::escuro(&h.ui));
 }
 // #endregion

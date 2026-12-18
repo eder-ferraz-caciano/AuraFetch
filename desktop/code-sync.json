@@ -53,9 +53,10 @@
     "frmPrincipal.btnTema_click": 2,
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 3,
-    "frmPrincipal.frmPrincipal_show": 2,
+    "frmPrincipal.frmPrincipal_show": 4,
     "frmPrincipal.mcpQa_error": 1,
-    "frmPrincipal.navFerramentas_change": 2,
+    "frmPrincipal.mcpQa_result": 1,
+    "frmPrincipal.navFerramentas_change": 3,
     "frmPrincipal.tmrFilaPosts_timer": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
@@ -164,6 +165,7 @@
         "frmPrincipal/frmPrincipal.on_key_down": "frmPrincipal_keyDown",
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
+        "frmPrincipal/mcpQa.on_result": "mcpQa_result",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmPrincipal/tmrFilaPosts.on_timer": "tmrFilaPosts_timer",
         "frmRede/btnDns.on_click": "btnDns_click",
@@ -452,16 +454,20 @@
           "seen": 3
         },
         "frmPrincipal.frmPrincipal_show": {
-          "hash": "v2:516eb9bf9d8345b5",
-          "seen": 2
+          "hash": "v2:48274231a70ad005",
+          "seen": 4
         },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
           "seen": 1
         },
+        "frmPrincipal.mcpQa_result": {
+          "hash": "v2:c81576d1ae44e362",
+          "seen": 1
+        },
         "frmPrincipal.navFerramentas_change": {
-          "hash": "v2:ea09311e4430174a",
-          "seen": 2
+          "hash": "v2:637e2998264c1291",
+          "seen": 3
         },
         "frmPrincipal.tmrFilaPosts_timer": {
           "hash": "v2:f486182e41b87ebe",
@@ -880,6 +886,7 @@
     "pnlZoom",
     "splDivisao",
     "stoCameras",
+    "stoPreferencias",
     "svgPrevia",
     "tabCodificar",
     "tabCodigos",

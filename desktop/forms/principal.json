@@ -9,6 +9,11 @@
     "padding": 8,
     "children": [
       {
+        "class": "LocalStorage",
+        "name": "stoPreferencias",
+        "prefix": "preferencias"
+      },
+      {
         "class": "McpServer",
         "name": "mcpQa",
         "active": false,
@@ -17,7 +22,8 @@
         "expose_ui": true,
         "token_env": "AURAFETCH_QA_TOKEN",
         "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
-        "on_error": "mcpQa_error"
+        "on_error": "mcpQa_error",
+        "on_result": "mcpQa_result"
       },
       {
         "class": "Timer",

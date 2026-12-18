@@ -26,6 +26,9 @@ impl FrmPrincipal {
         value: i64,
     ) {
         if value >= 0 {
+            if cfg!(debug_assertions) {
+                eprintln!("aurafetch[nav] ferramenta {value}");
+            }
             self.pilhaFerramentas.set_tab_index(ui, value);
             self.mostrar_cabecalho(ui, value);
         }
@@ -55,8 +58,19 @@ impl FrmPrincipal {
     // Liga o servidor MCP de QA só quando a variável do token existe (uso de desenvolvimento)
     pub fn frmPrincipal_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
         self.mostrar_cabecalho(ui, self.navFerramentas.item_index(ui).max(0));
+        // Fora do handler: aplicar o tema mexe no botão do próprio form
+        ui.poster().post(|ui| {
+            let _ = restaurar_tema(ui);
+        });
         let tem_token = std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty());
         if tem_token {
+            // Outra porta para rodar duas instâncias de QA ao mesmo tempo (padrão: a do form)
+            let porta = std::env::var("AURAFETCH_QA_PORTA")
+                .ok()
+                .and_then(|p| p.trim().parse::<i64>().ok());
+            if let Some(porta) = porta.filter(|p| (1024..=65535).contains(p)) {
+                self.mcpQa.set_port(ui, porta);
+            }
             self.mcpQa.set_active(ui, true);
         }
     }
@@ -152,6 +166,25 @@ impl FrmPrincipal {
     ) -> Result<(), String> {
         alternar_tema(ui)
     }
+
+    /// `on_call`: `Err(mensagem)` recusa (o `?` repassa).
+
+    // Depuração: cada chamada do servidor de QA no stderr (ferramenta, argumentos, tempo, erro)
+    pub fn mcpQa_result(
+        &mut self,
+        _ui: &mut Ui,
+        _sender: crate::generated::McpServer,
+        value: aylis::prelude::McpResult,
+    ) {
+        if cfg!(debug_assertions) {
+            let erro = if value.is_error { " ERRO" } else { "" };
+            let resposta: String = value.result.chars().take(80).collect();
+            eprintln!(
+                "aurafetch[mcp] {} {} -> {}ms{erro}: {resposta}",
+                value.tool, value.arguments, value.elapsed_ms
+            );
+        }
+    }
 }
 
 // #region Navegação
@@ -187,6 +220,31 @@ pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
 // Troca o tema e o rótulo do botão (que diz para onde vai)
 pub fn alternar_tema(ui: &mut Ui) -> Result<(), String> {
     let escuro = !tema::escuro(ui);
+    usar_tema(ui, escuro)?;
+    if let Some(principal) = FrmPrincipal::components(ui) {
+        principal
+            .stoPreferencias
+            .write(ui, CHAVE_TEMA, if escuro { "escuro" } else { "claro" })?;
+    }
+    Ok(())
+}
+
+/// A chave da preferência de tema no LocalStorage do frmPrincipal.
+const CHAVE_TEMA: &str = "tema";
+
+// Volta o tema que o usuário escolheu da última vez (sem escolha: o escuro)
+pub fn restaurar_tema(ui: &mut Ui) -> Result<(), String> {
+    let Some(principal) = FrmPrincipal::components(ui) else {
+        return Ok(());
+    };
+    if principal.stoPreferencias.read(ui, CHAVE_TEMA, "escuro")? == "claro" {
+        usar_tema(ui, false)?;
+    }
+    Ok(())
+}
+
+// Aplica o tema e ajusta o botão do cabeçalho (que diz para onde vai)
+fn usar_tema(ui: &mut Ui, escuro: bool) -> Result<(), String> {
     tema::aplicar(ui, escuro)?;
     let Some(principal) = FrmPrincipal::components(ui) else {
         return Ok(());
