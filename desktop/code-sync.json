@@ -16,9 +16,10 @@
     "frmCron.btnCopiar_click": 1,
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 1,
+    "frmDiagram.btnAbrirCaminho_click": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
-    "frmDiagram.dlgPasta_select": 1,
+    "frmDiagram.dlgPasta_select": 2,
     "frmDiagram.grfDiagrama_node_click": 1,
     "frmDiff.btnCopiar_click": 1,
     "frmDiff.chkEspacos_change": 1,
@@ -32,11 +33,12 @@
     "frmHash.dlgArquivo_select": 1,
     "frmHash.edtSalt_change": 1,
     "frmHash.memTexto_change": 1,
+    "frmIngest.btnAbrirCaminho_click": 1,
     "frmIngest.btnCopiar_click": 1,
     "frmIngest.btnEscolher_click": 1,
     "frmIngest.btnSalvarResumo_click": 1,
     "frmIngest.btnSalvarTexto_click": 1,
-    "frmIngest.dlgPasta_select": 1,
+    "frmIngest.dlgPasta_select": 2,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
     "frmJsonYaml.btnCopiar_click": 1,
@@ -116,6 +118,7 @@
         "frmCron/btnCopiar.on_click": "btnCopiar_click",
         "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
         "frmCron/edtExpressao.on_change": "edtExpressao_change",
+        "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
@@ -133,6 +136,7 @@
         "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
         "frmHash/edtSalt.on_change": "edtSalt_change",
         "frmHash/memTexto.on_change": "memTexto_change",
+        "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmIngest/btnCopiar.on_click": "btnCopiar_click",
         "frmIngest/btnEscolher.on_click": "btnEscolher_click",
         "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
@@ -287,6 +291,10 @@
           "hash": "v2:36fbe6be5da16d2f",
           "seen": 1
         },
+        "frmDiagram.btnAbrirCaminho_click": {
+          "hash": "v2:024830d83f55cec7",
+          "seen": 1
+        },
         "frmDiagram.btnEscolher_click": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
@@ -296,8 +304,8 @@
           "seen": 1
         },
         "frmDiagram.dlgPasta_select": {
-          "hash": "v2:c83c5eb972af8957",
-          "seen": 1
+          "hash": "v2:e82da42c24fabecb",
+          "seen": 2
         },
         "frmDiagram.grfDiagrama_node_click": {
           "hash": "v2:2d544edf7d43fb2c",
@@ -351,6 +359,10 @@
           "hash": "v2:990b0afb4f6790ff",
           "seen": 1
         },
+        "frmIngest.btnAbrirCaminho_click": {
+          "hash": "v2:466137333b2e16b9",
+          "seen": 1
+        },
         "frmIngest.btnCopiar_click": {
           "hash": "v2:a0f105bb2af539be",
           "seen": 1
@@ -368,8 +380,8 @@
           "seen": 1
         },
         "frmIngest.dlgPasta_select": {
-          "hash": "v2:65a38d456d92119e",
-          "seen": 1
+          "hash": "v2:e82da42c24fabecb",
+          "seen": 2
         },
         "frmIngest.dlgSalvarResumo_select": {
           "hash": "v2:762420a6c15a6a0d",
@@ -612,6 +624,7 @@
   },
   "components": [
     "bcdCodigo",
+    "btnAbrirCaminho",
     "btnAoVivo",
     "btnArquivo",
     "btnAssinar",
@@ -683,6 +696,7 @@
     "dlgSalvarFoto",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
+    "edtCaminho",
     "edtDado",
     "edtExpressao",
     "edtHost",
@@ -788,6 +802,7 @@
     "nbxTamanho",
     "pilhaFerramentas",
     "pnlBotoesPrevia",
+    "pnlCaminho",
     "pnlCodigo",
     "pnlDetalhes",
     "pnlDns",

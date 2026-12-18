@@ -35,7 +35,12 @@
             "text": "Visão geral",
             "align": "left",
             "width": 130,
-            "margins": [8, 0, 0, 0],
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
             "enabled": false,
             "on_click": "btnVisaoGeral_click"
           },
@@ -44,7 +49,46 @@
             "name": "lblPasta",
             "text": "Escolha a pasta de um projeto para ver o mapa da arquitetura.",
             "align": "client",
-            "margins": [12, 0, 0, 0]
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCaminho",
+        "align": "top",
+        "height": 40,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtCaminho",
+            "align": "client",
+            "placeholder": "Ou cole o caminho da pasta (ex.: ~/projetos/app)"
+          },
+          {
+            "class": "Button",
+            "name": "btnAbrirCaminho",
+            "text": "Analisar",
+            "align": "right",
+            "width": 120,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnAbrirCaminho_click"
           }
         ]
       },
@@ -53,7 +97,12 @@
         "name": "pnlDetalhes",
         "align": "right",
         "width": 340,
-        "margins": [8, 8, 0, 0],
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
         "children": [
           {
             "class": "Label",
@@ -75,7 +124,12 @@
         "class": "NodeGraph",
         "name": "grfDiagrama",
         "align": "client",
-        "margins": [0, 8, 0, 0],
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
         "show_grid": true,
         "on_node_click": "grfDiagrama_node_click"
       }

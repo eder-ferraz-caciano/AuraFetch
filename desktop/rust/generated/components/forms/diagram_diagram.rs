@@ -9,6 +9,9 @@ pub struct FrmDiagram {
     pub btnEscolher: Button,
     pub btnVisaoGeral: Button,
     pub lblPasta: Label,
+    pub pnlCaminho: Panel,
+    pub edtCaminho: Edit,
+    pub btnAbrirCaminho: Button,
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
@@ -26,6 +29,9 @@ pub struct FrmDiagramComponents {
     pub btnEscolher: Button,
     pub btnVisaoGeral: Button,
     pub lblPasta: Label,
+    pub pnlCaminho: Panel,
+    pub edtCaminho: Edit,
+    pub btnAbrirCaminho: Button,
     pub pnlDetalhes: Panel,
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
@@ -52,6 +58,9 @@ impl FrmDiagram {
             btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
             btnVisaoGeral: Button { id: handles::resolve(ui, root, "btnVisaoGeral", "Button", &mut problems) },
             lblPasta: Label { id: handles::resolve(ui, root, "lblPasta", "Label", &mut problems) },
+            pnlCaminho: Panel { id: handles::resolve(ui, root, "pnlCaminho", "Panel", &mut problems) },
+            edtCaminho: Edit { id: handles::resolve(ui, root, "edtCaminho", "Edit", &mut problems) },
+            btnAbrirCaminho: Button { id: handles::resolve(ui, root, "btnAbrirCaminho", "Button", &mut problems) },
             pnlDetalhes: Panel { id: handles::resolve(ui, root, "pnlDetalhes", "Panel", &mut problems) },
             lblDetalhes: Label { id: handles::resolve(ui, root, "lblDetalhes", "Label", &mut problems) },
             memDetalhes: Memo { id: handles::resolve(ui, root, "memDetalhes", "Memo", &mut problems) },
@@ -68,6 +77,9 @@ impl FrmDiagram {
             btnEscolher: instance.btnEscolher,
             btnVisaoGeral: instance.btnVisaoGeral,
             lblPasta: instance.lblPasta,
+            pnlCaminho: instance.pnlCaminho,
+            edtCaminho: instance.edtCaminho,
+            btnAbrirCaminho: instance.btnAbrirCaminho,
             pnlDetalhes: instance.pnlDetalhes,
             lblDetalhes: instance.lblDetalhes,
             memDetalhes: instance.memDetalhes,
@@ -131,6 +143,7 @@ impl FrmDiagram {
         match name {
             "btnEscolher" => Some(self.btnEscolher),
             "btnVisaoGeral" => Some(self.btnVisaoGeral),
+            "btnAbrirCaminho" => Some(self.btnAbrirCaminho),
             _ => None,
         }
     }
@@ -138,6 +151,19 @@ impl FrmDiagram {
     /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
     pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
         self.find_button(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtCaminho" => Some(self.edtCaminho),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).
@@ -197,6 +223,7 @@ impl FrmDiagram {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlTopo" => Some(self.pnlTopo),
+            "pnlCaminho" => Some(self.pnlCaminho),
             "pnlDetalhes" => Some(self.pnlDetalhes),
             _ => None,
         }

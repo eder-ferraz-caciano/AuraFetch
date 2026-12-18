@@ -33,11 +33,25 @@ impl FrmDiagram {
         _sender: crate::generated::OpenDialog,
         value: Vec<String>,
     ) {
-        let Some(pasta) = value.into_iter().next() else {
-            return;
-        };
+        if let Some(pasta) = value.into_iter().next() {
+            self.edtCaminho.set_text(ui, pasta.clone());
+            self.abrir(ui, pasta);
+        }
+    }
+
+    // Abre a pasta digitada ou colada no campo
+    pub fn btnAbrirCaminho_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        match crate::compartilhado::arquivos::ler_pasta(&self.edtCaminho.text(ui)) {
+            Ok(caminho) => self.abrir(ui, caminho.to_string_lossy().into_owned()),
+            Err(erro) => self.lblPasta.set_text(ui, format!("✖ {erro}")),
+        }
+    }
+
+    // Processa a pasta em segundo plano
+    fn abrir(&mut self, ui: &mut Ui, pasta: String) {
         self.lblPasta.set_text(ui, format!("Analisando {pasta}…"));
         self.btnEscolher.set_enabled(ui, false);
+        self.btnAbrirCaminho.set_enabled(ui, false);
         let dono = self.form.id();
         let caminho = std::path::PathBuf::from(&pasta);
         ui.background(
@@ -88,6 +102,7 @@ impl FrmDiagram {
     // Guarda o resultado da análise e mostra a visão geral (ou o erro)
     fn receber_analise(&mut self, ui: &mut Ui, pasta: &str, resultado: Result<Projeto, String>) {
         self.btnEscolher.set_enabled(ui, true);
+        self.btnAbrirCaminho.set_enabled(ui, true);
         match resultado {
             Ok(projeto) => {
                 let resumo = format!(

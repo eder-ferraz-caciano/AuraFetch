@@ -55,7 +55,12 @@
             "text": "Copiar texto",
             "align": "left",
             "width": 130,
-            "margins": [8, 0, 0, 0],
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
             "enabled": false,
             "on_click": "btnCopiar_click"
           },
@@ -65,7 +70,12 @@
             "text": "Salvar .txt…",
             "align": "left",
             "width": 130,
-            "margins": [8, 0, 0, 0],
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
             "enabled": false,
             "on_click": "btnSalvarTexto_click"
           },
@@ -75,7 +85,12 @@
             "text": "Salvar RESUMO.md…",
             "align": "left",
             "width": 170,
-            "margins": [8, 0, 0, 0],
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
             "enabled": false,
             "on_click": "btnSalvarResumo_click"
           },
@@ -84,7 +99,46 @@
             "name": "lblSituacao",
             "text": "Escolha a pasta de um projeto para gerar o texto.",
             "align": "client",
-            "margins": [12, 0, 0, 0]
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCaminho",
+        "align": "top",
+        "height": 40,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtCaminho",
+            "align": "client",
+            "placeholder": "Ou cole o caminho da pasta (ex.: ~/projetos/app)"
+          },
+          {
+            "class": "Button",
+            "name": "btnAbrirCaminho",
+            "text": "Gerar",
+            "align": "right",
+            "width": 120,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnAbrirCaminho_click"
           }
         ]
       },
@@ -93,7 +147,12 @@
         "name": "pnlResumo",
         "align": "right",
         "width": 420,
-        "margins": [8, 8, 0, 0],
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
         "children": [
           {
             "class": "Label",
@@ -115,7 +174,12 @@
         "class": "Memo",
         "name": "memTexto",
         "align": "client",
-        "margins": [0, 8, 0, 0],
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
         "read_only": true
       }
     ]

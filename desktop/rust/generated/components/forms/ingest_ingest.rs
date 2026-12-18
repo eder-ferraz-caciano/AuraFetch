@@ -14,6 +14,9 @@ pub struct FrmIngest {
     pub btnSalvarTexto: Button,
     pub btnSalvarResumo: Button,
     pub lblSituacao: Label,
+    pub pnlCaminho: Panel,
+    pub edtCaminho: Edit,
+    pub btnAbrirCaminho: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: Memo,
@@ -36,6 +39,9 @@ pub struct FrmIngestComponents {
     pub btnSalvarTexto: Button,
     pub btnSalvarResumo: Button,
     pub lblSituacao: Label,
+    pub pnlCaminho: Panel,
+    pub edtCaminho: Edit,
+    pub btnAbrirCaminho: Button,
     pub pnlResumo: Panel,
     pub lblResumo: Label,
     pub memResumo: Memo,
@@ -67,6 +73,9 @@ impl FrmIngest {
             btnSalvarTexto: Button { id: handles::resolve(ui, root, "btnSalvarTexto", "Button", &mut problems) },
             btnSalvarResumo: Button { id: handles::resolve(ui, root, "btnSalvarResumo", "Button", &mut problems) },
             lblSituacao: Label { id: handles::resolve(ui, root, "lblSituacao", "Label", &mut problems) },
+            pnlCaminho: Panel { id: handles::resolve(ui, root, "pnlCaminho", "Panel", &mut problems) },
+            edtCaminho: Edit { id: handles::resolve(ui, root, "edtCaminho", "Edit", &mut problems) },
+            btnAbrirCaminho: Button { id: handles::resolve(ui, root, "btnAbrirCaminho", "Button", &mut problems) },
             pnlResumo: Panel { id: handles::resolve(ui, root, "pnlResumo", "Panel", &mut problems) },
             lblResumo: Label { id: handles::resolve(ui, root, "lblResumo", "Label", &mut problems) },
             memResumo: Memo { id: handles::resolve(ui, root, "memResumo", "Memo", &mut problems) },
@@ -88,6 +97,9 @@ impl FrmIngest {
             btnSalvarTexto: instance.btnSalvarTexto,
             btnSalvarResumo: instance.btnSalvarResumo,
             lblSituacao: instance.lblSituacao,
+            pnlCaminho: instance.pnlCaminho,
+            edtCaminho: instance.edtCaminho,
+            btnAbrirCaminho: instance.btnAbrirCaminho,
             pnlResumo: instance.pnlResumo,
             lblResumo: instance.lblResumo,
             memResumo: instance.memResumo,
@@ -153,6 +165,7 @@ impl FrmIngest {
             "btnCopiar" => Some(self.btnCopiar),
             "btnSalvarTexto" => Some(self.btnSalvarTexto),
             "btnSalvarResumo" => Some(self.btnSalvarResumo),
+            "btnAbrirCaminho" => Some(self.btnAbrirCaminho),
             _ => None,
         }
     }
@@ -173,6 +186,19 @@ impl FrmIngest {
     /// O Clipboard que disparou o evento (`None` se o `sender` não é um Clipboard deste form).
     pub fn sender_as_clipboard(&self, ui: &Ui, sender: ComponentId) -> Option<Clipboard> {
         self.find_clipboard(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtCaminho" => Some(self.edtCaminho),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
     }
 
     /// O Label deste form com o nome (`None` se não há um Label com ele).
@@ -220,6 +246,7 @@ impl FrmIngest {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlTopo" => Some(self.pnlTopo),
+            "pnlCaminho" => Some(self.pnlCaminho),
             "pnlResumo" => Some(self.pnlResumo),
             _ => None,
         }

@@ -39,12 +39,26 @@ impl FrmIngest {
         _sender: crate::generated::OpenDialog,
         value: Vec<String>,
     ) {
-        let Some(pasta) = value.into_iter().next() else {
-            return;
-        };
+        if let Some(pasta) = value.into_iter().next() {
+            self.edtCaminho.set_text(ui, pasta.clone());
+            self.abrir(ui, pasta);
+        }
+    }
+
+    // Abre a pasta digitada ou colada no campo
+    pub fn btnAbrirCaminho_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        match crate::compartilhado::arquivos::ler_pasta(&self.edtCaminho.text(ui)) {
+            Ok(caminho) => self.abrir(ui, caminho.to_string_lossy().into_owned()),
+            Err(erro) => self.lblSituacao.set_text(ui, format!("✖ {erro}")),
+        }
+    }
+
+    // Processa a pasta em segundo plano
+    fn abrir(&mut self, ui: &mut Ui, pasta: String) {
         self.lblSituacao.set_text(ui, format!("Lendo {pasta}…"));
         self.habilitar(ui, false);
         self.btnEscolher.set_enabled(ui, false);
+        self.btnAbrirCaminho.set_enabled(ui, false);
         let dono = self.form.id();
         let caminho = std::path::PathBuf::from(&pasta);
         let trabalho = move || {
@@ -138,6 +152,7 @@ impl FrmIngest {
     // Mostra o resultado da geração (ou o erro)
     fn receber(&mut self, ui: &mut Ui, pasta: String, resultado: Result<(Ingest, String), String>) {
         self.btnEscolher.set_enabled(ui, true);
+        self.btnAbrirCaminho.set_enabled(ui, true);
         let (ingest, resumo) = match resultado {
             Ok(par) => par,
             Err(erro) => {
