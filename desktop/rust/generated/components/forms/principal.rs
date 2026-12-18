@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmPrincipal {
     pub form: Form,
+    pub mcpQa: McpServer,
     pub navFerramentas: NavigationRail,
     pub pilhaFerramentas: FormStack,
     pub data: super::principal::Data,
@@ -14,6 +15,7 @@ pub struct FrmPrincipal {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmPrincipalComponents {
     pub form: Form,
+    pub mcpQa: McpServer,
     pub navFerramentas: NavigationRail,
     pub pilhaFerramentas: FormStack,
 }
@@ -33,6 +35,7 @@ impl FrmPrincipal {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pilhaFerramentas: FormStack { id: handles::resolve(ui, root, "pilhaFerramentas", "FormStack", &mut problems) },
             data: Default::default(),
@@ -42,6 +45,7 @@ impl FrmPrincipal {
         }
         ui.set_form_components(root, Box::new(FrmPrincipalComponents {
             form: instance.form,
+            mcpQa: instance.mcpQa,
             navFerramentas: instance.navFerramentas,
             pilhaFerramentas: instance.pilhaFerramentas,
         }));
@@ -109,6 +113,19 @@ impl FrmPrincipal {
     /// O FormStack que disparou o evento (`None` se o `sender` não é um FormStack deste form).
     pub fn sender_as_form_stack(&self, ui: &Ui, sender: ComponentId) -> Option<FormStack> {
         self.find_form_stack(ui.name(sender)?)
+    }
+
+    /// O McpServer deste form com o nome (`None` se não há um McpServer com ele).
+    pub fn find_mcp_server(&self, name: &str) -> Option<McpServer> {
+        match name {
+            "mcpQa" => Some(self.mcpQa),
+            _ => None,
+        }
+    }
+
+    /// O McpServer que disparou o evento (`None` se o `sender` não é um McpServer deste form).
+    pub fn sender_as_mcp_server(&self, ui: &Ui, sender: ComponentId) -> Option<McpServer> {
+        self.find_mcp_server(ui.name(sender)?)
     }
 
     /// O NavigationRail deste form com o nome (`None` se não há um NavigationRail com ele).

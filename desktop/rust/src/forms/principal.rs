@@ -26,4 +26,22 @@ impl FrmPrincipal {
         }
     }
     // #endregion
+
+    // O servidor de QA não ligou: registra no stderr (sem a variável, é o esperado)
+    pub fn mcpQa_error(
+        &mut self,
+        _ui: &mut Ui,
+        _sender: crate::generated::McpServer,
+        value: String,
+    ) {
+        eprintln!("aurafetch-qa: {value}");
+    }
+
+    // Liga o servidor MCP de QA só quando a variável do token existe (uso de desenvolvimento)
+    pub fn frmPrincipal_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        let tem_token = std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty());
+        if tem_token {
+            self.mcpQa.set_active(ui, true);
+        }
+    }
 }

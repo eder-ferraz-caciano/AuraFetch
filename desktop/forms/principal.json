@@ -9,6 +9,17 @@
     "padding": 8,
     "children": [
       {
+        "class": "McpServer",
+        "name": "mcpQa",
+        "active": false,
+        "server_name": "aurafetch-qa",
+        "port": 7360,
+        "expose_ui": true,
+        "token_env": "AURAFETCH_QA_TOKEN",
+        "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
+        "on_error": "mcpQa_error"
+      },
+      {
         "class": "NavigationRail",
         "name": "navFerramentas",
         "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas",
@@ -21,6 +32,7 @@
         "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas",
         "tab_index": 0
       }
-    ]
+    ],
+    "on_show": "frmPrincipal_show"
   }
 }

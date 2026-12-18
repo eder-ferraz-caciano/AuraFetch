@@ -46,6 +46,8 @@
     "frmJwt.btnCopiar_click": 1,
     "frmJwt.edtSegredo_change": 1,
     "frmJwt.memToken_change": 1,
+    "frmPrincipal.frmPrincipal_show": 1,
+    "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.navFerramentas_change": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
@@ -144,6 +146,8 @@
         "frmJwt/btnCopiar.on_click": "btnCopiar_click",
         "frmJwt/edtSegredo.on_change": "edtSegredo_change",
         "frmJwt/memToken.on_change": "memToken_change",
+        "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
+        "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmRede/btnDns.on_click": "btnDns_click",
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
@@ -399,6 +403,14 @@
         },
         "frmJwt.memToken_change": {
           "hash": "v2:657310516d1aa649",
+          "seen": 1
+        },
+        "frmPrincipal.frmPrincipal_show": {
+          "hash": "v2:149db9386dd3f2b3",
+          "seen": 1
+        },
+        "frmPrincipal.mcpQa_error": {
+          "hash": "v2:f184f239bd70e5c7",
           "seen": 1
         },
         "frmPrincipal.navFerramentas_change": {
@@ -737,6 +749,7 @@
     "lblZoom",
     "lstElementos",
     "lstLinhas",
+    "mcpQa",
     "memAntigo",
     "memCabecalho",
     "memCodigo",

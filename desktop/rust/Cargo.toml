@@ -16,7 +16,7 @@ path = "src/main.rs"
 # De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
 [dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["media", "providers", "ui", "vector"] }
+aylis = { version = "0.26.0", default-features = false, features = ["mcp", "media", "providers", "ui", "vector"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
 # Contagem de tokens do Ingest (vocabulário o200k)
