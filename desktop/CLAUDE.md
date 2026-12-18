@@ -5,7 +5,7 @@ As regras do Aylis para agentes estão em @AGENTS.md. Este arquivo acrescenta as
 ## Contexto
 - Reescrita do AuraFetch (app React/Tauri na raiz do repositório) como app desktop do Aylis.
   O app antigo **não** é tocado por aqui; os problemas dele estão no `ANALISE.md` da raiz.
-- Ordem: Diagram e Ingest (novas) → RTSP → portar as antigas aos poucos, já corrigidas.
+- Feito: Diagram e Ingest (novas), RTSP e o porte de todas as DevTools antigas, já corrigidas.
 
 ## Regras de trabalho com a IDE
 - Com o projeto aberto na IDE, forms, `.aylisproj` e código só pelo MCP `aylis`
@@ -17,9 +17,17 @@ As regras do Aylis para agentes estão em @AGENTS.md. Este arquivo acrescenta as
   - `forms/<assunto>/<assunto>.json` → `rust/src/forms/<assunto>/...` (tela)
   - `rust/src/modulos/<assunto>/` → lógica sem tela (varrer pasta, montar grafo, contar tokens).
   - `rust/src/compartilhado/` → o que 2+ ferramentas usam (ler pasta respeitando `.gitignore`...).
-- Assuntos: `diagram`, `ingest`, `rtsp`, `rede`. O `frmPrincipal` só navega (`NavigationRail` + `FormStack`).
-- Ferramenta nova = form novo em `forms/<assunto>/`, entrada no `items`/`icons` do
-  `navFerramentas` e no `tab_forms` do `pilhaFerramentas`, na mesma ordem.
+- Assuntos: `diagram`, `ingest`, `rtsp`, `rede`, `texto`, `geradores`, `validacao`, `etiquetas`.
+  O `frmPrincipal` só navega (`NavigationRail` + `FormStack`).
+- Categoria com várias ferramentas (texto, geradores, validação, etiquetas): o form da
+  categoria `frm<Cat>` tem um `TabControl` `tabFerramentas`; cada `TabItem` traz um `Frame`
+  com o form da ferramenta (`forms/<cat>/<ferramenta>.json` → `rust/src/forms/<cat>/<ferramenta>.rs`).
+  O nome do form da ferramenta não pode ser igual ao da categoria (`frmEtiquetas` × `frmZplDpl`).
+- Ferramenta nova numa categoria nova: form da categoria, entrada no `items`/`icons` do
+  `navFerramentas` e no `tab_forms` do `pilhaFerramentas`, na mesma ordem; o form novo
+  também entra na lista `forms` do `.aylisproj` (senão o `generate` não o vê).
+- `rust/tests/telas.rs` cria cada categoria e confere que cada ferramenta montou: ferramenta
+  nova ganha o `assert` dela.
 
 ## Convenções
 - 4 espaços, `rustfmt`, `// #region X` / `// #endregion` e um comentário curto em português
@@ -30,11 +38,17 @@ As regras do Aylis para agentes estão em @AGENTS.md. Este arquivo acrescenta as
 - Segurança (lições do `ANALISE.md`): nada de shell com texto do usuário (use `Command` com
   argumentos separados e validados), leitura de arquivos só dentro da pasta escolhida.
 
-## Porte das ferramentas antigas (etapa 5, por lotes)
-As ~20 DevTools antigas viram poucas ferramentas por assunto (sem as duplicadas):
-1. **Rede** ✔ — NetworkTool + IpInfo + DNS + Ping (ping por plataforma, host validado).
-2. **Texto e dados** — Base64, URL encode, Hash, JSON↔YAML, Diff, Regex.
-3. **Geradores** — UUID, Senha, QR Code, Código de barras.
+- Rede: tudo que recebe host passa por `compartilhado::rede::ler_host` (recusa `-` no
+  começo, espaço e controle). Credenciais em URL vão codificadas e nunca aparecem em tela,
+  log ou lista salva (`Endereco::mascarado`). Envio de dado do usuário a serviço de fora
+  (Labelary, DoH, ipinfo) só por ação explícita e por HTTPS.
+
+## Porte das ferramentas antigas (feito)
+As 20 DevTools antigas viraram 14 ferramentas por assunto, sem as duplicadas:
+1. **Rede** — NetworkTool + IpInfo + DNS + Ping.
+2. **Texto e dados** — Codificar (Base64 + URL), Hash, JSON↔YAML, Diff, Regex.
+3. **Geradores** — UUID, Senha, Códigos (QR + barras).
 4. **Validação** — CPF/CNPJ, JWT (as duas antigas em uma), Cron.
-5. **Etiquetas** — LabelPrinterTool (1.230 linhas, dividir em módulos).
+5. **Etiquetas** — ZPL / DPL (LabelPrinterTool dividido em `modulos/etiquetas`).
+6. **RTSP** — sonda, vídeo, PTZ ONVIF e Yoosee, foto/MJPEG por HTTP, zoom digital, log de descoberta.
 Fora das DevTools fica o cliente HTTP (o app principal): é um projeto à parte.
