@@ -58,7 +58,15 @@ impl FrmIngest {
     pub fn btnAbrirCaminho_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         match crate::compartilhado::arquivos::ler_pasta(&self.edtCaminho.text(ui)) {
             Ok(caminho) => self.abrir(ui, caminho.to_string_lossy().into_owned()),
-            Err(erro) => self.lblSituacao.set_text(ui, format!("✖ {erro}")),
+            Err(erro) => {
+                // Caminho inválido: cancela a leitura em andamento e limpa tudo, como um erro de leitura
+                if let Some(anterior) = self.data.varredura.take() {
+                    anterior.cancelar();
+                }
+                self.data.geracao += 1;
+                self.receber(ui, String::new(), Err(erro.clone()));
+                self.lblSituacao.set_text(ui, format!("✖ {erro}"));
+            }
         }
     }
 
