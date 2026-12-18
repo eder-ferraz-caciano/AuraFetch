@@ -1,0 +1,43 @@
+//! Tela UUID: gera a quantidade pedida na versão e no formato escolhidos.
+
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::generated::FrmUuid;
+use crate::modulos::geradores::uuid::{self, Formato, VERSOES, Versao};
+
+// #region Estado
+/// A tela não guarda estado: tudo vem dos campos.
+#[derive(Default)]
+pub struct Data {}
+// #endregion
+
+// Os handlers têm o nome do componente (`btnSalvar_click`).
+#[allow(non_snake_case)]
+impl FrmUuid {
+    // #region Geração
+    // Gera a lista, um UUID por linha
+    pub fn btnGerar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let indice = usize::try_from(self.cmbVersao.item_index(ui)).unwrap_or(0);
+        let versao = VERSOES.get(indice).map_or(Versao::V4, |v| v.1);
+        let quantidade = self.nbxQuantidade.value(ui).max(1.0) as usize;
+        let formato = Formato {
+            maiusculas: self.chkMaiusculas.checked(ui),
+            sem_hifens: self.chkSemHifens.checked(ui),
+        };
+        self.memUuids
+            .set_text(ui, uuid::gerar(versao, quantidade, formato).join("\n"));
+    }
+
+    // Copia a lista inteira
+    pub fn btnCopiar_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let texto = self.memUuids.text(ui);
+        self.clpArea.copy_text(ui, &texto)?;
+        Ok(())
+    }
+    // #endregion
+}

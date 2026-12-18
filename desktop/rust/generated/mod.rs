@@ -40,6 +40,12 @@ pub mod texto_diff;
 #[path = "../src/forms/texto/regex.rs"]
 pub mod texto_regex;
 
+#[path = "../src/forms/geradores/geradores.rs"]
+pub mod geradores_geradores;
+
+#[path = "../src/forms/geradores/uuid.rs"]
+pub mod geradores_uuid;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -103,4 +109,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRegex.campo_change", aylis::prelude::instances::form_handler(FrmRegex::campo_change));
     ui.register_handler("frmRegex.flag_change", aylis::prelude::instances::form_handler(FrmRegex::flag_change));
     ui.register_handler("frmRegex.memTexto_change", aylis::prelude::instances::form_handler(FrmRegex::memTexto_change));
+    ui.register_form_class("frmGeradores", FrmGeradores::bind);
+    ui.register_form_class("frmUuid", FrmUuid::bind);
+    ui.register_handler("frmUuid.btnGerar_click", aylis::prelude::instances::form_handler(FrmUuid::btnGerar_click));
+    ui.register_handler("frmUuid.btnCopiar_click", aylis::prelude::instances::form_handler(FrmUuid::btnCopiar_click));
 }

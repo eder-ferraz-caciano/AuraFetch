@@ -1,0 +1,33 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmGeradores",
+    "caption": "Geradores",
+    "width": 1000,
+    "height": 700,
+    "padding": 8,
+    "children": [
+      {
+        "class": "TabControl",
+        "name": "tabFerramentas",
+        "align": "client",
+        "children": [
+          {
+            "class": "TabItem",
+            "name": "tabUuid",
+            "caption": "UUID",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmUuidQuadro",
+                "align": "client",
+                "form": "frmUuid"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -58,6 +58,16 @@
       "name": "frmRegex",
       "file": "forms/texto/regex.json",
       "auto_create": false
+    },
+    {
+      "name": "frmGeradores",
+      "file": "forms/geradores/geradores.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmUuid",
+      "file": "forms/geradores/uuid.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

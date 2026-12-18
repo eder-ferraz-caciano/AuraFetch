@@ -1,0 +1,108 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmUuid",
+    "caption": "UUID",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbVersao",
+            "align": "left",
+            "width": 240,
+            "items": "v4 — aleatório;v7 — ordenável pelo tempo;v1 — tempo + nó aleatório",
+            "item_index": 0
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbxQuantidade",
+            "align": "left",
+            "width": 110,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "min": 1,
+            "max": 1000,
+            "value": 5
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkMaiusculas",
+            "text": "Maiúsculas",
+            "align": "left",
+            "width": 120,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSemHifens",
+            "text": "Sem hífens",
+            "align": "left",
+            "width": 120
+          },
+          {
+            "class": "Button",
+            "name": "btnGerar",
+            "text": "Gerar",
+            "align": "left",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnGerar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar todos",
+            "align": "left",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memUuids",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true
+      }
+    ]
+  }
+}

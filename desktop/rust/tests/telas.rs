@@ -29,3 +29,11 @@ fn abas_montam_ferramentas() {
     assert!(FrmRegex::components(&app.ui).is_some(), "o Frame não criou o frmRegex");
 }
 // #endregion
+
+// A categoria Geradores monta as ferramentas dela
+#[test]
+fn geradores_montam() {
+    let mut app = aura_fetch::app().expect("app");
+    FrmGeradores::create(&mut app.ui).expect("geradores");
+    assert!(FrmUuid::components(&app.ui).is_some(), "o Frame não criou o frmUuid");
+}

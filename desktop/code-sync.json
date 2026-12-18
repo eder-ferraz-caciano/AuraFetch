@@ -48,7 +48,9 @@
     "frmRtsp.edtUrl_change": 1,
     "frmRtsp.frmRtsp_show": 1,
     "frmRtsp.vidCamera_error": 1,
-    "frmRtsp.vidCamera_ready": 1
+    "frmRtsp.vidCamera_ready": 1,
+    "frmUuid.btnCopiar_click": 1,
+    "frmUuid.btnGerar_click": 1
   },
   "languages": {
     "rust": {
@@ -120,7 +122,9 @@
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
         "frmRtsp/vidCamera.on_error": "vidCamera_error",
-        "frmRtsp/vidCamera.on_ready": "vidCamera_ready"
+        "frmRtsp/vidCamera.on_ready": "vidCamera_ready",
+        "frmUuid/btnCopiar.on_click": "btnCopiar_click",
+        "frmUuid/btnGerar.on_click": "btnGerar_click"
       },
       "handlers": {
         "frmCodificar.btnCopiar_click": {
@@ -318,6 +322,14 @@
         "frmRtsp.vidCamera_ready": {
           "hash": "v2:01987e27f0f34d40",
           "seen": 1
+        },
+        "frmUuid.btnCopiar_click": {
+          "hash": "v2:8708f25cb04ab293",
+          "seen": 1
+        },
+        "frmUuid.btnGerar_click": {
+          "hash": "v2:f90476183deb3253",
+          "seen": 1
         }
       }
     }
@@ -329,6 +341,7 @@
     "btnDescobrir",
     "btnDns",
     "btnEscolher",
+    "btnGerar",
     "btnInverter",
     "btnMeuIp",
     "btnPing",
@@ -351,8 +364,10 @@
     "chkCaixa",
     "chkEspacos",
     "chkGlobal",
+    "chkMaiusculas",
     "chkMultilinha",
     "chkPonto",
+    "chkSemHifens",
     "chkSom",
     "clpArea",
     "cmbFormato",
@@ -360,6 +375,7 @@
     "cmbSalvas",
     "cmbSentido",
     "cmbTipoDns",
+    "cmbVersao",
     "dlgArquivo",
     "dlgPasta",
     "dlgSalvarResumo",
@@ -376,6 +392,7 @@
     "frmDiagram",
     "frmDiff",
     "frmDiffQuadro",
+    "frmGeradores",
     "frmHash",
     "frmHashQuadro",
     "frmIngest",
@@ -387,6 +404,8 @@
     "frmRegexQuadro",
     "frmRtsp",
     "frmTexto",
+    "frmUuid",
+    "frmUuidQuadro",
     "grdPtz",
     "grfDiagrama",
     "lblDetalhes",
@@ -414,7 +433,9 @@
     "memSaida",
     "memSubstituido",
     "memTexto",
+    "memUuids",
     "navFerramentas",
+    "nbxQuantidade",
     "pilhaFerramentas",
     "pnlDetalhes",
     "pnlDns",
@@ -440,6 +461,7 @@
     "tabHash",
     "tabJsonYaml",
     "tabRegex",
+    "tabUuid",
     "trkVelocidade",
     "vidCamera"
   ]
