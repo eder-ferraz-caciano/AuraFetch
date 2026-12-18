@@ -98,6 +98,16 @@
       "name": "frmCron",
       "file": "forms/validacao/cron.json",
       "auto_create": false
+    },
+    {
+      "name": "frmEtiquetas",
+      "file": "forms/etiquetas/etiquetas.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmZplDpl",
+      "file": "forms/etiquetas/zpldpl.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

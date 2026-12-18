@@ -1,0 +1,267 @@
+//! Tela ZPL / DPL: editor de código de etiqueta com a lista de elementos (mover e trocar o
+//! texto), prévia local do layout, prévia exata opcional pelo Labelary e impressão por TCP.
+
+use aylis::prelude::handles::Handle;
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::generated::{Button, FrmZplDpl, Label};
+use crate::modulos::etiquetas::elementos::{self, Elemento, Linguagem, Tipo};
+use crate::modulos::etiquetas::{dpl, impressao, modelos, previa, zpl};
+
+// #region Estado
+/// Os elementos lidos do código e o escolhido na lista.
+#[derive(Default)]
+pub struct Data {
+    lista: Vec<Elemento>,
+    escolhido: Option<usize>,
+    /// Ligado enquanto o código é reescrito pela lista (não lê de novo).
+    reescrevendo: bool,
+}
+// #endregion
+
+// Os handlers têm o nome do componente (`btnSalvar_click`).
+#[allow(non_snake_case)]
+impl FrmZplDpl {
+    // #region Código
+    // Trocar a linguagem mostra a referência dela e lê o código de novo
+    pub fn cmbLinguagem_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        self.memReferencia
+            .set_text(ui, modelos::referencia(self.linguagem(ui)));
+        self.btnLabelary
+            .set_enabled(ui, self.linguagem(ui) == Linguagem::Zpl);
+        self.ler(ui);
+    }
+
+    // Trocar o tamanho só refaz a prévia
+    pub fn cmbTamanho_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        self.desenhar(ui);
+    }
+
+    // Põe o modelo de exemplo do tamanho escolhido
+    pub fn btnModelo_click(&mut self, ui: &mut Ui, _sender: Button) {
+        let (largura, altura) = self.tamanho_cm(ui);
+        self.memCodigo
+            .set_text(ui, modelos::modelo(self.linguagem(ui), largura, altura));
+        self.ler(ui);
+    }
+
+    // O código mudou pelo teclado: lê os elementos de novo
+    pub fn memCodigo_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Memo,
+        _value: String,
+    ) {
+        if !self.data.reescrevendo {
+            self.ler(ui);
+        }
+    }
+    // #endregion
+
+    // #region Elementos
+    // Escolher um elemento põe o dado dele no campo e destaca na prévia
+    pub fn lstElementos_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        self.data.escolhido = usize::try_from(self.lstElementos.item_index(ui)).ok();
+        let dado = self
+            .data
+            .escolhido
+            .and_then(|i| self.data.lista.get(i))
+            .map(|e| e.dado.clone())
+            .unwrap_or_default();
+        self.edtDado.set_text(ui, dado);
+        self.desenhar(ui);
+    }
+
+    // Trocar o texto do elemento escolhido reescreve o código
+    pub fn edtDado_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let Some(e) = self.data.escolhido.and_then(|i| self.data.lista.get_mut(i)) else {
+            return;
+        };
+        if matches!(e.tipo, Tipo::Texto | Tipo::Barras | Tipo::Qr) && e.dado != value {
+            e.dado = value;
+            self.reescrever(ui);
+        }
+    }
+
+    // Move o escolhido para a esquerda
+    pub fn btnEsquerda_click(&mut self, ui: &mut Ui, _sender: Button) {
+        self.mover(ui, -1, 0);
+    }
+
+    // Move o escolhido para cima
+    pub fn btnCima_click(&mut self, ui: &mut Ui, _sender: Button) {
+        self.mover(ui, 0, -1);
+    }
+
+    // Move o escolhido para baixo
+    pub fn btnBaixo_click(&mut self, ui: &mut Ui, _sender: Button) {
+        self.mover(ui, 0, 1);
+    }
+
+    // Move o escolhido para a direita
+    pub fn btnDireita_click(&mut self, ui: &mut Ui, _sender: Button) {
+        self.mover(ui, 1, 0);
+    }
+    // #endregion
+
+    // #region Rede
+    // Envia o código para a impressora (TCP, em segundo plano)
+    pub fn btnImprimir_click(&mut self, ui: &mut Ui, sender: Button) {
+        let (host, porta, codigo) = (
+            self.edtImpressora.text(ui),
+            self.nbxPorta.value(ui) as u16,
+            self.memCodigo.text(ui),
+        );
+        let rotulo: Label = self.lblSituacao;
+        rotulo.set_text(ui, "Enviando…");
+        sender.set_enabled(ui, false);
+        ui.background(
+            self.form.id(),
+            move || impressao::imprimir(&host, porta, &codigo),
+            move |ui, resultado| {
+                sender.set_enabled(ui, true);
+                rotulo.set_text(
+                    ui,
+                    resultado.map_or_else(
+                        |erro| format!("✖ {erro}"),
+                        |n| format!("✔ {n} bytes enviados"),
+                    ),
+                );
+            },
+        );
+    }
+
+    // Prévia exata pelo Labelary (manda o ZPL para api.labelary.com)
+    pub fn btnLabelary_click(&mut self, ui: &mut Ui, sender: Button) {
+        let codigo = self.memCodigo.text(ui);
+        let (largura, altura) = self.tamanho_cm(ui);
+        let (rotulo, imagem) = (self.lblSituacao, self.imgLabelary);
+        rotulo.set_text(ui, "Pedindo a prévia ao Labelary…");
+        sender.set_enabled(ui, false);
+        ui.background(
+            self.form.id(),
+            move || impressao::previa_labelary(&codigo, largura, altura),
+            move |ui, resultado| {
+                sender.set_enabled(ui, true);
+                match resultado {
+                    Ok(png) => {
+                        imagem.set_image_bytes(ui, &png);
+                        imagem.set_visible(ui, true);
+                        rotulo.set_text(ui, "✔ Prévia exata do Labelary embaixo");
+                    }
+                    Err(erro) => rotulo.set_text(ui, format!("✖ {erro}")),
+                }
+            },
+        );
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // Lê o código em elementos e atualiza lista e prévia
+    fn ler(&mut self, ui: &mut Ui) {
+        let codigo = self.memCodigo.text(ui);
+        self.data.lista = match self.linguagem(ui) {
+            Linguagem::Zpl => zpl::ler(&codigo),
+            Linguagem::Dpl => dpl::ler(&codigo),
+        };
+        self.data.escolhido = self.data.escolhido.filter(|i| *i < self.data.lista.len());
+        self.listar(ui);
+    }
+
+    // Monta o código a partir dos elementos editados
+    fn reescrever(&mut self, ui: &mut Ui) {
+        let codigo = match self.linguagem(ui) {
+            Linguagem::Zpl => zpl::montar(&self.data.lista),
+            Linguagem::Dpl => dpl::montar(&self.data.lista),
+        };
+        self.data.reescrevendo = true;
+        self.memCodigo.set_text(ui, codigo);
+        self.data.reescrevendo = false;
+        self.listar(ui);
+    }
+
+    // Move o escolhido o passo do campo, na direção dada
+    fn mover(&mut self, ui: &mut Ui, dx: i32, dy: i32) {
+        let passo = self.nbxPasso.value(ui) as i32;
+        if let Some(e) = self.data.escolhido.and_then(|i| self.data.lista.get_mut(i)) {
+            elementos::mover(e, dx * passo, dy * passo);
+            self.reescrever(ui);
+        }
+    }
+
+    // Enche a lista (mantendo a escolha) e refaz a prévia
+    fn listar(&self, ui: &mut Ui) {
+        let itens: Vec<String> = self.data.lista.iter().map(elementos::rotulo).collect();
+        self.lstElementos.set_items(ui, &itens);
+        if let Some(i) = self.data.escolhido {
+            self.lstElementos.set_item_index(ui, i as i64);
+        }
+        self.lblSituacao
+            .set_text(ui, format!("{} elementos", itens.len()));
+        self.desenhar(ui);
+    }
+
+    // Desenha a prévia local no tamanho do código (ou do combo)
+    fn desenhar(&self, ui: &mut Ui) {
+        let (largura_cm, altura_cm) = self.tamanho_cm(ui);
+        let config = |chave: &str| {
+            self.data
+                .lista
+                .iter()
+                .find(|e| e.chave == chave)
+                .and_then(|e| e.valor.parse::<i32>().ok())
+        };
+        let largura = config("PW")
+            .or(config("c").map(|pol| pol * 203))
+            .unwrap_or(modelos::dots(largura_cm));
+        let altura = config("LL")
+            .or(config("H"))
+            .unwrap_or(modelos::dots(altura_cm));
+        let svg = previa::svg(
+            &self.data.lista,
+            largura.max(80),
+            altura.max(80),
+            self.data.escolhido,
+        );
+        if let Some(controle) = ui.get_mut::<Svg>(self.svgPrevia.id()) {
+            let _ = controle.set_svg(&svg);
+        }
+        ui.invalidate();
+    }
+
+    // A linguagem do combo
+    fn linguagem(&self, ui: &Ui) -> Linguagem {
+        if self.cmbLinguagem.item_index(ui) == 1 {
+            Linguagem::Dpl
+        } else {
+            Linguagem::Zpl
+        }
+    }
+
+    // O tamanho do combo, em cm
+    fn tamanho_cm(&self, ui: &Ui) -> (f64, f64) {
+        let i = usize::try_from(self.cmbTamanho.item_index(ui)).unwrap_or(0);
+        let (_, l, a) = modelos::TAMANHOS
+            .get(i)
+            .copied()
+            .unwrap_or(modelos::TAMANHOS[0]);
+        (l, a)
+    }
+    // #endregion
+}

@@ -551,6 +551,7 @@ dependencies = [
  "aylis-project",
  "aylis-providers",
  "aylis-remote",
+ "aylis-vector",
  "js-sys",
  "serde_json",
  "tungstenite",

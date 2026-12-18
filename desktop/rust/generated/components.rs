@@ -152,12 +152,14 @@ pub enum FormName {
     FrmDocumentos,
     FrmJwt,
     FrmCron,
+    FrmEtiquetas,
+    FrmZplDpl,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron", "frmEtiquetas", "frmZplDpl"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron, Self::FrmEtiquetas, Self::FrmZplDpl].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -223,6 +225,23 @@ pub enum GridLayoutStyle {
 }
 
 impl aylis::prelude::PropEnum for GridLayoutStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ImageStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for ImageStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
@@ -378,6 +397,23 @@ pub enum SplitterStyle {
 }
 
 impl aylis::prelude::PropEnum for SplitterStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SvgStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for SvgStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
@@ -895,6 +931,7 @@ include!("components/classes/Form.rs");
 include!("components/classes/FormStack.rs");
 include!("components/classes/Frame.rs");
 include!("components/classes/GridLayout.rs");
+include!("components/classes/Image.rs");
 include!("components/classes/Label.rs");
 include!("components/classes/ListBox.rs");
 include!("components/classes/LocalStorage.rs");
@@ -906,6 +943,7 @@ include!("components/classes/OpenDialog.rs");
 include!("components/classes/Panel.rs");
 include!("components/classes/SaveDialog.rs");
 include!("components/classes/Splitter.rs");
+include!("components/classes/Svg.rs");
 include!("components/classes/TabControl.rs");
 include!("components/classes/TabItem.rs");
 include!("components/classes/TrackBar.rs");
@@ -929,3 +967,5 @@ include!("components/forms/validacao_validacao.rs");
 include!("components/forms/validacao_documentos.rs");
 include!("components/forms/validacao_jwt.rs");
 include!("components/forms/validacao_cron.rs");
+include!("components/forms/etiquetas_etiquetas.rs");
+include!("components/forms/etiquetas_zpldpl.rs");

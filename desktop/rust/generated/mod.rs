@@ -64,6 +64,12 @@ pub mod validacao_jwt;
 #[path = "../src/forms/validacao/cron.rs"]
 pub mod validacao_cron;
 
+#[path = "../src/forms/etiquetas/etiquetas.rs"]
+pub mod etiquetas_etiquetas;
+
+#[path = "../src/forms/etiquetas/zpldpl.rs"]
+pub mod etiquetas_zpldpl;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -160,4 +166,18 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmCron.edtExpressao_change", aylis::prelude::instances::form_handler(FrmCron::edtExpressao_change));
     ui.register_handler("frmCron.cmbAtalhos_change", aylis::prelude::instances::form_handler(FrmCron::cmbAtalhos_change));
     ui.register_handler("frmCron.btnCopiar_click", aylis::prelude::instances::form_handler(FrmCron::btnCopiar_click));
+    ui.register_form_class("frmEtiquetas", FrmEtiquetas::bind);
+    ui.register_form_class("frmZplDpl", FrmZplDpl::bind);
+    ui.register_handler("frmZplDpl.cmbLinguagem_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbLinguagem_change));
+    ui.register_handler("frmZplDpl.cmbTamanho_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbTamanho_change));
+    ui.register_handler("frmZplDpl.btnModelo_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnModelo_click));
+    ui.register_handler("frmZplDpl.btnImprimir_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnImprimir_click));
+    ui.register_handler("frmZplDpl.memCodigo_change", aylis::prelude::instances::form_handler(FrmZplDpl::memCodigo_change));
+    ui.register_handler("frmZplDpl.lstElementos_change", aylis::prelude::instances::form_handler(FrmZplDpl::lstElementos_change));
+    ui.register_handler("frmZplDpl.edtDado_change", aylis::prelude::instances::form_handler(FrmZplDpl::edtDado_change));
+    ui.register_handler("frmZplDpl.btnEsquerda_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnEsquerda_click));
+    ui.register_handler("frmZplDpl.btnCima_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnCima_click));
+    ui.register_handler("frmZplDpl.btnBaixo_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnBaixo_click));
+    ui.register_handler("frmZplDpl.btnDireita_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnDireita_click));
+    ui.register_handler("frmZplDpl.btnLabelary_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnLabelary_click));
 }

@@ -77,3 +77,14 @@ fn validacao_monta() {
         "o Frame não criou o frmJwt"
     );
 }
+
+// A categoria Etiquetas monta a ferramenta dela
+#[test]
+fn etiquetas_monta() {
+    let mut app = aura_fetch::app().expect("app");
+    FrmEtiquetas::create(&mut app.ui).expect("etiquetas");
+    assert!(
+        FrmZplDpl::components(&app.ui).is_some(),
+        "o Frame não criou o frmZplDpl"
+    );
+}

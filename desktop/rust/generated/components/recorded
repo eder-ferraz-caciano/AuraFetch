@@ -23,6 +23,10 @@
     "nanos": 1797553584220290895,
     "len": 2233
   },
+  "rust/frmEtiquetas": {
+    "nanos": 1797554019249826271,
+    "len": 475
+  },
   "rust/frmGeradores": {
     "nanos": 1797553285223271930,
     "len": 475
@@ -74,5 +78,9 @@
   "rust/frmValidacao": {
     "nanos": 1797553544356105462,
     "len": 475
+  },
+  "rust/frmZplDpl": {
+    "nanos": 1797554026969571954,
+    "len": 9038
   }
 }

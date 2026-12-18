@@ -73,7 +73,19 @@
     "frmSenha.nbxTamanho_change": 1,
     "frmSenha.opcao_change": 1,
     "frmUuid.btnCopiar_click": 1,
-    "frmUuid.btnGerar_click": 1
+    "frmUuid.btnGerar_click": 1,
+    "frmZplDpl.btnBaixo_click": 1,
+    "frmZplDpl.btnCima_click": 1,
+    "frmZplDpl.btnDireita_click": 1,
+    "frmZplDpl.btnEsquerda_click": 1,
+    "frmZplDpl.btnImprimir_click": 1,
+    "frmZplDpl.btnLabelary_click": 1,
+    "frmZplDpl.btnModelo_click": 1,
+    "frmZplDpl.cmbLinguagem_change": 1,
+    "frmZplDpl.cmbTamanho_change": 1,
+    "frmZplDpl.edtDado_change": 1,
+    "frmZplDpl.lstElementos_change": 1,
+    "frmZplDpl.memCodigo_change": 1
   },
   "languages": {
     "rust": {
@@ -174,7 +186,19 @@
         "frmSenha/chkSimbolos.on_change": "opcao_change",
         "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
         "frmUuid/btnCopiar.on_click": "btnCopiar_click",
-        "frmUuid/btnGerar.on_click": "btnGerar_click"
+        "frmUuid/btnGerar.on_click": "btnGerar_click",
+        "frmZplDpl/btnBaixo.on_click": "btnBaixo_click",
+        "frmZplDpl/btnCima.on_click": "btnCima_click",
+        "frmZplDpl/btnDireita.on_click": "btnDireita_click",
+        "frmZplDpl/btnEsquerda.on_click": "btnEsquerda_click",
+        "frmZplDpl/btnImprimir.on_click": "btnImprimir_click",
+        "frmZplDpl/btnLabelary.on_click": "btnLabelary_click",
+        "frmZplDpl/btnModelo.on_click": "btnModelo_click",
+        "frmZplDpl/cmbLinguagem.on_change": "cmbLinguagem_change",
+        "frmZplDpl/cmbTamanho.on_change": "cmbTamanho_change",
+        "frmZplDpl/edtDado.on_change": "edtDado_change",
+        "frmZplDpl/lstElementos.on_change": "lstElementos_change",
+        "frmZplDpl/memCodigo.on_change": "memCodigo_change"
       },
       "handlers": {
         "frmCodificar.btnCopiar_click": {
@@ -472,6 +496,54 @@
         "frmUuid.btnGerar_click": {
           "hash": "v2:f90476183deb3253",
           "seen": 1
+        },
+        "frmZplDpl.btnBaixo_click": {
+          "hash": "v2:d89cc81b5ce80ba5",
+          "seen": 1
+        },
+        "frmZplDpl.btnCima_click": {
+          "hash": "v2:74d00ca1e70a6998",
+          "seen": 1
+        },
+        "frmZplDpl.btnDireita_click": {
+          "hash": "v2:1bdf921a88c937d5",
+          "seen": 1
+        },
+        "frmZplDpl.btnEsquerda_click": {
+          "hash": "v2:3adcbacba40e2bf8",
+          "seen": 1
+        },
+        "frmZplDpl.btnImprimir_click": {
+          "hash": "v2:a3ab8483688a0ef6",
+          "seen": 1
+        },
+        "frmZplDpl.btnLabelary_click": {
+          "hash": "v2:48764824d37461dc",
+          "seen": 1
+        },
+        "frmZplDpl.btnModelo_click": {
+          "hash": "v2:bbbf0b2b9b9223ba",
+          "seen": 1
+        },
+        "frmZplDpl.cmbLinguagem_change": {
+          "hash": "v2:ab71d22a919c97ae",
+          "seen": 1
+        },
+        "frmZplDpl.cmbTamanho_change": {
+          "hash": "v2:db8667ffa22af219",
+          "seen": 1
+        },
+        "frmZplDpl.edtDado_change": {
+          "hash": "v2:0ae6904e6d239c34",
+          "seen": 1
+        },
+        "frmZplDpl.lstElementos_change": {
+          "hash": "v2:bfbcdb49146f0020",
+          "seen": 1
+        },
+        "frmZplDpl.memCodigo_change": {
+          "hash": "v2:ea14b54a9a144121",
+          "seen": 1
         }
       }
     }
@@ -481,15 +553,22 @@
     "btnAoVivo",
     "btnArquivo",
     "btnAssinar",
+    "btnBaixo",
+    "btnCima",
     "btnCopiar",
     "btnDescobrir",
+    "btnDireita",
     "btnDns",
     "btnEscolher",
+    "btnEsquerda",
     "btnGerar",
     "btnGerarCnpj",
     "btnGerarCpf",
+    "btnImprimir",
     "btnInverter",
+    "btnLabelary",
     "btnMeuIp",
+    "btnModelo",
     "btnPing",
     "btnPorta",
     "btnPtzBaixo",
@@ -525,9 +604,11 @@
     "cmbAtalhos",
     "cmbCorrecao",
     "cmbFormato",
+    "cmbLinguagem",
     "cmbOperacao",
     "cmbSalvas",
     "cmbSentido",
+    "cmbTamanho",
     "cmbTipoDns",
     "cmbVersao",
     "dlgArquivo",
@@ -535,8 +616,10 @@
     "dlgSalvar",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
+    "edtDado",
     "edtExpressao",
     "edtHost",
+    "edtImpressora",
     "edtPadrao",
     "edtPorta",
     "edtPortaOnvif",
@@ -555,6 +638,7 @@
     "frmDiffQuadro",
     "frmDocumentos",
     "frmDocumentosQuadro",
+    "frmEtiquetas",
     "frmGeradores",
     "frmHash",
     "frmHashQuadro",
@@ -574,8 +658,11 @@
     "frmUuid",
     "frmUuidQuadro",
     "frmValidacao",
+    "frmZplDpl",
+    "frmZplDplQuadro",
     "grdPtz",
     "grfDiagrama",
+    "imgLabelary",
     "lblDescricao",
     "lblDetalhes",
     "lblDiagnostico",
@@ -586,6 +673,7 @@
     "lblOrigem",
     "lblPasta",
     "lblPorta",
+    "lblPrevia",
     "lblProximas",
     "lblPtz",
     "lblQuantidade",
@@ -594,9 +682,11 @@
     "lblTamanho",
     "lblTitulo",
     "lblTotal",
+    "lstElementos",
     "lstLinhas",
     "memAntigo",
     "memCabecalho",
+    "memCodigo",
     "memDatas",
     "memDetalhes",
     "memDiagnostico",
@@ -609,6 +699,7 @@
     "memOcorrencias",
     "memPayload",
     "memProximas",
+    "memReferencia",
     "memResultado",
     "memResumo",
     "memSaida",
@@ -618,11 +709,17 @@
     "memToken",
     "memUuids",
     "navFerramentas",
+    "nbxPasso",
+    "nbxPorta",
     "nbxQuantidade",
     "nbxTamanho",
     "pilhaFerramentas",
+    "pnlBotoesPrevia",
+    "pnlCodigo",
     "pnlDetalhes",
     "pnlDns",
+    "pnlEdicao",
+    "pnlElementos",
     "pnlEndereco",
     "pnlExpressao",
     "pnlFlags",
@@ -630,11 +727,13 @@
     "pnlHost",
     "pnlLateral",
     "pnlLote",
+    "pnlMover",
     "pnlOpcoes",
     "pnlPadrao",
     "pnlPartes",
     "pnlPorta",
     "pnlPortaOnvif",
+    "pnlPrevia",
     "pnlPtz",
     "pnlResumo",
     "pnlSalvas",
@@ -646,6 +745,7 @@
     "pnlTroca",
     "splDivisao",
     "stoCameras",
+    "svgPrevia",
     "tabCodificar",
     "tabCodigos",
     "tabCron",
@@ -658,6 +758,7 @@
     "tabRegex",
     "tabSenha",
     "tabUuid",
+    "tabZplDpl",
     "trkVelocidade",
     "vidCamera"
   ]

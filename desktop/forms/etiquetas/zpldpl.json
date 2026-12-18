@@ -1,0 +1,324 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmZplDpl",
+    "caption": "ZPL / DPL",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbLinguagem",
+            "align": "left",
+            "width": 170,
+            "items": "Zebra (ZPL);Datamax (DPL)",
+            "item_index": 0,
+            "on_change": "cmbLinguagem_change"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbTamanho",
+            "align": "left",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "items": "10 × 5 cm;10 × 8 cm;10 × 15 cm;8 × 5 cm;5 × 2,5 cm",
+            "item_index": 0,
+            "on_change": "cmbTamanho_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnModelo",
+            "text": "Inserir modelo",
+            "align": "left",
+            "width": 140,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnModelo_click"
+          },
+          {
+            "class": "Edit",
+            "name": "edtImpressora",
+            "align": "left",
+            "width": 170,
+            "margins": [
+              16,
+              0,
+              0,
+              0
+            ],
+            "placeholder": "IP da impressora"
+          },
+          {
+            "class": "NumberBox",
+            "name": "nbxPorta",
+            "align": "left",
+            "width": 90,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "min": 1,
+            "max": 65535,
+            "value": 9100
+          },
+          {
+            "class": "Button",
+            "name": "btnImprimir",
+            "text": "Imprimir",
+            "align": "left",
+            "width": 110,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnImprimir_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblSituacao",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCodigo",
+        "align": "left",
+        "width": 420,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memCodigo",
+            "align": "client",
+            "placeholder": "Código ZPL ou DPL (ou Inserir modelo)",
+            "on_change": "memCodigo_change"
+          },
+          {
+            "class": "Memo",
+            "name": "memReferencia",
+            "align": "bottom",
+            "height": 150,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "read_only": true
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlElementos",
+        "align": "left",
+        "width": 300,
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "ListBox",
+            "name": "lstElementos",
+            "align": "client",
+            "on_change": "lstElementos_change"
+          },
+          {
+            "class": "Panel",
+            "name": "pnlEdicao",
+            "align": "bottom",
+            "height": 96,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "Edit",
+                "name": "edtDado",
+                "align": "top",
+                "placeholder": "Texto ou dado do elemento escolhido",
+                "on_change": "edtDado_change"
+              },
+              {
+                "class": "Panel",
+                "name": "pnlMover",
+                "align": "top",
+                "height": 40,
+                "margins": [
+                  0,
+                  8,
+                  0,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnEsquerda",
+                    "text": "←",
+                    "align": "left",
+                    "width": 44,
+                    "on_click": "btnEsquerda_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCima",
+                    "text": "↑",
+                    "align": "left",
+                    "width": 44,
+                    "margins": [
+                      4,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnCima_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnBaixo",
+                    "text": "↓",
+                    "align": "left",
+                    "width": 44,
+                    "margins": [
+                      4,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnBaixo_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnDireita",
+                    "text": "→",
+                    "align": "left",
+                    "width": 44,
+                    "margins": [
+                      4,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnDireita_click"
+                  },
+                  {
+                    "class": "NumberBox",
+                    "name": "nbxPasso",
+                    "align": "client",
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "min": 1,
+                    "max": 200,
+                    "value": 10
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlPrevia",
+        "align": "client",
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlBotoesPrevia",
+            "align": "top",
+            "height": 40,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblPrevia",
+                "text": "Prévia local do layout (textos como caixas)",
+                "align": "client"
+              },
+              {
+                "class": "Button",
+                "name": "btnLabelary",
+                "text": "Prévia exata (online)",
+                "align": "right",
+                "width": 180,
+                "on_click": "btnLabelary_click"
+              }
+            ]
+          },
+          {
+            "class": "Svg",
+            "name": "svgPrevia",
+            "align": "client",
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ]
+          },
+          {
+            "class": "Image",
+            "name": "imgLabelary",
+            "align": "bottom",
+            "height": 260,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "visible": false
+          }
+        ]
+      }
+    ]
+  }
+}
