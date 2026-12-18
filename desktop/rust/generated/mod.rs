@@ -216,6 +216,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("frmHttp", FrmHttp::bind);
     ui.register_handler("frmHttp.frmHttp_show", aylis::prelude::instances::form_handler(FrmHttp::frmHttp_show));
     ui.register_handler("frmHttp.frmHttp_resize", aylis::prelude::instances::form_handler(FrmHttp::frmHttp_resize));
+    ui.register_handler("frmHttp.tmrWs_timer", aylis::prelude::instances::form_handler(FrmHttp::tmrWs_timer));
     ui.register_handler("frmHttp.dlgImportar_select", aylis::prelude::instances::form_handler(FrmHttp::dlgImportar_select));
     ui.register_handler("frmHttp.dlgExportar_select", aylis::prelude::instances::form_handler(FrmHttp::dlgExportar_select));
     ui.register_handler("frmHttp.tmrGravar_timer", aylis::prelude::instances::form_handler(FrmHttp::tmrGravar_timer));
@@ -248,6 +249,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.edtAuth2_change", aylis::prelude::instances::form_handler(FrmHttp::edtAuth2_change));
     ui.register_handler("frmHttp.cmbCorpo_change", aylis::prelude::instances::form_handler(FrmHttp::cmbCorpo_change));
     ui.register_handler("frmHttp.btnArquivo_click", aylis::prelude::instances::form_handler(FrmHttp::btnArquivo_click));
+    ui.register_handler("frmHttp.memGraphqlVariaveis_change", aylis::prelude::instances::form_handler(FrmHttp::memGraphqlVariaveis_change));
     ui.register_handler("frmHttp.memCorpo_change", aylis::prelude::instances::form_handler(FrmHttp::memCorpo_change));
     ui.register_handler("frmHttp.btnSalvarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnSalvarResposta_click));
     ui.register_handler("frmHttp.btnCopiarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnCopiarResposta_click));
@@ -255,6 +257,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.btnLimparConsole_click", aylis::prelude::instances::form_handler(FrmHttp::btnLimparConsole_click));
     ui.register_handler("frmHttp.cmbCodigo_change", aylis::prelude::instances::form_handler(FrmHttp::cmbCodigo_change));
     ui.register_handler("frmHttp.btnCopiarCodigo_click", aylis::prelude::instances::form_handler(FrmHttp::btnCopiarCodigo_click));
+    ui.register_handler("frmHttp.edtWsMensagem_keyDown", aylis::prelude::instances::form_handler(FrmHttp::edtWsMensagem_keyDown));
+    ui.register_handler("frmHttp.btnWsLimpar_click", aylis::prelude::instances::form_handler(FrmHttp::btnWsLimpar_click));
+    ui.register_handler("frmHttp.btnWsEnviar_click", aylis::prelude::instances::form_handler(FrmHttp::btnWsEnviar_click));
     ui.register_handler("frmHttp.cmbAuthPasta_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAuthPasta_change));
     ui.register_handler("frmHttp.cmbApiKeyOndePasta_change", aylis::prelude::instances::form_handler(FrmHttp::cmbApiKeyOndePasta_change));
     ui.register_handler("frmHttp.edtAuthPasta1_change", aylis::prelude::instances::form_handler(FrmHttp::edtAuthPasta1_change));

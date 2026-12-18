@@ -11,6 +11,13 @@
     "on_resize": "frmHttp_resize",
     "children": [
       {
+        "class": "Timer",
+        "name": "tmrWs",
+        "interval": 100,
+        "enabled": false,
+        "on_timer": "tmrWs_timer"
+      },
+      {
         "class": "OpenDialog",
         "name": "dlgImportar",
         "title": "Importar coleção (AuraFetch, React ou Postman)",
@@ -326,7 +333,7 @@
                     "name": "cmbMetodo",
                     "align": "left",
                     "width": 110,
-                    "items": "GET;POST;PUT;PATCH;DELETE",
+                    "items": "GET;POST;PUT;PATCH;DELETE;WS",
                     "item_index": 0,
                     "on_change": "cmbMetodo_change"
                   },
@@ -570,7 +577,7 @@
                             "name": "cmbCorpo",
                             "align": "left",
                             "width": 200,
-                            "items": "Nenhum;JSON;Form URL-encoded;Form-data;Binário",
+                            "items": "Nenhum;JSON;Form URL-encoded;Form-data;Binário;GraphQL",
                             "item_index": 1,
                             "on_change": "cmbCorpo_change"
                           },
@@ -603,6 +610,38 @@
                             "style": "secondary",
                             "visible": false,
                             "on_click": "btnArquivo_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlGraphqlVars",
+                        "align": "bottom",
+                        "height": 110,
+                        "visible": false,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblGraphqlVars",
+                            "align": "top",
+                            "height": 22,
+                            "text": "Variáveis (JSON)"
+                          },
+                          {
+                            "class": "CodeEditor",
+                            "name": "memGraphqlVariaveis",
+                            "align": "client",
+                            "syntax": "json",
+                            "line_numbers": false,
+                            "minimap": false,
+                            "placeholder": "{ \"id\": 1 }",
+                            "on_change": "memGraphqlVariaveis_change"
                           }
                         ]
                       },
@@ -857,6 +896,58 @@
                       }
                     ],
                     "on_change": "tabResposta_change"
+                  },
+                  {
+                    "class": "Panel",
+                    "name": "pnlWs",
+                    "align": "bottom",
+                    "height": 44,
+                    "visible": false,
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Edit",
+                        "name": "edtWsMensagem",
+                        "align": "client",
+                        "placeholder": "Mensagem de texto (Enter envia; aceita {{variaveis}})",
+                        "on_key_down": "edtWsMensagem_keyDown"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnWsLimpar",
+                        "text": "Limpar",
+                        "align": "right",
+                        "width": 90,
+                        "style": "secondary",
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "on_click": "btnWsLimpar_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnWsEnviar",
+                        "text": "Enviar mensagem",
+                        "align": "right",
+                        "width": 150,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "enabled": false,
+                        "on_click": "btnWsEnviar_click"
+                      }
+                    ]
                   }
                 ]
               }

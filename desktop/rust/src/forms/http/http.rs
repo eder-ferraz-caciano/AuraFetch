@@ -17,7 +17,7 @@ use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
     self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
 };
-use crate::modulos::http::{armazenamento, intercambio, montagem, pares};
+use crate::modulos::http::{armazenamento, intercambio, montagem, pares, websocket};
 
 // #region Estado
 /// O estado da tela: a coleção carregada, o nó aberto, o envio em andamento e o console.
@@ -42,6 +42,11 @@ pub struct Data {
     historico_ids: Vec<String>,
     /// As linhas do console (as últimas 500).
     console: VecDeque<String>,
+    /// A conexão WebSocket aberta e o id da requisição dela.
+    ws: Option<websocket::Conexao>,
+    ws_req: Option<String>,
+    /// A conexão que está fechando (para ler o último evento).
+    ws_fechando: Option<websocket::Conexao>,
 }
 
 /// Os controles de uma auth (a da requisição e a da pasta usam os mesmos passos).
@@ -61,9 +66,18 @@ struct ControlesAuth {
 /// Os tipos de auth na ordem do combo.
 const AUTH: [&str; 6] = ["inherit", "none", "bearer", "basic", "apikey", "oauth2"];
 /// Os tipos de corpo na ordem do combo.
-const CORPOS: [&str; 5] = ["none", "json", "urlencoded", "form-data", "binary"];
+const CORPOS: [&str; 6] = [
+    "none",
+    "json",
+    "urlencoded",
+    "form-data",
+    "binary",
+    "graphql",
+];
 /// Os métodos na ordem do combo.
-const METODOS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const METODOS: [&str; 6] = ["GET", "POST", "PUT", "PATCH", "DELETE", "WS"];
+/// Mensagens de WebSocket guardadas por requisição.
+const WS_MAXIMO: usize = 200;
 /// Quantas linhas o histórico do workspace guarda.
 const HISTORICO_MAXIMO: usize = 100;
 /// Linhas guardadas no console.
@@ -298,6 +312,12 @@ impl FrmHttp {
     // #region Editor
     // Mostra o nó no editor do tipo dele (requisição, pasta, workspace) ou o estado vazio
     fn abrir(&mut self, ui: &mut Ui, id: Option<String>) {
+        if self.data.ws.is_some() && self.data.ws_req != id {
+            if let Some(c) = self.data.ws.take() {
+                let _ = c.comandos.send(websocket::Comando::Fechar);
+                self.data.ws_fechando = Some(c);
+            }
+        }
         self.data.atual = id.clone();
         self.mostrar_sem_resposta(ui);
         let no = id
@@ -342,6 +362,7 @@ impl FrmHttp {
         self.cmbCorpo.set_item_index(ui, corpo as i64);
         self.mostrar_corpo(ui, r);
         self.aviso(ui, "");
+        self.modo_ws(ui, r.method == "WS");
     }
 
     // Muda o nome do nó (e da requisição) e a árvore
@@ -371,6 +392,11 @@ impl FrmHttp {
             self.redesenhar_arvore(ui);
             self.agendar_gravacao(ui);
         }
+        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
+        if !ws {
+            self.mostrar_sem_resposta(ui);
+        }
+        self.modo_ws(ui, ws);
     }
 
     // Muda a URL
@@ -519,6 +545,7 @@ impl FrmHttp {
     ) {
         let mudou = self.alterar(|r| match r.body_type.as_str() {
             "json" => troca(&mut r.body, value.clone()),
+            "graphql" => troca(&mut r.graphql_query, Some(value.clone())),
             "urlencoded" | "form-data" => {
                 let campos = pares::ler_form(&value, &r.form_data);
                 troca(&mut r.form_data, campos)
@@ -559,6 +586,12 @@ impl FrmHttp {
     // O editor do corpo de cada tipo (JSON, formulário em linhas, arquivo, nada)
     fn mostrar_corpo(&self, ui: &mut Ui, r: &Requisicao) {
         let binario = r.body_type == "binary";
+        let graphql = r.body_type == "graphql";
+        self.pnlGraphqlVars.set_visible(ui, graphql);
+        if graphql {
+            self.memGraphqlVariaveis
+                .set_text(ui, r.graphql_variables.clone().unwrap_or_default());
+        }
         self.edtArquivo.set_visible(ui, binario);
         self.btnArquivo.set_visible(ui, binario);
         self.edtArquivo.set_text(
@@ -585,6 +618,12 @@ impl FrmHttp {
                 pares::escrever_form(&r.form_data),
                 "",
                 "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo. # desliga a linha.",
+                true,
+            ),
+            "graphql" => (
+                r.graphql_query.clone().unwrap_or_default(),
+                "graphql",
+                "query { usuario(id: $id) { nome } } (vai como JSON {query, variables})",
                 true,
             ),
             "binary" => (
@@ -1039,6 +1078,9 @@ impl FrmHttp {
         else {
             return;
         };
+        if r.method == "WS" || self.data.ws.is_some() {
+            return self.alternar_ws(ui, id, r);
+        }
         let pedido = match montagem::montar(&self.data.banco, &id, &r) {
             Ok(p) => p,
             Err(erro) => {
@@ -1363,6 +1405,9 @@ impl FrmHttp {
         self.estVazio.set_visible(ui, tipo.is_empty());
         self.pnlNome.set_visible(ui, !tipo.is_empty());
         self.pnlRequisicao.set_visible(ui, tipo == "request");
+        if tipo != "request" {
+            self.pnlWs.set_visible(ui, false);
+        }
         self.pnlPasta.set_visible(ui, tipo == "folder");
         self.pnlWorkspace.set_visible(ui, tipo == "workspace");
         let dica = match tipo {
@@ -1604,6 +1649,245 @@ impl FrmHttp {
         self.memCodigoGerado.set_text(ui, texto);
     }
     // #endregion
+
+    // #region WebSocket
+    // Conecta o WebSocket da requisição aberta (ou desconecta, se já está conectado)
+    fn alternar_ws(&mut self, ui: &mut Ui, id: String, r: Requisicao) {
+        if let Some(c) = self.data.ws.take() {
+            let _ = c.comandos.send(websocket::Comando::Fechar);
+            self.data.ws_fechando = Some(c);
+            return;
+        }
+        let pedido = match montagem::montar(
+            &self.data.banco,
+            &id,
+            &Requisicao {
+                method: "GET".into(),
+                body_type: "none".into(),
+                ..r.clone()
+            },
+        ) {
+            Ok(p) => p,
+            Err(erro) => {
+                self.log(ui, &format!("✖ {erro}"));
+                self.aviso(ui, &format!("✖ {erro}"));
+                return;
+            }
+        };
+        // ureq não monta ws://, mas a montagem só troca variáveis, query e headers
+        let url = pedido.url.clone();
+        self.log(
+            ui,
+            &format!(
+                "🔌 Conectando em {}",
+                crate::compartilhado::texto::valor(&url)
+            ),
+        );
+        self.anotar_ws(ui, "info", &format!("Conectando em {url}…"));
+        self.data.ws = Some(websocket::conectar(
+            &url,
+            &pedido.headers,
+            envio::PRAZO_PADRAO,
+        ));
+        self.data.ws_req = Some(id);
+        self.btnEnviar.set_text(ui, "Desconectar");
+        self.lblStatus.set_text(ui, "Conectando…");
+        self.tmrWs.set_enabled(ui, true);
+    }
+
+    // Lê os eventos da conexão (a cada 100 ms)
+    pub fn tmrWs_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let mut eventos = Vec::new();
+        for c in [self.data.ws.as_ref(), self.data.ws_fechando.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            while let Ok(e) = c.eventos.try_recv() {
+                eventos.push(e);
+                if eventos.len() >= 200 {
+                    break;
+                }
+            }
+        }
+        for evento in eventos {
+            match evento {
+                websocket::Evento::Conectada(url) => {
+                    self.lblStatus.set_text(ui, "✔ Conectado");
+                    self.btnWsEnviar.set_enabled(ui, true);
+                    self.log(ui, &format!("✔ WebSocket conectado: {url}"));
+                    self.anotar_ws(ui, "info", &format!("Conectado a {url}"));
+                }
+                websocket::Evento::Recebida(texto) => self.anotar_ws(ui, "received", &texto),
+                websocket::Evento::Erro(erro) => {
+                    self.log(ui, &format!("✖ WebSocket: {erro}"));
+                    self.anotar_ws(ui, "error", &erro);
+                    // Erro antes de conectar: a conexão já acabou
+                    if !self.btnWsEnviar.enabled(ui) {
+                        self.ws_terminou(ui, "✖ Não conectou");
+                    }
+                }
+                websocket::Evento::Fechada(motivo) => {
+                    self.log(ui, &format!("WebSocket: {motivo}"));
+                    self.anotar_ws(ui, "info", &motivo);
+                    self.ws_terminou(ui, "Desconectado");
+                }
+            }
+        }
+    }
+
+    // A conexão acabou: volta os botões
+    fn ws_terminou(&mut self, ui: &mut Ui, status: &str) {
+        self.data.ws = None;
+        self.data.ws_fechando = None;
+        self.tmrWs.set_enabled(ui, false);
+        self.btnWsEnviar.set_enabled(ui, false);
+        self.lblStatus.set_text(ui, status);
+        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
+        self.btnEnviar
+            .set_text(ui, if ws { "Conectar" } else { "Enviar" });
+    }
+
+    // Enter na mensagem envia
+    pub fn edtWsMensagem_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: KeyEvent,
+    ) -> Result<(), String> {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnWsEnviar.id());
+        Ok(())
+    }
+
+    // Envia a mensagem (com as variáveis trocadas)
+    pub fn btnWsEnviar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let texto = self.edtWsMensagem.text(ui);
+        let (Some(c), Some(id)) = (self.data.ws.as_ref(), self.data.ws_req.clone()) else {
+            return;
+        };
+        if texto.is_empty() {
+            return;
+        }
+        let final_ = montagem::escopo(&self.data.banco, &id).aplicar(&texto);
+        if c.comandos
+            .send(websocket::Comando::Enviar(final_.clone()))
+            .is_ok()
+        {
+            self.anotar_ws(ui, "sent", &final_);
+            self.edtWsMensagem.set_text(ui, "");
+        }
+    }
+
+    // Apaga as mensagens guardadas
+    pub fn btnWsLimpar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.alterar(|r| troca(&mut r.ws_messages, Some(Vec::new()))) {
+            self.agendar_gravacao(ui);
+        }
+        self.mostrar_ws(ui);
+    }
+
+    // Guarda uma mensagem na requisição conectada (as últimas 200) e mostra
+    fn anotar_ws(&mut self, ui: &mut Ui, tipo: &str, texto: &str) {
+        let Some(id) = self.data.ws_req.clone() else {
+            return;
+        };
+        let Some(r) = modelo::achar_mut(&mut self.data.banco.collection, &id)
+            .and_then(|n| n.request.as_mut())
+        else {
+            return;
+        };
+        let lista = r.ws_messages.get_or_insert_with(Vec::new);
+        lista.push(modelo::MensagemWs {
+            id: modelo::novo_id(),
+            tipo: tipo.into(),
+            text: websocket::cortar(texto),
+            timestamp: chrono::Utc::now().timestamp_millis(),
+        });
+        let sobra = lista.len().saturating_sub(WS_MAXIMO);
+        lista.drain(..sobra);
+        if self.data.atual.as_deref() == Some(id.as_str()) {
+            self.mostrar_ws(ui);
+        }
+        self.agendar_gravacao(ui);
+    }
+
+    // Mostra as mensagens da requisição aberta no lugar do corpo da resposta
+    fn mostrar_ws(&mut self, ui: &mut Ui) {
+        let linhas: Vec<String> = self
+            .requisicao_atual()
+            .and_then(|r| r.ws_messages.clone())
+            .unwrap_or_default()
+            .iter()
+            .map(linha_ws)
+            .collect();
+        if linhas.is_empty() {
+            estados::mostrar(
+                ui,
+                self.estResposta.id(),
+                self.memResposta.id(),
+                Estado::Vazio {
+                    titulo: "Sem mensagens",
+                    texto: "Clique em Conectar; as mensagens enviadas (→) e recebidas (←) aparecem aqui.",
+                    icone: "material:swap_horiz",
+                },
+            );
+        } else {
+            self.estResposta.set_visible(ui, false);
+            self.memResposta.set_visible(ui, true);
+        }
+        crate::compartilhado::realce::sintaxe_segura(ui, self.memResposta.id(), "", "");
+        self.memResposta.set_text(ui, linhas.join("\n"));
+        self.btnWsLimpar.set_enabled(ui, !linhas.is_empty());
+    }
+
+    // Mostra o editor certo para WS (Params e Headers sim; Body e Auth não)
+    fn modo_ws(&mut self, ui: &mut Ui, ws: bool) {
+        self.pnlWs.set_visible(ui, ws);
+        let conectada = self.data.ws.is_some() && self.data.ws_req == self.data.atual;
+        self.btnWsEnviar.set_enabled(ui, conectada);
+        self.btnEnviar.set_text(
+            ui,
+            if conectada {
+                "Desconectar"
+            } else if ws {
+                "Conectar"
+            } else {
+                "Enviar"
+            },
+        );
+        let _ = ui.set_prop(
+            self.tabCorpoResposta.id(),
+            "caption",
+            if ws { "Mensagens" } else { "Corpo" },
+        );
+        self.btnCopiarResposta.set_visible(ui, !ws);
+        self.btnSalvarResposta.set_visible(ui, !ws);
+        if ws {
+            self.lblStatus.set_text(
+                ui,
+                if conectada {
+                    "✔ Conectado"
+                } else {
+                    "WebSocket"
+                },
+            );
+            self.mostrar_ws(ui);
+        }
+    }
+    // #endregion
+
+    // #region GraphQL
+    // As variáveis do GraphQL (JSON)
+    pub fn memGraphqlVariaveis_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        if self.alterar(|r| troca(&mut r.graphql_variables, Some(value.clone()))) {
+            self.agendar_gravacao(ui);
+        }
+    }
+    // #endregion
 }
 
 // #region Auxiliares sem tela
@@ -1717,6 +2001,24 @@ fn nome_ambiente(a: &Ambiente) -> String {
     } else {
         a.name.clone()
     }
+}
+
+// Uma linha da conversa do WebSocket: "→ 10:09:24  texto"
+fn linha_ws(m: &modelo::MensagemWs) -> String {
+    let hora = chrono::DateTime::from_timestamp_millis(m.timestamp)
+        .map(|d| {
+            d.with_timezone(&chrono::Local)
+                .format("%H:%M:%S")
+                .to_string()
+        })
+        .unwrap_or_default();
+    let seta = match m.tipo.as_str() {
+        "sent" => "→",
+        "received" => "←",
+        "error" => "✖",
+        _ => "•",
+    };
+    format!("{seta} {hora}  {}", m.text)
 }
 
 // Uma linha do histórico: "201  POST  Criar — 18/12 10:09"
