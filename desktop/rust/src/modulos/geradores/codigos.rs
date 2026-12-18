@@ -121,6 +121,18 @@ fn codificar(
     formato: &str,
     correcao: ErrorCorrection,
 ) -> Result<BarcodeImage, String> {
+    // O codificador aceita ITF ímpar (completa sozinho); o ITF de verdade é em pares de dígitos
+    if formato == "itf" {
+        if !texto.chars().all(|c| c.is_ascii_digit()) {
+            return Err("ITF só aceita dígitos.".into());
+        }
+        if texto.len() % 2 == 1 {
+            return Err(format!(
+                "ITF precisa de um número par de dígitos (tem {}): ponha um 0 na frente.",
+                texto.len()
+            ));
+        }
+    }
     BuiltinBarcodes.encode(
         formato,
         texto,
@@ -152,6 +164,12 @@ mod testes {
         let barras = svg("ABC-1", "code39", ErrorCorrection::default()).unwrap();
         assert!(barras.contains(">ABC-1</text>") || barras.contains("ABC-1"));
         assert_eq!(nome_arquivo("a/b c", 0), "001-a_b_c.svg");
+    }
+
+    #[test]
+    fn itf_impar_e_recusado() {
+        assert!(validar_lote("12345", "itf")[0].erro.is_some());
+        assert!(validar_lote("123456", "itf")[0].erro.is_none());
     }
 }
 // #endregion

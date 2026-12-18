@@ -45,42 +45,60 @@ pub fn datas(payload: &Value, agora: i64) -> String {
     ] {
         match segundos(payload, campo) {
             Some(Ok(s)) => texto.push_str(&format!("{nome}: {} UTC\n", data_utc(s))),
-            Some(Err(())) => texto.push_str(&format!(
+            Some(Err(Invalida::NaoInteiro)) => texto.push_str(&format!(
                 "⚠ {campo} inválido: {} (precisa ser segundos inteiros)\n",
+                payload[campo]
+            )),
+            Some(Err(Invalida::ForaDoIntervalo)) => texto.push_str(&format!(
+                "⚠ {campo} inválido: {} passa do ano 9999 (está em milissegundos?)\n",
                 payload[campo]
             )),
             None => {}
         }
     }
-    if let Some(Ok(nbf)) = segundos(payload, "nbf")
-        && nbf > agora
-    {
-        texto.push_str(&format!(
-            "✖ Ainda não vale: começa em {}\n",
-            duracao(nbf - agora)
-        ));
-    }
+    let futuro = match segundos(payload, "nbf") {
+        Some(Ok(nbf)) if nbf > agora => {
+            texto.push_str(&format!(
+                "✖ Ainda não vale: começa em {}\n",
+                duracao(nbf - agora)
+            ));
+            true
+        }
+        _ => false,
+    };
     match segundos(payload, "exp") {
         Some(Ok(exp)) if exp < agora => {
             texto.push_str(&format!("✖ Vencido há {}\n", duracao(agora - exp)))
         }
+        // Ainda não começou: dizer "vale por mais" seria enganoso
+        Some(Ok(exp)) if futuro => {
+            texto.push_str(&format!("Vence daqui a {}\n", duracao(exp - agora)))
+        }
         Some(Ok(exp)) => texto.push_str(&format!("✔ Vale por mais {}\n", duracao(exp - agora))),
-        Some(Err(())) => texto.push_str("✖ exp inválido: não dá para saber se venceu\n"),
+        Some(Err(_)) => texto.push_str("✖ exp inválido: não dá para saber se venceu\n"),
         None => texto.push_str("Sem exp: não vence\n"),
     }
     texto
 }
 
-// Um campo de data: ausente (None), segundos inteiros (Ok) ou outra coisa (Err)
-fn segundos(payload: &Value, campo: &str) -> Option<Result<i64, ()>> {
+/// Por que um campo de data não serve.
+enum Invalida {
+    NaoInteiro,
+    ForaDoIntervalo,
+}
+
+// Um campo de data: ausente (None), segundos inteiros (Ok) ou o motivo de não servir (Err)
+fn segundos(payload: &Value, campo: &str) -> Option<Result<i64, Invalida>> {
     let valor = payload.get(campo)?;
+    let Some(s) = valor.as_i64() else {
+        return Some(Err(Invalida::NaoInteiro));
+    };
     // Datas além do ano 9999 não são datas de verdade
-    Some(
-        valor
-            .as_i64()
-            .filter(|s| (-62_135_596_800..=253_402_300_799).contains(s))
-            .ok_or(()),
-    )
+    Some(if (-62_135_596_800..=253_402_300_799).contains(&s) {
+        Ok(s)
+    } else {
+        Err(Invalida::ForaDoIntervalo)
+    })
 }
 
 // Tira espaços e o prefixo "Bearer " que vem junto ao copiar de um cabeçalho HTTP
@@ -226,6 +244,21 @@ mod testes {
             "{ruim}"
         );
         assert!(!ruim.contains("Sem exp"));
+    }
+
+    #[test]
+    fn nbf_futuro_e_exp_em_milissegundos() {
+        let agora = 1_000_000;
+        let texto = datas(
+            &serde_json::json!({"nbf": agora + 100, "exp": agora + 200}),
+            agora,
+        );
+        assert!(
+            texto.contains("Ainda não vale") && !texto.contains("Vale por mais"),
+            "{texto}"
+        );
+        let texto = datas(&serde_json::json!({"exp": 99_999_999_999_999_i64}), agora);
+        assert!(texto.contains("milissegundos"), "{texto}");
     }
 }
 // #endregion

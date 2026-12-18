@@ -185,8 +185,8 @@ impl FrmIngest {
             }
         };
         let mut situacao = format!(
-            "{} arquivos · {} tokens",
-            ingest.incluidos,
+            "{} · {} tokens",
+            crate::compartilhado::texto::plural(ingest.incluidos, "arquivo", "arquivos"),
             formatar_tokens(ingest.tokens)
         );
         if !ingest.omitidos.is_empty() {

@@ -61,8 +61,10 @@ impl FrmRtsp {
 
     // #region Teste e vídeo
     // Testa a câmera em segundo plano (OPTIONS + DESCRIBE)
-    pub fn btnTestar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
-        let endereco = self.endereco(ui)?;
+    pub fn btnTestar_click(&mut self, ui: &mut Ui, _sender: Button) {
+        let Some(endereco) = self.endereco_ou_aviso(ui) else {
+            return;
+        };
         self.memDiagnostico
             .set_text(ui, format!("Testando {}…", endereco.mascarado()));
         self.btnTestar.set_enabled(ui, false);
@@ -83,7 +85,6 @@ impl FrmRtsp {
                 memo.set_text(ui, texto);
             },
         );
-        Ok(())
     }
 
     // Abre ou fecha o vídeo ao vivo
@@ -92,8 +93,38 @@ impl FrmRtsp {
             self.parar_video(ui);
             return Ok(());
         }
-        let endereco = self.endereco(ui)?;
-        self.tocar(ui, &endereco.completo());
+        let Some(endereco) = self.endereco_ou_aviso(ui) else {
+            return Ok(());
+        };
+        // Antes do player, vê se a porta responde: recusada, o erro fica no diagnóstico
+        let (host, porta, mascarado) =
+            (endereco.host.clone(), endereco.porta, endereco.mascarado());
+        let url = endereco.completo();
+        let dono = self.form.id();
+        self.memDiagnostico
+            .set_text(ui, format!("Conectando a {mascarado}…"));
+        self.btnAoVivo.set_enabled(ui, false);
+        ui.background(
+            dono,
+            move || crate::modulos::rede::ping::testar_porta(&host, porta),
+            move |ui, resultado| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    form.btnAoVivo.set_enabled(ui, true);
+                    match resultado {
+                        Ok(_) => {
+                            form.memDiagnostico
+                                .set_text(ui, format!("Abrindo o vídeo de {mascarado}…"));
+                            form.tocar(ui, &url);
+                        }
+                        Err(erro) => {
+                            form.memDiagnostico
+                                .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
+                            form.mostrar_video(ui, false);
+                        }
+                    }
+                });
+            },
+        );
         Ok(())
     }
 
@@ -164,8 +195,10 @@ impl FrmRtsp {
 
     // #region HTTP
     // Captura uma foto pelo HTTP da câmera, tentando os caminhos conhecidos
-    pub fn btnFoto_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
-        let endereco = self.endereco(ui)?;
+    pub fn btnFoto_click(&mut self, ui: &mut Ui, sender: Button) {
+        let Some(endereco) = self.endereco_ou_aviso(ui) else {
+            return;
+        };
         let porta = self.nbxPortaHttp.value(ui) as u16;
         let (memo, imagem, video, salvar) = (
             self.memDiagnostico,
@@ -198,12 +231,13 @@ impl FrmRtsp {
                 memo.set_text(ui, format!("Foto pelo HTTP\n{}\n\n{fim}", log.join("\n")));
             },
         );
-        Ok(())
     }
 
     // Procura o MJPEG pelo HTTP e toca no player
-    pub fn btnMjpeg_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
-        let endereco = self.endereco(ui)?;
+    pub fn btnMjpeg_click(&mut self, ui: &mut Ui, sender: Button) {
+        let Some(endereco) = self.endereco_ou_aviso(ui) else {
+            return;
+        };
         let porta = self.nbxPortaHttp.value(ui) as u16;
         let memo = self.memDiagnostico;
         let dono = self.form.id();
@@ -224,7 +258,6 @@ impl FrmRtsp {
                 memo.set_text(ui, format!("MJPEG pelo HTTP\n{}\n\n{fim}", log.join("\n")));
             },
         );
-        Ok(())
     }
 
     // Escolhe onde salvar a foto
@@ -384,6 +417,17 @@ impl FrmRtsp {
     // O endereço do campo, validado
     fn endereco(&self, ui: &Ui) -> Result<Endereco, String> {
         endereco::ler(&self.edtUrl.text(ui))
+    }
+
+    // O endereço do campo, ou o erro escrito no diagnóstico (o handler só para)
+    fn endereco_ou_aviso(&self, ui: &mut Ui) -> Option<Endereco> {
+        match self.endereco(ui) {
+            Ok(e) => Some(e),
+            Err(erro) => {
+                self.memDiagnostico.set_text(ui, format!("✖ {erro}"));
+                None
+            }
+        }
     }
 
     // A câmera ONVIF: o host e as credenciais do endereço, e a porta do campo

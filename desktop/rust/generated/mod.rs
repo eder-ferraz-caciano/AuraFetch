@@ -185,6 +185,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmJwt.edtSegredo_change", aylis::prelude::instances::form_handler(FrmJwt::edtSegredo_change));
     ui.register_handler("frmJwt.btnAssinar_click", aylis::prelude::instances::form_handler(FrmJwt::btnAssinar_click));
     ui.register_handler("frmJwt.btnCopiar_click", aylis::prelude::instances::form_handler(FrmJwt::btnCopiar_click));
+    ui.register_handler("frmJwt.memPayload_change", aylis::prelude::instances::form_handler(FrmJwt::memPayload_change));
     ui.register_form_class("frmCron", FrmCron::bind);
     ui.register_handler("frmCron.edtExpressao_change", aylis::prelude::instances::form_handler(FrmCron::edtExpressao_change));
     ui.register_handler("frmCron.cmbAtalhos_change", aylis::prelude::instances::form_handler(FrmCron::cmbAtalhos_change));

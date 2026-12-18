@@ -63,8 +63,8 @@ const ENTRADAS: [&str; 14] = [
 pub fn gerar_resumo(raiz: &Path, nome: &str, arquivos: &[ArquivoProjeto], tokens: usize) -> String {
     let mut texto = format!("# {nome} — resumo do projeto\n\n");
     texto.push_str(&format!(
-        "{} arquivos de texto, cerca de {tokens} tokens no total.\n\n",
-        arquivos.len()
+        "{} de texto, cerca de {tokens} tokens no total.\n\n",
+        crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos")
     ));
     texto.push_str("## Stack\n\n");
     for item in stack(raiz, arquivos) {
@@ -84,7 +84,10 @@ pub fn gerar_resumo(raiz: &Path, nome: &str, arquivos: &[ArquivoProjeto], tokens
     }
     texto.push_str("\n## Maiores arquivos\n\n");
     for (caminho, linhas) in maiores(arquivos, 10) {
-        texto.push_str(&format!("- `{caminho}` — {linhas} linhas\n"));
+        texto.push_str(&format!(
+            "- `{caminho}` — {}\n",
+            crate::compartilhado::texto::plural(linhas, "linha", "linhas")
+        ));
     }
     texto
 }

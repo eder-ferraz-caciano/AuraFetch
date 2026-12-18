@@ -118,9 +118,17 @@ impl FrmDiagram {
         match resultado {
             Ok(projeto) => {
                 let resumo = format!(
-                    "{pasta} — {} arquivos, {} dependências",
-                    projeto.arquivos.len(),
-                    projeto.dependencias.len()
+                    "{pasta} — {}, {}",
+                    crate::compartilhado::texto::plural(
+                        projeto.arquivos.len(),
+                        "arquivo",
+                        "arquivos"
+                    ),
+                    crate::compartilhado::texto::plural(
+                        projeto.dependencias.len(),
+                        "dependência",
+                        "dependências"
+                    )
                 );
                 self.lblPasta.set_text(ui, resumo);
                 self.data.projeto = Some(projeto);

@@ -27,6 +27,36 @@ impl FrmJwt {
         self.abrir(ui);
     }
 
+    // O payload foi editado: as datas seguem o texto, e a situação avisa que falta assinar
+    pub fn memPayload_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: String,
+    ) {
+        let Ok(aberto) = jwt::decodificar(&self.memToken.text(ui)) else {
+            return;
+        };
+        let original = serde_json::to_string_pretty(&aberto.payload).unwrap_or_default();
+        if value == original {
+            return;
+        }
+        match serde_json::from_str::<serde_json::Value>(&value) {
+            Ok(editado) => {
+                self.memDatas.set_text(ui, jwt::datas(&editado, agora()));
+                self.lblSituacao.set_text(
+                    ui,
+                    "✎ Payload editado: o token de cima ainda é o antigo. Clique em Assinar para gerar o novo.",
+                );
+            }
+            Err(_) => {
+                self.memDatas.set_text(ui, "");
+                self.lblSituacao
+                    .set_text(ui, "✖ O payload editado não é JSON válido.");
+            }
+        }
+    }
+
     // O segredo mudou: só confere a assinatura de novo (o payload editado fica)
     pub fn edtSegredo_change(
         &mut self,
@@ -99,9 +129,7 @@ impl FrmJwt {
                 return;
             }
         };
-        let agora = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
+        let agora = agora();
         let bonito = |v: &serde_json::Value| serde_json::to_string_pretty(v).unwrap_or_default();
         self.memCabecalho.set_text(ui, bonito(&aberto.cabecalho));
         self.memPayload.set_text(ui, bonito(&aberto.payload));
@@ -126,4 +154,11 @@ impl FrmJwt {
         self.lblSituacao.set_text(ui, situacao);
     }
     // #endregion
+}
+
+// Agora em segundos desde 1970
+fn agora() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }

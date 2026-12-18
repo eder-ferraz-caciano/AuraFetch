@@ -153,7 +153,8 @@
             "placeholder": "Payload (JSON): edite e clique em Assinar payload",
             "line_numbers": true,
             "syntax": "json",
-            "minimap": false
+            "minimap": false,
+            "on_change": "memPayload_change"
           }
         ]
       }

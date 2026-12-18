@@ -177,16 +177,23 @@ impl Cron {
         let quando_hora = match (m.as_str(), h.as_str()) {
             ("*", "*") => "a cada minuto".to_string(),
             (m, "*") if m.starts_with("*/") => format!("a cada {} minutos", &m[2..]),
-            (m, "*") => format!("no minuto {m} de cada hora"),
-            (m, h) if h.starts_with("*/") => format!("no minuto {m}, a cada {} horas", &h[2..]),
+            (m, "*") => format!("{} de cada hora", minutos_pt(m)),
             (m, h) if m.parse::<u32>().is_ok() && h.parse::<u32>().is_ok() => {
                 format!("às {:0>2}:{:0>2}", h, m)
             }
-            (m, h) => format!("nos minutos {m} das horas {h}"),
+            (m, h) if m.starts_with("*/") || m == "*" => {
+                let cada = if m == "*" {
+                    "a cada minuto".to_string()
+                } else {
+                    format!("a cada {} minutos", &m[2..])
+                };
+                format!("{cada}, {}", horas_pt(h))
+            }
+            (m, h) => format!("{}, {}", minutos_pt(m), horas_pt(h)),
         };
         let mut texto = quando_hora;
         if d != "*" {
-            texto.push_str(&format!(", no dia {d} do mês"));
+            texto.push_str(&format!(", {} do mês", com_artigo(d, "no dia", "nos dias")));
         }
         if mes != "*" {
             let nomes: Vec<&str> = (1..=12)
@@ -211,6 +218,66 @@ impl Cron {
             c.to_uppercase().collect::<String>() + letras.as_str()
         })
     }
+}
+// #endregion
+
+// #region Descrição em português
+// Uma parte do campo por extenso: "5" / "de 9 a 17" / "a cada 15" / "de 0 a 30 a cada 5"
+fn parte_pt(parte: &str) -> String {
+    let (faixa, passo) = match parte.split_once('/') {
+        Some((f, p)) => (f, Some(p)),
+        None => (parte, None),
+    };
+    let base = match faixa.split_once('-') {
+        Some((a, b)) => format!("de {a} a {b}"),
+        None if faixa == "*" => String::new(),
+        None => faixa.to_string(),
+    };
+    match (base.is_empty(), passo) {
+        (true, Some(p)) => format!("a cada {p}"),
+        (false, Some(p)) => format!("{base}, a cada {p}"),
+        _ => base,
+    }
+}
+
+// Uma lista de partes: "1, 5 e de 10 a 12"
+fn lista_pt(campo: &str) -> String {
+    let partes: Vec<String> = campo.split(',').map(parte_pt).collect();
+    match partes.split_last() {
+        Some((ultima, resto)) if !resto.is_empty() => format!("{} e {ultima}", resto.join(", ")),
+        _ => partes.concat(),
+    }
+}
+
+// "no dia 5" / "nos dias 1 e 15" / "nos dias de 1 a 10"
+fn com_artigo(campo: &str, um: &str, varios: &str) -> String {
+    if campo.parse::<u32>().is_ok() {
+        format!("{um} {campo}")
+    } else {
+        format!("{varios} {}", lista_pt(campo))
+    }
+}
+
+// O campo minuto por extenso
+fn minutos_pt(campo: &str) -> String {
+    com_artigo(campo, "no minuto", "nos minutos")
+}
+
+// O campo hora por extenso: "das 9h às 17h", "às 8h e 18h", "a cada 2 horas"
+fn horas_pt(campo: &str) -> String {
+    if let Some(p) = campo.strip_prefix("*/") {
+        return format!("a cada {p} horas");
+    }
+    if let Some((a, b)) = campo
+        .split_once('-')
+        .filter(|_| !campo.contains([',', '/']))
+    {
+        return format!("das {a}h às {b}h");
+    }
+    if campo.parse::<u32>().is_ok() {
+        return format!("às {campo}h");
+    }
+    format!("nas horas {}", lista_pt(campo))
 }
 // #endregion
 
@@ -332,6 +399,18 @@ mod testes {
                 .descrever()
                 .contains("janeiro, dezembro")
         );
+    }
+
+    #[test]
+    fn descricao_sem_sintaxe_crua() {
+        let d = ler("*/15 9-17 * * 1-5").unwrap().descrever();
+        assert!(d.starts_with("A cada 15 minutos, das 9h às 17h"), "{d}");
+        let d = ler("0,30 8,18 1,15 * *").unwrap().descrever();
+        assert!(
+            d.starts_with("Nos minutos 0 e 30, nas horas 8 e 18") && d.contains("nos dias 1 e 15"),
+            "{d}"
+        );
+        assert!(!d.contains('*'), "{d}");
     }
 }
 // #endregion

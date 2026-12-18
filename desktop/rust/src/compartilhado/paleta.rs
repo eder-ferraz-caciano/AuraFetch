@@ -49,7 +49,7 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
     (
         "2",
         "RTSP",
-        "Rede",
+        "Câmeras",
         "Câmeras IP, PTZ e zoom",
         "videocam",
         "Ctrl+3",
@@ -66,7 +66,7 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
         "4.0",
         "Codificar",
         "Texto e dados",
-        "Base64, URL, HTML, hex",
+        "Base64, Base64URL, URL e hex",
         "text_fields",
         "Ctrl+5",
     ),

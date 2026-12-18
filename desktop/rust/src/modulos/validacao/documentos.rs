@@ -26,6 +26,15 @@ pub struct Resultado {
 // Valida um CPF ou CNPJ, descobrindo o tipo pelo tamanho
 pub fn validar(texto: &str) -> Resultado {
     let limpo = limpar(texto);
+    // Nada de dígito ou letra (só emoji, símbolos): mostra a linha como veio
+    if limpo.is_empty() {
+        return Resultado {
+            tipo: None,
+            valido: false,
+            formatado: texto.trim().to_string(),
+            motivo: "Não tem dígitos de CPF nem de CNPJ".into(),
+        };
+    }
     let (tipo, valido, motivo) = match limpo.len() {
         11 if limpo.chars().all(|c| c.is_ascii_digit()) => {
             let ok = cpf_valido(&limpo);
@@ -129,7 +138,7 @@ fn motivo(ok: bool, limpo: &str, nome: &str) -> String {
 
 // Tira pontuação e passa letras para maiúsculas
 fn limpar(texto: &str) -> String {
-    texto
+    crate::compartilhado::texto::largura_normal(texto)
         .chars()
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_uppercase())
@@ -220,6 +229,13 @@ mod testes {
             validar("529.982.247-24").motivo,
             "CPF com dígitos verificadores errados"
         );
+    }
+
+    #[test]
+    fn emoji_e_digitos_largos() {
+        assert!(validar("５２９．９８２．２４７－２５").valido);
+        let r = validar("🙂🙂");
+        assert_eq!((r.valido, r.formatado.as_str()), (false, "🙂🙂"));
     }
 }
 // #endregion

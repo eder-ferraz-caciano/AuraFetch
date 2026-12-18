@@ -81,7 +81,52 @@ fn montar(padrao: &str, opcoes: Opcoes) -> Result<regex::Regex, String> {
         .dot_matches_new_line(opcoes.ponto_pega_quebra)
         .size_limit(10 * 1024 * 1024)
         .build()
-        .map_err(|e| format!("Padrão inválido: {e}"))
+        .map_err(|e| erro_regex(&e))
+}
+// #endregion
+
+// #region Erros
+// O erro do compilador de regex em português, com o trecho problemático
+fn erro_regex(erro: &regex::Error) -> String {
+    let texto = erro.to_string();
+    const MOTIVOS: [(&str, &str); 10] = [
+        ("unclosed group", "parêntese aberto sem fechar"),
+        ("unopened group", "parêntese fechado sem abrir"),
+        ("unclosed character class", "colchete aberto sem fechar"),
+        (
+            "repetition operator missing expression",
+            "quantificador (*, +, ?, {}) sem nada antes",
+        ),
+        (
+            "look-around",
+            "lookahead/lookbehind ((?=, (?!, (?<=) não é suportado",
+        ),
+        (
+            "backreferences are not supported",
+            "retrovisor (\\1) não é suportado",
+        ),
+        ("unrecognized escape", "escape desconhecido"),
+        (
+            "invalid character class range",
+            "faixa invertida dentro do colchete",
+        ),
+        (
+            "repetition quantifier expects a valid decimal",
+            "número inválido no {}",
+        ),
+        ("exceeds size limit", "o padrão ficou grande demais"),
+    ];
+    let motivo = MOTIVOS
+        .iter()
+        .find(|(ingles, _)| texto.contains(ingles))
+        .map_or("sintaxe inválida", |(_, pt)| pt);
+    // O desenho com ^ apontando o lugar (2ª e 3ª linhas do erro) ajuda: mantém
+    let desenho: Vec<&str> = texto.lines().skip(1).take(2).collect();
+    if desenho.len() == 2 {
+        format!("Padrão inválido: {motivo}.\n{}\n{}", desenho[0], desenho[1])
+    } else {
+        format!("Padrão inválido: {motivo}.")
+    }
 }
 // #endregion
 

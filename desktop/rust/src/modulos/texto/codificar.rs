@@ -55,7 +55,7 @@ pub fn decodificar(texto: &str, formato: Formato) -> Result<String, String> {
         Formato::Url => return decodificar_url(texto),
         Formato::Hex => return decodificar_hex(&limpo),
     }
-    .map_err(|e| format!("Base64 inválido: {e}"))?;
+    .map_err(|e| erro_base64(&e))?;
     String::from_utf8(bytes).map_err(|_| "O conteúdo não é texto UTF-8 (é binário).".to_string())
 }
 // #endregion
@@ -109,6 +109,28 @@ fn decodificar_hex(texto: &str) -> Result<String, String> {
         })
         .collect::<Result<Vec<u8>, String>>()?;
     String::from_utf8(bytes).map_err(|_| "O resultado não é texto UTF-8.".to_string())
+}
+// #endregion
+
+// #region Erros
+// O erro do decodificador de Base64 em português
+fn erro_base64(erro: &base64::DecodeError) -> String {
+    use base64::DecodeError::*;
+    match erro {
+        InvalidByte(posicao, byte) => format!(
+            "Base64 inválido: o caractere \"{}\" (posição {}) não existe em Base64.",
+            char::from(*byte),
+            posicao + 1
+        ),
+        InvalidLength(_) => {
+            "Base64 inválido: o tamanho não fecha (faltam ou sobram caracteres).".into()
+        }
+        InvalidLastSymbol(posicao, _) => format!(
+            "Base64 inválido: o último caractere (posição {}) não fecha o texto.",
+            posicao + 1
+        ),
+        InvalidPadding => "Base64 inválido: os \"=\" do fim estão errados.".into(),
+    }
 }
 // #endregion
 

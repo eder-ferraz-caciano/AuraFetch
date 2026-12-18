@@ -1,6 +1,7 @@
 //! Diferença entre dois textos, linha a linha, no formato unificado (+ e -), com a opção de
 //! ignorar os espaços no fim das linhas.
 
+use crate::compartilhado::texto::plural;
 use similar::{ChangeTag, TextDiff};
 
 // #region Tipos
@@ -43,11 +44,16 @@ pub fn comparar(antigo: &str, novo: &str, ignorar_espacos_finais: bool) -> Difer
 // O resumo da linha de cima: +3 −1 =10
 pub fn resumo(diferenca: &Diferenca) -> String {
     if diferenca.adicionadas + diferenca.removidas == 0 {
-        return format!("Textos iguais ({} linhas)", diferenca.iguais);
+        return format!(
+            "Textos iguais ({})",
+            crate::compartilhado::texto::plural(diferenca.iguais, "linha", "linhas")
+        );
     }
     format!(
-        "+{} adicionadas · −{} removidas · {} iguais",
-        diferenca.adicionadas, diferenca.removidas, diferenca.iguais
+        "+{} · −{} · {}",
+        plural(diferenca.adicionadas, "adicionada", "adicionadas"),
+        plural(diferenca.removidas, "removida", "removidas"),
+        plural(diferenca.iguais, "igual", "iguais")
     )
 }
 // #endregion

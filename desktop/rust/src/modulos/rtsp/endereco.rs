@@ -22,6 +22,9 @@ pub const PORTA_PADRAO: u16 = 554;
 // Lê e valida um endereço RTSP digitado pelo usuário
 pub fn ler(texto: &str) -> Result<Endereco, String> {
     let texto = texto.trim();
+    if texto.is_empty() {
+        return Err("Informe o endereço da câmera (rtsp://usuário:senha@ip:554/caminho) ou escolha uma salva.".into());
+    }
     if texto.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("O endereço não pode ter espaços nem caracteres de controle.".into());
     }

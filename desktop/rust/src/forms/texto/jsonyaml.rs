@@ -1,5 +1,6 @@
 //! Tela JSON ↔ YAML: converte ao digitar e mostra o erro com linha e coluna.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
@@ -57,12 +58,34 @@ impl FrmJsonYaml {
         let operacao = OPERACOES
             .get(indice)
             .map_or(Operacao::JsonParaYaml, |o| o.1);
-        match json_yaml::converter(&self.memEntrada.text(ui), operacao) {
+        // O realce de cada lado segue a operação
+        let (de, para) = match operacao {
+            Operacao::JsonParaYaml => ("json", "yaml"),
+            Operacao::YamlParaJson => ("yaml", "json"),
+            _ => ("json", "json"),
+        };
+        let _ = ui.set_prop(self.memEntrada.id(), "syntax", de);
+        let _ = ui.set_prop(self.memSaida.id(), "syntax", para);
+        let entrada = self.memEntrada.text(ui);
+        if entrada.trim().is_empty() {
+            self.lblInfo.set_text(ui, "");
+            self.memSaida.set_text(ui, "");
+            self.btnCopiar.set_enabled(ui, false);
+            return;
+        }
+        match json_yaml::converter(&entrada, operacao) {
             Ok(saida) => {
-                self.lblInfo.set_text(ui, "✔ válido");
+                self.lblInfo
+                    .set_text(ui, format!("✔ {} válido", de.to_uppercase()));
                 self.memSaida.set_text(ui, saida);
+                self.btnCopiar.set_enabled(ui, true);
             }
-            Err(erro) => self.lblInfo.set_text(ui, format!("✖ {erro}")),
+            Err(erro) => {
+                // Sem saída velha (nem para copiar) com a entrada errada
+                self.lblInfo.set_text(ui, format!("✖ {erro}"));
+                self.memSaida.set_text(ui, "");
+                self.btnCopiar.set_enabled(ui, false);
+            }
         }
     }
     // #endregion
