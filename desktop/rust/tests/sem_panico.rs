@@ -269,6 +269,50 @@ fn nenhuma_funcao_pura_da_panic() {
             drop(texto::encurtar(&t, 5));
             drop(texto::largura_normal(&t));
         });
+        // HTTP: cURL, coleções, pares em linhas, montagem com variáveis
+        use aura_fetch::modulos::http::{intercambio, modelo, montagem, pares};
+        let curl = format!("curl {t} -H '{u}' --data '{t}'");
+        sem_panico(e, "http::de_curl", &t, || drop(intercambio::de_curl(&curl)));
+        sem_panico(e, "http::de_curl_cru", &t, || {
+            drop(intercambio::de_curl(&t))
+        });
+        sem_panico(e, "http::importar", &t, || drop(intercambio::importar(&t)));
+        sem_panico(e, "http::pares", &t, || {
+            drop(pares::ler(&t, ':', &[]));
+            let (q, c) = pares::ler_params(&t, &[], &[]);
+            drop(pares::escrever_params(&q, &c));
+            drop(pares::escrever_form(&pares::ler_form(&t, &[])));
+            drop(pares::escrever_variaveis(&pares::ler_variaveis(&t, &[])));
+        });
+        sem_panico(e, "http::montar", &t, || {
+            let mut banco = modelo::Banco::default();
+            let mut w = modelo::novo_workspace("w");
+            let mut no = modelo::nova_requisicao(&u);
+            let id = no.id.clone();
+            if let Some(r) = no.request.as_mut() {
+                r.url = format!("http://h/{t}/:id?{u}");
+                r.body = t.clone();
+                r.body_type = "json".into();
+            }
+            w.children = Some(vec![no]);
+            banco.collection.push(w);
+            let r = modelo::achar(&banco.collection, &id)
+                .and_then(|n| n.request.clone())
+                .unwrap();
+            drop(montagem::montar(&banco, &id, &r));
+        });
+        erro_sujo(
+            e,
+            "http::de_curl",
+            &t,
+            intercambio::de_curl(&curl).map(|_| ()),
+        );
+        erro_sujo(
+            e,
+            "http::importar",
+            &t,
+            intercambio::importar(&t).map(|_| ()),
+        );
     }
     let _ = std::panic::take_hook();
     assert!(

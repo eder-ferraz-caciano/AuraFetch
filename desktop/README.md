@@ -16,8 +16,21 @@ repositório (que continua lá, sem mudanças).
 | **Geradores** (Ctrl+6) | UUID, Senha, Códigos (QR, EAN-13/8, UPC-A, Code 39/128) |
 | **Validação** (Ctrl+7) | Documentos (CPF/CNPJ…), JWT (ler e assinar), Cron |
 | **Etiquetas** (Ctrl+8) | Editor ZPL/DPL com prévia, conversão entre as linguagens, Labelary e impressão |
+| **HTTP** (Ctrl+9) | Cliente de API: coleções (workspace › pasta › requisição), ambientes e globais, auth herdada da pasta, JSON/form/multipart/binário/GraphQL, WebSocket, histórico, console, cURL ↔ requisição, snippet (cURL, fetch, Python), importar AuraFetch/React e Postman v2, scripts de pasta em JavaScript |
 
 Ctrl+Shift+L alterna o tema claro/escuro.
+
+### HTTP: dados e scripts
+
+- A coleção fica em `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/...`), com
+  permissão 0600, no mesmo formato do AuraFetch React (importa e exporta sem conversão).
+  `AURAFETCH_DADOS=<pasta>` usa outra pasta. Importar junta workspaces; nada é apagado.
+- Os scripts de pasta rodam no motor boa_engine num processo filho (o próprio executável com
+  `AURAFETCH_SCRIPT=1`), sem variáveis de ambiente do app, sem arquivo nem processo, com
+  512 MB de memória, 10 s de CPU e 60 s de relógio. A rede é só `fetch`/`pm.sendRequest`, que
+  passam pelo mesmo envio das requisições (prazo de 30 s). APIs: `aurafetch.setEnv/getEnv/
+  setVar/getVar/setGlobal/getGlobal/log/test/expect`, `pm.environment/globals/variables/
+  collectionVariables/test/expect/sendRequest` e `console.*`. Erros em português.
 
 ## Dependências (Fedora)
 
@@ -62,6 +75,9 @@ cd desktop/rust && cargo test
   caracteres) em todas as funções de entrada: nada entra em pânico e nenhuma mensagem de erro
   mostra caractere invisível cru.
 - `tests/apos_erro.rs`, `etiquetas.rs`, `fotos.rs` — fluxos de tela de ponta a ponta (sem janela).
+- `tests/http*.rs` — HTTP de ponta a ponta contra servidores locais: envio, ambiente e pasta,
+  cURL/código/importar/exportar, WebSocket e GraphQL, script de pasta.
+- `tests/script_processo.rs` — limites do processo do script (laço infinito, memória).
 
 Os relatórios de QA ficam em `docs/qa/` (fora do Git); o histórico resumido está em
 `docs/qa/RESUMO.md`.
