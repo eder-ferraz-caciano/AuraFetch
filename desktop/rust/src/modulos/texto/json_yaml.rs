@@ -248,7 +248,7 @@ pub fn chaves_repetidas_yaml(entrada: &str) -> Vec<String> {
     for linha in entrada.lines() {
         // Mapas em fluxo numa linha sem "chave:" (ex.: "- {a: 1, a: 2}" ou só "{a: 1, a: 2}")
         let conteudo = linha.trim_start().trim_start_matches("- ");
-        if conteudo.starts_with('{') {
+        if conteudo.starts_with(['{', '[']) {
             chaves_repetidas_fluxo(conteudo, &mut repetidas);
         }
     }
@@ -520,6 +520,11 @@ mod testes {
         assert!(chaves_repetidas_yaml("- a: 1\n- a: 2\n").is_empty());
         assert_eq!(chaves_repetidas_yaml("{a: 1, a: 2}\n"), ["a"]);
         assert_eq!(chaves_repetidas_yaml("{\"a\":1,\"a\":2}"), ["a"]);
+        assert_eq!(chaves_repetidas_yaml("- [1, {b: 2, b: 3}]\n"), ["b"]);
+        assert_eq!(
+            chaves_repetidas_yaml("x: [{c: 1}, {c: 2, d: {c: 3, c: 4}}]\n"),
+            ["c"]
+        );
         assert_eq!(
             chaves_repetidas_yaml("x: {b: 1, 'b': 2, c: {d: 1}, e: [1, 2]}\n"),
             ["b"]

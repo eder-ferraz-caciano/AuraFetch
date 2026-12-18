@@ -135,6 +135,7 @@ fn codificar(
             ));
         }
     }
+    validar_formato(texto, formato)?;
     BuiltinBarcodes.encode(
         formato,
         texto,
@@ -142,6 +143,74 @@ fn codificar(
             error_correction: correcao,
         },
     )
+}
+
+// Confere o texto no formato antes do codificador, com mensagens em português que citam o
+// caractere digitado e o nome do formato escolhido (UPC-A não fala de EAN-13)
+fn validar_formato(texto: &str, formato: &str) -> Result<(), String> {
+    let gs1 = match formato {
+        "ean13" => Some(("EAN-13", 13)),
+        "ean8" => Some(("EAN-8", 8)),
+        "upca" => Some(("UPC-A", 12)),
+        _ => None,
+    };
+    if let Some((nome, total)) = gs1 {
+        if let Some(c) = texto.chars().find(|c| !c.is_ascii_digit()) {
+            return Err(format!("o {nome} só tem dígitos: \"{c}\" não entra."));
+        }
+        let n = texto.len();
+        if n != total && n != total - 1 {
+            return Err(format!(
+                "o {nome} tem {total} dígitos (ou {} sem o verificador), não {n}.",
+                total - 1
+            ));
+        }
+        if n == total {
+            let esperado = digito_gs1(&texto[..n - 1]);
+            let atual = texto.as_bytes()[n - 1] - b'0';
+            if esperado != atual {
+                return Err(format!(
+                    "o dígito verificador do {nome} deveria ser {esperado}, não {atual}."
+                ));
+            }
+        }
+    }
+    if formato == "code39" {
+        let aceito =
+            |c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || "-. $/+%".contains(c);
+        if let Some(c) = texto.chars().find(|c| !aceito(*c)) {
+            let dica = if c.is_ascii_lowercase() {
+                " (use maiúsculas)"
+            } else {
+                ""
+            };
+            return Err(format!(
+                "o Code 39 aceita A-Z, 0-9 e - . espaço $ / + %: \"{c}\" não entra{dica}."
+            ));
+        }
+    }
+    if formato == "code128" {
+        if let Some(c) = texto
+            .chars()
+            .find(|c| !c.is_ascii() || c.is_ascii_control())
+        {
+            return Err(format!(
+                "o Code 128 aceita só ASCII (letras sem acento, números e símbolos): \"{c}\" não entra."
+            ));
+        }
+    }
+    Ok(())
+}
+
+// O dígito verificador GS1 (EAN/UPC): pesos 3 e 1 alternados da direita para a esquerda
+fn digito_gs1(dados: &str) -> u8 {
+    let soma: u32 = dados
+        .bytes()
+        .rev()
+        .enumerate()
+        .map(|(i, b)| u32::from(b - b'0') * if i % 2 == 0 { 3 } else { 1 })
+        .sum();
+    ((10 - soma % 10) % 10) as u8
 }
 // #endregion
 
@@ -172,6 +241,25 @@ mod testes {
     fn itf_impar_e_recusado() {
         assert!(validar_lote("12345", "itf")[0].erro.is_some());
         assert!(validar_lote("123456", "itf")[0].erro.is_none());
+    }
+
+    #[test]
+    fn mensagens_falam_do_formato_escolhido() {
+        assert!(validar_lote("036000291452", "upca")[0].erro.is_none());
+        assert!(validar_lote("03600029145", "upca")[0].erro.is_none());
+        let dv = validar_lote("036000291453", "upca")[0]
+            .erro
+            .clone()
+            .unwrap();
+        assert!(dv.contains("UPC-A deveria ser 2"), "{dv}");
+        let tamanho = validar_lote("0360002914520", "upca")[0]
+            .erro
+            .clone()
+            .unwrap();
+        assert!(tamanho.contains("UPC-A tem 12 dígitos (ou 11"), "{tamanho}");
+        let c39 = validar_lote("ABC-é", "code39")[0].erro.clone().unwrap();
+        assert!(c39.contains("\"é\""), "{c39}");
+        assert!(validar_lote("7891234567895", "ean13")[0].erro.is_none());
     }
 }
 // #endregion
