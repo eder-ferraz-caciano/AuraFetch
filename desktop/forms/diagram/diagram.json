@@ -24,48 +24,48 @@
         "on_select": "dlgPasta_select"
       },
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlTopo",
         "align": "top",
-        "height": 44,
         "children": [
           {
             "class": "Button",
             "name": "btnEscolher",
             "text": "Escolher pasta…",
-            "align": "left",
             "width": 160,
-            "on_click": "btnEscolher_click"
+            "on_click": "btnEscolher_click",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnVisaoGeral",
             "text": "Visão geral",
-            "align": "left",
             "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "enabled": false,
             "on_click": "btnVisaoGeral_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Label",
-            "name": "lblPasta",
-            "text": "Escolha a pasta de um projeto para ver o mapa da arquitetura.",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "style": "secondary",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblPasta",
+        "text": "Escolha a pasta de um projeto para ver o mapa da arquitetura.",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "Panel",

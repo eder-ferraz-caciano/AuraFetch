@@ -9,7 +9,7 @@ pub struct FrmIngest {
     pub dlgSalvarTexto: SaveDialog,
     pub dlgSalvarResumo: SaveDialog,
     pub clpArea: Clipboard,
-    pub pnlTopo: Panel,
+    pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
     pub btnCopiar: Button,
     pub btnSalvarTexto: Button,
@@ -37,7 +37,7 @@ pub struct FrmIngestComponents {
     pub dlgSalvarTexto: SaveDialog,
     pub dlgSalvarResumo: SaveDialog,
     pub clpArea: Clipboard,
-    pub pnlTopo: Panel,
+    pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
     pub btnCopiar: Button,
     pub btnSalvarTexto: Button,
@@ -74,7 +74,7 @@ impl FrmIngest {
             dlgSalvarTexto: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarTexto", "SaveDialog", &mut problems) },
             dlgSalvarResumo: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarResumo", "SaveDialog", &mut problems) },
             clpArea: Clipboard { id: handles::resolve(ui, root, "clpArea", "Clipboard", &mut problems) },
-            pnlTopo: Panel { id: handles::resolve(ui, root, "pnlTopo", "Panel", &mut problems) },
+            pnlTopo: FlowLayout { id: handles::resolve(ui, root, "pnlTopo", "FlowLayout", &mut problems) },
             btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
             btnCopiar: Button { id: handles::resolve(ui, root, "btnCopiar", "Button", &mut problems) },
             btnSalvarTexto: Button { id: handles::resolve(ui, root, "btnSalvarTexto", "Button", &mut problems) },
@@ -241,6 +241,19 @@ impl FrmIngest {
         self.find_empty_state(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlTopo" => Some(self.pnlTopo),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -271,7 +284,6 @@ impl FrmIngest {
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
-            "pnlTopo" => Some(self.pnlTopo),
             "pnlCaminho" => Some(self.pnlCaminho),
             "pnlResumo" => Some(self.pnlResumo),
             _ => None,

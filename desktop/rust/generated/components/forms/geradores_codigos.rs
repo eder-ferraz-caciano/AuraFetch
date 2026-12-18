@@ -6,7 +6,7 @@ pub struct FrmCodigos {
     pub form: Form,
     pub dlgSalvar: SaveDialog,
     pub dlgPasta: OpenDialog,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbFormato: ComboBox,
     pub cmbCorrecao: ComboBox,
     pub btnSalvar: Button,
@@ -27,7 +27,7 @@ pub struct FrmCodigosComponents {
     pub form: Form,
     pub dlgSalvar: SaveDialog,
     pub dlgPasta: OpenDialog,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbFormato: ComboBox,
     pub cmbCorrecao: ComboBox,
     pub btnSalvar: Button,
@@ -57,7 +57,7 @@ impl FrmCodigos {
             form: Form { id: root },
             dlgSalvar: SaveDialog { id: handles::resolve(ui, root, "dlgSalvar", "SaveDialog", &mut problems) },
             dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
-            pnlOpcoes: Panel { id: handles::resolve(ui, root, "pnlOpcoes", "Panel", &mut problems) },
+            pnlOpcoes: FlowLayout { id: handles::resolve(ui, root, "pnlOpcoes", "FlowLayout", &mut problems) },
             cmbFormato: ComboBox { id: handles::resolve(ui, root, "cmbFormato", "ComboBox", &mut problems) },
             cmbCorrecao: ComboBox { id: handles::resolve(ui, root, "cmbCorrecao", "ComboBox", &mut problems) },
             btnSalvar: Button { id: handles::resolve(ui, root, "btnSalvar", "Button", &mut problems) },
@@ -196,6 +196,19 @@ impl FrmCodigos {
         self.find_empty_state(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlOpcoes" => Some(self.pnlOpcoes),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -251,7 +264,6 @@ impl FrmCodigos {
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
-            "pnlOpcoes" => Some(self.pnlOpcoes),
             "pnlLote" => Some(self.pnlLote),
             _ => None,
         }

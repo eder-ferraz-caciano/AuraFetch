@@ -11,7 +11,7 @@ pub struct FrmRede {
     pub lblPorta: Label,
     pub edtPorta: Edit,
     pub btnPorta: Button,
-    pub pnlDns: Panel,
+    pub pnlDns: FlowLayout,
     pub lblDns: Label,
     pub cmbTipoDns: ComboBox,
     pub btnDns: Button,
@@ -33,7 +33,7 @@ pub struct FrmRedeComponents {
     pub lblPorta: Label,
     pub edtPorta: Edit,
     pub btnPorta: Button,
-    pub pnlDns: Panel,
+    pub pnlDns: FlowLayout,
     pub lblDns: Label,
     pub cmbTipoDns: ComboBox,
     pub btnDns: Button,
@@ -64,7 +64,7 @@ impl FrmRede {
             lblPorta: Label { id: handles::resolve(ui, root, "lblPorta", "Label", &mut problems) },
             edtPorta: Edit { id: handles::resolve(ui, root, "edtPorta", "Edit", &mut problems) },
             btnPorta: Button { id: handles::resolve(ui, root, "btnPorta", "Button", &mut problems) },
-            pnlDns: Panel { id: handles::resolve(ui, root, "pnlDns", "Panel", &mut problems) },
+            pnlDns: FlowLayout { id: handles::resolve(ui, root, "pnlDns", "FlowLayout", &mut problems) },
             lblDns: Label { id: handles::resolve(ui, root, "lblDns", "Label", &mut problems) },
             cmbTipoDns: ComboBox { id: handles::resolve(ui, root, "cmbTipoDns", "ComboBox", &mut problems) },
             btnDns: Button { id: handles::resolve(ui, root, "btnDns", "Button", &mut problems) },
@@ -202,6 +202,19 @@ impl FrmRede {
         self.find_empty_state(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlDns" => Some(self.pnlDns),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
@@ -234,7 +247,6 @@ impl FrmRede {
         match name {
             "pnlHost" => Some(self.pnlHost),
             "pnlPorta" => Some(self.pnlPorta),
-            "pnlDns" => Some(self.pnlDns),
             _ => None,
         }
     }

@@ -9,103 +9,79 @@
     "padding": 8,
     "children": [
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlOpcoes",
         "align": "top",
-        "height": 44,
         "children": [
           {
             "class": "ComboBox",
             "name": "cmbLinguagem",
-            "align": "left",
             "width": 170,
             "items": "Zebra (ZPL);Datamax (DPL)",
             "item_index": 0,
-            "on_change": "cmbLinguagem_change"
+            "on_change": "cmbLinguagem_change",
+            "height": 36
           },
           {
             "class": "ComboBox",
             "name": "cmbTamanho",
-            "align": "left",
             "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "items": "10 × 5 cm;10 × 8 cm;10 × 15 cm;8 × 5 cm;5 × 2,5 cm",
             "item_index": 0,
-            "on_change": "cmbTamanho_change"
+            "on_change": "cmbTamanho_change",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnModelo",
             "text": "Inserir modelo",
-            "align": "left",
             "width": 140,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnModelo_click"
+            "on_click": "btnModelo_click",
+            "height": 36
           },
           {
             "class": "Edit",
             "name": "edtImpressora",
-            "align": "left",
             "width": 170,
-            "margins": [
-              16,
-              0,
-              0,
-              0
-            ],
-            "placeholder": "IP da impressora"
+            "placeholder": "IP da impressora",
+            "height": 36
           },
           {
             "class": "NumberBox",
             "name": "nbxPorta",
-            "align": "left",
             "width": 90,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "min": 1,
             "max": 65535,
-            "value": 9100
+            "value": 9100,
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnImprimir",
             "text": "Imprimir",
-            "align": "left",
             "width": 110,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnImprimir_click"
-          },
-          {
-            "class": "Label",
-            "name": "lblSituacao",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "on_click": "btnImprimir_click",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblSituacao",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "Panel",
@@ -281,23 +257,27 @@
             "class": "Panel",
             "name": "pnlBotoesPrevia",
             "align": "top",
-            "height": 40,
             "children": [
               {
                 "class": "Label",
                 "name": "lblPrevia",
                 "text": "Prévia local do layout (textos como caixas)",
-                "align": "client"
+                "align": "top",
+                "auto_size": true,
+                "wrap": true,
+                "min_height": 22
               },
               {
                 "class": "Button",
                 "name": "btnLabelary",
                 "text": "Prévia exata (online)",
-                "align": "right",
+                "align": "top",
                 "width": 180,
-                "on_click": "btnLabelary_click"
+                "on_click": "btnLabelary_click",
+                "height": 36
               }
-            ]
+            ],
+            "auto_size": true
           },
           {
             "class": "Svg",
@@ -325,6 +305,7 @@
           }
         ]
       }
-    ]
+    ],
+    "on_resize": "frmZplDpl_resize"
   }
 }

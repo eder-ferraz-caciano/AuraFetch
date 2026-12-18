@@ -6,8 +6,8 @@
     "caption": "AuraFetch",
     "width": 1200,
     "height": 800,
-    "min_width": 1100,
-    "min_height": 700,
+    "min_width": 760,
+    "min_height": 640,
     "padding": 8,
     "children": [
       {

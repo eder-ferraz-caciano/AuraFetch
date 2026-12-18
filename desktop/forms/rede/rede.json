@@ -82,10 +82,9 @@
         ]
       },
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlDns",
         "align": "top",
-        "height": 44,
         "margins": [
           0,
           8,
@@ -97,47 +96,39 @@
             "class": "Label",
             "name": "lblDns",
             "text": "Registro DNS",
-            "align": "left",
-            "width": 90
+            "width": 90,
+            "height": 36
           },
           {
             "class": "ComboBox",
             "name": "cmbTipoDns",
-            "align": "left",
             "width": 120,
             "items": "A;AAAA;CNAME;MX;TXT;NS;SOA",
-            "item_index": 0
+            "item_index": 0,
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnDns",
             "text": "Consultar DNS",
-            "align": "right",
             "width": 140,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnDns_click"
+            "on_click": "btnDns_click",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnMeuIp",
             "text": "Meu IP público",
-            "align": "right",
             "width": 150,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnMeuIp_click",
-            "style": "secondary"
+            "style": "secondary",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
       },
       {
         "class": "EmptyState",

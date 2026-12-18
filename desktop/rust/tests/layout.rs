@@ -1,11 +1,17 @@
-//! No tamanho mínimo da janela, os controles de cada ferramenta ficam inteiros na tela, com
-//! largura e altura de verdade (no QA, a 1000 px a situação das Etiquetas tinha largura 0).
+//! Do tamanho mínimo da janela a uma tela grande, os controles de cada ferramenta ficam inteiros
+//! na tela, com largura e altura de verdade (no QA, a 1000 px a situação das Etiquetas tinha
+//! largura 0). As barras quebram linha (FlowLayout) em vez de depender do mínimo da janela.
 
 use aylis::headless::Headless;
 use aylis::prelude::{Key, KeyEvent, Modifiers};
 
-/// O tamanho mínimo da janela (o `min_width`/`min_height` do frmPrincipal).
-const MINIMO: (f32, f32) = (1100.0, 700.0);
+/// O tamanho mínimo da janela (o `min_width`/`min_height` do frmPrincipal) e outros comuns.
+const TAMANHOS: [(f32, f32); 4] = [
+    (760.0, 640.0),
+    (1000.0, 700.0),
+    (1366.0, 768.0),
+    (1920.0, 1080.0),
+];
 
 /// (atalho, aba a abrir antes como (caminho do TabControl, índice), controles a conferir)
 const TELAS: &[(char, Option<(&str, i64)>, &[&str])] = &[
@@ -78,14 +84,27 @@ fn ctrl(h: &mut Headless, c: char) {
 // #endregion
 
 // #region Teste
-// Cada controle importante aparece inteiro no tamanho mínimo
+// Cada controle importante aparece inteiro em cada tamanho
 #[test]
-fn controles_cabem_no_tamanho_minimo() {
+fn controles_cabem_em_cada_tamanho() {
+    let mut erros = Vec::new();
+    for tamanho in TAMANHOS {
+        conferir(tamanho, &mut erros);
+    }
+    assert!(
+        erros.is_empty(),
+        "fora da tela ou sem tamanho:\n{}",
+        erros.join("\n")
+    );
+}
+
+// Abre cada ferramenta num tamanho de janela e anota o que não cabe
+#[allow(non_snake_case)]
+fn conferir(MINIMO: (f32, f32), erros: &mut Vec<String>) {
     let mut h = aura_fetch::app().expect("app").headless();
     h.resize(MINIMO.0, MINIMO.1);
     h.settle();
     let _ = h.render_rgba();
-    let mut erros = Vec::new();
     for (tecla, aba, nomes) in TELAS {
         ctrl(&mut h, *tecla);
         if let Some((tab, indice)) = aba {
@@ -96,7 +115,7 @@ fn controles_cabem_no_tamanho_minimo() {
         }
         for nome in *nomes {
             let Some(id) = h.ui.find_path(nome) else {
-                erros.push(format!("{nome}: não achei"));
+                erros.push(format!("{MINIMO:?} {nome}: não achei"));
                 continue;
             };
             let r = h.ui.absolute_rect(id).expect("rect");

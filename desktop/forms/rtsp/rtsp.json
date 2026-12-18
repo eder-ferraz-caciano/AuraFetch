@@ -70,127 +70,6 @@
       },
       {
         "class": "Panel",
-        "name": "pnlSalvas",
-        "align": "top",
-        "height": 40,
-        "margins": [
-          0,
-          8,
-          0,
-          0
-        ],
-        "children": [
-          {
-            "class": "ComboBox",
-            "name": "cmbSalvas",
-            "align": "client",
-            "placeholder": "Câmeras salvas (sem a senha)",
-            "on_change": "cmbSalvas_change"
-          },
-          {
-            "class": "Button",
-            "name": "btnSalvar",
-            "text": "Salvar",
-            "align": "right",
-            "width": 100,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnSalvar_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Button",
-            "name": "btnRemover",
-            "text": "Remover",
-            "align": "right",
-            "width": 100,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnRemover_click",
-            "style": "secondary"
-          }
-        ]
-      },
-      {
-        "class": "Panel",
-        "name": "pnlHttp",
-        "align": "top",
-        "height": 40,
-        "children": [
-          {
-            "class": "Label",
-            "name": "lblHttp",
-            "text": "HTTP da câmera, porta",
-            "align": "left",
-            "width": 170
-          },
-          {
-            "class": "NumberBox",
-            "name": "nbxPortaHttp",
-            "align": "left",
-            "width": 90,
-            "min": 1,
-            "max": 65535,
-            "value": 80
-          },
-          {
-            "class": "Button",
-            "name": "btnFoto",
-            "text": "Foto",
-            "align": "left",
-            "width": 90,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnFoto_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Button",
-            "name": "btnMjpeg",
-            "text": "Ver MJPEG",
-            "align": "left",
-            "width": 110,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnMjpeg_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Button",
-            "name": "btnSalvarFoto",
-            "text": "Salvar foto…",
-            "align": "left",
-            "width": 120,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "enabled": false,
-            "on_click": "btnSalvarFoto_click",
-            "style": "secondary"
-          }
-        ]
-      },
-      {
-        "class": "Panel",
         "name": "pnlLateral",
         "align": "right",
         "width": 320,
@@ -406,111 +285,215 @@
       },
       {
         "class": "Panel",
-        "name": "pnlZoom",
-        "align": "top",
-        "height": 36,
+        "name": "pnlCorpo",
+        "align": "client",
         "children": [
           {
-            "class": "Label",
-            "name": "lblZoom",
-            "text": "Zoom digital",
-            "align": "left",
-            "width": 110
-          },
-          {
-            "class": "TrackBar",
-            "name": "trkZoom",
-            "align": "left",
-            "width": 180,
-            "min": 1,
-            "max": 4,
-            "value": 1,
-            "on_change": "trkZoom_change"
-          },
-          {
-            "class": "Label",
-            "name": "lblPan",
-            "text": "Enquadrar ↔ ↕",
-            "align": "left",
-            "width": 120,
+            "class": "Panel",
+            "name": "pnlSalvas",
+            "align": "top",
+            "height": 40,
             "margins": [
-              16,
               0,
+              8,
               0,
               0
+            ],
+            "children": [
+              {
+                "class": "ComboBox",
+                "name": "cmbSalvas",
+                "align": "client",
+                "placeholder": "Câmeras salvas (sem a senha)",
+                "on_change": "cmbSalvas_change"
+              },
+              {
+                "class": "Button",
+                "name": "btnSalvar",
+                "text": "Salvar",
+                "align": "right",
+                "width": 100,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSalvar_click",
+                "style": "secondary"
+              },
+              {
+                "class": "Button",
+                "name": "btnRemover",
+                "text": "Remover",
+                "align": "right",
+                "width": 100,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnRemover_click",
+                "style": "secondary"
+              }
             ]
           },
           {
-            "class": "TrackBar",
-            "name": "trkPanX",
-            "align": "left",
-            "width": 150,
-            "min": -1,
-            "max": 1,
-            "value": 0,
-            "on_change": "trkZoom_change"
+            "class": "FlowLayout",
+            "name": "pnlHttp",
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblHttp",
+                "text": "HTTP da câmera, porta",
+                "width": 170,
+                "height": 36
+              },
+              {
+                "class": "NumberBox",
+                "name": "nbxPortaHttp",
+                "width": 90,
+                "min": 1,
+                "max": 65535,
+                "value": 80,
+                "height": 36
+              },
+              {
+                "class": "Button",
+                "name": "btnFoto",
+                "text": "Foto",
+                "width": 90,
+                "on_click": "btnFoto_click",
+                "style": "secondary",
+                "height": 36
+              },
+              {
+                "class": "Button",
+                "name": "btnMjpeg",
+                "text": "Ver MJPEG",
+                "width": 110,
+                "on_click": "btnMjpeg_click",
+                "style": "secondary",
+                "height": 36
+              },
+              {
+                "class": "Button",
+                "name": "btnSalvarFoto",
+                "text": "Salvar foto…",
+                "width": 120,
+                "enabled": false,
+                "on_click": "btnSalvarFoto_click",
+                "style": "secondary",
+                "height": 36
+              }
+            ],
+            "auto_size": true,
+            "gap": 8,
+            "line_gap": 8,
+            "v_align": "center"
           },
           {
-            "class": "TrackBar",
-            "name": "trkPanY",
-            "align": "left",
-            "width": 150,
-            "min": -1,
-            "max": 1,
-            "value": 0,
-            "margins": [
-              8,
-              0,
-              0,
-              0
+            "class": "FlowLayout",
+            "name": "pnlZoom",
+            "align": "top",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblZoom",
+                "text": "Zoom digital",
+                "width": 110,
+                "height": 36
+              },
+              {
+                "class": "TrackBar",
+                "name": "trkZoom",
+                "width": 180,
+                "min": 1,
+                "max": 4,
+                "value": 1,
+                "on_change": "trkZoom_change",
+                "height": 36
+              },
+              {
+                "class": "Label",
+                "name": "lblPan",
+                "text": "Enquadrar ↔ ↕",
+                "width": 120,
+                "height": 36
+              },
+              {
+                "class": "TrackBar",
+                "name": "trkPanX",
+                "width": 150,
+                "min": -1,
+                "max": 1,
+                "value": 0,
+                "on_change": "trkZoom_change",
+                "height": 36
+              },
+              {
+                "class": "TrackBar",
+                "name": "trkPanY",
+                "width": 150,
+                "min": -1,
+                "max": 1,
+                "value": 0,
+                "on_change": "trkZoom_change",
+                "height": 36
+              }
             ],
-            "on_change": "trkZoom_change"
-          }
-        ]
-      },
-      {
-        "class": "EmptyState",
-        "name": "estVazio",
-        "align": "client",
-        "icon": "material:videocam",
-        "title": "Nenhuma câmera conectada",
-        "text": "Cole o endereço RTSP (ou escolha uma câmera salva) e clique em Ver ao vivo, Foto ou Ver MJPEG."
-      },
-      {
-        "class": "Panel",
-        "name": "pnlVideo",
-        "align": "client",
-        "clip_children": true,
-        "on_resize": "pnlVideo_resize",
-        "children": [
-          {
-            "class": "VideoPlayer",
-            "name": "vidCamera",
-            "margins": [
-              0,
-              8,
-              0,
-              0
-            ],
-            "fit": "contain",
-            "muted": true,
-            "on_ready": "vidCamera_ready",
-            "on_error": "vidCamera_error",
-            "left": 0,
-            "top": 0,
-            "width": 640,
-            "height": 360
+            "auto_size": true,
+            "gap": 8,
+            "line_gap": 8,
+            "v_align": "center"
           },
           {
-            "class": "Image",
-            "name": "imgFoto",
+            "class": "EmptyState",
+            "name": "estVazio",
             "align": "client",
-            "fit": "contain",
-            "zoomable": true,
+            "icon": "material:videocam",
+            "title": "Nenhuma câmera conectada",
+            "text": "Cole o endereço RTSP (ou escolha uma câmera salva) e clique em Ver ao vivo, Foto ou Ver MJPEG."
+          },
+          {
+            "class": "Panel",
+            "name": "pnlVideo",
+            "align": "client",
+            "clip_children": true,
+            "on_resize": "pnlVideo_resize",
+            "children": [
+              {
+                "class": "VideoPlayer",
+                "name": "vidCamera",
+                "margins": [
+                  0,
+                  8,
+                  0,
+                  0
+                ],
+                "fit": "contain",
+                "muted": true,
+                "on_ready": "vidCamera_ready",
+                "on_error": "vidCamera_error",
+                "left": 0,
+                "top": 0,
+                "width": 640,
+                "height": 360
+              },
+              {
+                "class": "Image",
+                "name": "imgFoto",
+                "align": "client",
+                "fit": "contain",
+                "zoomable": true,
+                "visible": false
+              }
+            ],
             "visible": false
           }
-        ],
-        "visible": false
+        ]
       }
     ]
   }

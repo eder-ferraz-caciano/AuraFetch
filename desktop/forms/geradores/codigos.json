@@ -24,77 +24,65 @@
         "on_select": "dlgPasta_select"
       },
       {
-        "class": "Panel",
+        "class": "FlowLayout",
         "name": "pnlOpcoes",
         "align": "top",
-        "height": 44,
         "children": [
           {
             "class": "ComboBox",
             "name": "cmbFormato",
-            "align": "left",
             "width": 160,
             "items": "QR Code;Code 128;EAN-13;EAN-8;UPC-A;Code 39;ITF",
             "item_index": 0,
-            "on_change": "cmbFormato_change"
+            "on_change": "cmbFormato_change",
+            "height": 36
           },
           {
             "class": "ComboBox",
             "name": "cmbCorrecao",
-            "align": "left",
             "width": 150,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "items": "Correção L;Correção M;Correção Q;Correção H",
             "item_index": 1,
-            "on_change": "cmbCorrecao_change"
+            "on_change": "cmbCorrecao_change",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnSalvar",
             "text": "Salvar SVG…",
-            "align": "left",
             "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnSalvar_click",
-            "style": "secondary"
+            "style": "secondary",
+            "height": 36
           },
           {
             "class": "Button",
             "name": "btnSalvarLote",
             "text": "Salvar lote…",
-            "align": "left",
             "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
             "on_click": "btnSalvarLote_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Label",
-            "name": "lblDica",
-            "align": "client",
-            "margins": [
-              12,
-              0,
-              0,
-              0
-            ]
+            "style": "secondary",
+            "height": 36
           }
-        ]
+        ],
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 8,
+        "v_align": "center"
+      },
+      {
+        "class": "Label",
+        "name": "lblDica",
+        "align": "top",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "auto_size": true,
+        "wrap": true,
+        "min_height": 22
       },
       {
         "class": "Panel",

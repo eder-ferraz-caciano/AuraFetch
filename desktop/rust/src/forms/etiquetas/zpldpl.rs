@@ -64,6 +64,20 @@ impl FrmZplDpl {
         self.ler(ui);
     }
 
+    // A tela mudou de tamanho: as três colunas dividem a largura (código 36%, elementos 26%,
+    // prévia o resto), para a prévia não sumir em janelas estreitas
+    pub fn frmZplDpl_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        let largura = ui
+            .absolute_rect(self.form.id())
+            .map_or(0.0, |r| r.width as f64);
+        if largura > 0.0 {
+            self.pnlCodigo.set_width(ui, (largura * 0.36).round());
+            // 4 botões de mover e o passo precisam de uns 230 px
+            self.pnlElementos
+                .set_width(ui, (largura * 0.26).round().max(230.0));
+        }
+    }
+
     // Trocar o tamanho só refaz a prévia
     pub fn cmbTamanho_change(
         &mut self,

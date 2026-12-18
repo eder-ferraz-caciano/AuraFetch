@@ -4,7 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmZplDpl {
     pub form: Form,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbLinguagem: ComboBox,
     pub cmbTamanho: ComboBox,
     pub btnModelo: Button,
@@ -39,7 +39,7 @@ pub struct FrmZplDpl {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmZplDplComponents {
     pub form: Form,
-    pub pnlOpcoes: Panel,
+    pub pnlOpcoes: FlowLayout,
     pub cmbLinguagem: ComboBox,
     pub cmbTamanho: ComboBox,
     pub btnModelo: Button,
@@ -83,7 +83,7 @@ impl FrmZplDpl {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            pnlOpcoes: Panel { id: handles::resolve(ui, root, "pnlOpcoes", "Panel", &mut problems) },
+            pnlOpcoes: FlowLayout { id: handles::resolve(ui, root, "pnlOpcoes", "FlowLayout", &mut problems) },
             cmbLinguagem: ComboBox { id: handles::resolve(ui, root, "cmbLinguagem", "ComboBox", &mut problems) },
             cmbTamanho: ComboBox { id: handles::resolve(ui, root, "cmbTamanho", "ComboBox", &mut problems) },
             btnModelo: Button { id: handles::resolve(ui, root, "btnModelo", "Button", &mut problems) },
@@ -258,6 +258,19 @@ impl FrmZplDpl {
         self.find_edit(ui.name(sender)?)
     }
 
+    /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
+    pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
+        match name {
+            "pnlOpcoes" => Some(self.pnlOpcoes),
+            _ => None,
+        }
+    }
+
+    /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
+    pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
+        self.find_flow_layout(ui.name(sender)?)
+    }
+
     /// O Image deste form com o nome (`None` se não há um Image com ele).
     pub fn find_image(&self, name: &str) -> Option<Image> {
         match name {
@@ -328,7 +341,6 @@ impl FrmZplDpl {
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
-            "pnlOpcoes" => Some(self.pnlOpcoes),
             "pnlCodigo" => Some(self.pnlCodigo),
             "pnlElementos" => Some(self.pnlElementos),
             "pnlEdicao" => Some(self.pnlEdicao),
