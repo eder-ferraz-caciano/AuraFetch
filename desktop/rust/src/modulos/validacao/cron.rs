@@ -187,9 +187,14 @@ impl Cron {
                 } else {
                     format!("a cada {} minutos", &m[2..])
                 };
-                format!("{cada}, {}", horas_pt(h))
+                // Com passo de minutos a última execução da faixa é 17:45, não 17h
+                let passo: u32 = m
+                    .strip_prefix("*/")
+                    .and_then(|p| p.parse().ok())
+                    .unwrap_or(1);
+                format!("{cada}, {}", horas_pt(h, Some(59 - 59 % passo.max(1))))
             }
-            (m, h) => format!("{}, {}", minutos_pt(m), horas_pt(h)),
+            (m, h) => format!("{}, {}", minutos_pt(m), horas_pt(h, None)),
         };
         let mut texto = quando_hora;
         // Mês primeiro; dia do mês e dia da semana juntos no fim, porque o cron os soma (OU)
@@ -274,8 +279,9 @@ fn minutos_pt(campo: &str) -> String {
     com_artigo(campo, "no minuto", "nos minutos")
 }
 
-// O campo hora por extenso: "das 9h às 17h", "às 8h e 18h", "a cada 2 horas"
-fn horas_pt(campo: &str) -> String {
+// O campo hora por extenso: "das 9h às 17h", "às 8h e 18h", "a cada 2 horas"; com o último
+// minuto da faixa, "das 9h às 17h45"
+fn horas_pt(campo: &str, ultimo_minuto: Option<u32>) -> String {
     if let Some(p) = campo.strip_prefix("*/") {
         return format!("a cada {p} horas");
     }
@@ -283,7 +289,10 @@ fn horas_pt(campo: &str) -> String {
         .split_once('-')
         .filter(|_| !campo.contains([',', '/']))
     {
-        return format!("das {a}h às {b}h");
+        return match ultimo_minuto {
+            Some(min) => format!("das {a}h às {b}h{min:0>2}"),
+            None => format!("das {a}h às {b}h"),
+        };
     }
     if campo.parse::<u32>().is_ok() {
         return format!("às {campo}h");
@@ -415,7 +424,7 @@ mod testes {
     #[test]
     fn descricao_sem_sintaxe_crua() {
         let d = ler("*/15 9-17 * * 1-5").unwrap().descrever();
-        assert!(d.starts_with("A cada 15 minutos, das 9h às 17h"), "{d}");
+        assert!(d.starts_with("A cada 15 minutos, das 9h às 17h45"), "{d}");
         let d = ler("0,30 8,18 1,15 * *").unwrap().descrever();
         assert!(
             d.starts_with("Nos minutos 0 e 30, nas horas 8 e 18") && d.contains("nos dias 1 e 15"),

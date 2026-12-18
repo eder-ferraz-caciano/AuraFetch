@@ -12,6 +12,8 @@ pub struct Diferenca {
     pub adicionadas: usize,
     pub removidas: usize,
     pub iguais: usize,
+    /// Só um dos dois tem quebra de linha no fim
+    pub fim_diferente: bool,
 }
 // #endregion
 
@@ -43,6 +45,7 @@ pub fn comparar(antigo: &str, novo: &str, ignorar_espacos_finais: bool) -> Difer
             .push_str(mudanca.value().trim_end_matches(['\n', '\r']));
         resultado.texto.push('\n');
     }
+    resultado.fim_diferente = falta_antigo != falta_novo;
     if falta_antigo != falta_novo {
         let qual = if falta_antigo { "antigo" } else { "novo" };
         resultado.texto.push_str(&format!(
@@ -54,6 +57,9 @@ pub fn comparar(antigo: &str, novo: &str, ignorar_espacos_finais: bool) -> Difer
 
 // O resumo da linha de cima: +3 −1 =10
 pub fn resumo(diferenca: &Diferenca) -> String {
+    if diferenca.adicionadas + diferenca.removidas == 0 && diferenca.fim_diferente {
+        return "Diferem só na quebra de linha do fim".to_string();
+    }
     if diferenca.adicionadas + diferenca.removidas == 0 {
         return format!(
             "Textos iguais ({})",
@@ -110,6 +116,16 @@ mod testes {
         let d = comparar("a", "a\n", false);
         assert_eq!((d.adicionadas, d.removidas), (0, 0));
         assert!(d.texto.contains("antigo não tem quebra"), "{}", d.texto);
+    }
+
+    #[test]
+    fn so_a_quebra_do_fim_nao_e_igual() {
+        let d = comparar("a", "a\n", false);
+        assert_eq!(resumo(&d), "Diferem só na quebra de linha do fim");
+        assert_eq!(
+            resumo(&comparar("a\n", "a\n", false)),
+            "Textos iguais (1 linha)"
+        );
     }
 }
 // #endregion

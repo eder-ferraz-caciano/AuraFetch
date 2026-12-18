@@ -18,7 +18,7 @@ impl FrmSenha {
     // #region Opções
     // Um grupo de caracteres mudou: atualiza a força
     pub fn opcao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, _value: bool) {
-        self.mostrar_forca(ui);
+        self.regenerar(ui);
     }
 
     // O tamanho mudou: atualiza a força
@@ -28,7 +28,16 @@ impl FrmSenha {
         _sender: crate::generated::NumberBox,
         _value: f64,
     ) {
+        self.regenerar(ui);
+    }
+
+    // Opção nova: as senhas na tela são refeitas com ela (se já havia senhas e dá para gerar)
+    fn regenerar(&mut self, ui: &mut Ui) {
         self.mostrar_forca(ui);
+        let havia = !self.memSenhas.text(ui).is_empty();
+        if havia && self.btnGerar.enabled(ui) {
+            let _ = self.btnGerar_click(ui, self.btnGerar);
+        }
     }
     // #endregion
 

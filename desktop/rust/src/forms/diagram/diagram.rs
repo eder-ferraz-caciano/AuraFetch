@@ -159,8 +159,7 @@ impl FrmDiagram {
                 self.data.pasta_aberta = None;
                 self.memDetalhes.set_text(ui, "");
                 self.btnVisaoGeral.set_enabled(ui, false);
-                self.lblPasta
-                    .set_text(ui, "Não foi possível analisar a pasta.");
+                self.lblPasta.set_text(ui, format!("✖ {erro}"));
                 self.estado(ui, Estado::Erro(&erro));
             }
         }

@@ -120,16 +120,28 @@ pub fn requisitar(host: &str, porta: u16, pedido: &str) -> Result<Resposta, Stri
     let host_sem_colchetes = host.trim_start_matches('[').trim_end_matches(']');
     let destino = (host_sem_colchetes, porta)
         .to_socket_addrs()
-        .map_err(|e| format!("Não achei {host}: {e}"))?
+        .map_err(|e| {
+            format!(
+                "Não achei {host}: {}",
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?
         .next()
         .ok_or_else(|| format!("Não achei {host}"))?;
-    let mut conexao = TcpStream::connect_timeout(&destino, PRAZO)
-        .map_err(|e| format!("Sem conexão com {host}:{porta}: {e}"))?;
+    let mut conexao = TcpStream::connect_timeout(&destino, PRAZO).map_err(|e| {
+        format!(
+            "Sem conexão com {host}:{porta}: {}",
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })?;
     conexao.set_read_timeout(Some(PRAZO)).ok();
     conexao.set_write_timeout(Some(PRAZO)).ok();
-    conexao
-        .write_all(pedido.as_bytes())
-        .map_err(|e| format!("Falha ao enviar: {e}"))?;
+    conexao.write_all(pedido.as_bytes()).map_err(|e| {
+        format!(
+            "Falha ao enviar: {}",
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })?;
     let mut bruto = Vec::new();
     let mut buffer = [0u8; 4096];
     loop {

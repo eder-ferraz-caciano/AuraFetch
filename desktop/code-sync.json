@@ -99,8 +99,8 @@
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 2,
     "frmSenha.btnGerar_click": 3,
-    "frmSenha.nbxTamanho_change": 1,
-    "frmSenha.opcao_change": 1,
+    "frmSenha.nbxTamanho_change": 2,
+    "frmSenha.opcao_change": 2,
     "frmUuid.btnCopiar_click": 2,
     "frmUuid.btnGerar_click": 2,
     "frmUuid.formato_change": 1,
@@ -663,12 +663,12 @@
           "seen": 3
         },
         "frmSenha.nbxTamanho_change": {
-          "hash": "v2:a473d33f09ae65e1",
-          "seen": 1
+          "hash": "v2:9e7f13bfa3692fde",
+          "seen": 2
         },
         "frmSenha.opcao_change": {
-          "hash": "v2:a473d33f09ae65e1",
-          "seen": 1
+          "hash": "v2:9e7f13bfa3692fde",
+          "seen": 2
         },
         "frmUuid.btnCopiar_click": {
           "hash": "v2:737769be7067c935",

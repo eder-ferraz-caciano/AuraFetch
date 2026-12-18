@@ -82,4 +82,34 @@ mod testes {
         assert!(ler_host("-f").is_err());
     }
 }
+
+// A mensagem de erro de rede (do sistema ou do ureq, em inglês) em português, sem o
+// "(os error 111)"
+pub fn erro_pt(erro: &str) -> String {
+    const TRADUCOES: &[(&str, &str)] = &[
+        ("connection refused", "conexão recusada"),
+        ("connection failed", "não conectou"),
+        ("timed out", "sem resposta a tempo"),
+        ("no route to host", "destino inalcançável"),
+        ("network is unreachable", "rede inalcançável"),
+        ("host is unreachable", "destino inalcançável"),
+        ("connection reset", "a conexão caiu"),
+        ("broken pipe", "a conexão caiu"),
+        ("failed to lookup address", "nome não encontrado"),
+        ("name or service not known", "nome não encontrado"),
+        ("dns failed", "nome não encontrado"),
+        ("permission denied", "sem permissão"),
+        ("too many redirects", "redirecionamentos demais"),
+        ("bad status", "resposta inválida"),
+        ("io error", "falha de rede"),
+    ];
+    let minusculo = erro.to_ascii_lowercase();
+    TRADUCOES
+        .iter()
+        .find(|(ingles, _)| minusculo.contains(ingles))
+        .map_or_else(
+            || erro.split(" (os error").next().unwrap_or(erro).to_string(),
+            |(_, pt)| pt.to_string(),
+        )
+}
 // #endregion

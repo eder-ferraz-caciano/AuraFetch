@@ -157,6 +157,52 @@ pub fn chaves_repetidas_json(entrada: &str) -> Vec<String> {
     repetidas
 }
 
+// Chaves repetidas nos mapas em fluxo ({a: 1, b: {c: 2}}) de um trecho, fora de aspas
+fn chaves_repetidas_fluxo(trecho: &str, repetidas: &mut Vec<String>) {
+    // (é mapa, chaves vistas, texto da chave atual, ainda na chave)
+    let mut pilha: Vec<(bool, std::collections::HashSet<String>, String, bool)> = Vec::new();
+    let mut aspas: Option<char> = None;
+    let mut letras = trecho.chars().peekable();
+    while let Some(c) = letras.next() {
+        if let Some(q) = aspas {
+            if c == q {
+                aspas = None;
+            } else if let Some(topo) = pilha.last_mut().filter(|t| t.3) {
+                topo.2.push(c);
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => aspas = Some(c),
+            '{' | '[' => pilha.push((c == '{', Default::default(), String::new(), c == '{')),
+            '}' | ']' => {
+                pilha.pop();
+            }
+            ',' => {
+                if let Some(topo) = pilha.last_mut().filter(|t| t.0) {
+                    topo.2.clear();
+                    topo.3 = true;
+                }
+            }
+            ':' if letras.peek().is_none_or(|p| [' ', ',', '}'].contains(p)) => {
+                if let Some(topo) = pilha.last_mut().filter(|t| t.0 && t.3) {
+                    let chave = topo.2.trim().to_string();
+                    topo.3 = false;
+                    if !topo.1.insert(chave.clone()) && !repetidas.contains(&chave) {
+                        repetidas.push(chave);
+                    }
+                }
+            }
+            '#' if aspas.is_none() => break,
+            _ => {
+                if let Some(topo) = pilha.last_mut().filter(|t| t.3) {
+                    topo.2.push(c);
+                }
+            }
+        }
+    }
+}
+
 // O mesmo no YAML de blocos: chave repetida no mesmo recuo e no mesmo mapa
 pub fn chaves_repetidas_yaml(entrada: &str) -> Vec<String> {
     // (recuo, chaves do mapa nesse recuo)
@@ -184,12 +230,22 @@ pub fn chaves_repetidas_yaml(entrada: &str) -> Vec<String> {
             continue;
         };
         let chave = chave.trim().to_string();
+        if let Some(i) = linha.find('{') {
+            chaves_repetidas_fluxo(&linha[i..], &mut repetidas);
+        }
         if mapas.last().is_none_or(|(r, _)| *r != recuo) {
             mapas.push((recuo, Default::default()));
         }
         let (_, vistas) = mapas.last_mut().expect("mapa");
         if !vistas.insert(chave.clone()) && !repetidas.contains(&chave) {
             repetidas.push(chave);
+        }
+    }
+    for linha in entrada.lines() {
+        // Mapas em fluxo numa linha sem "chave:" (ex.: "- {a: 1, a: 2}" ou só "{a: 1, a: 2}")
+        let conteudo = linha.trim_start().trim_start_matches("- ");
+        if conteudo.starts_with('{') {
+            chaves_repetidas_fluxo(conteudo, &mut repetidas);
         }
     }
     repetidas
@@ -458,6 +514,12 @@ mod testes {
         assert!(chaves_repetidas_json(r#"[{"a":1},{"a":2}]"#).is_empty());
         assert_eq!(chaves_repetidas_yaml("a: 1\nb:\n  a: 2\na: 3\n"), ["a"]);
         assert!(chaves_repetidas_yaml("- a: 1\n- a: 2\n").is_empty());
+        assert_eq!(chaves_repetidas_yaml("{a: 1, a: 2}\n"), ["a"]);
+        assert_eq!(
+            chaves_repetidas_yaml("x: {b: 1, 'b': 2, c: {d: 1}, e: [1, 2]}\n"),
+            ["b"]
+        );
+        assert!(chaves_repetidas_yaml("x: {a: 1, b: {a: 2}}\n").is_empty());
     }
 
     #[test]

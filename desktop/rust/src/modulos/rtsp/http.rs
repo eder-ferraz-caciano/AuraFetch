@@ -129,7 +129,7 @@ fn pedir(
             Err("401 (senha errada ou a câmera pede Digest)".into())
         }
         Err(ureq::Error::Status(codigo, _)) => Err(format!("HTTP {codigo}")),
-        Err(e) => Err(e.kind().to_string()),
+        Err(e) => Err(crate::compartilhado::rede::erro_pt(&e.to_string())),
     }
 }
 // #endregion

@@ -196,8 +196,7 @@ impl FrmIngest {
                 self.memTexto.set_text(ui, "");
                 self.memResumo.set_text(ui, "");
                 self.habilitar(ui, false);
-                self.lblSituacao
-                    .set_text(ui, "Não foi possível ler a pasta.");
+                self.lblSituacao.set_text(ui, format!("✖ {erro}"));
                 self.estado(ui, Estado::Erro(&erro));
                 return;
             }

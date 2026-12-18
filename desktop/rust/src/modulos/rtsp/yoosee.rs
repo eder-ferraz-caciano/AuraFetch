@@ -47,17 +47,30 @@ pub fn mover(endereco: &Endereco, x: f64, y: f64) -> Result<String, String> {
 fn enviar(endereco: &Endereco, pedido: &str) -> Result<String, String> {
     let alvo = (endereco.host.as_str(), endereco.porta)
         .to_socket_addrs()
-        .map_err(|e| format!("Não achei {}: {e}", endereco.host))?
+        .map_err(|e| {
+            format!(
+                "Não achei {}: {}",
+                endereco.host,
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?
         .next()
         .ok_or("Endereço sem IP")?;
-    let mut conexao = TcpStream::connect_timeout(&alvo, Duration::from_secs(3))
-        .map_err(|e| format!("A câmera não aceitou a conexão: {e}"))?;
+    let mut conexao = TcpStream::connect_timeout(&alvo, Duration::from_secs(3)).map_err(|e| {
+        format!(
+            "A câmera não aceitou a conexão: {}",
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })?;
     conexao
         .set_read_timeout(Some(Duration::from_secs(3)))
         .map_err(|e| e.to_string())?;
-    conexao
-        .write_all(pedido.as_bytes())
-        .map_err(|e| format!("Falhou ao enviar: {e}"))?;
+    conexao.write_all(pedido.as_bytes()).map_err(|e| {
+        format!(
+            "Falhou ao enviar: {}",
+            crate::compartilhado::rede::erro_pt(&e.to_string())
+        )
+    })?;
     let mut bytes = [0u8; 1024];
     let n = conexao.read(&mut bytes).unwrap_or(0);
     let resposta = String::from_utf8_lossy(&bytes[..n]);
