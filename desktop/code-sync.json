@@ -105,12 +105,12 @@
     "frmZplDpl.btnEsquerda_click": 1,
     "frmZplDpl.btnImprimir_click": 1,
     "frmZplDpl.btnLabelary_click": 1,
-    "frmZplDpl.btnModelo_click": 1,
-    "frmZplDpl.cmbLinguagem_change": 1,
+    "frmZplDpl.btnModelo_click": 2,
+    "frmZplDpl.cmbLinguagem_change": 2,
     "frmZplDpl.cmbTamanho_change": 1,
     "frmZplDpl.edtDado_change": 1,
     "frmZplDpl.lstElementos_change": 1,
-    "frmZplDpl.memCodigo_change": 1
+    "frmZplDpl.memCodigo_change": 2
   },
   "languages": {
     "rust": {
@@ -675,12 +675,12 @@
           "seen": 1
         },
         "frmZplDpl.btnModelo_click": {
-          "hash": "v2:bbbf0b2b9b9223ba",
-          "seen": 1
+          "hash": "v2:069d77190b3ee74c",
+          "seen": 2
         },
         "frmZplDpl.cmbLinguagem_change": {
-          "hash": "v2:ab71d22a919c97ae",
-          "seen": 1
+          "hash": "v2:8d65717c0d64808b",
+          "seen": 2
         },
         "frmZplDpl.cmbTamanho_change": {
           "hash": "v2:db8667ffa22af219",
@@ -695,8 +695,8 @@
           "seen": 1
         },
         "frmZplDpl.memCodigo_change": {
-          "hash": "v2:ea14b54a9a144121",
-          "seen": 1
+          "hash": "v2:86fef970f0f72f47",
+          "seen": 2
         }
       }
     }

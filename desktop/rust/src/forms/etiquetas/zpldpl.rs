@@ -15,8 +15,33 @@ use crate::modulos::etiquetas::{dpl, impressao, modelos, previa, zpl};
 pub struct Data {
     lista: Vec<Elemento>,
     escolhido: Option<usize>,
-    /// Ligado enquanto o código é reescrito pela lista (não lê de novo).
-    reescrevendo: bool,
+    /// O último código que a própria tela escreveu: o change dele chega depois (adiado) e não
+    /// deve ler de novo.
+    escrito: String,
+}
+
+/// O lugar de um elemento que sobrevive a reler o código: se é configuração e a posição entre
+/// os do mesmo grupo (o ^CI28 entra na frente e muda os índices, mas não a ordem dos campos).
+type Lugar = (bool, usize);
+
+// O lugar do elemento `indice` na lista
+fn lugar(lista: &[Elemento], indice: usize) -> Option<Lugar> {
+    let config = lista.get(indice)?.tipo == Tipo::Config;
+    let ordem = lista[..indice]
+        .iter()
+        .filter(|e| (e.tipo == Tipo::Config) == config)
+        .count();
+    Some((config, ordem))
+}
+
+// O índice de um lugar na lista (relida)
+fn indice_do_lugar(lista: &[Elemento], (config, ordem): Lugar) -> Option<usize> {
+    lista
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| (e.tipo == Tipo::Config) == config)
+        .nth(ordem)
+        .map(|(i, _)| i)
 }
 // #endregion
 
@@ -35,6 +60,7 @@ impl FrmZplDpl {
             .set_text(ui, modelos::referencia(self.linguagem(ui)));
         self.btnLabelary
             .set_enabled(ui, self.linguagem(ui) == Linguagem::Zpl);
+        self.esquecer_escolha(ui);
         self.ler(ui);
     }
 
@@ -51,8 +77,10 @@ impl FrmZplDpl {
     // Põe o modelo de exemplo do tamanho escolhido
     pub fn btnModelo_click(&mut self, ui: &mut Ui, _sender: Button) {
         let (largura, altura) = self.tamanho_cm(ui);
-        self.memCodigo
-            .set_text(ui, modelos::modelo(self.linguagem(ui), largura, altura));
+        let codigo = modelos::modelo(self.linguagem(ui), largura, altura);
+        self.esquecer_escolha(ui);
+        self.data.escrito = codigo.clone();
+        self.memCodigo.set_text(ui, codigo);
         self.ler(ui);
     }
 
@@ -61,9 +89,9 @@ impl FrmZplDpl {
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::CodeEditor,
-        _value: String,
+        value: String,
     ) {
-        if !self.data.reescrevendo {
+        if value != self.data.escrito {
             self.ler(ui);
         }
     }
@@ -176,12 +204,21 @@ impl FrmZplDpl {
     // Lê o código em elementos e atualiza lista e prévia
     fn ler(&mut self, ui: &mut Ui) {
         let codigo = self.memCodigo.text(ui);
+        let antes = self.data.escolhido.and_then(|i| lugar(&self.data.lista, i));
         self.data.lista = match self.linguagem(ui) {
             Linguagem::Zpl => zpl::ler(&codigo),
             Linguagem::Dpl => dpl::ler(&codigo),
         };
-        self.data.escolhido = self.data.escolhido.filter(|i| *i < self.data.lista.len());
+        // O escolhido continua o mesmo elemento, mesmo que um novo entre na frente
+        self.data.escolhido = antes.and_then(|l| indice_do_lugar(&self.data.lista, l));
         self.listar(ui);
+    }
+
+    // Modelo novo ou outra linguagem: nada escolhido e o campo do dado vazio
+    fn esquecer_escolha(&mut self, ui: &mut Ui) {
+        self.data.escolhido = None;
+        self.lstElementos.set_item_index(ui, -1);
+        self.edtDado.set_text(ui, "");
     }
 
     // Monta o código a partir dos elementos editados
@@ -190,10 +227,10 @@ impl FrmZplDpl {
             Linguagem::Zpl => zpl::montar(&self.data.lista),
             Linguagem::Dpl => dpl::montar(&self.data.lista),
         };
-        self.data.reescrevendo = true;
+        self.data.escrito = codigo.clone();
         self.memCodigo.set_text(ui, codigo);
-        self.data.reescrevendo = false;
-        self.listar(ui);
+        // Relê já (o ^CI28 pode ter entrado), mantendo o mesmo elemento escolhido
+        self.ler(ui);
     }
 
     // Move o escolhido o passo do campo, na direção dada
