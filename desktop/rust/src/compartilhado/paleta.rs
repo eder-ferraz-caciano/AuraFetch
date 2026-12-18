@@ -2,7 +2,7 @@
 
 // #region Comandos
 /// (id, nome, categoria, descrição, ícone, atalho)
-pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 16] = [
+pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 17] = [
     (
         "0",
         "Diagram",
@@ -124,6 +124,14 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 16] = [
         "print",
         "Ctrl+8",
     ),
+    (
+        "tema",
+        "Alternar tema claro/escuro",
+        "App",
+        "Troca o tema de todo o app",
+        "contrast",
+        "Ctrl+Shift+L",
+    ),
 ];
 
 // A lista em JSON para o `items` da paleta
@@ -148,7 +156,7 @@ mod testes {
 
     #[test]
     fn ids_validos() {
-        for (id, ..) in FERRAMENTAS {
+        for (id, ..) in FERRAMENTAS.iter().filter(|(id, ..)| *id != "tema") {
             assert!(id.split('.').all(|p| p.parse::<i64>().is_ok()), "{id}");
         }
         assert!(comandos().starts_with('['));

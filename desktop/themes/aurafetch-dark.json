@@ -261,6 +261,26 @@
       "pressed": {
         "fill": "danger_pressed"
       }
+    },
+    "CodeEditor": {
+      "fill": "background",
+      "text": "text",
+      "border": [
+        "border",
+        1
+      ],
+      "radius": "md",
+      "padding": [
+        12,
+        10
+      ],
+      "font": "mono",
+      "focused": {
+        "border": [
+          "primary",
+          1
+        ]
+      }
     }
   }
 }

@@ -49,20 +49,45 @@
         ],
         "children": [
           {
-            "class": "Label",
-            "name": "lblTituloFerramenta",
-            "align": "top",
-            "height": 26,
-            "style": "title",
-            "text": "Diagram"
+            "class": "Button",
+            "name": "btnTema",
+            "align": "right",
+            "width": 120,
+            "style": "ghost",
+            "icon": "material:light_mode",
+            "text": "Tema claro",
+            "hint": "Alternar tema claro/escuro (Ctrl+Shift+L)",
+            "on_click": "btnTema_click",
+            "height": 36,
+            "margins": [
+              0,
+              4,
+              0,
+              4
+            ]
           },
           {
-            "class": "Label",
-            "name": "lblDescricaoFerramenta",
-            "align": "top",
-            "height": 18,
-            "style": "status",
-            "text": ""
+            "class": "Panel",
+            "name": "pnlTitulos",
+            "align": "client",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblTituloFerramenta",
+                "align": "top",
+                "height": 26,
+                "style": "title",
+                "text": "Diagram"
+              },
+              {
+                "class": "Label",
+                "name": "lblDescricaoFerramenta",
+                "align": "top",
+                "height": 18,
+                "style": "status",
+                "text": ""
+              }
+            ]
           }
         ]
       },

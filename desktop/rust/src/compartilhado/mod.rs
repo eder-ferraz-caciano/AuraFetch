@@ -6,3 +6,4 @@ pub mod datas;
 pub mod estados;
 pub mod paleta;
 pub mod rede;
+pub mod tema;

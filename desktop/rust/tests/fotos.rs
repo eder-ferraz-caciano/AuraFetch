@@ -82,6 +82,21 @@ fn fotos_das_telas() {
     h.settle();
     h.advance(0.5);
     h.save_png(pasta.join("19-editor-json.png")).expect("png");
+    // As mesmas telas no tema claro
+    aura_fetch::compartilhado::tema::aplicar(&mut h.ui, false).expect("tema claro");
+    h.settle();
+    h.save_png(pasta.join("20-claro-jsonyaml.png"))
+        .expect("png");
+    for (categoria, aba, nome) in [
+        (0, None, "diagram"),
+        (6, Some(1), "jwt"),
+        (5, Some(2), "codigos"),
+    ] {
+        principal_ir(&mut h, categoria, aba);
+        h.advance(0.3);
+        h.save_png(pasta.join(format!("21-claro-{nome}.png")))
+            .expect("png");
+    }
 }
 
 // Abre a categoria e a aba pelo frmPrincipal

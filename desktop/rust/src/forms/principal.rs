@@ -5,6 +5,7 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::tema;
 use crate::generated::{FrmEtiquetas, FrmGeradores, FrmPrincipal, FrmTexto, FrmValidacao};
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
@@ -106,6 +107,10 @@ impl FrmPrincipal {
     ) -> Result<(), String> {
         let ctrl = value.modifiers.ctrl || value.modifiers.meta;
         match value.key {
+            Key::Char('l') if ctrl && value.modifiers.shift => {
+                self.alternar_tema(ui)?;
+                ui.suppress_key();
+            }
             Key::Char('k') if ctrl => {
                 let aberta = self.pnlPaleta.visible(ui);
                 self.mostrar_paleta(ui, !aberta);
@@ -132,6 +137,10 @@ impl FrmPrincipal {
         value: aylis::prelude::PaletteSelection,
     ) {
         self.mostrar_paleta(ui, false);
+        if value.id == "tema" {
+            let _ = self.alternar_tema(ui);
+            return;
+        }
         let mut partes = value.id.split('.').map(|p| p.parse::<i64>().ok());
         if let Some(Some(categoria)) = partes.next() {
             self.ir_para(ui, categoria, partes.next().flatten());
@@ -173,4 +182,32 @@ impl FrmPrincipal {
         };
     }
     // #endregion
+
+    // Alterna entre o tema claro e o escuro
+    pub fn btnTema_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        self.alternar_tema(ui)
+    }
+
+    // Troca o tema e o rótulo do botão (que diz para onde vai)
+    fn alternar_tema(&self, ui: &mut Ui) -> Result<(), String> {
+        let escuro = !tema::escuro(ui);
+        tema::aplicar(ui, escuro)?;
+        self.atualizar_botao_tema(ui, escuro);
+        Ok(())
+    }
+
+    // O botão mostra o tema para o qual ele leva
+    fn atualizar_botao_tema(&self, ui: &mut Ui, escuro: bool) {
+        let (icone, texto) = if escuro {
+            ("material:light_mode", "Tema claro")
+        } else {
+            ("material:dark_mode", "Tema escuro")
+        };
+        let _ = ui.set_prop(self.btnTema.id(), "icon", icone);
+        self.btnTema.set_text(ui, texto);
+    }
 }

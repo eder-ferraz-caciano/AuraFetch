@@ -8,6 +8,8 @@ pub struct FrmPrincipal {
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
+    pub btnTema: Button,
+    pub pnlTitulos: Panel,
     pub lblTituloFerramenta: Label,
     pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
@@ -26,6 +28,8 @@ pub struct FrmPrincipalComponents {
     pub tmrFilaPosts: Timer,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
+    pub btnTema: Button,
+    pub pnlTitulos: Panel,
     pub lblTituloFerramenta: Label,
     pub lblDescricaoFerramenta: Label,
     pub pilhaFerramentas: FormStack,
@@ -53,6 +57,8 @@ impl FrmPrincipal {
             tmrFilaPosts: Timer { id: handles::resolve(ui, root, "tmrFilaPosts", "Timer", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
+            btnTema: Button { id: handles::resolve(ui, root, "btnTema", "Button", &mut problems) },
+            pnlTitulos: Panel { id: handles::resolve(ui, root, "pnlTitulos", "Panel", &mut problems) },
             lblTituloFerramenta: Label { id: handles::resolve(ui, root, "lblTituloFerramenta", "Label", &mut problems) },
             lblDescricaoFerramenta: Label { id: handles::resolve(ui, root, "lblDescricaoFerramenta", "Label", &mut problems) },
             pilhaFerramentas: FormStack { id: handles::resolve(ui, root, "pilhaFerramentas", "FormStack", &mut problems) },
@@ -70,6 +76,8 @@ impl FrmPrincipal {
             tmrFilaPosts: instance.tmrFilaPosts,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
+            btnTema: instance.btnTema,
+            pnlTitulos: instance.pnlTitulos,
             lblTituloFerramenta: instance.lblTituloFerramenta,
             lblDescricaoFerramenta: instance.lblDescricaoFerramenta,
             pilhaFerramentas: instance.pilhaFerramentas,
@@ -128,6 +136,19 @@ impl FrmPrincipal {
     pub fn get_mut(ui: &mut Ui) -> Option<&mut FrmPrincipal> {
         let form = ui.find_path("frmPrincipal")?;
         ui.form_instance_mut(form)
+    }
+
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnTema" => Some(self.btnTema),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
     }
 
     /// O CommandPalette deste form com o nome (`None` se não há um CommandPalette com ele).
@@ -200,6 +221,7 @@ impl FrmPrincipal {
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
             "pnlCabecalho" => Some(self.pnlCabecalho),
+            "pnlTitulos" => Some(self.pnlTitulos),
             "pnlPaleta" => Some(self.pnlPaleta),
             _ => None,
         }
