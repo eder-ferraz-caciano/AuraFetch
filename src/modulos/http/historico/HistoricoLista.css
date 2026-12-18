@@ -1,0 +1,65 @@
+/* #region Histórico */
+.historico {
+    flex: 1;
+    padding: 16px 14px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.historico__workspace {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.3px;
+}
+
+.historico__linha {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.historico__metodo {
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.historico__status {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.historico__status--ok {
+    color: var(--success);
+}
+
+.historico__status--erro {
+    color: var(--danger);
+}
+
+.historico__nome {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 4px 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.historico__rodape {
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.historico__url {
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* #endregion */

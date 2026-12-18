@@ -12,7 +12,6 @@
  */
 
 describe('AuraFetch – Workspace & Tree E2E', () => {
-
     // ─── Helper: click the ⋮ menu on a tree node, then an action ───
     const openNodeMenu = (nodeName: string) => {
         cy.get('.sidebar-tree-container')
@@ -22,17 +21,12 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
     };
 
     const clickMenuAction = (actionText: string) => {
-        cy.get('.tree-dropdown-menu')
-            .should('be.visible')
-            .contains('button', actionText)
-            .click({ force: true });
+        cy.get('.tree-dropdown-menu').should('be.visible').contains('button', actionText).click({ force: true });
     };
 
     // ─── Helper: click a tree node by name ───
     const clickTreeNode = (name: string) => {
-        cy.get('.sidebar-tree-container')
-            .contains('.node-name', name, { timeout: 10000 })
-            .click({ force: true });
+        cy.get('.sidebar-tree-container').contains('.node-name', name, { timeout: 10000 }).click({ force: true });
     };
 
     // ─── Helper: create workspace via action-bar inline input ───
@@ -41,20 +35,6 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
         cy.get('input[placeholder="Nome do workspace..."]', { timeout: 5000 }).should('be.visible').type(name);
         cy.get('input[placeholder="Nome do workspace..."]').type('{enter}');
         cy.get('.sidebar-tree-container').contains(name, { timeout: 10000 }).should('exist');
-    };
-
-    // ─── Helper: create folder inside a parent node via ⋮ menu ───
-    const createFolderIn = (parentName: string) => {
-        openNodeMenu(parentName);
-        clickMenuAction('Nova Pasta');
-        cy.get('.sidebar-tree-container').contains('Nova Pasta', { timeout: 10000 }).should('exist');
-    };
-
-    // ─── Helper: create request inside a parent node via ⋮ menu ───
-    const createRequestIn = (parentName: string) => {
-        openNodeMenu(parentName);
-        clickMenuAction('Nova Requisição');
-        cy.get('.sidebar-tree-container').contains('Nova Rota', { timeout: 10000 }).should('exist');
     };
 
     beforeEach(() => {
@@ -189,9 +169,7 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
                 .trigger('dragover', { dataTransfer, force: true })
                 .trigger('drop', { dataTransfer, force: true });
 
-            cy.get('.sidebar-tree-container')
-                .contains('.tree-item', 'Nova Pasta')
-                .trigger('dragend', { force: true });
+            cy.get('.sidebar-tree-container').contains('.tree-item', 'Nova Pasta').trigger('dragend', { force: true });
 
             cy.get('.sidebar-tree-container').contains('Nova Pasta').should('exist');
         });
@@ -275,16 +253,14 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
             cy.get('.ws-env-sidebar').should('be.visible');
 
             // Click the dot on "Ambiente PROD" to activate it
-            cy.get('.ws-env-item').contains('Ambiente PROD')
+            cy.get('.ws-env-item')
+                .contains('Ambiente PROD')
                 .closest('.ws-env-item')
                 .find('.env-active-dot')
                 .click({ force: true });
 
             // Badge should update to PROD
-            cy.get('.workspace-node')
-                .first()
-                .find('.workspace-env-badge')
-                .should('contain.text', 'Ambiente PROD');
+            cy.get('.workspace-node').first().find('.workspace-env-badge').should('contain.text', 'Ambiente PROD');
         });
 
         it('Deve desativar o ambiente ativo clicando no dot do ativo', () => {
@@ -292,16 +268,14 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
             cy.get('.ws-env-sidebar').should('be.visible');
 
             // The active env "Ambiente DEV" click dot to deactivate
-            cy.get('.ws-env-item').contains('Ambiente DEV')
+            cy.get('.ws-env-item')
+                .contains('Ambiente DEV')
                 .closest('.ws-env-item')
                 .find('.env-active-dot')
                 .click({ force: true });
 
             // Badge should show "Sem Amb."
-            cy.get('.workspace-node')
-                .first()
-                .find('.workspace-env-badge')
-                .should('contain.text', 'Sem Amb.');
+            cy.get('.workspace-node').first().find('.workspace-env-badge').should('contain.text', 'Sem Amb.');
         });
 
         it('Deve editar variáveis de um ambiente inline', () => {
@@ -316,10 +290,7 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
             cy.get('.ws-env-editor-header input').should('have.value', 'Ambiente DEV');
 
             // The variable "base_url" should be present
-            cy.get('.ws-env-editor')
-                .find('input[placeholder="Chave"]')
-                .first()
-                .should('have.value', 'base_url');
+            cy.get('.ws-env-editor').find('input[placeholder="Chave"]').first().should('have.value', 'base_url');
         });
 
         it('Deve adicionar novo ambiente', () => {
@@ -370,70 +341,86 @@ describe('AuraFetch – Workspace & Tree E2E', () => {
         });
     });
 
-  // ═══════════════════════════════════════════════════════════════
-  //  SUITE 8: RENAME, DUPLICAR, ENVS INDEPENDENTES
-  // ═══════════════════════════════════════════════════════════════
-  describe('Rename inline, Duplicar e Envs independentes', () => {
-    beforeEach(() => {
-      cy.clearLocalStorage();
-      cy.visit('/');
-      cy.get('.app-title', { timeout: 30000 }).should('be.visible');
-    });
+    // ═══════════════════════════════════════════════════════════════
+    //  SUITE 8: RENAME, DUPLICAR, ENVS INDEPENDENTES
+    // ═══════════════════════════════════════════════════════════════
+    describe('Rename inline, Duplicar e Envs independentes', () => {
+        beforeEach(() => {
+            cy.clearLocalStorage();
+            cy.visit('/');
+            cy.get('.app-title', { timeout: 30000 }).should('be.visible');
+        });
 
-    it('Renomear pasta via menu mostra input inline (sem prompt nativo)', () => {
-      cy.window().then(win => { cy.stub(win, 'prompt').as('promptSpy'); });
-      cy.contains('.tree-item', 'Meu Servidor/Projeto').within(() => {
-        cy.get('button[title="Opções"]').click({ force: true });
-      });
-      cy.get('.tree-dropdown-menu').contains('Renomear').click();
-      cy.get('@promptSpy').should('not.have.been.called');
-      cy.get('input[value="Meu Servidor/Projeto"]').should('be.visible');
-    });
+        it('Renomear pasta via menu mostra input inline (sem prompt nativo)', () => {
+            cy.window().then((win) => {
+                cy.stub(win, 'prompt').as('promptSpy');
+            });
+            cy.contains('.tree-item', 'Meu Servidor/Projeto').within(() => {
+                cy.get('button[title="Opções"]').click({ force: true });
+            });
+            cy.get('.tree-dropdown-menu').contains('Renomear').click();
+            cy.get('@promptSpy').should('not.have.been.called');
+            cy.get('input[value="Meu Servidor/Projeto"]').should('be.visible');
+        });
 
-    it('Renomear pasta preserva as requisições filhas', () => {
-      cy.contains('.tree-item', 'Meu Servidor/Projeto').within(() => {
-        cy.get('button[title="Opções"]').click({ force: true });
-      });
-      cy.get('.tree-dropdown-menu').contains('Renomear').click();
-      cy.get('input[value="Meu Servidor/Projeto"]').clear().type('Pasta Renomeada{enter}');
-      cy.get('.sidebar-tree-container').should('contain', 'Pasta Renomeada');
-      cy.get('.sidebar-tree-container').contains('Pasta Renomeada').click({ force: true });
-      cy.get('.sidebar-tree-container').should('contain', 'Listar Dados');
-    });
+        it('Renomear pasta preserva as requisições filhas', () => {
+            cy.contains('.tree-item', 'Meu Servidor/Projeto').within(() => {
+                cy.get('button[title="Opções"]').click({ force: true });
+            });
+            cy.get('.tree-dropdown-menu').contains('Renomear').click();
+            cy.get('input[value="Meu Servidor/Projeto"]').clear().type('Pasta Renomeada{enter}');
+            cy.get('.sidebar-tree-container').should('contain', 'Pasta Renomeada');
+            cy.get('.sidebar-tree-container').contains('Pasta Renomeada').click({ force: true });
+            cy.get('.sidebar-tree-container').should('contain', 'Listar Dados');
+        });
 
-    it('Duplicar requisição cria cópia com mesmo método e URL', () => {
-      cy.get('.sidebar-tree-container').contains('Listar Dados').click({ force: true });
-      cy.get('input[placeholder="{{base_url}}/api/..."]').clear().type('https://api.exemplo.com/unique_url_dup', { parseSpecialCharSequences: false });
-      cy.get('.method-select').select('PUT');
-      cy.contains('.tree-item', 'Listar Dados').within(() => {
-        cy.get('button[title="Opções"]').click({ force: true });
-      });
-      cy.get('.tree-dropdown-menu').contains('Duplicar').click();
-      // Deve existir um segundo nó com nome "Listar Dados" ou "Listar Dados (cópia)"
-      cy.get('.sidebar-tree-container .tree-item').filter(':contains("Listar Dados")').should('have.length.at.least', 2);
-      // Clicar na cópia e verificar que tem o mesmo método e URL
-      cy.get('.sidebar-tree-container .tree-item').filter(':contains("Listar Dados")').last().click({ force: true });
-      cy.get('.method-select').should('have.value', 'PUT');
-      cy.get('input[placeholder="{{base_url}}/api/..."]').should('have.value', 'https://api.exemplo.com/unique_url_dup');
-    });
+        it('Duplicar requisição cria cópia com mesmo método e URL', () => {
+            cy.get('.sidebar-tree-container').contains('Listar Dados').click({ force: true });
+            cy.get('input[placeholder="{{base_url}}/api/..."]')
+                .clear()
+                .type('https://api.exemplo.com/unique_url_dup', { parseSpecialCharSequences: false });
+            cy.get('.method-select').select('PUT');
+            cy.contains('.tree-item', 'Listar Dados').within(() => {
+                cy.get('button[title="Opções"]').click({ force: true });
+            });
+            cy.get('.tree-dropdown-menu').contains('Duplicar').click();
+            // Deve existir um segundo nó com nome "Listar Dados" ou "Listar Dados (cópia)"
+            cy.get('.sidebar-tree-container .tree-item')
+                .filter(':contains("Listar Dados")')
+                .should('have.length.at.least', 2);
+            // Clicar na cópia e verificar que tem o mesmo método e URL
+            cy.get('.sidebar-tree-container .tree-item')
+                .filter(':contains("Listar Dados")')
+                .last()
+                .click({ force: true });
+            cy.get('.method-select').should('have.value', 'PUT');
+            cy.get('input[placeholder="{{base_url}}/api/..."]').should(
+                'have.value',
+                'https://api.exemplo.com/unique_url_dup',
+            );
+        });
 
-    it('Environments de workspaces diferentes são independentes', () => {
-      // Criar segundo workspace
-      cy.get('button[title="Novo Workspace"]').click();
-      cy.get('input[placeholder="Nome do workspace..."]').type('WS Isolado{enter}');
-      cy.get('.sidebar-tree-container').should('contain', 'WS Isolado');
-      // Adicionar env no primeiro workspace
-      cy.get('.sidebar-tree-container').contains('.workspace-node', 'Workspace', { timeout: 10000 })
-        .find('.node-name').click({ force: true });
-      cy.get('.ws-config-tab').contains('Ambientes').click({ force: true });
-      cy.get('button[title="Novo Ambiente"]').click({ force: true });
-      // Verificar que o env não aparece no segundo workspace
-      cy.get('.sidebar-tree-container').contains('.workspace-node', 'WS Isolado')
-        .find('.node-name').click({ force: true });
-      cy.get('.ws-config-tab').contains('Ambientes').click({ force: true });
-      cy.get('.ws-env-sidebar').should('not.contain', 'Novo Ambiente');
+        it('Environments de workspaces diferentes são independentes', () => {
+            // Criar segundo workspace
+            cy.get('button[title="Novo Workspace"]').click();
+            cy.get('input[placeholder="Nome do workspace..."]').type('WS Isolado{enter}');
+            cy.get('.sidebar-tree-container').should('contain', 'WS Isolado');
+            // Adicionar env no primeiro workspace
+            cy.get('.sidebar-tree-container')
+                .contains('.workspace-node', 'Workspace', { timeout: 10000 })
+                .find('.node-name')
+                .click({ force: true });
+            cy.get('.ws-config-tab').contains('Ambientes').click({ force: true });
+            cy.get('button[title="Novo Ambiente"]').click({ force: true });
+            // Verificar que o env não aparece no segundo workspace
+            cy.get('.sidebar-tree-container')
+                .contains('.workspace-node', 'WS Isolado')
+                .find('.node-name')
+                .click({ force: true });
+            cy.get('.ws-config-tab').contains('Ambientes').click({ force: true });
+            cy.get('.ws-env-sidebar').should('not.contain', 'Novo Ambiente');
+        });
     });
-  });
 });
 
 // ═══════════════════════════════════════════════════════════════════
@@ -464,9 +451,7 @@ describe('AuraFetch – Params, Queries & URL Synchronization', () => {
         cy.get('input[placeholder="Valor"]').last().clear().type('cypress_test', { parseSpecialCharSequences: false });
 
         // URL should now contain ?search=cypress_test
-        cy.get('input[placeholder="{{base_url}}/api/..."]')
-            .invoke('val')
-            .should('include', 'search=cypress_test');
+        cy.get('input[placeholder="{{base_url}}/api/..."]').invoke('val').should('include', 'search=cypress_test');
     });
 
     // ────────────────────────────────────────────
@@ -494,7 +479,7 @@ describe('AuraFetch – Params, Queries & URL Synchronization', () => {
         cy.get('.tab').contains('Params').click();
 
         cy.get('input[placeholder="Chave"]').then(($inputs) => {
-            const keys = $inputs.toArray().map(el => (el as HTMLInputElement).value);
+            const keys = $inputs.toArray().map((el) => (el as HTMLInputElement).value);
             expect(keys).to.include('userId');
             expect(keys).to.include('postId');
         });
@@ -569,8 +554,14 @@ describe('AuraFetch – Params, Queries & URL Synchronization', () => {
         cy.get('.tab').contains('Headers').click();
 
         cy.contains('button', 'Adicionar Header').click();
-        cy.get('input[placeholder="Ex: Content-Type"]').last().clear().type('X-Cypress-Test', { parseSpecialCharSequences: false });
-        cy.get('input[placeholder*="Ex: application/json"]').last().clear().type('e2e-value', { parseSpecialCharSequences: false });
+        cy.get('input[placeholder="Ex: Content-Type"]')
+            .last()
+            .clear()
+            .type('X-Cypress-Test', { parseSpecialCharSequences: false });
+        cy.get('input[placeholder*="Ex: application/json"]')
+            .last()
+            .clear()
+            .type('e2e-value', { parseSpecialCharSequences: false });
 
         cy.get('input[placeholder="{{base_url}}/api/..."]')
             .clear()
@@ -599,7 +590,10 @@ describe('AuraFetch – Params, Queries & URL Synchronization', () => {
         cy.get('.tab').contains('Body').click();
         cy.contains('label', 'JSON').click();
 
-        cy.get('.cm-content').first().focus().clear()
+        cy.get('.cm-content')
+            .first()
+            .focus()
+            .clear()
             .type('{"test": "cypress_body"}', { parseSpecialCharSequences: false });
 
         cy.get('input[placeholder="{{base_url}}/api/..."]')

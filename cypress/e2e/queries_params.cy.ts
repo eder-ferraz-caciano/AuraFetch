@@ -6,7 +6,9 @@ describe('AuraFetch - Queries & Params Synchronization E2E', () => {
         cy.visit('/');
         cy.get('.app-title', { timeout: 30000 }).should('be.visible');
         // Selecionar a primeira requisição da coleção para garantir que estamos em uma requisição
-        cy.get('.sidebar-tree-container', { timeout: 20000 }).contains('Listar Dados', { timeout: 15000 }).click({ force: true });
+        cy.get('.sidebar-tree-container', { timeout: 20000 })
+            .contains('Listar Dados', { timeout: 15000 })
+            .click({ force: true });
     });
 
     // ────────────────────────────────────────────
@@ -27,16 +29,16 @@ describe('AuraFetch - Queries & Params Synchronization E2E', () => {
         cy.get('input[placeholder="Valor"]').last().clear().type('valor_abc', { parseSpecialCharSequences: false });
 
         // Verificar se a URL foi atualizada (deve conter chave=valor)
-        cy.get('input[placeholder="{{base_url}}/api/..."]')
-            .invoke('val')
-            .should('include', 'teste_query=valor_abc');
+        cy.get('input[placeholder="{{base_url}}/api/..."]').invoke('val').should('include', 'teste_query=valor_abc');
     });
 
     it('Deve preencher a tabela ao digitar Query Params na URL', () => {
         cy.get('.tab').contains('Query').click();
 
         // Digitar diretamente na barra de URL
-        cy.get('input[placeholder="{{base_url}}/api/..."]').clear().type(`${POSTMAN_ECHO}/get?q=tauri&lang=pt`, { parseSpecialCharSequences: false });
+        cy.get('input[placeholder="{{base_url}}/api/..."]')
+            .clear()
+            .type(`${POSTMAN_ECHO}/get?q=tauri&lang=pt`, { parseSpecialCharSequences: false });
 
         // Verificar se a tabela de Queries agora tem os itens nos inputs
         // O h3 deve conter "Query Parameters"
@@ -50,7 +52,9 @@ describe('AuraFetch - Queries & Params Synchronization E2E', () => {
     // 2. PATH PARAMS DETECTION
     // ────────────────────────────────────────────
     it('Deve detectar Path Params (:id) na URL e criar na tabela', () => {
-        cy.get('input[placeholder="{{base_url}}/api/..."]').clear().type(`${POSTMAN_ECHO}/users/:id/details`, { parseSpecialCharSequences: false });
+        cy.get('input[placeholder="{{base_url}}/api/..."]')
+            .clear()
+            .type(`${POSTMAN_ECHO}/users/:id/details`, { parseSpecialCharSequences: false });
 
         cy.get('.tab').contains('Params').click();
 
@@ -68,10 +72,12 @@ describe('AuraFetch - Queries & Params Synchronization E2E', () => {
     // 3. LAYOUT & DIMENSIONS
     // ────────────────────────────────────────────
     it('Deve respeitar a largura inicial do painel (800px)', () => {
-        cy.get('.request-panel').invoke('css', 'width').then((width) => {
-            const widthVal = parseInt(width as string);
-            expect(widthVal).to.be.closeTo(800, 10); // 800px +/- 10px margem
-        });
+        cy.get('.request-panel')
+            .invoke('css', 'width')
+            .then((width) => {
+                const widthVal = parseInt(width as string);
+                expect(widthVal).to.be.closeTo(800, 10); // 800px +/- 10px margem
+            });
     });
 
     // ────────────────────────────────────────────

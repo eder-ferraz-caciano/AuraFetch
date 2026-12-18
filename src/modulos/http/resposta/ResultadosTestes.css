@@ -1,0 +1,60 @@
+/* #region Resultados dos testes */
+.resultados-testes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+/* Faixa com o placar */
+.resultados-testes__resumo {
+    font-size: 13px;
+    font-weight: 700;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.resultados-testes__resumo--ok {
+    color: var(--success);
+    background: var(--success-bg);
+}
+
+.resultados-testes__resumo--falha {
+    color: var(--danger);
+    background: var(--danger-bg);
+}
+
+.resultados-testes__lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+/* Um teste: ícone, nome e erro */
+.resultados-testes__item {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.resultados-testes__icone-falha {
+    color: var(--danger);
+}
+
+.resultados-testes__erro {
+    grid-column: 2;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--danger);
+}
+/* #endregion */

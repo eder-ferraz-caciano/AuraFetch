@@ -1,0 +1,52 @@
+/* #region Gerador de snippet */
+.snippet-modal__cabecalho {
+    padding: 24px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.snippet-modal__linha {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.snippet-modal__titulo {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.snippet-modal__acoes {
+    display: flex;
+    gap: 8px;
+}
+
+.snippet-modal__linguagem {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.snippet-modal__nota {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* Bloco do código gerado */
+.snippet-modal__codigo {
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.3);
+    max-height: 400px;
+    overflow: auto;
+}
+
+.snippet-modal__codigo pre {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+}
+/* #endregion */

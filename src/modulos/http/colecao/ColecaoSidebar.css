@@ -1,0 +1,182 @@
+/* #region Topo da sidebar */
+.colecao-sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.colecao-sidebar__topo {
+    padding: 20px 16px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.colecao-sidebar__logo {
+    cursor: pointer;
+    margin: 0 0 14px;
+}
+
+.colecao-sidebar__rotulo-busca {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.colecao-sidebar__busca {
+    width: 100%;
+    padding: 6px 10px;
+    font-size: 13px;
+    border-radius: 6px;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 400;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border-strong);
+}
+/* #endregion */
+
+/* #region Abas Coleções / Histórico */
+.colecao-sidebar__abas {
+    display: flex;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.1);
+}
+
+.colecao-sidebar__aba {
+    flex: 1;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+}
+
+.colecao-sidebar__aba--ativa {
+    color: var(--accent-primary);
+    border-bottom-color: var(--accent-primary);
+}
+
+.colecao-sidebar__contador {
+    font-size: 9px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    padding: 1px 5px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-muted);
+}
+
+.colecao-sidebar__aba--ativa .colecao-sidebar__contador {
+    background: var(--accent-primary);
+    color: #fff;
+}
+/* #endregion */
+
+/* #region Ações e árvore */
+.colecao-sidebar__acoes {
+    padding: 8px 12px;
+    display: flex;
+    justify-content: flex-end;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.colecao-sidebar__acao {
+    padding: 5px;
+    margin: 0;
+    cursor: pointer;
+}
+
+.colecao-sidebar__novo-workspace {
+    display: flex;
+    gap: 4px;
+    padding: 4px 8px;
+}
+
+.colecao-sidebar__nome-workspace {
+    flex: 1;
+    font-size: 12px;
+    padding: 4px 8px;
+}
+
+.colecao-sidebar__ok {
+    padding: 4px 8px;
+    font-size: 11px;
+}
+
+.colecao-sidebar__arvore {
+    flex: 1;
+    padding: 10px 8px;
+    overflow: auto;
+    min-height: 100px;
+}
+
+.colecao-sidebar__sem-resultado {
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+/* Espaço no fim para soltar itens na raiz */
+.colecao-sidebar__folga {
+    height: 80px;
+    pointer-events: none;
+}
+
+.arvore-no__icone {
+    flex-shrink: 0;
+    opacity: 0.85;
+}
+
+.arvore-no--arrastando {
+    opacity: 0.3;
+}
+/* #endregion */
+
+/* #region Confirmação de exclusão */
+.colecao-sidebar__alerta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--danger);
+    margin-bottom: 16px;
+}
+
+.colecao-sidebar__alerta h3 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.3px;
+}
+
+.colecao-sidebar__texto-alerta {
+    color: var(--text-secondary);
+    margin-bottom: 28px;
+    line-height: 1.6;
+}
+
+.colecao-sidebar__texto-alerta strong {
+    color: var(--text-primary);
+}
+
+.colecao-sidebar__botoes-alerta {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+/* #endregion */

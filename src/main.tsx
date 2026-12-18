@@ -1,18 +1,21 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './styles/themes.css'
-import './styles/global.css'
-import './styles/animations.css'
-import App from './App.tsx'
-import { ErrorBoundary } from './components/ErrorBoundary'
-import { RequestProvider } from './context/RequestContext'
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './styles/themes.css';
+import './styles/global.css';
+import './styles/animations.css';
+import App from './App.tsx';
+import { ErrorBoundary } from './componentes/ErrorBoundary';
+import { ProvedorHttp } from './modulos/http/http.estado';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <RequestProvider>
-        <App />
-      </RequestProvider>
-    </ErrorBoundary>
-  </StrictMode>,
-)
+const raiz = document.getElementById('root');
+if (!raiz) throw new Error('Elemento #root não encontrado');
+
+createRoot(raiz).render(
+    <StrictMode>
+        <ErrorBoundary>
+            <ProvedorHttp>
+                <App />
+            </ProvedorHttp>
+        </ErrorBoundary>
+    </StrictMode>,
+);

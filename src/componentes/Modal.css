@@ -1,0 +1,23 @@
+/* #region Larguras do modal */
+/* Confirmações e avisos curtos */
+.modal-content--pequena {
+    width: 480px;
+}
+
+/* Gerador de snippet e formulários */
+.modal-content--media {
+    width: 720px;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* Runner e painéis com tabela */
+.modal-content--grande {
+    width: 960px;
+    max-height: 85vh;
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+/* #endregion */

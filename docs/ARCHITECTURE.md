@@ -1,140 +1,77 @@
 # AuraFetch — Architecture
 
 > **Este documento é lido no início de cada sessão de desenvolvimento com IA.**
-> Última atualização: 2026-03-30 | Versão: 1.3.2
+> Última atualização: 2026-12-18 | Versão: 1.4.0 (refatoração web)
 
 ---
 
 ## Estrutura de diretórios
 
+O front é **modular por assunto** (`src/modulos/<assunto>`), com componentes globais em `src/componentes` e utilitários em `src/compartilhado`. Cada componente tem o seu `.css` ao lado, com uma classe semântica por elemento.
+
 ```
-AuraFetch/
-├── src/
-│   ├── App.tsx              # Monolito principal (~3.940 linhas) — TODO: componentizar na Fase 2
-│   ├── App.css              # Estilos do App
-│   ├── main.tsx             # Entry point — ErrorBoundary envolve <App/>
-│   ├── index.css            # Estilos globais
-│   └── assets/
-│       └── react.svg
-├── src-tauri/               # Backend Rust (Tauri 2)
-│   ├── src/                 # Código Rust
-│   ├── tauri.conf.json      # Config: nome, versão, janela, CSP, bundler
-│   ├── capabilities/        # Permissões Tauri
-│   ├── icons/               # Ícones do app
-│   └── target/              # Build output (ignorado no git)
-├── cypress/
-│   ├── e2e/                 # 10 spec files, 121 testes
-│   ├── fixtures/            # sample-collection.json, sample-image.png, small-file.txt
-│   ├── tasks/               # file-tasks.ts (geração de arquivos grandes em runtime)
-│   └── support/             # commands.ts, e2e.ts
-├── docs/
-│   ├── PROJECT_OVERVIEW.md  # O que é o projeto, estado atual
-│   ├── ARCHITECTURE.md      # Este arquivo
-│   ├── TASKS.md             # Backlog e progresso
-│   └── superpowers/         # Specs e plans para execução com agentes
-│       ├── specs/           # Design documents
-│       └── plans/           # Implementation plans (checkbox format)
-├── public/                  # Assets estáticos
-├── .github/workflows/       # CI/CD (deploy.yml)
-└── configs raiz             # package.json, vite.config.ts, tsconfig.json, cypress.config.ts, etc.
+src/
+├── main.tsx                     # ErrorBoundary + ProvedorHttp envolvem <App/>
+├── App.tsx                      # Layout: Sidebar + área principal do modo (HTTP | Dev Tools)
+├── styles/                      # themes.css (variáveis), global.css (classes base), animations.css
+├── componentes/                 # Globais: Modal, Abas, TabelaChaveValor, EditorCodigo, Console, EstadoVazio, ErrorBoundary
+├── compartilhado/               # base64, rede (safeFetch, isTauri, leitura de arquivo), salvarArquivo, erro
+└── modulos/
+    ├── layout/Sidebar.tsx       # Alternador HTTP Client | Dev Tools
+    ├── devtools/                # Painel e ferramentas (QR, JWT, RTSP, etiquetas...)
+    └── http/
+        ├── http.tipos.ts        # Tipos do domínio (RequestModel, CollectionNode, ResultadoTeste...)
+        ├── http.estado.tsx      # ProvedorHttp / useHttp: coleção, globais, nó ativo, resposta, logs, timeout
+        ├── HttpTela.tsx         # Escolhe a tela pelo tipo do nó: BoasVindas, Workspace, Pasta, Requisição
+        ├── colecao/             # Árvore (funções puras), fábricas, persistência, import Postman, sidebar
+        ├── ambiente/            # Resolução de {{variáveis}} (pasta > ambiente > global) e CRUD de ambientes
+        ├── auth/                # Editor de autenticação (inherit, bearer, basic, apikey, oauth2)
+        ├── requisicao/          # Barra de URL, corpo, testes, snippet, montar/enviar requisição
+        ├── resposta/            # Painel de resposta, visualizador (JSON, imagem, PDF, HTML isolado), testes
+        ├── script/              # Scripts em Web Worker (API aurafetch.* + compat pm.*)
+        ├── runner/              # Executa pasta/workspace em lote com relatório
+        ├── websocket/           # Conexão (plugin Tauri ou WebSocket nativo) e chat
+        ├── historico/           # Lista de histórico do workspace
+        └── pasta/, workspace/   # Telas de configuração
+src-tauri/src/lib.rs             # Comandos: RTSP (ffmpeg), PTZ/ONVIF, ping (validado, multiplataforma)
 ```
 
-## App.tsx — Mapa do monolito
+## Fluxo de uma requisição
 
-O `App.tsx` é o arquivo central com ~3.940 linhas. Aqui está o mapa das seções:
+1. `useExecucao.executar(noId, sinal)` lê o estado atual (`lerEstado()`).
+2. `montarRequisicao` resolve variáveis, auth e headers herdados, path params e query → `{ metodo, url, headers, corpo }`.
+3. `enviarRequisicao` usa `safeFetch` (plugin HTTP do Tauri ou `fetch` do navegador), com timeout e cancelamento.
+4. `lerResposta` classifica o corpo (json, texto, imagem, pdf, html, binário) e mede tempo e tamanho.
+5. Se houver `testScript`, roda no worker com `aurafetch.response`; resultados vão para `resposta.tests`.
+6. Grava no histórico do workspace (máx. 50).
 
-| Linhas | Seção | Responsabilidade |
-|--------|-------|-----------------|
-| 1-18 | Imports | React, Tauri plugins, CodeMirror, Lucide icons |
-| 20-40 | `ErrorBoundary` | Classe React para capturar erros de renderização |
-| 43-48 | `safeFetch()` | Detecta Tauri vs browser, usa fetch nativo ou plugin |
-| 50-65 | `readFileWithSizeGuard()` | Lê arquivo com limite de 50MB |
-| 67-175 | Types | `HttpMethod`, `AuthType`, `RequestModel`, `CollectionNode`, etc. |
-| 177-340 | Migração & dados iniciais | Migração de localStorage legado, estado inicial |
-| 345-418 | Helpers de URL | Sincronização de URL com params |
-| 419+ | `App()` component | Componente principal (~3.500 linhas) |
+Funções puras (`arvore`, `variaveis`, `montarRequisicao`, `sincronizarUrl`, `snippets`, `script.api`, `importarPostman`, `enviarRequisicao`, `runner`) têm testes Vitest ao lado (`*.test.ts`).
 
-### Dentro de `App()`:
+## Scripts e testes
 
-| Área | O que faz |
-|------|-----------|
-| useState hooks (28x) | Estado global: collection, activeNodeId, environments, auth, loading, etc. |
-| `addLog()` | Adiciona log ao console (`.log-line.log-${type}` dentro de `.console-panel`) |
-| `workspaceConfig.history` | Histórico de requisições, persistido em localStorage como parte da coleção |
-| `sendRequest()` | Executa a requisição HTTP/WebSocket |
-| WebSocket logic | Connect/disconnect/send com `@tauri-apps/plugin-websocket` |
-| Pre-request scripts | `new AsyncFunction('aurafetch', 'fetch', 'tauriFetch', scriptBody)` |
-| Render: sidebar | Árvore de coleções com drag & drop |
-| Render: request builder | Método, URL, tabs (Body, Headers, Auth, Params, Scripts) |
-| Render: response viewer | Status, tabs (Body, Headers, Console), renderização condicional |
-| Render: modals | Import/export, workspace config, environments |
+- Rodam num **Web Worker** (`script.worker.ts`), sem acesso ao DOM nem às APIs do Tauri; `fetch` é repassado ao app principal; limite de 30 s.
+- Contrato estável: `aurafetch.setEnv`, `aurafetch.setVar`, `aurafetch.getVar`, `aurafetch.log`.
+- Testes: `aurafetch.test(nome, fn)`, `aurafetch.expect(v)` (toBe, toEqual, toContain, toHaveProperty, toBeTruthy, `.not`...), `aurafetch.response` (status, headers, json(), text()).
+- Compatibilidade Postman: `pm.test`, `pm.expect` (estilo chai), `pm.response.to.have.status/header`, `pm.environment`, `pm.variables`, `pm.globals`.
+
+## Segurança
+
+- Resposta HTML é exibida em `<iframe sandbox="">` (sem scripts, sem acesso ao app).
+- CSP definida em `tauri.conf.json`.
+- `ping_host` valida o host (sem opções injetadas) e usa flags por sistema; RTSP só aceita `rtsp://`/`rtsps://`.
 
 ## Persistência
 
 | Dado | Chave localStorage | Formato |
 |------|-------------------|---------|
-| Coleções (principal) | `aurafetch_collection_v2` | JSON: array de `CollectionNode` |
+| Coleções (principal) | `aurafetch_collection_v2` | JSON: array de `CollectionNode` (ambientes e histórico dentro do workspace) |
 | Variáveis globais | `aurafetch_globals` | JSON: array de `EnvVar` |
-| Environments | `aurafetch_envs` | JSON |
-| Environment ativo | `aurafetch_env_active` | string |
+| Legado | `aurafetch_envs`, `aurafetch_env_active` | Migrados na primeira leitura |
 
-> **Atenção:** Na Fase 4 (renomeação para DevLoid), todas as chaves serão migradas para prefixo `devloid_`. As chaves antigas são mantidas por 1 release para rollback seguro.
+Gravação com debounce de 300 ms; arquivos (`webFile`, `webBinaryFile`) nunca vão para o localStorage.
 
-## Padrões de teste (Cypress)
+## Padrões de teste
 
-- **`cy.intercept()`** para controlar payloads de response sem servidor externo
-- **`cy.task()`** para gerar/limpar arquivos grandes em runtime (nunca commitados)
-- **`selectFile()`** para upload real de arquivos
-- **`cy.window()`** para manipular localStorage e criar spies
-- **Guard `isTauri()`**: testes de WebSocket e funcionalidades Tauri-only usam skip automático no browser
-- **Seletores**: usar placeholders exatos do app (PT-BR), `.should('exist')` em vez de `.should('be.visible')` para elementos em containers com `overflow: hidden`
-
-## Arquitetura-alvo (após Fase 2)
-
-A Fase 2 vai decompor o monolito em:
-
-```
-src/
-├── App.tsx                        # ~100 linhas — orquestrador
-├── main.tsx                       # ErrorBoundary envolve <App/>
-├── index.css
-├── types/
-│   └── index.ts                   # Todos os tipos TypeScript
-├── context/
-│   └── RequestContext.tsx         # Estado global (React Context, sem lib externa)
-├── hooks/
-│   ├── useRequest.ts              # Lógica de envio de requisição HTTP
-│   ├── useWebSocket.ts            # Lógica de conexão WebSocket
-│   ├── useCollection.ts           # CRUD de workspaces/pastas/requisições
-│   └── useEnvironment.ts          # Gerenciamento de environments e variáveis
-├── utils/
-│   └── safeFetch.ts               # isTauri(), readFileWithSizeGuard()
-├── styles/
-│   ├── global.css                 # Estilos globais (migrado de App.css + index.css)
-│   ├── themes.css                 # Variáveis CSS de tema
-│   └── animations.css             # Animações e transições
-└── components/
-    ├── ErrorBoundary/
-    │   └── index.tsx              # Extraído do App.tsx, importado pelo main.tsx
-    ├── layout/
-    │   ├── Sidebar.tsx            # Seletor HTTP Client | Dev Tools no topo
-    │   └── SidebarModeSwitch.tsx
-    ├── http/                      # Componentes do cliente HTTP
-    │   ├── CollectionTree.tsx
-    │   ├── RequestBuilder.tsx
-    │   ├── RequestTabs.tsx
-    │   ├── ResponseViewer.tsx
-    │   ├── Console.tsx
-    │   ├── WebSocketPanel.tsx
-    │   ├── EnvironmentPanel.tsx
-    │   ├── HistoryPanel.tsx
-    │   └── CodeSnippet.tsx
-    └── devtools/                  # NOVO — Fase 3a/3b
-        ├── DevToolsHome.tsx
-        ├── generators/
-        ├── converters/
-        ├── validators/
-        └── network/
-```
-
-**Regra:** nenhum arquivo > 300 linhas. `RequestContext.tsx` é o único ponto de estado global.
+- **Vitest** (`npm test`) para funções puras.
+- **Cypress** (`npm run cypress:run`, com `npm run dev` rodando): `cy.intercept()` para respostas, `cy.task()` para arquivos grandes, `selectFile()` para upload; `.should('exist')` em vez de `be.visible` dentro de `overflow: hidden`.
+- CI (`.github/workflows/ci.yml`): typecheck, lint, prettier, vitest, build, Cypress e `cargo fmt/clippy/test`.

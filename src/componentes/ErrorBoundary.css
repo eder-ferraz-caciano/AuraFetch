@@ -1,0 +1,11 @@
+/* #region Tela de erro */
+.erro-app {
+    padding: 40px;
+    color: var(--text-primary);
+    text-align: center;
+}
+
+.erro-app__mensagem {
+    color: var(--danger);
+}
+/* #endregion */

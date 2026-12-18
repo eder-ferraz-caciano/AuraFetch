@@ -1,0 +1,44 @@
+/* #region Barra de URL */
+/* Caixa com método e URL */
+.barra-url__campo {
+    margin: 0;
+    height: 44px;
+    padding-left: 2px;
+}
+
+/* Selo "WS" no lugar do método */
+.barra-url__ws {
+    padding: 0 16px;
+    font-weight: 900;
+    font-size: 14px;
+    color: var(--accent-primary);
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.barra-url__metodo {
+    flex-shrink: 0;
+    width: 120px;
+}
+
+.barra-url__divisor {
+    width: 1px;
+    height: 24px;
+    background: var(--border-strong);
+}
+
+/* Campo de URL em fonte mono */
+.barra-url__url {
+    flex: 1;
+    font-size: 15px;
+    font-family: var(--font-mono);
+    letter-spacing: 0.3px;
+    background: transparent;
+}
+
+.barra-url__repetir {
+    padding: 10px 14px;
+}
+/* #endregion */

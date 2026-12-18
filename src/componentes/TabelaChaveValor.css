@@ -1,0 +1,36 @@
+/* #region Tabela chave/valor */
+/* Remove a margem herdada de .headers-container */
+.tabela-kv {
+    margin-top: 0;
+}
+
+/* Título opcional acima da tabela */
+.tabela-kv__titulo {
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* Colunas: chave, valor, remover */
+.tabela-kv__grade {
+    grid-template-columns: 1fr 1fr 40px;
+    align-items: center;
+}
+
+/* Colunas com a caixa de ligar/desligar na frente */
+.tabela-kv__grade--com-ativo {
+    grid-template-columns: 30px 1fr 1fr 40px;
+}
+
+/* Linha desligada fica apagada */
+.tabela-kv__linha--desligada {
+    opacity: 0.4;
+}
+
+/* Botão de nova linha */
+.tabela-kv__adicionar {
+    margin-top: 12px;
+    font-size: 11px;
+}
+/* #endregion */

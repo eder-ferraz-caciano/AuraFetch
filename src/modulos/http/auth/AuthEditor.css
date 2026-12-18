@@ -1,0 +1,76 @@
+/* #region Editor de autenticação */
+.auth-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 640px;
+}
+
+/* Rótulo do seletor de esquema */
+.auth-editor__rotulo-secao {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.auth-editor__esquema {
+    width: 300px;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* Aviso de herança */
+.auth-editor__aviso {
+    margin: 0;
+    padding: 10px 14px;
+    background: rgba(99, 102, 241, 0.08);
+    border-left: 2px solid var(--accent-primary);
+    border-radius: 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-family: var(--font-mono);
+}
+
+/* Campo com rótulo acima */
+.auth-editor__campo {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.auth-editor__campo--inteiro {
+    grid-column: 1 / -1;
+}
+
+.auth-editor__mono {
+    font-family: var(--font-mono);
+}
+
+.auth-editor__dica {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+/* Grades de duas e três colunas */
+.auth-editor__grade {
+    display: grid;
+    gap: 16px;
+}
+
+.auth-editor__grade--duas {
+    grid-template-columns: 1fr 1fr;
+}
+
+.auth-editor__grade--tres {
+    grid-template-columns: 1fr 1.5fr 1fr;
+}
+/* #endregion */

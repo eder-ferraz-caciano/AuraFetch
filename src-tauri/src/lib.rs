@@ -75,6 +75,44 @@ fn find_jpeg_start(buf: &[u8]) -> Option<usize> {
     None
 }
 
+/// Aceita só URLs rtsp:// ou rtsps:// (evita que a URL vire opção do ffmpeg).
+fn validar_url_rtsp(url: &str) -> Result<(), String> {
+    let minuscula = url.trim().to_ascii_lowercase();
+    if !(minuscula.starts_with("rtsp://") || minuscula.starts_with("rtsps://")) {
+        return Err("URL deve começar com rtsp:// ou rtsps://".to_string());
+    }
+    if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("URL RTSP contém espaços ou caracteres inválidos".to_string());
+    }
+    Ok(())
+}
+
+/// Aceita só nomes de host e IPs (evita injeção de opções no comando ping).
+fn validar_host(host: &str) -> Result<(), String> {
+    let valido = !host.is_empty()
+        && host.len() <= 253
+        && !host.starts_with('-')
+        && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '_' | '%'));
+    if valido {
+        Ok(())
+    } else {
+        Err("Host inválido".to_string())
+    }
+}
+
+/// Argumentos de um único ping com timeout de 5 s conforme o sistema operacional.
+fn argumentos_ping(host: &str) -> Vec<String> {
+    let mut args: Vec<String> = if cfg!(windows) {
+        vec!["-n".into(), "1".into(), "-w".into(), "5000".into()]
+    } else if cfg!(target_os = "macos") {
+        vec!["-c".into(), "1".into(), "-t".into(), "5".into()]
+    } else {
+        vec!["-c".into(), "1".into(), "-W".into(), "5".into()]
+    };
+    args.push(host.to_string());
+    args
+}
+
 /// Single ffmpeg process: video (MJPEG) → stdout, audio (PCM s16le) → stderr (pipe:2).
 /// Uses -loglevel quiet so stderr only carries raw audio data.
 #[tauri::command]
@@ -83,8 +121,9 @@ fn start_rtsp_stream(
     state: tauri::State<FfmpegProcess>,
     url: String,
 ) -> Result<(), String> {
+    validar_url_rtsp(&url)?;
     {
-        let mut guard = state.0.lock().unwrap();
+        let mut guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(ref mut child) = *guard {
             child.kill().ok();
             child.wait().ok();
@@ -126,7 +165,7 @@ fn start_rtsp_stream(
     let stderr = child.stderr.take();
 
     {
-        let mut guard = state.0.lock().unwrap();
+        let mut guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
         *guard = Some(child);
     }
 
@@ -193,7 +232,7 @@ fn start_rtsp_stream(
 
 #[tauri::command]
 fn stop_rtsp_stream(state: tauri::State<FfmpegProcess>) {
-    let mut guard = state.0.lock().unwrap();
+    let mut guard = state.0.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(ref mut child) = *guard {
         child.kill().ok();
         child.wait().ok();
@@ -203,6 +242,7 @@ fn stop_rtsp_stream(state: tauri::State<FfmpegProcess>) {
 
 #[tauri::command]
 fn rtsp_snapshot(url: String) -> Result<String, String> {
+    validar_url_rtsp(&url)?;
     let ffmpeg_bin = find_ffmpeg().ok_or_else(|| {
         "ffmpeg não encontrado. Instale o ffmpeg e adicione ao PATH.".to_string()
     })?;
@@ -437,8 +477,10 @@ fn send_onvif_soap(url: &str, body: &str, action: &str) -> Result<String, String
 /// Run a single ICMP ping via the system `ping` command and return the round-trip time in ms.
 #[tauri::command]
 fn ping_host(host: String) -> Result<f64, String> {
+    let host = host.trim().to_string();
+    validar_host(&host)?;
     let output = std::process::Command::new("ping")
-        .args(["-n", "1", "-w", "5000", &host])
+        .args(argumentos_ping(&host))
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .output()
@@ -450,6 +492,7 @@ fn ping_host(host: String) -> Result<f64, String> {
         && !stdout.contains("Request timed out")
         && !stdout.contains("Esgotado o tempo limite")
         && !stdout.contains("unreachable")
+        && !stdout.contains("Unreachable")
     {
         // Try to extract time from "time=XXms" or "tempo=XXms" or "time<1ms"
         if let Some(cap) = stdout.find("time=").or_else(|| stdout.find("tempo=").or_else(|| stdout.find("time<"))) {
@@ -497,4 +540,34 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn host_valido_e_invalido() {
+        assert!(validar_host("example.com").is_ok());
+        assert!(validar_host("192.168.0.1").is_ok());
+        assert!(validar_host("fe80::1%eth0").is_ok());
+        assert!(validar_host("-f").is_err());
+        assert!(validar_host("a b").is_err());
+        assert!(validar_host("a;rm").is_err());
+        assert!(validar_host("").is_err());
+    }
+
+    #[test]
+    fn url_rtsp() {
+        assert!(validar_url_rtsp("rtsp://admin:1@10.0.0.2:554/onvif1").is_ok());
+        assert!(validar_url_rtsp("RTSPS://cam/x").is_ok());
+        assert!(validar_url_rtsp("-i /etc/passwd").is_err());
+        assert!(validar_url_rtsp("http://x").is_err());
+        assert!(validar_url_rtsp("rtsp://a b").is_err());
+    }
+
+    #[test]
+    fn ping_termina_no_host() {
+        assert_eq!(argumentos_ping("h").last().map(String::as_str), Some("h"));
+    }
 }

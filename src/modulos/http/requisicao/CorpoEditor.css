@@ -1,0 +1,175 @@
+/* #region Editor do corpo */
+.corpo-editor {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Seletor de tipo de corpo */
+.corpo-editor__tipos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 0 4px;
+    margin-bottom: 8px;
+}
+
+.corpo-editor__tipo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.corpo-editor__tipo input {
+    accent-color: var(--accent-primary);
+    width: 12px;
+    height: 12px;
+}
+
+.corpo-editor__tipo--ativo {
+    color: var(--accent-primary);
+}
+
+/* Área do conteúdo com fundo do editor */
+.corpo-editor__area {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    background: #282c34;
+}
+/* #endregion */
+
+/* #region GraphQL */
+.corpo-editor__graphql {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.corpo-editor__graphql-query {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--border-subtle);
+    min-height: 0;
+}
+
+.corpo-editor__graphql-vars {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.corpo-editor__subtitulo {
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-primary);
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.corpo-editor__subtitulo--vars {
+    color: var(--success);
+}
+/* #endregion */
+
+/* #region Campos de formulário */
+.corpo-editor__campos {
+    padding: 12px;
+    overflow-y: auto;
+    height: 100%;
+    margin-top: 0;
+}
+
+.corpo-editor__linha {
+    grid-template-columns: 30px 1fr 1fr 40px;
+    align-items: center;
+}
+
+.corpo-editor__linha--com-tipo {
+    grid-template-columns: 30px 1fr 1fr 100px 40px;
+}
+
+.corpo-editor__linha--desligada {
+    opacity: 0.4;
+}
+
+.corpo-editor__arquivo {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+}
+
+.corpo-editor__nome-arquivo {
+    font-size: 11px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.corpo-editor__botao-pequeno {
+    font-size: 11px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.corpo-editor__tipo-campo {
+    font-size: 11px;
+    padding: 4px;
+}
+
+.corpo-editor__adicionar {
+    margin-top: 12px;
+    font-size: 11px;
+}
+/* #endregion */
+
+/* #region Binário */
+.corpo-editor__binario {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 24px;
+}
+
+.corpo-editor__binario .estado-vazio {
+    flex: 0;
+}
+
+.corpo-editor__arquivo-escolhido {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.2);
+    text-align: left;
+}
+
+.corpo-editor__arquivo-nome {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.corpo-editor__arquivo-caminho {
+    font-size: 11px;
+    color: var(--text-muted);
+    word-break: break-all;
+}
+/* #endregion */

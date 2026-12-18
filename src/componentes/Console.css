@@ -1,0 +1,65 @@
+/* #region Console */
+/* Painel em coluna ocupando a altura disponível */
+.console {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Cabeçalho com título e ações */
+.console__cabecalho {
+    padding: 8px 12px;
+    margin-bottom: 0;
+    background: rgba(0, 0, 0, 0.2);
+}
+
+.console__titulo {
+    color: var(--text-muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.console__acoes {
+    display: flex;
+    gap: 8px;
+}
+
+/* Área rolável das linhas */
+.console__linhas {
+    flex: 1;
+    min-height: 200px;
+    overflow-y: auto;
+    background: rgba(0, 0, 0, 0.15);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.console--compacto .console__linhas {
+    min-height: 0;
+    height: 200px;
+    font-size: 11px;
+}
+
+.console__hora {
+    width: 70px;
+    display: inline-block;
+}
+
+.console__mensagem {
+    flex: 1;
+}
+
+/* Bloco de dados (JSON) de uma linha */
+.console__dados {
+    width: 100%;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin-top: 4px;
+    font-size: 11px;
+    background: rgba(0, 0, 0, 0.3);
+    padding: 6px;
+    border-radius: 4px;
+    color: var(--text-muted);
+}
+/* #endregion */

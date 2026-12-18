@@ -1,7 +1,7 @@
 # AuraFetch — Tasks
 
 > **Este documento é lido no início de cada sessão de desenvolvimento com IA.**
-> Última atualização: 2026-03-30 | Versão: 1.3.2
+> Última atualização: 2026-12-18 | Versão: 1.4.0
 
 ---
 
@@ -164,3 +164,20 @@
 - [ ] Sistema de plugins
 - [ ] Testes unitários complementares (Vitest)
 - [ ] Novo logo/branding DevLoid
+
+---
+
+## Refatoração web e recursos estilo Postman (branch `refactor/web`, 2026-12)
+
+- [x] Dependências atualizadas, `npm audit` zerado, CI (typecheck, lint, prettier, vitest, build, Cypress, cargo)
+- [x] App.tsx monolítico substituído por módulos por assunto (`src/modulos/http/*`); código morto removido
+- [x] Bugs: WebSocket instanciado 3 vezes, query duplicada, path param sem escape, mutação de estado, import sem validação
+- [x] Segurança: iframe de HTML com `sandbox`, CSP, validação de host do ping e URL RTSP, mutex sem `unwrap`
+- [x] Scripts em Web Worker com limite de 30 s
+- [x] Testes pós-resposta (`aurafetch.test/expect`, compat `pm.*`) e aba de resultados
+- [x] Runner de pasta/workspace com relatório
+- [x] Importação de coleção Postman v2.1
+- [x] Métodos HEAD e OPTIONS, timeout configurável, snippet Python
+- [x] Dev Tools movidas para `src/modulos/devtools` sem erros de lint
+- [ ] Extrair estilos inline das ferramentas Dev Tools para CSS por componente
+- [ ] Validar o build desktop (`npx tauri build`) e `cargo clippy` numa máquina com webkit2gtk

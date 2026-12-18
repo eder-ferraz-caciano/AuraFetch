@@ -1,0 +1,13 @@
+/* #region Abas em botão */
+/* As abas "linha" viraram <button>: remove o visual padrão do botão */
+.tabs > button.tab {
+    background: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    font: inherit;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+/* #endregion */

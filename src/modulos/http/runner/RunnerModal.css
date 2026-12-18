@@ -1,0 +1,164 @@
+/* #region Cabeçalho e opções */
+.runner__cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.runner__titulo {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.runner__opcoes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.runner__opcao {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.runner__opcao--caixa {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: 8px;
+}
+
+.runner__numero {
+    width: 90px;
+}
+
+.runner__botoes {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+/* #endregion */
+
+/* #region Placar */
+.runner__resumo {
+    display: flex;
+    gap: 10px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.runner__numero-resumo {
+    font-size: 12px;
+    font-family: var(--font-mono);
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: var(--bg-deep);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+.runner__numero-resumo--ok {
+    color: var(--success);
+}
+
+.runner__numero-resumo--falha {
+    color: var(--danger);
+}
+/* #endregion */
+
+/* #region Fila e resultados */
+.runner__tabela {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 24px 24px;
+    min-height: 240px;
+}
+
+.runner__fila {
+    margin: 8px 0 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.runner__resultados {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.runner__resultados th {
+    text-align: left;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    padding: 8px;
+    border-bottom: 1px solid var(--border-strong);
+}
+
+.runner__resultados td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+}
+
+.runner__celula-icone {
+    width: 24px;
+    color: var(--success);
+}
+
+.runner__linha--falha .runner__celula-icone,
+.runner__linha--falha .runner__status {
+    color: var(--danger);
+}
+
+.runner__linha--rodando {
+    color: var(--text-muted);
+}
+
+.runner__girando {
+    animation: spin 1s linear infinite;
+}
+
+.runner__iteracao {
+    margin-left: 6px;
+    font-size: 10px;
+    color: var(--text-muted);
+}
+
+.runner__url {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+    word-break: break-all;
+    margin-top: 2px;
+}
+
+.runner__teste-falho {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--danger);
+    margin-top: 2px;
+}
+
+.runner__status,
+.runner__tempo {
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+/* #endregion */

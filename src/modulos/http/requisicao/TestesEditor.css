@@ -1,0 +1,40 @@
+/* #region Editor de testes */
+.testes-editor {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.testes-editor__cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* Lista curta da API disponível */
+.testes-editor__api {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}
+
+.testes-editor__api code {
+    color: var(--accent-primary);
+}
+
+.testes-editor__exemplo {
+    padding: 5px 10px;
+    font-size: 11px;
+}
+
+.testes-editor__codigo {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+}
+/* #endregion */

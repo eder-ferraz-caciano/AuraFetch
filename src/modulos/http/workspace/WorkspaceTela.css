@@ -1,0 +1,179 @@
+/* #region Tela do workspace */
+.workspace-tela {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.workspace-tela__cabecalho {
+    padding: 20px 32px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.workspace-tela__titulo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+}
+
+.workspace-tela__acoes {
+    display: flex;
+    gap: 8px;
+}
+
+.workspace-tela__botao {
+    padding: 8px 14px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.workspace-tela__mini {
+    padding: 2px;
+}
+
+.workspace-tela__conteudo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+/* #endregion */
+
+/* #region Lista de ambientes */
+/* Bolinha que ativa/desativa o ambiente */
+.workspace-tela__ponto {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    background: var(--text-muted);
+}
+
+.workspace-tela__ponto--ativo {
+    background: var(--success);
+    box-shadow: 0 0 6px var(--success);
+}
+
+.workspace-tela__nome-ambiente {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workspace-tela__nota {
+    margin-top: 12px;
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.6;
+}
+
+.workspace-tela__nota code {
+    color: var(--accent-primary);
+}
+/* #endregion */
+
+/* #region Globais e resumo */
+.workspace-tela__globais,
+.workspace-tela__resumo {
+    padding: 24px 32px;
+    flex: 1;
+    overflow-y: auto;
+    max-width: 864px;
+}
+
+.workspace-tela__subtitulo {
+    font-size: 16px;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.workspace-tela__descricao {
+    color: var(--text-muted);
+    font-size: 13px;
+    margin: -8px 0 20px;
+}
+
+.workspace-tela__cartao {
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.workspace-tela__numeros {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.workspace-tela__numero {
+    padding: 16px;
+    text-align: center;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(0, 0, 0, 0.15);
+}
+
+.workspace-tela__numero-rotulo {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+}
+
+.workspace-tela__numero-valor {
+    font-size: 24px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+}
+
+.workspace-tela__numero-valor--acento {
+    color: var(--accent-primary);
+}
+
+.workspace-tela__numero-valor--sucesso {
+    color: var(--success);
+}
+
+.workspace-tela__numero-valor--neutro {
+    color: var(--text-muted);
+}
+
+/* Linha de configuração (timeout) */
+.workspace-tela__config {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+}
+
+.workspace-tela__config-rotulo {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.workspace-tela__timeout {
+    width: 80px;
+    text-align: center;
+    font-size: 13px;
+    padding: 4px 8px;
+}
+
+.workspace-tela__unidade {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+/* #endregion */

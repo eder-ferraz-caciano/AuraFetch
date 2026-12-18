@@ -1,0 +1,8 @@
+/* #region Sidebar */
+/* Estrutura base em styles/global.css (.sidebar, .sidebar-mode-switch, .mode-btn) */
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+/* #endregion */

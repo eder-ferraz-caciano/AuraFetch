@@ -1,0 +1,104 @@
+/* #region Cabeçalho da resposta */
+.resposta-painel__cabecalho {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.resposta-painel__metricas {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+}
+
+/* Tempo e tamanho em fonte mono */
+.resposta-painel__metrica {
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 500;
+    font-family: var(--font-mono);
+}
+
+.resposta-painel__metrica--tempo {
+    color: var(--info);
+}
+
+.resposta-painel__acoes {
+    display: flex;
+    gap: 6px;
+}
+
+.resposta-painel__botao {
+    padding: 5px 10px;
+    font-size: 11px;
+}
+
+.resposta-painel__botao--perigo {
+    color: var(--danger);
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+/* Caixa do corpo da resposta */
+.resposta-painel__corpo {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle);
+    background: #212121;
+    overflow: hidden;
+}
+/* #endregion */
+
+/* #region Headers da resposta */
+.resposta-painel__headers {
+    padding: 24px;
+}
+
+.resposta-painel__tabela {
+    padding: 0;
+    overflow: hidden;
+}
+
+.resposta-painel__linha {
+    grid-template-columns: minmax(200px, 1fr) 2fr;
+    border-top: 1px solid var(--border-subtle);
+    padding: 10px 20px;
+    font-size: 13px;
+}
+
+.resposta-painel__linha--titulo {
+    background: rgba(0, 0, 0, 0.2);
+    padding: 12px 20px;
+    border-top: none;
+}
+
+.resposta-painel__linhas {
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.resposta-painel__chave {
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-family: var(--font-mono);
+}
+
+.resposta-painel__valor {
+    color: var(--text-primary);
+    word-break: break-all;
+    font-family: var(--font-mono);
+}
+/* #endregion */
+
+/* #region Aba de testes */
+.resposta-painel__testes--ok {
+    color: var(--success);
+}
+
+.resposta-painel__testes--falha {
+    color: var(--danger);
+}
+/* #endregion */

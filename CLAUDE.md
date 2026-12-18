@@ -43,32 +43,27 @@ Ao iniciar qualquer sessão de desenvolvimento, ler obrigatoriamente:
 | Bundler | Vite | 7.3 |
 | Editor de código | CodeMirror 6 | 6.x |
 | Ícones | Lucide React | 0.575 |
-| Testes E2E | Cypress | 15.11 |
-| Versionamento | standard-version | 9.5 |
+| Testes E2E | Cypress | 15.21 |
+| Testes unitários | Vitest | 5.x |
+| Versionamento | commit-and-tag-version | 12.x |
 
 ## 5. ESTRUTURA DE ARQUIVOS
 
+Front modular por assunto. Mapa completo em `docs/ARCHITECTURE.md`.
+
 ```
-AuraFetch/
-├── src/
-│   ├── App.tsx              # Monolito principal (~3.940 linhas)
-│   ├── App.css              # Estilos do App
-│   ├── main.tsx             # Entry point — ErrorBoundary envolve <App/>
-│   └── index.css            # Estilos globais
-├── src-tauri/               # Backend Rust (Tauri 2)
-│   ├── src/lib.rs           # Plugins: http, dialog, fs, websocket
-│   ├── tauri.conf.json      # Config: nome, versão, janela, CSP
-│   └── capabilities/        # Permissões Tauri
-├── cypress/
-│   ├── e2e/                 # 10 spec files, 121 testes
-│   ├── fixtures/            # Arquivos de teste
-│   └── tasks/               # Geração de arquivos grandes em runtime
-├── docs/
-│   ├── PROJECT_OVERVIEW.md  # Resumo do projeto
-│   ├── ARCHITECTURE.md      # Arquitetura técnica
-│   └── TASKS.md             # Backlog e progresso
-└── .claude/commands/        # Comandos customizados
+src/
+├── App.tsx / main.tsx       # Layout e entrada (ErrorBoundary + ProvedorHttp)
+├── componentes/             # Componentes globais reutilizáveis (Modal, Abas, TabelaChaveValor...)
+├── compartilhado/           # Utilitários (rede/safeFetch/isTauri, base64, salvarArquivo)
+├── modulos/http/            # Cliente HTTP por assunto (colecao, requisicao, resposta, script, runner...)
+├── modulos/devtools/        # Ferramentas Dev Tools
+└── styles/                  # Tema e classes base
+src-tauri/src/lib.rs         # Comandos Rust (RTSP, PTZ, ping)
+cypress/e2e/                 # Testes E2E
 ```
+
+Cada componente tem seu `.css` ao lado; funções puras têm `*.test.ts` (Vitest).
 
 ## 6. PERSISTÊNCIA
 
@@ -108,12 +103,14 @@ npm run dev              # Dev server (localhost:5173)
 npx tauri dev            # Dev com Tauri (app desktop)
 npm run build            # Build web
 npx tauri build          # Build desktop (.exe + .msi)
-npm run release          # Bump patch version (standard-version)
+npm run release          # Bump patch version (commit-and-tag-version)
 npm run release:minor    # Bump minor version
 npm run release:major    # Bump major version
 npm run cypress:open     # Cypress UI
 npm run cypress:run      # Cypress headless
 npm run lint             # ESLint
+npm test                 # Vitest
+npm run check            # typecheck + lint + test
 ```
 
 ## 10. FLUXO DE RELEASE

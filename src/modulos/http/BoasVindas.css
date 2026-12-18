@@ -1,0 +1,46 @@
+/* #region Boas-vindas */
+.boas-vindas {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+}
+
+.boas-vindas__logo {
+    border-radius: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.boas-vindas__titulo {
+    color: var(--text-primary);
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+}
+
+.boas-vindas__texto {
+    max-width: 400px;
+    text-align: center;
+    line-height: 1.6;
+    margin-bottom: 32px;
+}
+
+/* Linha tracejada antes do botão do exemplo */
+.boas-vindas__separador {
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px dashed var(--border-strong);
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    justify-content: center;
+}
+
+.boas-vindas__exemplo {
+    background: var(--accent-gradient);
+    border: none;
+    box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+}
+/* #endregion */

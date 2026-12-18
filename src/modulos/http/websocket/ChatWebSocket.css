@@ -1,0 +1,85 @@
+/* #region Chat WebSocket */
+.chat-ws {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-panel-solid);
+}
+
+/* Lista rolável de mensagens */
+.chat-ws__mensagens {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.1);
+}
+
+/* Balão de mensagem; a posição depende do tipo */
+.chat-ws__mensagem {
+    max-width: 80%;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.chat-ws__mensagem--sent {
+    align-self: flex-end;
+    background: var(--accent-primary);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(99, 102, 241, 0.2);
+}
+
+.chat-ws__mensagem--received {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--border-strong);
+}
+
+.chat-ws__mensagem--info,
+.chat-ws__mensagem--error {
+    align-self: center;
+    padding: 4px;
+    color: var(--text-muted);
+}
+
+.chat-ws__mensagem--error {
+    color: var(--danger);
+}
+
+.chat-ws__selo {
+    font-size: 10px;
+    opacity: 0.7;
+    margin-right: 8px;
+    font-family: var(--font-mono);
+}
+
+.chat-ws__selo--recebida {
+    color: var(--success);
+}
+
+.chat-ws__texto {
+    display: inline;
+    margin: 0;
+    font-family: var(--font-mono);
+    white-space: pre-wrap;
+}
+
+/* Barra de envio */
+.chat-ws__envio {
+    padding: 16px;
+    display: flex;
+    gap: 12px;
+    background: rgba(0, 0, 0, 0.2);
+    border-top: 1px solid var(--border-subtle);
+}
+
+.chat-ws__campo {
+    min-height: 44px;
+    height: 44px;
+    resize: none;
+}
+/* #endregion */
