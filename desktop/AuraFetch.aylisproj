@@ -114,7 +114,7 @@
   "locale": "pt-BR",
   "render": {
     "windows": "d2d",
-    "linux": "auto",
+    "linux": "cpu",
     "macos": "auto",
     "android": "auto",
     "ios": "auto"

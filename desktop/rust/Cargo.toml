@@ -64,9 +64,9 @@ debug = false
 [target.'cfg(windows)'.dependencies]
 aylis = { version = "0.26.0", default-features = false, features = ["d2d"] }
 
-# Linux: Automático (Skia GPU, senão CPU)
+# Linux: Skia CPU
 [target.'cfg(target_os = "linux")'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.26.0", default-features = false, features = ["skia-cpu"] }
 
 # macOS: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "macos")'.dependencies]
