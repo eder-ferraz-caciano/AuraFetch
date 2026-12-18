@@ -4,6 +4,8 @@ use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
+use crate::compartilhado::realce::sintaxe_segura;
+
 use crate::generated::FrmJsonYaml;
 use crate::modulos::texto::json_yaml::{self, OPERACOES, Operacao};
 
@@ -64,9 +66,8 @@ impl FrmJsonYaml {
             Operacao::YamlParaJson => ("yaml", "json"),
             _ => ("json", "json"),
         };
-        let _ = ui.set_prop(self.memEntrada.id(), "syntax", de);
-        let _ = ui.set_prop(self.memSaida.id(), "syntax", para);
         let entrada = self.memEntrada.text(ui);
+        sintaxe_segura(ui, self.memEntrada.id(), de, &entrada);
         if entrada.trim().is_empty() {
             self.lblInfo.set_text(ui, "");
             self.memSaida.set_text(ui, "");
@@ -75,6 +76,7 @@ impl FrmJsonYaml {
         }
         match json_yaml::converter(&entrada, operacao) {
             Ok(saida) => {
+                sintaxe_segura(ui, self.memSaida.id(), para, &saida);
                 let repetidas = if de == "yaml" {
                     json_yaml::chaves_repetidas_yaml(&entrada)
                 } else {

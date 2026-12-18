@@ -1,4 +1,7 @@
-//! Gramáticas de realce que o Aylis não traz: o YAML (saída do JSON ↔ YAML).
+//! Gramáticas de realce que o Aylis não traz (o YAML, saída do JSON ↔ YAML) e o realce que se
+//! desliga sozinho com linhas enormes.
+
+use aylis::prelude::*;
 
 // #region Gramáticas
 /// YAML mínimo em TextMate: comentários, chaves, strings, números, booleanos/nulo, âncoras e
@@ -35,5 +38,17 @@ mod testes {
     fn yaml_registra() {
         aylis::prelude::textmate::register_grammar("yaml", YAML).expect("gramática YAML");
     }
+}
+// #endregion
+
+// #region Realce seguro
+/// Acima disto numa linha, o CodeEditor fica sem realce: no Aylis 0.26, um único token colorido
+/// de 2 MB (uma string longa) custava ~300 MB que não voltavam ao limpar.
+pub const LINHA_MAXIMA: usize = 10_000;
+
+// Liga o realce `sintaxe` no editor, ou desliga se o texto tem uma linha longa demais
+pub fn sintaxe_segura(ui: &mut Ui, editor: ComponentId, sintaxe: &str, texto: &str) {
+    let longa = texto.lines().any(|l| l.len() > LINHA_MAXIMA);
+    let _ = ui.set_prop(editor, "syntax", if longa { "" } else { sintaxe });
 }
 // #endregion

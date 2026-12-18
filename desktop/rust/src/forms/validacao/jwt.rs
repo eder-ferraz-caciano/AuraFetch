@@ -1,6 +1,7 @@
 //! Tela JWT: abre o token colado (cabeçalho, payload, datas), confere a assinatura com o
 //! segredo e assina um token novo a partir do payload editado.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
@@ -131,8 +132,16 @@ impl FrmJwt {
         };
         let agora = agora();
         let bonito = |v: &serde_json::Value| serde_json::to_string_pretty(v).unwrap_or_default();
-        self.memCabecalho.set_text(ui, bonito(&aberto.cabecalho));
-        self.memPayload.set_text(ui, bonito(&aberto.payload));
+        let (cabecalho, payload) = (bonito(&aberto.cabecalho), bonito(&aberto.payload));
+        crate::compartilhado::realce::sintaxe_segura(
+            ui,
+            self.memCabecalho.id(),
+            "json",
+            &cabecalho,
+        );
+        crate::compartilhado::realce::sintaxe_segura(ui, self.memPayload.id(), "json", &payload);
+        self.memCabecalho.set_text(ui, cabecalho);
+        self.memPayload.set_text(ui, payload);
         self.memDatas
             .set_text(ui, jwt::datas(&aberto.payload, agora));
         self.conferir(ui);
