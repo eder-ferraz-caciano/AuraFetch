@@ -27,7 +27,33 @@ pub fn consultar_dns(texto: &str, tipo: &str) -> Result<String, String> {
             .query("type", tipo)
             .set("Accept", "application/dns-json"),
     )?;
-    Ok(formatar_dns(&dominio, tipo, &json))
+    let mut texto = formatar_dns(&dominio, tipo, &json);
+    // O DoH não vê o /etc/hosts (localhost, nomes da rede local): mostra o que o sistema resolve
+    if matches!(tipo, "A" | "AAAA") {
+        let locais = resolver_no_sistema(&dominio, tipo == "AAAA");
+        if !locais.is_empty() {
+            texto.push_str(&format!(
+                "\nResolvido pelo sistema (/etc/hosts, DNS local):\n  {}\n",
+                locais.join("\n  ")
+            ));
+        }
+    }
+    Ok(texto)
+}
+
+// Os endereços IPv4 (ou IPv6) que o resolvedor do sistema dá para o nome
+fn resolver_no_sistema(dominio: &str, ipv6: bool) -> Vec<String> {
+    use std::net::ToSocketAddrs;
+    let mut lista: Vec<String> = (dominio, 0)
+        .to_socket_addrs()
+        .map(|it| {
+            it.filter(|a| a.is_ipv6() == ipv6)
+                .map(|a| a.ip().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    lista.dedup();
+    lista
 }
 
 // O texto das respostas do DoH (ou o motivo de não ter)

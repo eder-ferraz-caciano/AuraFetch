@@ -25,7 +25,7 @@ impl FrmRede {
         let host = self.edtHost.text(ui);
         let trabalho = move || {
             ping::pingar(&host, 4).map(|(saida, media)| match media {
-                Some(ms) => format!("Média: {ms:.1} ms\n\n{saida}"),
+                Some(media) => format!("Média: {}\n\n{saida}", ping::ms(media)),
                 None => saida,
             })
         };
@@ -33,19 +33,21 @@ impl FrmRede {
     }
 
     // Abre a porta TCP do campo
-    pub fn btnPorta_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
+    pub fn btnPorta_click(&mut self, ui: &mut Ui, sender: Button) {
         let host = self.edtHost.text(ui);
-        let porta_texto = self.edtPorta.text(ui);
-        let porta = porta_texto
-            .trim()
-            .parse::<u16>()
-            .map_err(|_| format!("Porta inválida: {porta_texto}"))?;
+        let porta = match ping::ler_porta(&self.edtPorta.text(ui)) {
+            Ok(porta) => porta,
+            Err(erro) => {
+                // O erro no lugar do resultado (o resultado antigo não fica)
+                self.memResultado.set_text(ui, format!("✖ {erro}"));
+                return;
+            }
+        };
         let trabalho = move || {
             ping::testar_porta(&host, porta)
-                .map(|ms| format!("✔ {host}:{porta} aberta ({ms:.1} ms)"))
+                .map(|tempo| format!("✔ {host}:{porta} aberta ({})", ping::ms(tempo)))
         };
         self.rodar(ui, sender, "Conectando…", trabalho);
-        Ok(())
     }
 
     // Consulta o registro DNS escolhido

@@ -64,8 +64,8 @@
     "frmPrincipal.tmrErros_timer": 1,
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
-    "frmRede.btnPing_click": 1,
-    "frmRede.btnPorta_click": 1,
+    "frmRede.btnPing_click": 2,
+    "frmRede.btnPorta_click": 2,
     "frmRede.memResultado_change": 1,
     "frmRegex.campo_change": 1,
     "frmRegex.flag_change": 1,
@@ -506,12 +506,12 @@
           "seen": 1
         },
         "frmRede.btnPing_click": {
-          "hash": "v2:0ab1050a875d2ae7",
-          "seen": 1
+          "hash": "v2:4629e6bf4be48793",
+          "seen": 2
         },
         "frmRede.btnPorta_click": {
-          "hash": "v2:d385deccfc25a9e2",
-          "seen": 1
+          "hash": "v2:104f3b3dc86afd15",
+          "seen": 2
         },
         "frmRede.memResultado_change": {
           "hash": "v2:f1119206b74820fa",
