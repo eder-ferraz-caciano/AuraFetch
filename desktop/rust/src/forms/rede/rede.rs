@@ -78,6 +78,26 @@ impl FrmRede {
             consultas::ip_publico,
         );
     }
+
+    // Enter no host: Ping
+    pub fn edtHost_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnPing.id());
+    }
+
+    // Enter na porta: Testar porta
+    pub fn edtPorta_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnPorta.id());
+    }
     // #endregion
 
     // #region Auxiliares

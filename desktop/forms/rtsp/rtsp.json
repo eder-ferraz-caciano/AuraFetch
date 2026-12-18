@@ -34,7 +34,8 @@
             "align": "client",
             "placeholder": "rtsp://admin:senha@192.168.1.2:554/onvif1",
             "sensitive": true,
-            "on_change": "edtUrl_change"
+            "on_change": "edtUrl_change",
+            "on_key_down": "edtUrl_keyDown"
           },
           {
             "class": "Button",

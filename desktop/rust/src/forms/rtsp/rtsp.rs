@@ -57,6 +57,16 @@ impl FrmRtsp {
         };
         self.memDiagnostico.set_text(ui, texto);
     }
+
+    // Enter no endereço: Testar
+    pub fn edtUrl_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnTestar.id());
+    }
     // #endregion
 
     // #region Teste e vídeo

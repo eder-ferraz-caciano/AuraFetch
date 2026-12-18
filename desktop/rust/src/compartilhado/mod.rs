@@ -8,5 +8,6 @@ pub mod estados;
 pub mod paleta;
 pub mod realce;
 pub mod rede;
+pub mod teclas;
 pub mod tema;
 pub mod texto;

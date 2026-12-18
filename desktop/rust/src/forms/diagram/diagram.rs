@@ -85,6 +85,16 @@ impl FrmDiagram {
             },
         );
     }
+
+    // Enter no caminho: Abrir
+    pub fn edtCaminho_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) {
+        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnAbrirCaminho.id());
+    }
     // #endregion
 
     // #region Navegação no diagrama

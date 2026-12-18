@@ -83,7 +83,8 @@
             "class": "Edit",
             "name": "edtCaminho",
             "align": "client",
-            "placeholder": "Ou cole o caminho da pasta (ex.: ~/projetos/app)"
+            "placeholder": "Ou cole o caminho da pasta (ex.: ~/projetos/app)",
+            "on_key_down": "edtCaminho_keyDown"
           },
           {
             "class": "Button",

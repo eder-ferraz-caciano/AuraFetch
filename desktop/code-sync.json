@@ -21,6 +21,7 @@
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 2,
+    "frmDiagram.edtCaminho_keyDown": 1,
     "frmDiagram.estVazio_action": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
     "frmDiagram.tmrProgresso_timer": 1,
@@ -45,6 +46,7 @@
     "frmIngest.dlgPasta_select": 2,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
+    "frmIngest.edtCaminho_keyDown": 1,
     "frmIngest.estVazio_action": 1,
     "frmIngest.tmrProgresso_timer": 1,
     "frmJsonYaml.btnCopiar_click": 2,
@@ -67,6 +69,8 @@
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 2,
     "frmRede.btnPorta_click": 3,
+    "frmRede.edtHost_keyDown": 1,
+    "frmRede.edtPorta_keyDown": 1,
     "frmRede.memResultado_change": 1,
     "frmRegex.campo_change": 1,
     "frmRegex.flag_change": 1,
@@ -87,6 +91,7 @@
     "frmRtsp.cmbSalvas_change": 1,
     "frmRtsp.dlgSalvarFoto_select": 1,
     "frmRtsp.edtUrl_change": 1,
+    "frmRtsp.edtUrl_keyDown": 1,
     "frmRtsp.frmRtsp_show": 2,
     "frmRtsp.pnlVideo_resize": 1,
     "frmRtsp.trkZoom_change": 1,
@@ -136,6 +141,7 @@
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
+        "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
         "frmDiagram/estVazio.on_action": "estVazio_action",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
         "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
@@ -161,6 +167,7 @@
         "frmIngest/dlgPasta.on_select": "dlgPasta_select",
         "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
         "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
+        "frmIngest/edtCaminho.on_key_down": "edtCaminho_keyDown",
         "frmIngest/estVazio.on_action": "estVazio_action",
         "frmIngest/tmrProgresso.on_timer": "tmrProgresso_timer",
         "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
@@ -183,6 +190,8 @@
         "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
         "frmRede/btnPing.on_click": "btnPing_click",
         "frmRede/btnPorta.on_click": "btnPorta_click",
+        "frmRede/edtHost.on_key_down": "edtHost_keyDown",
+        "frmRede/edtPorta.on_key_down": "edtPorta_keyDown",
         "frmRede/memResultado.on_change": "memResultado_change",
         "frmRegex/chkCaixa.on_change": "flag_change",
         "frmRegex/chkGlobal.on_change": "flag_change",
@@ -221,6 +230,7 @@
         "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
         "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
+        "frmRtsp/edtUrl.on_key_down": "edtUrl_keyDown",
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
         "frmRtsp/pnlVideo.on_resize": "pnlVideo_resize",
         "frmRtsp/trkPanX.on_change": "trkZoom_change",
@@ -338,6 +348,10 @@
           "hash": "v2:e82da42c24fabecb",
           "seen": 2
         },
+        "frmDiagram.edtCaminho_keyDown": {
+          "hash": "v2:917a1f2d520e7d2c",
+          "seen": 1
+        },
         "frmDiagram.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
@@ -434,6 +448,10 @@
           "hash": "v2:dfcb235556204d58",
           "seen": 1
         },
+        "frmIngest.edtCaminho_keyDown": {
+          "hash": "v2:917a1f2d520e7d2c",
+          "seen": 1
+        },
         "frmIngest.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
@@ -522,6 +540,14 @@
           "hash": "v2:826afd2c3d3933e3",
           "seen": 3
         },
+        "frmRede.edtHost_keyDown": {
+          "hash": "v2:19a668dfe11f0487",
+          "seen": 1
+        },
+        "frmRede.edtPorta_keyDown": {
+          "hash": "v2:61dffdaa7841ce7b",
+          "seen": 1
+        },
         "frmRede.memResultado_change": {
           "hash": "v2:f1119206b74820fa",
           "seen": 1
@@ -600,6 +626,10 @@
         },
         "frmRtsp.edtUrl_change": {
           "hash": "v2:fe9c5d317d4a49de",
+          "seen": 1
+        },
+        "frmRtsp.edtUrl_keyDown": {
+          "hash": "v2:6d5705cd33401aea",
           "seen": 1
         },
         "frmRtsp.frmRtsp_show": {

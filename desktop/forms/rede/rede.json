@@ -18,7 +18,8 @@
             "class": "Edit",
             "name": "edtHost",
             "align": "client",
-            "placeholder": "Host, IP ou URL (example.com, 192.168.0.1)"
+            "placeholder": "Host, IP ou URL (example.com, 192.168.0.1)",
+            "on_key_down": "edtHost_keyDown"
           },
           {
             "class": "Button",
@@ -60,7 +61,8 @@
             "name": "edtPorta",
             "align": "left",
             "width": 120,
-            "text": "443"
+            "text": "443",
+            "on_key_down": "edtPorta_keyDown"
           },
           {
             "class": "Button",

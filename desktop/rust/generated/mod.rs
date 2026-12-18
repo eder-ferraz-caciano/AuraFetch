@@ -87,6 +87,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDiagram.dlgPasta_select", aylis::prelude::instances::form_handler(FrmDiagram::dlgPasta_select));
     ui.register_handler("frmDiagram.btnEscolher_click", aylis::prelude::instances::form_handler(FrmDiagram::btnEscolher_click));
     ui.register_handler("frmDiagram.btnVisaoGeral_click", aylis::prelude::instances::form_handler(FrmDiagram::btnVisaoGeral_click));
+    ui.register_handler("frmDiagram.edtCaminho_keyDown", aylis::prelude::instances::form_handler(FrmDiagram::edtCaminho_keyDown));
     ui.register_handler("frmDiagram.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FrmDiagram::btnAbrirCaminho_click));
     ui.register_handler("frmDiagram.btnCancelar_click", aylis::prelude::instances::form_handler(FrmDiagram::btnCancelar_click));
     ui.register_handler("frmDiagram.estVazio_action", aylis::prelude::instances::form_handler(FrmDiagram::estVazio_action));
@@ -100,6 +101,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmIngest.btnCopiar_click", aylis::prelude::instances::form_handler(FrmIngest::btnCopiar_click));
     ui.register_handler("frmIngest.btnSalvarTexto_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarTexto_click));
     ui.register_handler("frmIngest.btnSalvarResumo_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarResumo_click));
+    ui.register_handler("frmIngest.edtCaminho_keyDown", aylis::prelude::instances::form_handler(FrmIngest::edtCaminho_keyDown));
     ui.register_handler("frmIngest.btnAbrirCaminho_click", aylis::prelude::instances::form_handler(FrmIngest::btnAbrirCaminho_click));
     ui.register_handler("frmIngest.btnCancelar_click", aylis::prelude::instances::form_handler(FrmIngest::btnCancelar_click));
     ui.register_handler("frmIngest.estVazio_action", aylis::prelude::instances::form_handler(FrmIngest::estVazio_action));
@@ -107,6 +109,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.frmRtsp_show", aylis::prelude::instances::form_handler(FrmRtsp::frmRtsp_show));
     ui.register_handler("frmRtsp.dlgSalvarFoto_select", aylis::prelude::instances::form_handler(FrmRtsp::dlgSalvarFoto_select));
     ui.register_handler("frmRtsp.edtUrl_change", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_change));
+    ui.register_handler("frmRtsp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_keyDown));
     ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
     ui.register_handler("frmRtsp.cmbSalvas_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbSalvas_change));
@@ -126,7 +129,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.vidCamera_ready", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_ready));
     ui.register_handler("frmRtsp.vidCamera_error", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_error));
     ui.register_form_class("frmRede", FrmRede::bind);
+    ui.register_handler("frmRede.edtHost_keyDown", aylis::prelude::instances::form_handler(FrmRede::edtHost_keyDown));
     ui.register_handler("frmRede.btnPing_click", aylis::prelude::instances::form_handler(FrmRede::btnPing_click));
+    ui.register_handler("frmRede.edtPorta_keyDown", aylis::prelude::instances::form_handler(FrmRede::edtPorta_keyDown));
     ui.register_handler("frmRede.btnPorta_click", aylis::prelude::instances::form_handler(FrmRede::btnPorta_click));
     ui.register_handler("frmRede.btnDns_click", aylis::prelude::instances::form_handler(FrmRede::btnDns_click));
     ui.register_handler("frmRede.btnMeuIp_click", aylis::prelude::instances::form_handler(FrmRede::btnMeuIp_click));
