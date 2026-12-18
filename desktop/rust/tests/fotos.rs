@@ -1,0 +1,66 @@
+//! Fotos de cada tela sem janela (`aylis::headless`), para acompanhar o visual etapa a etapa.
+//! Rodar: `AURAFETCH_FOTOS=antes cargo test --test fotos -- --ignored`. As fotos vão para
+//! `docs/design/desktop/<etapa>/<nn>-<tela>.png`.
+
+use aura_fetch::generated::*;
+
+// #region Fotos
+/// As telas do trilho, na ordem dos itens: (índice, nome do arquivo, aba da categoria).
+const TELAS: [(i64, &str, Option<i64>); 16] = [
+    (0, "diagram", None),
+    (1, "ingest", None),
+    (2, "rtsp", None),
+    (3, "rede", None),
+    (4, "texto-codificar", Some(0)),
+    (4, "texto-hash", Some(1)),
+    (4, "texto-jsonyaml", Some(2)),
+    (4, "texto-diff", Some(3)),
+    (4, "texto-regex", Some(4)),
+    (5, "geradores-uuid", Some(0)),
+    (5, "geradores-senha", Some(1)),
+    (5, "geradores-codigos", Some(2)),
+    (6, "validacao-documentos", Some(0)),
+    (6, "validacao-jwt", Some(1)),
+    (6, "validacao-cron", Some(2)),
+    (7, "etiquetas-zpldpl", Some(0)),
+];
+
+// Tira uma foto de cada tela no tamanho 1280×800
+#[test]
+#[ignore]
+fn fotos_das_telas() {
+    let etapa = std::env::var("AURAFETCH_FOTOS").unwrap_or_else(|_| "atual".into());
+    let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../docs/design/desktop")
+        .join(&etapa);
+    std::fs::create_dir_all(&pasta).expect("pasta das fotos");
+    let mut h = aura_fetch::app().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    for (n, (item, nome, aba)) in TELAS.iter().enumerate() {
+        let principal = FrmPrincipal::components(&h.ui).expect("principal");
+        principal.navFerramentas.set_item_index(&mut h.ui, *item);
+        principal.pilhaFerramentas.set_tab_index(&mut h.ui, *item);
+        h.settle();
+        if let Some(aba) = aba {
+            abrir_aba(&mut h.ui, *item, *aba);
+            h.settle();
+        }
+        h.advance(0.5);
+        h.leave();
+        h.save_png(pasta.join(format!("{:02}-{nome}.png", n + 1)))
+            .expect("png");
+    }
+}
+
+// Escolhe a aba da ferramenta dentro do form da categoria
+fn abrir_aba(ui: &mut aylis::prelude::Ui, categoria: i64, aba: i64) {
+    match categoria {
+        4 => FrmTexto::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        5 => FrmGeradores::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        6 => FrmValidacao::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        7 => FrmEtiquetas::components(ui).map(|f| f.tabFerramentas.set_tab_index(ui, aba)),
+        _ => None,
+    };
+}
+// #endregion
