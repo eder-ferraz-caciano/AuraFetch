@@ -4,7 +4,36 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmRtsp {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub stoCameras: LocalStorage,
+    pub pnlEndereco: Panel,
+    pub edtUrl: Edit,
+    pub btnTestar: Button,
+    pub btnAoVivo: Button,
+    pub pnlSalvas: Panel,
+    pub cmbSalvas: ComboBox,
+    pub btnSalvar: Button,
+    pub btnRemover: Button,
+    pub pnlLateral: Panel,
+    pub lblDiagnostico: Label,
+    pub memDiagnostico: Memo,
+    pub pnlPtz: Panel,
+    pub lblPtz: Label,
+    pub pnlPortaOnvif: Panel,
+    pub edtPortaOnvif: Edit,
+    pub btnDescobrir: Button,
+    pub grdPtz: GridLayout,
+    pub btnPtzNoroEste: Button,
+    pub btnPtzCima: Button,
+    pub btnPtzNorDeste: Button,
+    pub btnPtzEsquerda: Button,
+    pub btnPtzParar: Button,
+    pub btnPtzDireita: Button,
+    pub btnPtzSudoEste: Button,
+    pub btnPtzBaixo: Button,
+    pub btnPtzSudEste: Button,
+    pub trkVelocidade: TrackBar,
+    pub chkSom: CheckBox,
+    pub vidCamera: VideoPlayer,
     pub data: super::rtsp_rtsp::Data,
 }
 
@@ -13,7 +42,36 @@ pub struct FrmRtsp {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmRtspComponents {
     pub form: Form,
-    pub lblTitulo: Label,
+    pub stoCameras: LocalStorage,
+    pub pnlEndereco: Panel,
+    pub edtUrl: Edit,
+    pub btnTestar: Button,
+    pub btnAoVivo: Button,
+    pub pnlSalvas: Panel,
+    pub cmbSalvas: ComboBox,
+    pub btnSalvar: Button,
+    pub btnRemover: Button,
+    pub pnlLateral: Panel,
+    pub lblDiagnostico: Label,
+    pub memDiagnostico: Memo,
+    pub pnlPtz: Panel,
+    pub lblPtz: Label,
+    pub pnlPortaOnvif: Panel,
+    pub edtPortaOnvif: Edit,
+    pub btnDescobrir: Button,
+    pub grdPtz: GridLayout,
+    pub btnPtzNoroEste: Button,
+    pub btnPtzCima: Button,
+    pub btnPtzNorDeste: Button,
+    pub btnPtzEsquerda: Button,
+    pub btnPtzParar: Button,
+    pub btnPtzDireita: Button,
+    pub btnPtzSudoEste: Button,
+    pub btnPtzBaixo: Button,
+    pub btnPtzSudEste: Button,
+    pub trkVelocidade: TrackBar,
+    pub chkSom: CheckBox,
+    pub vidCamera: VideoPlayer,
 }
 
 impl std::ops::Deref for FrmRtsp {
@@ -31,7 +89,36 @@ impl FrmRtsp {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
-            lblTitulo: Label { id: handles::resolve(ui, root, "lblTitulo", "Label", &mut problems) },
+            stoCameras: LocalStorage { id: handles::resolve(ui, root, "stoCameras", "LocalStorage", &mut problems) },
+            pnlEndereco: Panel { id: handles::resolve(ui, root, "pnlEndereco", "Panel", &mut problems) },
+            edtUrl: Edit { id: handles::resolve(ui, root, "edtUrl", "Edit", &mut problems) },
+            btnTestar: Button { id: handles::resolve(ui, root, "btnTestar", "Button", &mut problems) },
+            btnAoVivo: Button { id: handles::resolve(ui, root, "btnAoVivo", "Button", &mut problems) },
+            pnlSalvas: Panel { id: handles::resolve(ui, root, "pnlSalvas", "Panel", &mut problems) },
+            cmbSalvas: ComboBox { id: handles::resolve(ui, root, "cmbSalvas", "ComboBox", &mut problems) },
+            btnSalvar: Button { id: handles::resolve(ui, root, "btnSalvar", "Button", &mut problems) },
+            btnRemover: Button { id: handles::resolve(ui, root, "btnRemover", "Button", &mut problems) },
+            pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
+            lblDiagnostico: Label { id: handles::resolve(ui, root, "lblDiagnostico", "Label", &mut problems) },
+            memDiagnostico: Memo { id: handles::resolve(ui, root, "memDiagnostico", "Memo", &mut problems) },
+            pnlPtz: Panel { id: handles::resolve(ui, root, "pnlPtz", "Panel", &mut problems) },
+            lblPtz: Label { id: handles::resolve(ui, root, "lblPtz", "Label", &mut problems) },
+            pnlPortaOnvif: Panel { id: handles::resolve(ui, root, "pnlPortaOnvif", "Panel", &mut problems) },
+            edtPortaOnvif: Edit { id: handles::resolve(ui, root, "edtPortaOnvif", "Edit", &mut problems) },
+            btnDescobrir: Button { id: handles::resolve(ui, root, "btnDescobrir", "Button", &mut problems) },
+            grdPtz: GridLayout { id: handles::resolve(ui, root, "grdPtz", "GridLayout", &mut problems) },
+            btnPtzNoroEste: Button { id: handles::resolve(ui, root, "btnPtzNoroEste", "Button", &mut problems) },
+            btnPtzCima: Button { id: handles::resolve(ui, root, "btnPtzCima", "Button", &mut problems) },
+            btnPtzNorDeste: Button { id: handles::resolve(ui, root, "btnPtzNorDeste", "Button", &mut problems) },
+            btnPtzEsquerda: Button { id: handles::resolve(ui, root, "btnPtzEsquerda", "Button", &mut problems) },
+            btnPtzParar: Button { id: handles::resolve(ui, root, "btnPtzParar", "Button", &mut problems) },
+            btnPtzDireita: Button { id: handles::resolve(ui, root, "btnPtzDireita", "Button", &mut problems) },
+            btnPtzSudoEste: Button { id: handles::resolve(ui, root, "btnPtzSudoEste", "Button", &mut problems) },
+            btnPtzBaixo: Button { id: handles::resolve(ui, root, "btnPtzBaixo", "Button", &mut problems) },
+            btnPtzSudEste: Button { id: handles::resolve(ui, root, "btnPtzSudEste", "Button", &mut problems) },
+            trkVelocidade: TrackBar { id: handles::resolve(ui, root, "trkVelocidade", "TrackBar", &mut problems) },
+            chkSom: CheckBox { id: handles::resolve(ui, root, "chkSom", "CheckBox", &mut problems) },
+            vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -39,7 +126,36 @@ impl FrmRtsp {
         }
         ui.set_form_components(root, Box::new(FrmRtspComponents {
             form: instance.form,
-            lblTitulo: instance.lblTitulo,
+            stoCameras: instance.stoCameras,
+            pnlEndereco: instance.pnlEndereco,
+            edtUrl: instance.edtUrl,
+            btnTestar: instance.btnTestar,
+            btnAoVivo: instance.btnAoVivo,
+            pnlSalvas: instance.pnlSalvas,
+            cmbSalvas: instance.cmbSalvas,
+            btnSalvar: instance.btnSalvar,
+            btnRemover: instance.btnRemover,
+            pnlLateral: instance.pnlLateral,
+            lblDiagnostico: instance.lblDiagnostico,
+            memDiagnostico: instance.memDiagnostico,
+            pnlPtz: instance.pnlPtz,
+            lblPtz: instance.lblPtz,
+            pnlPortaOnvif: instance.pnlPortaOnvif,
+            edtPortaOnvif: instance.edtPortaOnvif,
+            btnDescobrir: instance.btnDescobrir,
+            grdPtz: instance.grdPtz,
+            btnPtzNoroEste: instance.btnPtzNoroEste,
+            btnPtzCima: instance.btnPtzCima,
+            btnPtzNorDeste: instance.btnPtzNorDeste,
+            btnPtzEsquerda: instance.btnPtzEsquerda,
+            btnPtzParar: instance.btnPtzParar,
+            btnPtzDireita: instance.btnPtzDireita,
+            btnPtzSudoEste: instance.btnPtzSudoEste,
+            btnPtzBaixo: instance.btnPtzBaixo,
+            btnPtzSudEste: instance.btnPtzSudEste,
+            trkVelocidade: instance.trkVelocidade,
+            chkSom: instance.chkSom,
+            vidCamera: instance.vidCamera,
         }));
         Ok(Box::new(instance))
     }
@@ -94,10 +210,90 @@ impl FrmRtsp {
         ui.form_instance_mut(form)
     }
 
+    /// O Button deste form com o nome (`None` se não há um Button com ele).
+    pub fn find_button(&self, name: &str) -> Option<Button> {
+        match name {
+            "btnTestar" => Some(self.btnTestar),
+            "btnAoVivo" => Some(self.btnAoVivo),
+            "btnSalvar" => Some(self.btnSalvar),
+            "btnRemover" => Some(self.btnRemover),
+            "btnDescobrir" => Some(self.btnDescobrir),
+            "btnPtzNoroEste" => Some(self.btnPtzNoroEste),
+            "btnPtzCima" => Some(self.btnPtzCima),
+            "btnPtzNorDeste" => Some(self.btnPtzNorDeste),
+            "btnPtzEsquerda" => Some(self.btnPtzEsquerda),
+            "btnPtzParar" => Some(self.btnPtzParar),
+            "btnPtzDireita" => Some(self.btnPtzDireita),
+            "btnPtzSudoEste" => Some(self.btnPtzSudoEste),
+            "btnPtzBaixo" => Some(self.btnPtzBaixo),
+            "btnPtzSudEste" => Some(self.btnPtzSudEste),
+            _ => None,
+        }
+    }
+
+    /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
+    pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
+        self.find_button(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkSom" => Some(self.chkSom),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
+    }
+
+    /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
+    pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
+        match name {
+            "cmbSalvas" => Some(self.cmbSalvas),
+            _ => None,
+        }
+    }
+
+    /// O ComboBox que disparou o evento (`None` se o `sender` não é um ComboBox deste form).
+    pub fn sender_as_combo_box(&self, ui: &Ui, sender: ComponentId) -> Option<ComboBox> {
+        self.find_combo_box(ui.name(sender)?)
+    }
+
+    /// O Edit deste form com o nome (`None` se não há um Edit com ele).
+    pub fn find_edit(&self, name: &str) -> Option<Edit> {
+        match name {
+            "edtUrl" => Some(self.edtUrl),
+            "edtPortaOnvif" => Some(self.edtPortaOnvif),
+            _ => None,
+        }
+    }
+
+    /// O Edit que disparou o evento (`None` se o `sender` não é um Edit deste form).
+    pub fn sender_as_edit(&self, ui: &Ui, sender: ComponentId) -> Option<Edit> {
+        self.find_edit(ui.name(sender)?)
+    }
+
+    /// O GridLayout deste form com o nome (`None` se não há um GridLayout com ele).
+    pub fn find_grid_layout(&self, name: &str) -> Option<GridLayout> {
+        match name {
+            "grdPtz" => Some(self.grdPtz),
+            _ => None,
+        }
+    }
+
+    /// O GridLayout que disparou o evento (`None` se o `sender` não é um GridLayout deste form).
+    pub fn sender_as_grid_layout(&self, ui: &Ui, sender: ComponentId) -> Option<GridLayout> {
+        self.find_grid_layout(ui.name(sender)?)
+    }
+
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
-            "lblTitulo" => Some(self.lblTitulo),
+            "lblDiagnostico" => Some(self.lblDiagnostico),
+            "lblPtz" => Some(self.lblPtz),
             _ => None,
         }
     }
@@ -105,5 +301,74 @@ impl FrmRtsp {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
+    }
+
+    /// O LocalStorage deste form com o nome (`None` se não há um LocalStorage com ele).
+    pub fn find_local_storage(&self, name: &str) -> Option<LocalStorage> {
+        match name {
+            "stoCameras" => Some(self.stoCameras),
+            _ => None,
+        }
+    }
+
+    /// O LocalStorage que disparou o evento (`None` se o `sender` não é um LocalStorage deste form).
+    pub fn sender_as_local_storage(&self, ui: &Ui, sender: ComponentId) -> Option<LocalStorage> {
+        self.find_local_storage(ui.name(sender)?)
+    }
+
+    /// O Memo deste form com o nome (`None` se não há um Memo com ele).
+    pub fn find_memo(&self, name: &str) -> Option<Memo> {
+        match name {
+            "memDiagnostico" => Some(self.memDiagnostico),
+            _ => None,
+        }
+    }
+
+    /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
+    pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
+        self.find_memo(ui.name(sender)?)
+    }
+
+    /// O Panel deste form com o nome (`None` se não há um Panel com ele).
+    pub fn find_panel(&self, name: &str) -> Option<Panel> {
+        match name {
+            "pnlEndereco" => Some(self.pnlEndereco),
+            "pnlSalvas" => Some(self.pnlSalvas),
+            "pnlLateral" => Some(self.pnlLateral),
+            "pnlPtz" => Some(self.pnlPtz),
+            "pnlPortaOnvif" => Some(self.pnlPortaOnvif),
+            _ => None,
+        }
+    }
+
+    /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
+    pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
+        self.find_panel(ui.name(sender)?)
+    }
+
+    /// O TrackBar deste form com o nome (`None` se não há um TrackBar com ele).
+    pub fn find_track_bar(&self, name: &str) -> Option<TrackBar> {
+        match name {
+            "trkVelocidade" => Some(self.trkVelocidade),
+            _ => None,
+        }
+    }
+
+    /// O TrackBar que disparou o evento (`None` se o `sender` não é um TrackBar deste form).
+    pub fn sender_as_track_bar(&self, ui: &Ui, sender: ComponentId) -> Option<TrackBar> {
+        self.find_track_bar(ui.name(sender)?)
+    }
+
+    /// O VideoPlayer deste form com o nome (`None` se não há um VideoPlayer com ele).
+    pub fn find_video_player(&self, name: &str) -> Option<VideoPlayer> {
+        match name {
+            "vidCamera" => Some(self.vidCamera),
+            _ => None,
+        }
+    }
+
+    /// O VideoPlayer que disparou o evento (`None` se o `sender` não é um VideoPlayer deste form).
+    pub fn sender_as_video_player(&self, ui: &Ui, sender: ComponentId) -> Option<VideoPlayer> {
+        self.find_video_player(ui.name(sender)?)
     }
 }

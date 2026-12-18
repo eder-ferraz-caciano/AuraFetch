@@ -3,18 +3,312 @@
   "root": {
     "class": "Form",
     "name": "frmRtsp",
-    "caption": "frmRtsp",
-    "width": 800,
-    "height": 600,
+    "caption": "RTSP",
+    "width": 1000,
+    "height": 700,
     "padding": 8,
+    "on_show": "frmRtsp_show",
     "children": [
       {
-        "class": "Label",
-        "name": "lblTitulo",
-        "text": "RTSP — teste de câmeras (em construção)",
-        "bold": true,
+        "class": "LocalStorage",
+        "name": "stoCameras",
+        "prefix": "rtsp"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlEndereco",
         "align": "top",
-        "font_size": 20
+        "height": 44,
+        "children": [
+          {
+            "class": "Edit",
+            "name": "edtUrl",
+            "align": "client",
+            "placeholder": "rtsp://admin:senha@192.168.1.2:554/onvif1",
+            "sensitive": true,
+            "on_change": "edtUrl_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnTestar",
+            "text": "Testar",
+            "align": "right",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnTestar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnAoVivo",
+            "text": "Ver ao vivo",
+            "align": "right",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnAoVivo_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlSalvas",
+        "align": "top",
+        "height": 40,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbSalvas",
+            "align": "client",
+            "placeholder": "Câmeras salvas (sem a senha)",
+            "on_change": "cmbSalvas_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvar",
+            "text": "Salvar",
+            "align": "right",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSalvar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnRemover",
+            "text": "Remover",
+            "align": "right",
+            "width": 100,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnRemover_click"
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlLateral",
+        "align": "right",
+        "width": 320,
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblDiagnostico",
+            "text": "Diagnóstico",
+            "bold": true,
+            "align": "top",
+            "height": 28
+          },
+          {
+            "class": "Memo",
+            "name": "memDiagnostico",
+            "align": "client",
+            "read_only": true
+          },
+          {
+            "class": "Panel",
+            "name": "pnlPtz",
+            "align": "bottom",
+            "height": 290,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblPtz",
+                "text": "PTZ (ONVIF) — segure a seta",
+                "bold": true,
+                "align": "top",
+                "height": 28
+              },
+              {
+                "class": "Panel",
+                "name": "pnlPortaOnvif",
+                "align": "top",
+                "height": 40,
+                "children": [
+                  {
+                    "class": "Edit",
+                    "name": "edtPortaOnvif",
+                    "align": "client",
+                    "placeholder": "Porta ONVIF"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnDescobrir",
+                    "text": "Descobrir",
+                    "align": "right",
+                    "width": 110,
+                    "margins": [
+                      8,
+                      0,
+                      0,
+                      0
+                    ],
+                    "on_click": "btnDescobrir_click"
+                  }
+                ]
+              },
+              {
+                "class": "GridLayout",
+                "name": "grdPtz",
+                "align": "top",
+                "height": 156,
+                "columns": 3,
+                "gap": 4,
+                "margins": [
+                  0,
+                  8,
+                  0,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnPtzNoroEste",
+                    "text": "↖",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzCima",
+                    "text": "↑",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzNorDeste",
+                    "text": "↗",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzEsquerda",
+                    "text": "←",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzParar",
+                    "text": "⏹",
+                    "height": 44,
+                    "on_click": "btnPtzParar_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzDireita",
+                    "text": "→",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzSudoEste",
+                    "text": "↙",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzBaixo",
+                    "text": "↓",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnPtzSudEste",
+                    "text": "↘",
+                    "height": 44,
+                    "on_pointer_down": "btnPtz_pointer_down",
+                    "on_pointer_up": "btnPtz_pointer_up"
+                  }
+                ]
+              },
+              {
+                "class": "TrackBar",
+                "name": "trkVelocidade",
+                "align": "top",
+                "height": 32,
+                "min": 0.1,
+                "max": 1,
+                "value": 0.5,
+                "margins": [
+                  0,
+                  8,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkSom",
+            "text": "Com som",
+            "align": "bottom",
+            "height": 28,
+            "on_change": "chkSom_change"
+          }
+        ]
+      },
+      {
+        "class": "VideoPlayer",
+        "name": "vidCamera",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "fit": "contain",
+        "muted": true,
+        "on_ready": "vidCamera_ready",
+        "on_error": "vidCamera_error"
       }
     ]
   }

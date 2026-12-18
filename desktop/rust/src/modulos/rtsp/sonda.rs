@@ -1,0 +1,341 @@
+//! A sonda RTSP: conecta na câmera, pede OPTIONS e DESCRIBE (com autenticação Basic ou
+//! Digest) e lê do SDP os codecs. Tudo por TCP com prazo, sem programa externo.
+
+use std::io::{Read, Write};
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::{Duration, Instant};
+
+use base64::Engine;
+use md5::{Digest, Md5};
+
+use super::endereco::Endereco;
+
+// #region Tipos
+/// Uma resposta RTSP/HTTP: o código, os cabeçalhos e o corpo.
+#[derive(Debug, Clone, Default)]
+pub struct Resposta {
+    pub codigo: u16,
+    pub cabecalhos: Vec<(String, String)>,
+    pub corpo: String,
+}
+
+/// O que a sonda descobriu da câmera.
+#[derive(Debug, Clone, Default)]
+pub struct Diagnostico {
+    pub latencia_ms: u128,
+    pub servidor: String,
+    pub metodos: String,
+    pub autenticacao: String,
+    pub codigo_describe: u16,
+    pub midias: Vec<String>,
+}
+
+const PRAZO: Duration = Duration::from_secs(5);
+const AGENTE: &str = "AuraFetch";
+// #endregion
+
+// #region Sonda
+// Testa a câmera: OPTIONS, depois DESCRIBE (repetido com a autenticação pedida)
+pub fn testar(endereco: &Endereco) -> Result<Diagnostico, String> {
+    let inicio = Instant::now();
+    let uri = endereco.sem_credenciais();
+    let opcoes = requisitar(
+        &endereco.host,
+        endereco.porta,
+        &pedido("OPTIONS", &uri, 1, None, ""),
+    )?;
+    let latencia_ms = inicio.elapsed().as_millis();
+    let mut describe = requisitar(
+        &endereco.host,
+        endereco.porta,
+        &pedido("DESCRIBE", &uri, 2, None, "Accept: application/sdp\r\n"),
+    )?;
+    let mut autenticacao = "nenhuma".to_string();
+    if describe.codigo == 401 {
+        let desafio = describe
+            .cabecalho("WWW-Authenticate")
+            .unwrap_or_default()
+            .to_string();
+        if endereco.usuario.is_empty() {
+            return Err("A câmera pede usuário e senha (401).".into());
+        }
+        let autorizacao = autorizar(&desafio, endereco, "DESCRIBE", &uri)?;
+        autenticacao = desafio.split_whitespace().next().unwrap_or("?").to_string();
+        describe = requisitar(
+            &endereco.host,
+            endereco.porta,
+            &pedido(
+                "DESCRIBE",
+                &uri,
+                3,
+                Some(&autorizacao),
+                "Accept: application/sdp\r\n",
+            ),
+        )?;
+        if describe.codigo == 401 {
+            return Err("Usuário ou senha recusados pela câmera (401).".into());
+        }
+    }
+    Ok(Diagnostico {
+        latencia_ms,
+        servidor: opcoes
+            .cabecalho("Server")
+            .or(describe.cabecalho("Server"))
+            .unwrap_or("(não informado)")
+            .to_string(),
+        metodos: opcoes
+            .cabecalho("Public")
+            .unwrap_or("(não informado)")
+            .to_string(),
+        autenticacao,
+        codigo_describe: describe.codigo,
+        midias: midias_do_sdp(&describe.corpo),
+    })
+}
+
+// Texto do diagnóstico para o painel
+pub fn descrever(diagnostico: &Diagnostico) -> String {
+    let mut texto = format!(
+        "Conectou em {} ms\nServidor: {}\nMétodos: {}\nAutenticação: {}\nDESCRIBE: {}\n",
+        diagnostico.latencia_ms,
+        diagnostico.servidor,
+        diagnostico.metodos,
+        diagnostico.autenticacao,
+        diagnostico.codigo_describe
+    );
+    texto.push_str("\nMídias:\n");
+    if diagnostico.midias.is_empty() {
+        texto.push_str("  (o SDP não trouxe nenhuma)\n");
+    }
+    for midia in &diagnostico.midias {
+        texto.push_str(&format!("  {midia}\n"));
+    }
+    texto
+}
+// #endregion
+
+// #region Rede
+// Manda um pedido de texto (RTSP ou HTTP) e lê a resposta inteira, com prazo
+pub fn requisitar(host: &str, porta: u16, pedido: &str) -> Result<Resposta, String> {
+    let host_sem_colchetes = host.trim_start_matches('[').trim_end_matches(']');
+    let destino = (host_sem_colchetes, porta)
+        .to_socket_addrs()
+        .map_err(|e| format!("Não achei {host}: {e}"))?
+        .next()
+        .ok_or_else(|| format!("Não achei {host}"))?;
+    let mut conexao = TcpStream::connect_timeout(&destino, PRAZO)
+        .map_err(|e| format!("Sem conexão com {host}:{porta}: {e}"))?;
+    conexao.set_read_timeout(Some(PRAZO)).ok();
+    conexao.set_write_timeout(Some(PRAZO)).ok();
+    conexao
+        .write_all(pedido.as_bytes())
+        .map_err(|e| format!("Falha ao enviar: {e}"))?;
+    let mut bruto = Vec::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        match conexao.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => bruto.extend_from_slice(&buffer[..n]),
+            Err(_) if !bruto.is_empty() => break,
+            Err(e) => return Err(format!("A câmera não respondeu: {e}")),
+        }
+        if resposta_completa(&bruto) {
+            break;
+        }
+    }
+    ler_resposta(&String::from_utf8_lossy(&bruto))
+}
+
+// Monta um pedido RTSP
+fn pedido(
+    metodo: &str,
+    uri: &str,
+    sequencia: u32,
+    autorizacao: Option<&str>,
+    extra: &str,
+) -> String {
+    let autorizacao = autorizacao
+        .map(|a| format!("Authorization: {a}\r\n"))
+        .unwrap_or_default();
+    format!(
+        "{metodo} {uri} RTSP/1.0\r\nCSeq: {sequencia}\r\nUser-Agent: {AGENTE}\r\n{autorizacao}{extra}\r\n"
+    )
+}
+
+// Diz se já chegou o cabeçalho e o corpo inteiro (pelo Content-Length)
+fn resposta_completa(bruto: &[u8]) -> bool {
+    let texto = String::from_utf8_lossy(bruto);
+    let Some(fim) = texto.find("\r\n\r\n") else {
+        return false;
+    };
+    let tamanho = texto[..fim]
+        .lines()
+        .find_map(|l| {
+            l.split_once(':')
+                .filter(|(n, _)| n.trim().eq_ignore_ascii_case("content-length"))
+                .map(|(_, v)| v.trim().parse::<usize>().unwrap_or(0))
+        })
+        .unwrap_or(0);
+    bruto.len() >= fim + 4 + tamanho
+}
+
+// Separa código, cabeçalhos e corpo
+fn ler_resposta(texto: &str) -> Result<Resposta, String> {
+    let (cabeca, corpo) = texto.split_once("\r\n\r\n").unwrap_or((texto, ""));
+    let mut linhas = cabeca.lines();
+    let status = linhas.next().ok_or("Resposta vazia da câmera.")?;
+    let codigo = status
+        .split_whitespace()
+        .nth(1)
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| format!("Resposta estranha: {status}"))?;
+    let cabecalhos = linhas
+        .filter_map(|l| l.split_once(':'))
+        .map(|(n, v)| (n.trim().to_string(), v.trim().to_string()))
+        .collect();
+    Ok(Resposta {
+        codigo,
+        cabecalhos,
+        corpo: corpo.to_string(),
+    })
+}
+
+impl Resposta {
+    // Um cabeçalho pelo nome, sem diferenciar maiúsculas
+    pub fn cabecalho(&self, nome: &str) -> Option<&str> {
+        self.cabecalhos
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(nome))
+            .map(|(_, v)| v.as_str())
+    }
+}
+// #endregion
+
+// #region Autenticação
+// Responde ao desafio do WWW-Authenticate (Basic ou Digest MD5)
+fn autorizar(
+    desafio: &str,
+    endereco: &Endereco,
+    metodo: &str,
+    uri: &str,
+) -> Result<String, String> {
+    if desafio
+        .trim_start()
+        .to_ascii_lowercase()
+        .starts_with("basic")
+    {
+        let credenciais = format!("{}:{}", endereco.usuario, endereco.senha);
+        return Ok(format!(
+            "Basic {}",
+            base64::engine::general_purpose::STANDARD.encode(credenciais)
+        ));
+    }
+    let realm = parametro(desafio, "realm").ok_or("Desafio Digest sem realm.")?;
+    let nonce = parametro(desafio, "nonce").ok_or("Desafio Digest sem nonce.")?;
+    let ha1 = md5_hex(&format!("{}:{realm}:{}", endereco.usuario, endereco.senha));
+    let ha2 = md5_hex(&format!("{metodo}:{uri}"));
+    let resposta = md5_hex(&format!("{ha1}:{nonce}:{ha2}"));
+    Ok(format!(
+        "Digest username=\"{}\", realm=\"{realm}\", nonce=\"{nonce}\", uri=\"{uri}\", response=\"{resposta}\"",
+        endereco.usuario
+    ))
+}
+
+// O valor de nome="valor" num cabeçalho de desafio
+fn parametro<'a>(desafio: &'a str, nome: &str) -> Option<&'a str> {
+    let inicio = desafio.find(&format!("{nome}=\""))? + nome.len() + 2;
+    let fim = desafio[inicio..].find('"')?;
+    Some(&desafio[inicio..inicio + fim])
+}
+
+// MD5 em hexadecimal minúsculo
+fn md5_hex(texto: &str) -> String {
+    Md5::digest(texto.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+// #endregion
+
+// #region SDP
+// As mídias do SDP: "video H264/90000", "audio PCMA/8000"...
+fn midias_do_sdp(sdp: &str) -> Vec<String> {
+    let mut midias = Vec::new();
+    let mut tipo = "";
+    for linha in sdp.lines().map(str::trim) {
+        if let Some(m) = linha.strip_prefix("m=") {
+            tipo = m.split_whitespace().next().unwrap_or("");
+        } else if let Some(mapa) = linha.strip_prefix("a=rtpmap:") {
+            let codec = mapa.split_whitespace().nth(1).unwrap_or(mapa);
+            midias.push(format!("{tipo} {codec}"));
+        }
+    }
+    midias
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn le_resposta_e_sdp() {
+        let bruto = "RTSP/1.0 200 OK\r\nCSeq: 2\r\nContent-Length: 60\r\n\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\nm=audio 0 RTP/AVP 8\r\n";
+        let r = ler_resposta(bruto).unwrap();
+        assert_eq!(r.codigo, 200);
+        assert_eq!(r.cabecalho("cseq"), Some("2"));
+        assert_eq!(midias_do_sdp(&r.corpo), vec!["video H264/90000"]);
+    }
+
+    #[test]
+    fn digest_do_rfc2617() {
+        // O exemplo do RFC 2617 (sem qop) dá este response
+        let e = Endereco {
+            usuario: "Mufasa".into(),
+            senha: "Circle Of Life".into(),
+            host: "h".into(),
+            porta: 554,
+            caminho: "/".into(),
+        };
+        let a = autorizar(
+            "Digest realm=\"testrealm@host.com\", nonce=\"dcd98b7102dd2f0e8b11d0f600bfb0c093\"",
+            &e,
+            "GET",
+            "/dir/index.html",
+        )
+        .unwrap();
+        assert!(
+            a.contains("response=\"670fd8c2df070c60b045671b8b24ff02\""),
+            "{a}"
+        );
+    }
+
+    #[test]
+    fn sonda_num_servidor_falso() {
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for (i, conexao) in ouvinte.incoming().take(2).enumerate() {
+                let mut c = conexao.unwrap();
+                let mut b = [0u8; 1024];
+                let _ = c.read(&mut b);
+                let resposta = if i == 0 {
+                    "RTSP/1.0 200 OK\r\nCSeq: 1\r\nServer: Falsa\r\nPublic: OPTIONS, DESCRIBE\r\n\r\n".to_string()
+                } else {
+                    let sdp = "m=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\n";
+                    format!(
+                        "RTSP/1.0 200 OK\r\nCSeq: 2\r\nContent-Length: {}\r\n\r\n{sdp}",
+                        sdp.len()
+                    )
+                };
+                c.write_all(resposta.as_bytes()).unwrap();
+            }
+        });
+        let e = super::super::endereco::ler(&format!("rtsp://127.0.0.1:{porta}/s")).unwrap();
+        let d = testar(&e).unwrap();
+        assert_eq!(d.servidor, "Falsa");
+        assert_eq!(d.midias, vec!["video H265/90000"]);
+    }
+}
+// #endregion

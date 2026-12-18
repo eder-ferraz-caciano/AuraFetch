@@ -486,8 +486,11 @@ version = "1.0.0"
 dependencies = [
  "aylis",
  "aylis-build",
+ "base64 0.22.1",
  "ignore",
+ "md-5",
  "serde_json",
+ "sha1",
  "tiktoken-rs",
 ]
 
@@ -532,6 +535,7 @@ dependencies = [
  "aylis-core",
  "aylis-devlink",
  "aylis-json",
+ "aylis-media",
  "aylis-platform-console",
  "aylis-platform-winit",
  "aylis-project",
@@ -2768,6 +2772,16 @@ name = "mach2"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
+
+[[package]]
+name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest",
+]
 
 [[package]]
 name = "memchr"

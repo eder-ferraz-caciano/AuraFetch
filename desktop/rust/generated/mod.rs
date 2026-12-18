@@ -38,4 +38,18 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmIngest.btnSalvarTexto_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarTexto_click));
     ui.register_handler("frmIngest.btnSalvarResumo_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarResumo_click));
     ui.register_form_class("frmRtsp", FrmRtsp::bind);
+    ui.register_handler("frmRtsp.frmRtsp_show", aylis::prelude::instances::form_handler(FrmRtsp::frmRtsp_show));
+    ui.register_handler("frmRtsp.edtUrl_change", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_change));
+    ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
+    ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
+    ui.register_handler("frmRtsp.cmbSalvas_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbSalvas_change));
+    ui.register_handler("frmRtsp.btnSalvar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnSalvar_click));
+    ui.register_handler("frmRtsp.btnRemover_click", aylis::prelude::instances::form_handler(FrmRtsp::btnRemover_click));
+    ui.register_handler("frmRtsp.btnDescobrir_click", aylis::prelude::instances::form_handler(FrmRtsp::btnDescobrir_click));
+    ui.register_handler("frmRtsp.btnPtz_pointer_down", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_down));
+    ui.register_handler("frmRtsp.btnPtz_pointer_up", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_up));
+    ui.register_handler("frmRtsp.btnPtzParar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnPtzParar_click));
+    ui.register_handler("frmRtsp.chkSom_change", aylis::prelude::instances::form_handler(FrmRtsp::chkSom_change));
+    ui.register_handler("frmRtsp.vidCamera_ready", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_ready));
+    ui.register_handler("frmRtsp.vidCamera_error", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_error));
 }

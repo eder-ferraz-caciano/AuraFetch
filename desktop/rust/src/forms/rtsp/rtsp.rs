@@ -1,16 +1,303 @@
-//! Os eventos do form frmRtsp: o código é seu. A IDE só acrescenta, no fim do `impl`,
-//! os handlers novos (os componentes e o registro ficam em `generated/`).
+//! Tela do RTSP: testa a câmera (conexão, autenticação e codecs), mostra ao vivo (o
+//! VideoPlayer abre o rtsp:// direto, sem ffmpeg), guarda câmeras sem a senha e move o PTZ.
 
+use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
 use aylis::prelude::*;
 
-use crate::generated::FrmRtsp;
+use crate::generated::{Button, FrmRtsp};
+use crate::modulos::rtsp::endereco::{self, Endereco};
+use crate::modulos::rtsp::onvif::{self, Camera};
+use crate::modulos::rtsp::{salvas, sonda};
 
-/// O estado do form: cada janela aberta dele tem o seu (`self.data`).
+// #region Estado
+/// As câmeras salvas e se o vídeo está aberto.
 #[derive(Default)]
-pub struct Data {}
+pub struct Data {
+    salvas: Vec<String>,
+    ao_vivo: bool,
+}
+
+const CHAVE_SALVAS: &str = "salvas";
+// #endregion
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
 #[allow(non_snake_case)]
 impl FrmRtsp {
+    // #region Abertura
+    // Carrega as câmeras salvas
+    pub fn frmRtsp_show(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Form,
+    ) -> Result<(), String> {
+        let texto = self.stoCameras.read(ui, CHAVE_SALVAS, "")?;
+        self.data.salvas = salvas::ler_lista(&texto);
+        self.atualizar_salvas(ui);
+        Ok(())
+    }
+
+    // Mostra o endereço separado em partes enquanto o usuário digita
+    pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let texto = match endereco::ler(&value) {
+            Ok(e) => format!(
+                "Host: {}\nPorta: {}\nUsuário: {}\nCaminho: {}\n",
+                e.host,
+                e.porta,
+                vazio(&e.usuario),
+                e.caminho
+            ),
+            Err(_) if value.trim().is_empty() => String::new(),
+            Err(erro) => erro,
+        };
+        self.memDiagnostico.set_text(ui, texto);
+    }
+    // #endregion
+
+    // #region Teste e vídeo
+    // Testa a câmera em segundo plano (OPTIONS + DESCRIBE)
+    pub fn btnTestar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let endereco = self.endereco(ui)?;
+        self.memDiagnostico
+            .set_text(ui, format!("Testando {}…", endereco.mascarado()));
+        self.btnTestar.set_enabled(ui, false);
+        let memo = self.memDiagnostico;
+        let botao = self.btnTestar;
+        let mascarado = endereco.mascarado();
+        ui.background(
+            self.form.id(),
+            move || sonda::testar(&endereco),
+            move |ui, resultado| {
+                botao.set_enabled(ui, true);
+                let texto = match resultado {
+                    Ok(diagnostico) => {
+                        format!("✔ {mascarado}\n\n{}", sonda::descrever(&diagnostico))
+                    }
+                    Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
+                };
+                memo.set_text(ui, texto);
+            },
+        );
+        Ok(())
+    }
+
+    // Abre ou fecha o vídeo ao vivo
+    pub fn btnAoVivo_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        if self.data.ao_vivo {
+            self.parar_video(ui);
+            return Ok(());
+        }
+        let endereco = self.endereco(ui)?;
+        self.vidCamera.set_file(ui, endereco.completo());
+        self.vidCamera.play(ui);
+        self.data.ao_vivo = true;
+        self.btnAoVivo.set_text(ui, "Parar");
+        Ok(())
+    }
+
+    // O vídeo abriu
+    pub fn vidCamera_ready(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer) {
+        self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+    }
+
+    // O vídeo falhou: fecha e mostra o motivo
+    pub fn vidCamera_error(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::VideoPlayer,
+        value: String,
+    ) {
+        self.parar_video(ui);
+        self.memDiagnostico
+            .set_text(ui, format!("✖ O vídeo não abriu:\n{value}"));
+    }
+
+    // Liga e desliga o som da câmera
+    pub fn chkSom_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.vidCamera.set_muted(ui, !value);
+    }
+    // #endregion
+
+    // #region Câmeras salvas
+    // Escolher uma salva põe o endereço no campo (a senha é digitada de novo)
+    pub fn cmbSalvas_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        value: String,
+    ) {
+        if !value.is_empty() {
+            self.edtUrl.set_text(ui, value);
+        }
+    }
+
+    // Guarda o endereço atual, sem a senha
+    pub fn btnSalvar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let url = self.edtUrl.text(ui);
+        self.data.salvas = salvas::incluir(&self.data.salvas, &url)?;
+        self.gravar_salvas(ui)
+    }
+
+    // Tira o endereço escolhido da lista
+    pub fn btnRemover_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let indice = self.cmbSalvas.item_index(ui);
+        let Some(url) = usize::try_from(indice)
+            .ok()
+            .and_then(|i| self.data.salvas.get(i))
+            .cloned()
+        else {
+            return Ok(());
+        };
+        self.data.salvas = salvas::remover(&self.data.salvas, &url);
+        self.gravar_salvas(ui)
+    }
+    // #endregion
+
+    // #region PTZ
+    // Procura a porta do ONVIF nas portas comuns
+    pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let host = self.endereco(ui)?.host;
+        self.btnDescobrir.set_enabled(ui, false);
+        let (edit, botao) = (self.edtPortaOnvif, self.btnDescobrir);
+        ui.background(
+            self.form.id(),
+            move || onvif::descobrir_porta(&host),
+            move |ui, porta| {
+                botao.set_enabled(ui, true);
+                match porta {
+                    Some(p) => edit.set_text(ui, p.to_string()),
+                    None => {
+                        message_dlg(
+                            ui,
+                            "Nenhuma porta ONVIF respondeu.",
+                            DlgKind::Warning,
+                            &[ModalResult::Ok],
+                            |_, _| {},
+                        );
+                    }
+                }
+            },
+        );
+        Ok(())
+    }
+
+    // Segurar uma seta: começa a mover
+    pub fn btnPtz_pointer_down(
+        &mut self,
+        ui: &mut Ui,
+        sender: Button,
+        _value: PointerEvent,
+    ) -> Result<(), String> {
+        let Some((x, y)) = self.direcao(sender) else {
+            return Ok(());
+        };
+        let velocidade = self.trkVelocidade.value(ui);
+        let camera = self.camera_onvif(ui)?;
+        enviar_ptz(ui, self.form.id(), move || {
+            onvif::mover(&camera, x * velocidade, y * velocidade)
+        });
+        Ok(())
+    }
+
+    // Soltar a seta: para
+    pub fn btnPtz_pointer_up(
+        &mut self,
+        ui: &mut Ui,
+        _sender: Button,
+        _value: PointerEvent,
+    ) -> Result<(), String> {
+        let camera = self.camera_onvif(ui)?;
+        enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
+        Ok(())
+    }
+
+    // O botão do meio para o movimento
+    pub fn btnPtzParar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let camera = self.camera_onvif(ui)?;
+        enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
+        Ok(())
+    }
+    // #endregion
+
+    // #region Auxiliares
+    // O endereço do campo, validado
+    fn endereco(&self, ui: &Ui) -> Result<Endereco, String> {
+        endereco::ler(&self.edtUrl.text(ui))
+    }
+
+    // A câmera ONVIF: o host e as credenciais do endereço, e a porta do campo
+    fn camera_onvif(&self, ui: &Ui) -> Result<Camera, String> {
+        let e = self.endereco(ui)?;
+        let texto = self.edtPortaOnvif.text(ui);
+        let porta = texto
+            .trim()
+            .parse::<u16>()
+            .map_err(|_| "Informe a porta ONVIF (ou use Descobrir).".to_string())?;
+        Ok(Camera {
+            host: e.host,
+            porta,
+            usuario: e.usuario,
+            senha: e.senha,
+        })
+    }
+
+    // A direção (x, y) de cada seta
+    fn direcao(&self, botao: Button) -> Option<(f64, f64)> {
+        let setas = [
+            (self.btnPtzNoroEste, (-1.0, 1.0)),
+            (self.btnPtzCima, (0.0, 1.0)),
+            (self.btnPtzNorDeste, (1.0, 1.0)),
+            (self.btnPtzEsquerda, (-1.0, 0.0)),
+            (self.btnPtzDireita, (1.0, 0.0)),
+            (self.btnPtzSudoEste, (-1.0, -1.0)),
+            (self.btnPtzBaixo, (0.0, -1.0)),
+            (self.btnPtzSudEste, (1.0, -1.0)),
+        ];
+        setas.into_iter().find(|(b, _)| *b == botao).map(|(_, d)| d)
+    }
+
+    // Fecha o vídeo e volta o botão
+    fn parar_video(&mut self, ui: &mut Ui) {
+        self.vidCamera.stop(ui);
+        self.vidCamera.set_file(ui, "");
+        self.data.ao_vivo = false;
+        self.btnAoVivo.set_text(ui, "Ver ao vivo");
+        self.lblDiagnostico.set_text(ui, "Diagnóstico");
+    }
+
+    // Grava a lista e atualiza o combo
+    fn gravar_salvas(&mut self, ui: &mut Ui) -> Result<(), String> {
+        self.stoCameras
+            .write(ui, CHAVE_SALVAS, &salvas::gravar_lista(&self.data.salvas))?;
+        self.atualizar_salvas(ui);
+        Ok(())
+    }
+
+    // Mostra a lista no combo
+    fn atualizar_salvas(&self, ui: &mut Ui) {
+        self.cmbSalvas.set_items(ui, &self.data.salvas);
+        self.btnRemover
+            .set_enabled(ui, !self.data.salvas.is_empty());
+    }
+    // #endregion
 }
+
+// #region Auxiliares sem tela
+// Manda um comando de PTZ em segundo plano e mostra a falha, se houver
+fn enviar_ptz(
+    ui: &mut Ui,
+    dono: ComponentId,
+    comando: impl FnOnce() -> Result<(), String> + Send + 'static,
+) {
+    ui.background(dono, comando, |ui, resultado| {
+        if let Err(erro) = resultado {
+            message_dlg(ui, &erro, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+        }
+    });
+}
+
+// "(nenhum)" para um texto vazio
+fn vazio(texto: &str) -> &str {
+    if texto.is_empty() { "(nenhum)" } else { texto }
+}
+// #endregion

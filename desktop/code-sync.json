@@ -11,7 +11,21 @@
     "frmIngest.dlgPasta_select": 1,
     "frmIngest.dlgSalvarResumo_select": 1,
     "frmIngest.dlgSalvarTexto_select": 1,
-    "frmPrincipal.navFerramentas_change": 1
+    "frmPrincipal.navFerramentas_change": 1,
+    "frmRtsp.btnAoVivo_click": 1,
+    "frmRtsp.btnDescobrir_click": 1,
+    "frmRtsp.btnPtzParar_click": 1,
+    "frmRtsp.btnPtz_pointer_down": 1,
+    "frmRtsp.btnPtz_pointer_up": 1,
+    "frmRtsp.btnRemover_click": 1,
+    "frmRtsp.btnSalvar_click": 1,
+    "frmRtsp.btnTestar_click": 1,
+    "frmRtsp.chkSom_change": 1,
+    "frmRtsp.cmbSalvas_change": 1,
+    "frmRtsp.edtUrl_change": 1,
+    "frmRtsp.frmRtsp_show": 1,
+    "frmRtsp.vidCamera_error": 1,
+    "frmRtsp.vidCamera_ready": 1
   },
   "languages": {
     "rust": {
@@ -27,7 +41,35 @@
         "frmIngest/dlgPasta.on_select": "dlgPasta_select",
         "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
         "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
-        "frmPrincipal/navFerramentas.on_change": "navFerramentas_change"
+        "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
+        "frmRtsp/btnAoVivo.on_click": "btnAoVivo_click",
+        "frmRtsp/btnDescobrir.on_click": "btnDescobrir_click",
+        "frmRtsp/btnPtzBaixo.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzBaixo.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzCima.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzCima.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzDireita.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzDireita.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzEsquerda.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzEsquerda.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzNorDeste.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzNorDeste.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzNoroEste.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzNoroEste.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzParar.on_click": "btnPtzParar_click",
+        "frmRtsp/btnPtzSudEste.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzSudEste.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnPtzSudoEste.on_pointer_down": "btnPtz_pointer_down",
+        "frmRtsp/btnPtzSudoEste.on_pointer_up": "btnPtz_pointer_up",
+        "frmRtsp/btnRemover.on_click": "btnRemover_click",
+        "frmRtsp/btnSalvar.on_click": "btnSalvar_click",
+        "frmRtsp/btnTestar.on_click": "btnTestar_click",
+        "frmRtsp/chkSom.on_change": "chkSom_change",
+        "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
+        "frmRtsp/edtUrl.on_change": "edtUrl_change",
+        "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
+        "frmRtsp/vidCamera.on_error": "vidCamera_error",
+        "frmRtsp/vidCamera.on_ready": "vidCamera_ready"
       },
       "handlers": {
         "frmDiagram.btnEscolher_click": {
@@ -77,37 +119,123 @@
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:044487f456822210",
           "seen": 1
+        },
+        "frmRtsp.btnAoVivo_click": {
+          "hash": "v2:23bbad2f00337fd6",
+          "seen": 1
+        },
+        "frmRtsp.btnDescobrir_click": {
+          "hash": "v2:a31eae556b1b8f73",
+          "seen": 1
+        },
+        "frmRtsp.btnPtzParar_click": {
+          "hash": "v2:25b90e140410f454",
+          "seen": 1
+        },
+        "frmRtsp.btnPtz_pointer_down": {
+          "hash": "v2:d82cabf7038b5b87",
+          "seen": 1
+        },
+        "frmRtsp.btnPtz_pointer_up": {
+          "hash": "v2:25b90e140410f454",
+          "seen": 1
+        },
+        "frmRtsp.btnRemover_click": {
+          "hash": "v2:b338972441589f4e",
+          "seen": 1
+        },
+        "frmRtsp.btnSalvar_click": {
+          "hash": "v2:e147b71059789bfb",
+          "seen": 1
+        },
+        "frmRtsp.btnTestar_click": {
+          "hash": "v2:375aa9b3e0437050",
+          "seen": 1
+        },
+        "frmRtsp.chkSom_change": {
+          "hash": "v2:09c16122933de209",
+          "seen": 1
+        },
+        "frmRtsp.cmbSalvas_change": {
+          "hash": "v2:d32d5dd7a0d96c48",
+          "seen": 1
+        },
+        "frmRtsp.edtUrl_change": {
+          "hash": "v2:fe9c5d317d4a49de",
+          "seen": 1
+        },
+        "frmRtsp.frmRtsp_show": {
+          "hash": "v2:bf26bc847e0bd0d2",
+          "seen": 1
+        },
+        "frmRtsp.vidCamera_error": {
+          "hash": "v2:dc07c0341065b3c1",
+          "seen": 1
+        },
+        "frmRtsp.vidCamera_ready": {
+          "hash": "v2:01987e27f0f34d40",
+          "seen": 1
         }
       }
     }
   },
   "components": [
+    "btnAoVivo",
     "btnCopiar",
+    "btnDescobrir",
     "btnEscolher",
+    "btnPtzBaixo",
+    "btnPtzCima",
+    "btnPtzDireita",
+    "btnPtzEsquerda",
+    "btnPtzNorDeste",
+    "btnPtzNoroEste",
+    "btnPtzParar",
+    "btnPtzSudEste",
+    "btnPtzSudoEste",
+    "btnRemover",
+    "btnSalvar",
     "btnSalvarResumo",
     "btnSalvarTexto",
+    "btnTestar",
     "btnVisaoGeral",
+    "chkSom",
     "clpArea",
+    "cmbSalvas",
     "dlgPasta",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
+    "edtPortaOnvif",
+    "edtUrl",
     "frmDiagram",
     "frmIngest",
     "frmPrincipal",
     "frmRtsp",
+    "grdPtz",
     "grfDiagrama",
     "lblDetalhes",
+    "lblDiagnostico",
     "lblPasta",
+    "lblPtz",
     "lblResumo",
     "lblSituacao",
     "lblTitulo",
     "memDetalhes",
+    "memDiagnostico",
     "memResumo",
     "memTexto",
     "navFerramentas",
     "pilhaFerramentas",
     "pnlDetalhes",
+    "pnlEndereco",
+    "pnlLateral",
+    "pnlPortaOnvif",
+    "pnlPtz",
     "pnlResumo",
-    "pnlTopo"
+    "pnlSalvas",
+    "pnlTopo",
+    "stoCameras",
+    "trkVelocidade",
+    "vidCamera"
   ]
 }
