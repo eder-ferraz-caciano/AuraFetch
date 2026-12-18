@@ -18,6 +18,21 @@ pub fn host_valido(host: &str) -> bool {
         .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
 }
 
+// O host validado em ASCII: nome com acento (ação.com.br) vira punycode (xn--ao-...), que é
+// o que o DNS entende
+pub fn host_ascii(host: &str) -> Result<String, String> {
+    let ascii = if host.is_ascii() {
+        host.to_string()
+    } else {
+        idna::domain_to_ascii(host).map_err(|_| "nome internacional inválido".to_string())?
+    };
+    if host_valido(&ascii) {
+        Ok(ascii)
+    } else {
+        Err("host inválido".into())
+    }
+}
+
 // "host:porta", com o IPv6 entre colchetes ([::1]:443) para não confundir com a porta
 pub fn host_porta(host: &str, porta: u16) -> String {
     if host.contains(':') {
@@ -49,11 +64,12 @@ pub fn ler_host(texto: &str) -> Result<String, String> {
     } else {
         servidor.split(':').next().unwrap_or(servidor)
     };
-    if host_valido(host) {
-        Ok(host.to_string())
-    } else {
-        Err(format!("Host inválido: {texto}"))
-    }
+    host_ascii(host).map_err(|_| {
+        format!(
+            "Host inválido: \"{}\"",
+            crate::compartilhado::texto::valor(texto.trim())
+        )
+    })
 }
 // #endregion
 

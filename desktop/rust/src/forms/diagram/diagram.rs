@@ -66,7 +66,10 @@ impl FrmDiagram {
 
     // Processa a pasta em segundo plano
     fn abrir(&mut self, ui: &mut Ui, pasta: String) {
-        self.lblPasta.set_text(ui, format!("Analisando {pasta}…"));
+        self.lblPasta.set_text(
+            ui,
+            format!("Analisando {}…", crate::compartilhado::texto::valor(&pasta)),
+        );
         self.estado(ui, Estado::Carregando(&pasta));
         self.data.acao = "Analisando";
         let (geracao, varredura) = self.inicio_da_leitura(ui);

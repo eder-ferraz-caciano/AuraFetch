@@ -50,14 +50,20 @@ impl FrmHash {
             return;
         };
         let (memo, rotulo) = (self.memHashes, self.lblOrigem);
-        rotulo.set_text(ui, format!("Lendo {caminho}…"));
+        rotulo.set_text(
+            ui,
+            format!("Lendo {}…", crate::compartilhado::texto::valor(&caminho)),
+        );
         let arquivo = std::path::PathBuf::from(&caminho);
         ui.background(
             self.form.id(),
             move || hash::de_arquivo(&arquivo),
             move |ui, resultado| match resultado {
                 Ok(hashes) => {
-                    rotulo.set_text(ui, format!("Hashes de {caminho}"));
+                    rotulo.set_text(
+                        ui,
+                        format!("Hashes de {}", crate::compartilhado::texto::valor(&caminho)),
+                    );
                     memo.set_text(ui, hash::descrever(&hashes));
                 }
                 Err(erro) => rotulo.set_text(ui, format!("✖ {erro}")),

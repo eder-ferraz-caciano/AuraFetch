@@ -131,7 +131,23 @@ fn erro_regex(erro: &regex::Error) -> String {
     // O desenho com ^ apontando o lugar (2ª e 3ª linhas do erro) ajuda: mantém
     let desenho: Vec<&str> = texto.lines().skip(1).take(2).collect();
     if desenho.len() == 2 {
-        format!("Padrão inválido: {motivo}.\n{}\n{}", desenho[0], desenho[1])
+        // Cada caractere invisível ou de controle vira um "·" (um por um, para o ^ continuar
+        // embaixo do lugar certo); um padrão longo demais fica só com o motivo
+        let visivel: String = desenho[0]
+            .chars()
+            .map(|c| {
+                if c.is_control() || crate::compartilhado::texto::invisivel(c) {
+                    '·'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        // Padrão com quebra de linha: o regex desenha com ~~~ e "1:", que não ajuda aqui
+        if visivel.chars().count() > 120 || desenho[0].starts_with('~') {
+            return format!("Padrão inválido: {motivo}.");
+        }
+        format!("Padrão inválido: {motivo}.\n{visivel}\n{}", desenho[1])
     } else {
         format!("Padrão inválido: {motivo}.")
     }

@@ -59,8 +59,9 @@ pub fn decodificar(texto: &str, formato: Formato) -> Result<String, String> {
                 }
         };
         if let Some((posicao, c)) = limpo.chars().enumerate().find(|(_, c)| !aceito(*c)) {
+            let mostrado = crate::compartilhado::texto::caractere(c);
             return Err(format!(
-                "Base64 inválido: o caractere \"{c}\" (posição {}) não existe em Base64{}.",
+                "Base64 inválido: o caractere \"{mostrado}\" (posição {}) não existe em Base64{}.",
                 posicao + 1,
                 if url { " URL" } else { "" }
             ));
@@ -101,7 +102,8 @@ fn decodificar_url(texto: &str) -> Result<String, String> {
                     seguintes.len() == 2 && seguintes.chars().all(|c| c.is_ascii_hexdigit());
                 if !valido {
                     return Err(format!(
-                        "\"%{seguintes}\" não é um código %XX: depois do % vêm 2 dígitos hexadecimais (0-9, A-F)."
+                        "\"%{}\" não é um código %XX: depois do % vêm 2 dígitos hexadecimais (0-9, A-F).",
+                        crate::compartilhado::texto::valor(&seguintes)
                     ));
                 }
                 saida.push(u8::from_str_radix(&seguintes, 16).unwrap_or_default());
@@ -132,13 +134,14 @@ fn decodificar_hex(texto: &str) -> Result<String, String> {
         .enumerate()
         .find(|(_, c)| !c.is_ascii_hexdigit())
     {
+        let mostrado = crate::compartilhado::texto::caractere(c);
         let dica = if c == 'x' || c == 'X' {
             " (o 0x só vale no começo)"
         } else {
             ""
         };
         return Err(format!(
-            "\"{c}\" (posição {}) não é dígito hexadecimal (0-9, A-F){dica}.",
+            "\"{mostrado}\" (posição {}) não é dígito hexadecimal (0-9, A-F){dica}.",
             posicao + 1
         ));
     }

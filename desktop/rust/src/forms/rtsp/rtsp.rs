@@ -344,7 +344,13 @@ impl FrmRtsp {
         let host = self.endereco(ui)?.host;
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
-        memo.set_text(ui, format!("Procurando o ONVIF em {host}…"));
+        memo.set_text(
+            ui,
+            format!(
+                "Procurando o ONVIF em {}…",
+                crate::compartilhado::texto::valor(&host)
+            ),
+        );
         ui.background(
             self.form.id(),
             move || onvif::descobrir_porta(&host),

@@ -167,11 +167,7 @@ impl FrmZplDpl {
                 .chars()
                 .find(|c| !c.is_ascii() || c.is_ascii_control())
             {
-                let mostrar = if c.is_control() {
-                    format!("U+{:04X}", c as u32)
-                } else {
-                    c.to_string()
-                };
+                let mostrar = crate::compartilhado::texto::caractere(c);
                 self.lblSituacao.set_text(
                     ui,
                     format!("✖ O código de barras (Code 128) aceita só letras sem acento, números e símbolos ASCII: \"{mostrar}\" não entra."),

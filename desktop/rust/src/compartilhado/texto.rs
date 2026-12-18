@@ -19,6 +19,43 @@ pub fn encurtar(texto: &str, maximo: usize) -> String {
 }
 // #endregion
 
+// #region Valor digitado em mensagens
+/// O tamanho máximo de um valor citado numa mensagem.
+const VALOR_MAXIMO: usize = 60;
+
+// O valor digitado pronto para entrar numa mensagem: controles e marcas invisíveis ou de
+// direção (o RLO inverte o resto da frase) aparecem como \xNN ou <U+XXXX>, a quebra de linha
+// como ↵, e o valor longo é cortado com o tamanho total
+pub fn valor(texto: &str) -> String {
+    let mut saida = String::new();
+    for (i, c) in texto.chars().enumerate() {
+        if i == VALOR_MAXIMO {
+            saida.push_str(&format!("… ({} caracteres)", texto.chars().count()));
+            break;
+        }
+        match c {
+            '\n' => saida.push('↵'),
+            c if c.is_control() && (c as u32) < 0x100 => {
+                saida.push_str(&format!("\\x{:02X}", c as u32))
+            }
+            c if c.is_control() || invisivel(c) => saida.push_str(&format!("<U+{:04X}>", c as u32)),
+            c => saida.push(c),
+        }
+    }
+    saida
+}
+
+// Um caractere digitado pronto para a mensagem (o mesmo tratamento do valor)
+pub fn caractere(c: char) -> String {
+    valor(&c.to_string())
+}
+
+// Marcas sem desenho ou que mudam a direção do texto (bidi, ZWSP, BOM)
+pub fn invisivel(c: char) -> bool {
+    matches!(c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2069 | 0xFEFF | 0x061C | 0x00AD)
+}
+// #endregion
+
 // #region Dígitos largos
 // Troca dígitos e letras de largura total (１２３ＡＢ) pelos comuns (123AB)
 pub fn largura_normal(texto: &str) -> String {
@@ -38,6 +75,15 @@ pub fn largura_normal(texto: &str) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn valor_seguro_para_mensagem() {
+        assert_eq!(valor("a\u{0}b\u{1b}[31m"), "a\\x00b\\x1B[31m");
+        assert_eq!(valor("ç🙂\u{202e}x\ny"), "ç🙂<U+202E>x↵y");
+        assert_eq!(valor("\u{7f}\u{feff}"), "\\x7F<U+FEFF>");
+        assert!(valor(&"á".repeat(200)).ends_with("… (200 caracteres)"));
+        assert_eq!(caractere('\t'), "\\x09");
+    }
 
     #[test]
     fn plural_e_largura() {

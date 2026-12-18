@@ -156,7 +156,10 @@ fn validar_formato(texto: &str, formato: &str) -> Result<(), String> {
     };
     if let Some((nome, total)) = gs1 {
         if let Some(c) = texto.chars().find(|c| !c.is_ascii_digit()) {
-            return Err(format!("o {nome} só tem dígitos: \"{c}\" não entra."));
+            let mostrado = crate::compartilhado::texto::caractere(c);
+            return Err(format!(
+                "o {nome} só tem dígitos: \"{mostrado}\" não entra."
+            ));
         }
         let n = texto.len();
         if n != total && n != total - 1 {
@@ -179,13 +182,14 @@ fn validar_formato(texto: &str, formato: &str) -> Result<(), String> {
         let aceito =
             |c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || "-. $/+%".contains(c);
         if let Some(c) = texto.chars().find(|c| !aceito(*c)) {
+            let mostrado = crate::compartilhado::texto::caractere(c);
             let dica = if c.is_ascii_lowercase() {
                 " (use maiúsculas)"
             } else {
                 ""
             };
             return Err(format!(
-                "o Code 39 aceita A-Z, 0-9 e - . espaço $ / + %: \"{c}\" não entra{dica}."
+                "o Code 39 aceita A-Z, 0-9 e - . espaço $ / + %: \"{mostrado}\" não entra{dica}."
             ));
         }
     }
@@ -194,8 +198,9 @@ fn validar_formato(texto: &str, formato: &str) -> Result<(), String> {
             .chars()
             .find(|c| !c.is_ascii() || c.is_ascii_control())
         {
+            let mostrado = crate::compartilhado::texto::caractere(c);
             return Err(format!(
-                "o Code 128 aceita só ASCII (letras sem acento, números e símbolos): \"{c}\" não entra."
+                "o Code 128 aceita só ASCII (letras sem acento, números e símbolos): \"{mostrado}\" não entra."
             ));
         }
     }

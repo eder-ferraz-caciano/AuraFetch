@@ -127,16 +127,17 @@ fn traduzir_erro(erro: &std::io::Error) -> String {
 
 // Lê a porta digitada: número de 1 a 65535
 pub fn ler_porta(texto: &str) -> Result<u16, String> {
-    match texto.trim().parse::<u32>() {
+    // Como i64, o "-1" e o 99999999999 são números fora da faixa, não "não é um número"
+    match texto.trim().parse::<i64>() {
         Ok(p @ 1..=65535) => Ok(p as u16),
         Ok(_) => Err(format!(
             "Porta fora do intervalo: {} (use de 1 a 65535).",
-            texto.trim()
+            crate::compartilhado::texto::valor(texto.trim())
         )),
         Err(_) if texto.trim().is_empty() => Err("Informe a porta (de 1 a 65535).".into()),
         Err(_) => Err(format!(
             "Porta inválida: \"{}\" não é um número.",
-            texto.trim()
+            crate::compartilhado::texto::valor(texto.trim())
         )),
     }
 }

@@ -78,7 +78,8 @@ pub fn ler(expressao: &str) -> Result<Cron, String> {
         {
             Some((_, cinco)) => ler(cinco),
             None => Err(format!(
-                "Atalho desconhecido: {expressao} (use @yearly, @monthly, @weekly, @daily, @hourly ou @reboot)."
+                "Atalho desconhecido: {} (use @yearly, @monthly, @weekly, @daily, @hourly ou @reboot).",
+                crate::compartilhado::texto::valor(&expressao),
             )),
         };
     }
@@ -123,10 +124,12 @@ fn campo(
         let (faixa, passo) = match parte.split_once('/') {
             Some((f, p)) => (
                 f,
-                p.parse::<u32>()
-                    .ok()
-                    .filter(|p| *p > 0)
-                    .ok_or_else(|| format!("Passo inválido no {nome}: {p}"))?,
+                p.parse::<u32>().ok().filter(|p| *p > 0).ok_or_else(|| {
+                    format!(
+                        "Passo inválido no {nome}: {}",
+                        crate::compartilhado::texto::valor(p)
+                    )
+                })?,
             ),
             None => (parte, 1),
         };
@@ -163,9 +166,12 @@ fn valor(texto: &str, nomes: &[&str], minimo: u32, campo: &str) -> Result<u32, S
     if let Some(i) = nomes.iter().position(|n| n.eq_ignore_ascii_case(texto)) {
         return Ok(i as u32 + minimo);
     }
-    texto
-        .parse()
-        .map_err(|_| format!("Valor inválido no {campo}: \"{texto}\" não é um número."))
+    texto.parse().map_err(|_| {
+        format!(
+            "Valor inválido no {campo}: \"{}\" não é um número.",
+            crate::compartilhado::texto::valor(texto)
+        )
+    })
 }
 // #endregion
 

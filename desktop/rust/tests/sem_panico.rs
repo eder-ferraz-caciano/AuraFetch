@@ -135,6 +135,27 @@ fn sem_panico(erros: &mut Vec<String>, nome: &str, entrada: &str, f: impl FnOnce
     }
 }
 
+// Mensagem de erro com controle ou marca de direção crua (o RLO inverte a frase na tela)
+fn erro_sujo(
+    erros: &mut Vec<String>,
+    nome: &str,
+    entrada: &str,
+    resultado: Result<impl Sized, String>,
+) {
+    let Err(msg) = resultado else { return };
+    let sujo = msg.chars().any(|c| {
+        (c.is_control() && c != '\n')
+            || matches!(c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x2069 | 0xFEFF)
+    });
+    let mesmo = erros
+        .iter()
+        .filter(|e| e.starts_with(&format!("sujo {nome}(")))
+        .count();
+    if sujo && mesmo < 3 {
+        erros.push(format!("sujo {nome}({entrada:?}) → {msg:?}"));
+    }
+}
+
 #[test]
 fn nenhuma_funcao_pura_da_panic() {
     // Panics esperados viram falha do teste: o hook padrão só polui a saída
@@ -220,11 +241,39 @@ fn nenhuma_funcao_pura_da_panic() {
             drop(rede::erro_pt(&t));
             drop(ping::ler_porta(&t));
         });
+        // Erros que citam o valor digitado: nada de controle ou bidi cru
+        for (_, f) in codificar::FORMATOS {
+            erro_sujo(e, "decodificar", &t, codificar::decodificar(&t, f));
+        }
+        for (_, f, _) in codigos::FORMATOS {
+            for l in codigos::validar_lote(&t, f) {
+                erro_sujo(e, "codigos", &t, l.erro.map_or(Ok(()), Err));
+            }
+        }
+        erro_sujo(e, "cron", &t, cron::ler(&t).map(|_| ()));
+        erro_sujo(e, "regex", &u, regex::testar(&u, &t, opcoes).map(|_| ()));
+        erro_sujo(e, "rede::ler_host", &t, rede::ler_host(&t));
+        erro_sujo(e, "ping::ler_porta", &t, ping::ler_porta(&t));
+        erro_sujo(e, "rtsp::endereco", &t, endereco::ler(&t).map(|_| ()));
+        erro_sujo(e, "jwt", &t, jwt::decodificar(&t).map(|_| ()));
+        for (_, op) in json_yaml::OPERACOES {
+            erro_sujo(e, "json_yaml", &t, json_yaml::converter(&t, op));
+        }
+        erro_sujo(
+            e,
+            "arquivos::ler_pasta",
+            &t,
+            aura_fetch::compartilhado::arquivos::ler_pasta(&t).map(|_| ()),
+        );
         sem_panico(e, "texto", &t, || {
             drop(texto::encurtar(&t, 5));
             drop(texto::largura_normal(&t));
         });
     }
     let _ = std::panic::take_hook();
-    assert!(erros.is_empty(), "panics:\n{}", erros.join("\n"));
+    assert!(
+        erros.is_empty(),
+        "panics ou mensagens sujas:\n{}",
+        erros.join("\n")
+    );
 }

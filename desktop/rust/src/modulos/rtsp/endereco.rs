@@ -2,8 +2,6 @@
 //! A validação é a defesa contra a injeção de opções do app antigo: nada que comece com
 //! `-`, sem espaço nem caractere de controle, e só o esquema `rtsp://`.
 
-use crate::compartilhado::rede::host_valido;
-
 // #region Tipos
 /// Um endereço `rtsp://usuario:senha@host:porta/caminho` já separado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,9 +40,16 @@ pub fn ler(texto: &str) -> Result<Endereco, String> {
         None => ("", ""),
     };
     let (host, porta) = separar_porta(servidor)?;
-    if !host_valido(host) {
-        return Err(format!("Host inválido: {host}"));
+    if host.is_empty() {
+        return Err("Falta o host depois de rtsp:// (ex.: rtsp://192.168.1.10:554/stream).".into());
     }
+    let host_convertido = crate::compartilhado::rede::host_ascii(host).map_err(|_| {
+        format!(
+            "Host inválido: \"{}\"",
+            crate::compartilhado::texto::valor(host)
+        )
+    })?;
+    let host = host_convertido.as_str();
     Ok(Endereco {
         usuario: decodificar(usuario),
         senha: decodificar(senha),
@@ -113,9 +118,12 @@ fn separar_porta(servidor: &str) -> Result<(&str, u16), String> {
         }
     };
     let porta = match porta {
-        Some(p) => p
-            .parse::<u16>()
-            .map_err(|_| format!("Porta inválida: {p}"))?,
+        Some(p) => p.parse::<u16>().map_err(|_| {
+            format!(
+                "Porta inválida: \"{}\" (use de 1 a 65535).",
+                crate::compartilhado::texto::valor(p)
+            )
+        })?,
         None => PORTA_PADRAO,
     };
     Ok((host, porta))

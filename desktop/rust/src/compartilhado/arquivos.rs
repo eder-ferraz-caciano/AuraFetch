@@ -30,7 +30,7 @@ pub fn ler_pasta(texto: &str) -> Result<std::path::PathBuf, String> {
         Ok(m) if m.is_dir() => Ok(caminho),
         Ok(_) => Err(format!(
             "{} é um arquivo, não uma pasta.",
-            caminho.display()
+            crate::compartilhado::texto::valor(&caminho.display().to_string())
         )),
         Err(e) => {
             let motivo = match e.kind() {
@@ -38,7 +38,10 @@ pub fn ler_pasta(texto: &str) -> Result<std::path::PathBuf, String> {
                 std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
                 _ => e.to_string(),
             };
-            Err(format!("Não abri {}: {motivo}.", caminho.display()))
+            Err(format!(
+                "Não abri {}: {motivo}.",
+                crate::compartilhado::texto::valor(&caminho.display().to_string())
+            ))
         }
     }
 }
@@ -89,7 +92,10 @@ pub fn listar_arquivos_com(
     controle: &Varredura,
 ) -> Result<Vec<ArquivoProjeto>, String> {
     if !raiz.is_dir() {
-        return Err(format!("{} não é uma pasta", raiz.display()));
+        return Err(format!(
+            "{} não é uma pasta",
+            crate::compartilhado::texto::valor(&raiz.display().to_string())
+        ));
     }
     let andador = ignore::WalkBuilder::new(raiz)
         .hidden(true)
@@ -138,7 +144,7 @@ pub fn listar_arquivos_com(
     if lista.is_empty() && sem_acesso > 0 {
         return Err(format!(
             "Sem permissão para ler {} (nenhum arquivo acessível).",
-            raiz.display()
+            crate::compartilhado::texto::valor(&raiz.display().to_string())
         ));
     }
     lista.sort_by(|a, b| a.relativo.cmp(&b.relativo));

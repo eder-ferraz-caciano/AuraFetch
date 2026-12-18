@@ -72,7 +72,10 @@ impl FrmIngest {
 
     // Processa a pasta em segundo plano
     fn abrir(&mut self, ui: &mut Ui, pasta: String) {
-        self.lblSituacao.set_text(ui, format!("Lendo {pasta}…"));
+        self.lblSituacao.set_text(
+            ui,
+            format!("Lendo {}…", crate::compartilhado::texto::valor(&pasta)),
+        );
         self.estado(ui, Estado::Carregando(&pasta));
         self.habilitar(ui, false);
         self.data.acao = "Lendo";
