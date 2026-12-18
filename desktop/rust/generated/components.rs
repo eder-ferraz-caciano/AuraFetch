@@ -9,6 +9,23 @@ use aylis::prelude::{ComponentId, PropValue, Ui};
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum BarcodeStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for BarcodeStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ButtonStyle {
     #[default]
     Default,
@@ -130,12 +147,13 @@ pub enum FormName {
     FrmGeradores,
     FrmUuid,
     FrmSenha,
+    FrmCodigos,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -229,6 +247,24 @@ impl aylis::prelude::PropEnum for LabelStyle {
     const NAMES: &'static [&'static str] = &["", "caption", "error", "heading", "kbd", "link", "mono", "muted", "title"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::Caption, Self::Error, Self::Heading, Self::Kbd, Self::Link, Self::Mono, Self::Muted, Self::Title].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ListBoxStyle {
+    #[default]
+    Default,
+    Flat,
+}
+
+impl aylis::prelude::PropEnum for ListBoxStyle {
+    const NAMES: &'static [&'static str] = &["", "flat"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Flat].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -845,6 +881,7 @@ impl Default for TextRange {
         Self::from_json(&aylis::json::serde_json::Value::Null)
     }
 }
+include!("components/classes/Barcode.rs");
 include!("components/classes/Button.rs");
 include!("components/classes/CheckBox.rs");
 include!("components/classes/Clipboard.rs");
@@ -855,6 +892,7 @@ include!("components/classes/FormStack.rs");
 include!("components/classes/Frame.rs");
 include!("components/classes/GridLayout.rs");
 include!("components/classes/Label.rs");
+include!("components/classes/ListBox.rs");
 include!("components/classes/LocalStorage.rs");
 include!("components/classes/Memo.rs");
 include!("components/classes/NavigationRail.rs");
@@ -882,3 +920,4 @@ include!("components/forms/texto_regex.rs");
 include!("components/forms/geradores_geradores.rs");
 include!("components/forms/geradores_uuid.rs");
 include!("components/forms/geradores_senha.rs");
+include!("components/forms/geradores_codigos.rs");

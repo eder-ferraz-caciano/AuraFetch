@@ -73,6 +73,11 @@
       "name": "frmSenha",
       "file": "forms/geradores/senha.json",
       "auto_create": false
+    },
+    {
+      "name": "frmCodigos",
+      "file": "forms/geradores/codigos.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

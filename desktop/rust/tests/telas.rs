@@ -37,4 +37,5 @@ fn geradores_montam() {
     FrmGeradores::create(&mut app.ui).expect("geradores");
     assert!(FrmUuid::components(&app.ui).is_some(), "o Frame não criou o frmUuid");
     assert!(FrmSenha::components(&app.ui).is_some(), "o Frame não criou o frmSenha");
+    assert!(FrmCodigos::components(&app.ui).is_some(), "o Frame não criou o frmCodigos");
 }

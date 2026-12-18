@@ -1,0 +1,146 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmCodigos",
+    "caption": "Códigos",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "SaveDialog",
+        "name": "dlgSalvar",
+        "title": "Salvar o código em SVG",
+        "filter": "SVG|*.svg",
+        "file_name": "codigo.svg",
+        "on_select": "dlgSalvar_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgPasta",
+        "title": "Pasta para salvar o lote",
+        "kind": "folder",
+        "on_select": "dlgPasta_select"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbFormato",
+            "align": "left",
+            "width": 160,
+            "items": "QR Code;Code 128;EAN-13;EAN-8;UPC-A;Code 39;ITF",
+            "item_index": 0,
+            "on_change": "cmbFormato_change"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbCorrecao",
+            "align": "left",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "items": "Correção L;Correção M;Correção Q;Correção H",
+            "item_index": 1,
+            "on_change": "cmbCorrecao_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvar",
+            "text": "Salvar SVG…",
+            "align": "left",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSalvar_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvarLote",
+            "text": "Salvar lote…",
+            "align": "left",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSalvarLote_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblDica",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlLote",
+        "align": "left",
+        "width": 380,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memLote",
+            "align": "top",
+            "height": 220,
+            "placeholder": "Um código por linha; clique numa linha do resultado para ver",
+            "on_change": "memLote_change"
+          },
+          {
+            "class": "ListBox",
+            "name": "lstLinhas",
+            "align": "client",
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "on_change": "lstLinhas_change"
+          }
+        ]
+      },
+      {
+        "class": "Barcode",
+        "name": "bcdCodigo",
+        "align": "client",
+        "margins": [
+          8,
+          8,
+          0,
+          0
+        ],
+        "format": "qr",
+        "text": ""
+      }
+    ]
+  }
+}

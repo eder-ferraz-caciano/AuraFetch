@@ -49,6 +49,9 @@ pub mod geradores_uuid;
 #[path = "../src/forms/geradores/senha.rs"]
 pub mod geradores_senha;
 
+#[path = "../src/forms/geradores/codigos.rs"]
+pub mod geradores_codigos;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -121,4 +124,13 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmSenha.nbxTamanho_change", aylis::prelude::instances::form_handler(FrmSenha::nbxTamanho_change));
     ui.register_handler("frmSenha.btnGerar_click", aylis::prelude::instances::form_handler(FrmSenha::btnGerar_click));
     ui.register_handler("frmSenha.btnCopiar_click", aylis::prelude::instances::form_handler(FrmSenha::btnCopiar_click));
+    ui.register_form_class("frmCodigos", FrmCodigos::bind);
+    ui.register_handler("frmCodigos.dlgSalvar_select", aylis::prelude::instances::form_handler(FrmCodigos::dlgSalvar_select));
+    ui.register_handler("frmCodigos.dlgPasta_select", aylis::prelude::instances::form_handler(FrmCodigos::dlgPasta_select));
+    ui.register_handler("frmCodigos.cmbFormato_change", aylis::prelude::instances::form_handler(FrmCodigos::cmbFormato_change));
+    ui.register_handler("frmCodigos.cmbCorrecao_change", aylis::prelude::instances::form_handler(FrmCodigos::cmbCorrecao_change));
+    ui.register_handler("frmCodigos.btnSalvar_click", aylis::prelude::instances::form_handler(FrmCodigos::btnSalvar_click));
+    ui.register_handler("frmCodigos.btnSalvarLote_click", aylis::prelude::instances::form_handler(FrmCodigos::btnSalvarLote_click));
+    ui.register_handler("frmCodigos.memLote_change", aylis::prelude::instances::form_handler(FrmCodigos::memLote_change));
+    ui.register_handler("frmCodigos.lstLinhas_change", aylis::prelude::instances::form_handler(FrmCodigos::lstLinhas_change));
 }

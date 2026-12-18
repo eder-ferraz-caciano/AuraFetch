@@ -38,6 +38,19 @@
                 "form": "frmSenha"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabCodigos",
+            "caption": "Códigos",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmCodigosQuadro",
+                "align": "client",
+                "form": "frmCodigos"
+              }
+            ]
           }
         ]
       }

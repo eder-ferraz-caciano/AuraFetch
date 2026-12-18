@@ -5,6 +5,14 @@
     "frmCodificar.cmbFormato_change": 1,
     "frmCodificar.cmbSentido_change": 1,
     "frmCodificar.memEntrada_change": 1,
+    "frmCodigos.btnSalvarLote_click": 1,
+    "frmCodigos.btnSalvar_click": 1,
+    "frmCodigos.cmbCorrecao_change": 1,
+    "frmCodigos.cmbFormato_change": 1,
+    "frmCodigos.dlgPasta_select": 1,
+    "frmCodigos.dlgSalvar_select": 1,
+    "frmCodigos.lstLinhas_change": 2,
+    "frmCodigos.memLote_change": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
@@ -64,6 +72,14 @@
         "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
         "frmCodificar/cmbSentido.on_change": "cmbSentido_change",
         "frmCodificar/memEntrada.on_change": "memEntrada_change",
+        "frmCodigos/btnSalvar.on_click": "btnSalvar_click",
+        "frmCodigos/btnSalvarLote.on_click": "btnSalvarLote_click",
+        "frmCodigos/cmbCorrecao.on_change": "cmbCorrecao_change",
+        "frmCodigos/cmbFormato.on_change": "cmbFormato_change",
+        "frmCodigos/dlgPasta.on_select": "dlgPasta_select",
+        "frmCodigos/dlgSalvar.on_select": "dlgSalvar_select",
+        "frmCodigos/lstLinhas.on_change": "lstLinhas_change",
+        "frmCodigos/memLote.on_change": "memLote_change",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
@@ -157,6 +173,38 @@
         },
         "frmCodificar.memEntrada_change": {
           "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
+        "frmCodigos.btnSalvarLote_click": {
+          "hash": "v2:b372a4e10a5eb190",
+          "seen": 1
+        },
+        "frmCodigos.btnSalvar_click": {
+          "hash": "v2:f207c1d1ce72a89e",
+          "seen": 1
+        },
+        "frmCodigos.cmbCorrecao_change": {
+          "hash": "v2:096698ad1103aa13",
+          "seen": 1
+        },
+        "frmCodigos.cmbFormato_change": {
+          "hash": "v2:732314e4d9013d4a",
+          "seen": 1
+        },
+        "frmCodigos.dlgPasta_select": {
+          "hash": "v2:bd19f18ad47e4439",
+          "seen": 1
+        },
+        "frmCodigos.dlgSalvar_select": {
+          "hash": "v2:9fbe4c31224b774f",
+          "seen": 1
+        },
+        "frmCodigos.lstLinhas_change": {
+          "hash": "v2:99cb06a0812f02a2",
+          "seen": 2
+        },
+        "frmCodigos.memLote_change": {
+          "hash": "v2:96c8817a480c8006",
           "seen": 1
         },
         "frmDiagram.btnEscolher_click": {
@@ -363,6 +411,7 @@
     }
   },
   "components": [
+    "bcdCodigo",
     "btnAoVivo",
     "btnArquivo",
     "btnCopiar",
@@ -385,6 +434,7 @@
     "btnPtzSudoEste",
     "btnRemover",
     "btnSalvar",
+    "btnSalvarLote",
     "btnSalvarResumo",
     "btnSalvarTexto",
     "btnTestar",
@@ -402,6 +452,7 @@
     "chkSimbolos",
     "chkSom",
     "clpArea",
+    "cmbCorrecao",
     "cmbFormato",
     "cmbOperacao",
     "cmbSalvas",
@@ -410,6 +461,7 @@
     "cmbVersao",
     "dlgArquivo",
     "dlgPasta",
+    "dlgSalvar",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
     "edtHost",
@@ -421,6 +473,8 @@
     "edtUrl",
     "frmCodificar",
     "frmCodificarQuadro",
+    "frmCodigos",
+    "frmCodigosQuadro",
     "frmDiagram",
     "frmDiff",
     "frmDiffQuadro",
@@ -444,6 +498,7 @@
     "grfDiagrama",
     "lblDetalhes",
     "lblDiagnostico",
+    "lblDica",
     "lblDns",
     "lblForca",
     "lblInfo",
@@ -457,12 +512,14 @@
     "lblTamanho",
     "lblTitulo",
     "lblTotal",
+    "lstLinhas",
     "memAntigo",
     "memDetalhes",
     "memDiagnostico",
     "memDiferenca",
     "memEntrada",
     "memHashes",
+    "memLote",
     "memNovo",
     "memOcorrencias",
     "memResultado",
@@ -483,6 +540,7 @@
     "pnlGrupos",
     "pnlHost",
     "pnlLateral",
+    "pnlLote",
     "pnlOpcoes",
     "pnlPadrao",
     "pnlPorta",
@@ -497,6 +555,7 @@
     "splDivisao",
     "stoCameras",
     "tabCodificar",
+    "tabCodigos",
     "tabDiff",
     "tabFerramentas",
     "tabHash",
