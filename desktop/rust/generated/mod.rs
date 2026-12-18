@@ -90,12 +90,16 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmIngest.btnSalvarResumo_click", aylis::prelude::instances::form_handler(FrmIngest::btnSalvarResumo_click));
     ui.register_form_class("frmRtsp", FrmRtsp::bind);
     ui.register_handler("frmRtsp.frmRtsp_show", aylis::prelude::instances::form_handler(FrmRtsp::frmRtsp_show));
+    ui.register_handler("frmRtsp.dlgSalvarFoto_select", aylis::prelude::instances::form_handler(FrmRtsp::dlgSalvarFoto_select));
     ui.register_handler("frmRtsp.edtUrl_change", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_change));
     ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
     ui.register_handler("frmRtsp.cmbSalvas_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbSalvas_change));
     ui.register_handler("frmRtsp.btnSalvar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnSalvar_click));
     ui.register_handler("frmRtsp.btnRemover_click", aylis::prelude::instances::form_handler(FrmRtsp::btnRemover_click));
+    ui.register_handler("frmRtsp.btnFoto_click", aylis::prelude::instances::form_handler(FrmRtsp::btnFoto_click));
+    ui.register_handler("frmRtsp.btnMjpeg_click", aylis::prelude::instances::form_handler(FrmRtsp::btnMjpeg_click));
+    ui.register_handler("frmRtsp.btnSalvarFoto_click", aylis::prelude::instances::form_handler(FrmRtsp::btnSalvarFoto_click));
     ui.register_handler("frmRtsp.cmbProtocoloPtz_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbProtocoloPtz_change));
     ui.register_handler("frmRtsp.btnDescobrir_click", aylis::prelude::instances::form_handler(FrmRtsp::btnDescobrir_click));
     ui.register_handler("frmRtsp.btnPtz_pointer_down", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_down));

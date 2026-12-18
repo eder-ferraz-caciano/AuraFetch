@@ -8,7 +8,7 @@ use aylis::prelude::*;
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
-use crate::modulos::rtsp::{salvas, sonda, yoosee};
+use crate::modulos::rtsp::{http, salvas, sonda, yoosee};
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -16,6 +16,8 @@ use crate::modulos::rtsp::{salvas, sonda, yoosee};
 pub struct Data {
     salvas: Vec<String>,
     ao_vivo: bool,
+    /// A última foto capturada pelo HTTP (para salvar).
+    foto: Vec<u8>,
 }
 
 const CHAVE_SALVAS: &str = "salvas";
@@ -88,10 +90,7 @@ impl FrmRtsp {
             return Ok(());
         }
         let endereco = self.endereco(ui)?;
-        self.vidCamera.set_file(ui, endereco.completo());
-        self.vidCamera.play(ui);
-        self.data.ao_vivo = true;
-        self.btnAoVivo.set_text(ui, "Parar");
+        self.tocar(ui, &endereco.completo());
         Ok(())
     }
 
@@ -108,8 +107,15 @@ impl FrmRtsp {
         value: String,
     ) {
         self.parar_video(ui);
+        // A mensagem do player pode trazer o endereço: a senha não aparece
+        let mensagem = match self.endereco(ui) {
+            Ok(e) if !e.senha.is_empty() => value
+                .replace(&e.credenciais(true), &e.credenciais(false))
+                .replace(&e.senha, "***"),
+            _ => value,
+        };
         self.memDiagnostico
-            .set_text(ui, format!("✖ O vídeo não abriu:\n{value}"));
+            .set_text(ui, format!("✖ O vídeo não abriu:\n{mensagem}"));
     }
 
     // Liga e desliga o som da câmera
@@ -150,6 +156,91 @@ impl FrmRtsp {
         };
         self.data.salvas = salvas::remover(&self.data.salvas, &url);
         self.gravar_salvas(ui)
+    }
+    // #endregion
+
+    // #region HTTP
+    // Captura uma foto pelo HTTP da câmera, tentando os caminhos conhecidos
+    pub fn btnFoto_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
+        let endereco = self.endereco(ui)?;
+        let porta = self.nbxPortaHttp.value(ui) as u16;
+        let (memo, imagem, video, salvar) = (
+            self.memDiagnostico,
+            self.imgFoto,
+            self.vidCamera,
+            self.btnSalvarFoto,
+        );
+        let dono = self.form.id();
+        memo.set_text(ui, "Procurando a foto pelo HTTP…");
+        sender.set_enabled(ui, false);
+        ui.background(
+            dono,
+            move || http::capturar_foto(&endereco, porta),
+            move |ui, (resultado, log)| {
+                sender.set_enabled(ui, true);
+                let fim = match resultado {
+                    Ok((caminho, bytes)) => {
+                        imagem.set_image_bytes(ui, &bytes);
+                        imagem.set_visible(ui, true);
+                        video.set_visible(ui, false);
+                        salvar.set_enabled(ui, true);
+                        ui.with_form::<FrmRtsp>(dono, move |form, _| form.data.foto = bytes);
+                        format!("Foto de {caminho}")
+                    }
+                    Err(erro) => erro,
+                };
+                memo.set_text(ui, format!("Foto pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+            },
+        );
+        Ok(())
+    }
+
+    // Procura o MJPEG pelo HTTP e toca no player
+    pub fn btnMjpeg_click(&mut self, ui: &mut Ui, sender: Button) -> Result<(), String> {
+        let endereco = self.endereco(ui)?;
+        let porta = self.nbxPortaHttp.value(ui) as u16;
+        let memo = self.memDiagnostico;
+        let dono = self.form.id();
+        memo.set_text(ui, "Procurando o MJPEG pelo HTTP…");
+        sender.set_enabled(ui, false);
+        ui.background(
+            dono,
+            move || http::achar_mjpeg(&endereco, porta),
+            move |ui, (resultado, log)| {
+                sender.set_enabled(ui, true);
+                let fim = match resultado {
+                    Ok(url) => {
+                        ui.with_form::<FrmRtsp>(dono, move |form, ui| form.tocar(ui, &url));
+                        "Tocando o MJPEG".to_string()
+                    }
+                    Err(erro) => erro,
+                };
+                memo.set_text(ui, format!("MJPEG pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+            },
+        );
+        Ok(())
+    }
+
+    // Escolhe onde salvar a foto
+    pub fn btnSalvarFoto_click(&mut self, ui: &mut Ui, _sender: Button) {
+        self.dlgSalvarFoto.execute(ui);
+    }
+
+    // Grava a foto no arquivo escolhido
+    pub fn dlgSalvarFoto_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::SaveDialog,
+        value: Vec<String>,
+    ) -> Result<(), String> {
+        let Some(destino) = value.first() else {
+            return Ok(());
+        };
+        std::fs::write(destino, &self.data.foto)
+            .map_err(|e| format!("Não foi possível gravar {destino}: {e}"))?;
+        self.memDiagnostico
+            .set_text(ui, format!("Foto salva em {destino}"));
+        Ok(())
     }
     // #endregion
 
@@ -290,6 +381,16 @@ impl FrmRtsp {
             (self.btnPtzSudEste, (1.0, -1.0)),
         ];
         setas.into_iter().find(|(b, _)| *b == botao).map(|(_, d)| d)
+    }
+
+    // Toca o endereço no player (RTSP ou MJPEG) no lugar da foto
+    fn tocar(&mut self, ui: &mut Ui, url: &str) {
+        self.imgFoto.set_visible(ui, false);
+        self.vidCamera.set_visible(ui, true);
+        self.vidCamera.set_file(ui, url);
+        self.vidCamera.play(ui);
+        self.data.ao_vivo = true;
+        self.btnAoVivo.set_text(ui, "Parar");
     }
 
     // Fecha o vídeo e volta o botão

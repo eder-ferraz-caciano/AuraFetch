@@ -82,12 +82,14 @@ impl Endereco {
     }
 
     // "usuario:senha@" (ou "usuario:***@"), vazio sem usuário
-    fn credenciais(&self, com_senha: bool) -> String {
+    pub fn credenciais(&self, com_senha: bool) -> String {
         match (self.usuario.is_empty(), self.senha.is_empty()) {
             (true, _) => String::new(),
-            (false, true) => format!("{}@", self.usuario),
-            (false, false) if com_senha => format!("{}:{}@", self.usuario, self.senha),
-            (false, false) => format!("{}:***@", self.usuario),
+            (false, true) => format!("{}@", codificar(&self.usuario)),
+            (false, false) if com_senha => {
+                format!("{}:{}@", codificar(&self.usuario), codificar(&self.senha))
+            }
+            (false, false) => format!("{}:***@", codificar(&self.usuario)),
         }
     }
 }
@@ -114,6 +116,19 @@ fn separar_porta(servidor: &str) -> Result<(&str, u16), String> {
         None => PORTA_PADRAO,
     };
     Ok((host, porta))
+}
+
+// Põe %XX no que não pode ir cru nas credenciais da URL (@ : / % e afins)
+fn codificar(texto: &str) -> String {
+    texto
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (b as char).to_string()
+            }
+            outro => format!("%{outro:02X}"),
+        })
+        .collect()
 }
 
 // Desfaz o %XX das credenciais (senha com @ ou : vem codificada)

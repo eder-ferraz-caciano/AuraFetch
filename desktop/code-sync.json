@@ -54,20 +54,24 @@
     "frmRegex.campo_change": 1,
     "frmRegex.flag_change": 1,
     "frmRegex.memTexto_change": 1,
-    "frmRtsp.btnAoVivo_click": 1,
+    "frmRtsp.btnAoVivo_click": 2,
     "frmRtsp.btnDescobrir_click": 2,
+    "frmRtsp.btnFoto_click": 2,
+    "frmRtsp.btnMjpeg_click": 2,
     "frmRtsp.btnPtzParar_click": 2,
     "frmRtsp.btnPtz_pointer_down": 2,
     "frmRtsp.btnPtz_pointer_up": 2,
     "frmRtsp.btnRemover_click": 1,
+    "frmRtsp.btnSalvarFoto_click": 1,
     "frmRtsp.btnSalvar_click": 1,
     "frmRtsp.btnTestar_click": 1,
     "frmRtsp.chkSom_change": 1,
     "frmRtsp.cmbProtocoloPtz_change": 1,
     "frmRtsp.cmbSalvas_change": 1,
+    "frmRtsp.dlgSalvarFoto_select": 1,
     "frmRtsp.edtUrl_change": 1,
     "frmRtsp.frmRtsp_show": 1,
-    "frmRtsp.vidCamera_error": 1,
+    "frmRtsp.vidCamera_error": 2,
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 1,
     "frmSenha.btnGerar_click": 1,
@@ -152,6 +156,8 @@
         "frmRegex/memTexto.on_change": "memTexto_change",
         "frmRtsp/btnAoVivo.on_click": "btnAoVivo_click",
         "frmRtsp/btnDescobrir.on_click": "btnDescobrir_click",
+        "frmRtsp/btnFoto.on_click": "btnFoto_click",
+        "frmRtsp/btnMjpeg.on_click": "btnMjpeg_click",
         "frmRtsp/btnPtzBaixo.on_pointer_down": "btnPtz_pointer_down",
         "frmRtsp/btnPtzBaixo.on_pointer_up": "btnPtz_pointer_up",
         "frmRtsp/btnPtzCima.on_pointer_down": "btnPtz_pointer_down",
@@ -171,10 +177,12 @@
         "frmRtsp/btnPtzSudoEste.on_pointer_up": "btnPtz_pointer_up",
         "frmRtsp/btnRemover.on_click": "btnRemover_click",
         "frmRtsp/btnSalvar.on_click": "btnSalvar_click",
+        "frmRtsp/btnSalvarFoto.on_click": "btnSalvarFoto_click",
         "frmRtsp/btnTestar.on_click": "btnTestar_click",
         "frmRtsp/chkSom.on_change": "chkSom_change",
         "frmRtsp/cmbProtocoloPtz.on_change": "cmbProtocoloPtz_change",
         "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
+        "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
         "frmRtsp/vidCamera.on_error": "vidCamera_error",
@@ -420,11 +428,19 @@
           "seen": 1
         },
         "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:23bbad2f00337fd6",
-          "seen": 1
+          "hash": "v2:e51205af5c57158f",
+          "seen": 2
         },
         "frmRtsp.btnDescobrir_click": {
           "hash": "v2:9e673a232a52ce8c",
+          "seen": 2
+        },
+        "frmRtsp.btnFoto_click": {
+          "hash": "v2:3f0ba8ce025c774b",
+          "seen": 2
+        },
+        "frmRtsp.btnMjpeg_click": {
+          "hash": "v2:792a299f5cb8007a",
           "seen": 2
         },
         "frmRtsp.btnPtzParar_click": {
@@ -441,6 +457,10 @@
         },
         "frmRtsp.btnRemover_click": {
           "hash": "v2:b338972441589f4e",
+          "seen": 1
+        },
+        "frmRtsp.btnSalvarFoto_click": {
+          "hash": "v2:405f83829c6af988",
           "seen": 1
         },
         "frmRtsp.btnSalvar_click": {
@@ -463,6 +483,10 @@
           "hash": "v2:d32d5dd7a0d96c48",
           "seen": 1
         },
+        "frmRtsp.dlgSalvarFoto_select": {
+          "hash": "v2:00486c560290fe40",
+          "seen": 1
+        },
         "frmRtsp.edtUrl_change": {
           "hash": "v2:fe9c5d317d4a49de",
           "seen": 1
@@ -472,8 +496,8 @@
           "seen": 1
         },
         "frmRtsp.vidCamera_error": {
-          "hash": "v2:dc07c0341065b3c1",
-          "seen": 1
+          "hash": "v2:1e267d62e5b73d3d",
+          "seen": 2
         },
         "frmRtsp.vidCamera_ready": {
           "hash": "v2:01987e27f0f34d40",
@@ -567,6 +591,7 @@
     "btnDns",
     "btnEscolher",
     "btnEsquerda",
+    "btnFoto",
     "btnGerar",
     "btnGerarCnpj",
     "btnGerarCpf",
@@ -574,6 +599,7 @@
     "btnInverter",
     "btnLabelary",
     "btnMeuIp",
+    "btnMjpeg",
     "btnModelo",
     "btnPing",
     "btnPorta",
@@ -588,6 +614,7 @@
     "btnPtzSudoEste",
     "btnRemover",
     "btnSalvar",
+    "btnSalvarFoto",
     "btnSalvarLote",
     "btnSalvarResumo",
     "btnSalvarTexto",
@@ -621,6 +648,7 @@
     "dlgArquivo",
     "dlgPasta",
     "dlgSalvar",
+    "dlgSalvarFoto",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
     "edtDado",
@@ -669,6 +697,7 @@
     "frmZplDplQuadro",
     "grdPtz",
     "grfDiagrama",
+    "imgFoto",
     "imgLabelary",
     "lblDescricao",
     "lblDetalhes",
@@ -676,6 +705,7 @@
     "lblDica",
     "lblDns",
     "lblForca",
+    "lblHttp",
     "lblInfo",
     "lblOrigem",
     "lblPasta",
@@ -718,6 +748,7 @@
     "navFerramentas",
     "nbxPasso",
     "nbxPorta",
+    "nbxPortaHttp",
     "nbxQuantidade",
     "nbxTamanho",
     "pilhaFerramentas",
@@ -732,6 +763,7 @@
     "pnlFlags",
     "pnlGrupos",
     "pnlHost",
+    "pnlHttp",
     "pnlLateral",
     "pnlLote",
     "pnlMover",
