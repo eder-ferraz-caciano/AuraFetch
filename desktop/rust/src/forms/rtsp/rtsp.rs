@@ -158,24 +158,24 @@ impl FrmRtsp {
     pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let host = self.endereco(ui)?.host;
         self.btnDescobrir.set_enabled(ui, false);
-        let (edit, botao) = (self.edtPortaOnvif, self.btnDescobrir);
+        let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
+        memo.set_text(ui, format!("Procurando o ONVIF em {host}…"));
         ui.background(
             self.form.id(),
             move || onvif::descobrir_porta(&host),
-            move |ui, porta| {
+            move |ui, (porta, log)| {
                 botao.set_enabled(ui, true);
-                match porta {
-                    Some(p) => edit.set_text(ui, p.to_string()),
-                    None => {
-                        message_dlg(
-                            ui,
-                            "Nenhuma porta ONVIF respondeu.",
-                            DlgKind::Warning,
-                            &[ModalResult::Ok],
-                            |_, _| {},
-                        );
+                let fim = match porta {
+                    Some(p) => {
+                        edit.set_text(ui, p.to_string());
+                        format!("Porta ONVIF: {p}")
                     }
-                }
+                    None => "Nenhuma porta ONVIF respondeu.".to_string(),
+                };
+                memo.set_text(
+                    ui,
+                    format!("Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
+                );
             },
         );
         Ok(())

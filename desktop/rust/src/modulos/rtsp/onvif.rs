@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use base64::Engine;
 use sha1::{Digest, Sha1};
 
-use super::sonda::requisitar;
+use super::sonda::{Resposta, requisitar};
 
 // #region Tipos
 /// Onde e com quem falar ONVIF.
@@ -29,20 +29,41 @@ const SERVICOS_PTZ: [&str; 2] = ["/onvif/ptz_service", "/onvif/deviceio_service"
 // #endregion
 
 // #region Descoberta
-// Acha a primeira porta que responde ao GetSystemDateAndTime (não pede senha)
-pub fn descobrir_porta(host: &str) -> Option<u16> {
+// Acha a primeira porta que responde ao GetSystemDateAndTime (não pede senha) e devolve o
+// log de cada tentativa (porta, o que respondeu)
+pub fn descobrir_porta(host: &str) -> (Option<u16>, Vec<String>) {
     let corpo = envelope(
         "",
         "<tds:GetSystemDateAndTime xmlns:tds=\"http://www.onvif.org/ver10/device/wsdl\"/>",
     );
-    PORTAS_COMUNS.into_iter().find(|&porta| {
-        requisitar(
+    let mut log = Vec::new();
+    for porta in PORTAS_COMUNS {
+        let resposta = requisitar(
             host,
             porta,
             &post(host, porta, "/onvif/device_service", &corpo),
-        )
-        .is_ok_and(|r| r.codigo == 200 && r.corpo.contains("SystemDateAndTime"))
-    })
+        );
+        let (achou, linha) = avaliar_tentativa(porta, &resposta);
+        log.push(linha);
+        if achou {
+            return (Some(porta), log);
+        }
+    }
+    (None, log)
+}
+
+// Uma linha do log de descoberta e se a porta é ONVIF
+fn avaliar_tentativa(porta: u16, resposta: &Result<Resposta, String>) -> (bool, String) {
+    match resposta {
+        Ok(r) if r.codigo == 200 && r.corpo.contains("SystemDateAndTime") => {
+            (true, format!("✔ {porta}: ONVIF respondeu"))
+        }
+        Ok(r) => (
+            false,
+            format!("· {porta}: respondeu {}, mas não é ONVIF", r.codigo),
+        ),
+        Err(erro) => (false, format!("✖ {porta}: {erro}")),
+    }
 }
 // #endregion
 
@@ -195,6 +216,33 @@ mod testes {
         assert_eq!(token_do_perfil(xml).as_deref(), Some("Perfil_1"));
         assert!(seguranca("ad<m", "s").contains("<wsse:Username>ad&lt;m</wsse:Username>"));
         assert_eq!(seguranca("", "s"), "");
+    }
+
+    #[test]
+    fn log_de_descoberta() {
+        let ok = Ok(Resposta {
+            codigo: 200,
+            cabecalhos: vec![],
+            corpo: "<SystemDateAndTime>".into(),
+        });
+        assert_eq!(
+            avaliar_tentativa(80, &ok),
+            (true, "✔ 80: ONVIF respondeu".to_string())
+        );
+        let outro = Ok(Resposta {
+            codigo: 404,
+            cabecalhos: vec![],
+            corpo: String::new(),
+        });
+        assert_eq!(
+            avaliar_tentativa(8080, &outro).1,
+            "· 8080: respondeu 404, mas não é ONVIF"
+        );
+        assert!(
+            avaliar_tentativa(5000, &Err("recusada".into()))
+                .1
+                .starts_with("✖ 5000")
+        );
     }
 }
 // #endregion

@@ -55,7 +55,7 @@
     "frmRegex.flag_change": 1,
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAoVivo_click": 1,
-    "frmRtsp.btnDescobrir_click": 1,
+    "frmRtsp.btnDescobrir_click": 2,
     "frmRtsp.btnPtzParar_click": 1,
     "frmRtsp.btnPtz_pointer_down": 1,
     "frmRtsp.btnPtz_pointer_up": 1,
@@ -422,8 +422,8 @@
           "seen": 1
         },
         "frmRtsp.btnDescobrir_click": {
-          "hash": "v2:a31eae556b1b8f73",
-          "seen": 1
+          "hash": "v2:9e673a232a52ce8c",
+          "seen": 2
         },
         "frmRtsp.btnPtzParar_click": {
           "hash": "v2:25b90e140410f454",
