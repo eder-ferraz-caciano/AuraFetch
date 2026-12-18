@@ -22,6 +22,12 @@ pub mod rtsp_rtsp;
 #[path = "../src/forms/rede/rede.rs"]
 pub mod rede_rede;
 
+#[path = "../src/forms/texto/texto.rs"]
+pub mod texto_texto;
+
+#[path = "../src/forms/texto/codificar.rs"]
+pub mod texto_codificar;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
@@ -60,4 +66,11 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRede.btnPorta_click", aylis::prelude::instances::form_handler(FrmRede::btnPorta_click));
     ui.register_handler("frmRede.btnDns_click", aylis::prelude::instances::form_handler(FrmRede::btnDns_click));
     ui.register_handler("frmRede.btnMeuIp_click", aylis::prelude::instances::form_handler(FrmRede::btnMeuIp_click));
+    ui.register_form_class("frmTexto", FrmTexto::bind);
+    ui.register_form_class("frmCodificar", FrmCodificar::bind);
+    ui.register_handler("frmCodificar.cmbFormato_change", aylis::prelude::instances::form_handler(FrmCodificar::cmbFormato_change));
+    ui.register_handler("frmCodificar.cmbSentido_change", aylis::prelude::instances::form_handler(FrmCodificar::cmbSentido_change));
+    ui.register_handler("frmCodificar.btnInverter_click", aylis::prelude::instances::form_handler(FrmCodificar::btnInverter_click));
+    ui.register_handler("frmCodificar.btnCopiar_click", aylis::prelude::instances::form_handler(FrmCodificar::btnCopiar_click));
+    ui.register_handler("frmCodificar.memEntrada_change", aylis::prelude::instances::form_handler(FrmCodificar::memEntrada_change));
 }

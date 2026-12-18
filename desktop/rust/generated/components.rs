@@ -113,6 +113,30 @@ impl aylis::prelude::PropEnum for EditStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FormName {
+    #[default]
+    Default,
+    FrmPrincipal,
+    FrmDiagram,
+    FrmIngest,
+    FrmRtsp,
+    FrmRede,
+    FrmTexto,
+    FrmCodificar,
+}
+
+impl aylis::prelude::PropEnum for FormName {
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FormStackStyle {
     #[default]
     Default,
@@ -136,6 +160,23 @@ pub enum FormStyle {
 }
 
 impl aylis::prelude::PropEnum for FormStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum FrameStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for FrameStyle {
     const NAMES: &'static [&'static str] = &[""];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default].get(index).copied()
@@ -259,6 +300,40 @@ impl aylis::prelude::PropEnum for PanelStyle {
     const NAMES: &'static [&'static str] = &["", "appbar", "card", "filled", "flat", "glass", "outlined", "overlay", "reveal", "sidebar"];
     fn from_index(index: usize) -> Option<Self> {
         [Self::Default, Self::Appbar, Self::Card, Self::Filled, Self::Flat, Self::Glass, Self::Outlined, Self::Overlay, Self::Reveal, Self::Sidebar].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TabControlStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for TabControlStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TabItemStyle {
+    #[default]
+    Default,
+}
+
+impl aylis::prelude::PropEnum for TabItemStyle {
+    const NAMES: &'static [&'static str] = &[""];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -736,6 +811,7 @@ include!("components/classes/ComboBox.rs");
 include!("components/classes/Edit.rs");
 include!("components/classes/Form.rs");
 include!("components/classes/FormStack.rs");
+include!("components/classes/Frame.rs");
 include!("components/classes/GridLayout.rs");
 include!("components/classes/Label.rs");
 include!("components/classes/LocalStorage.rs");
@@ -745,6 +821,8 @@ include!("components/classes/NodeGraph.rs");
 include!("components/classes/OpenDialog.rs");
 include!("components/classes/Panel.rs");
 include!("components/classes/SaveDialog.rs");
+include!("components/classes/TabControl.rs");
+include!("components/classes/TabItem.rs");
 include!("components/classes/TrackBar.rs");
 include!("components/classes/VideoPlayer.rs");
 include!("components/forms/principal.rs");
@@ -752,3 +830,5 @@ include!("components/forms/diagram_diagram.rs");
 include!("components/forms/ingest_ingest.rs");
 include!("components/forms/rtsp_rtsp.rs");
 include!("components/forms/rede_rede.rs");
+include!("components/forms/texto_texto.rs");
+include!("components/forms/texto_codificar.rs");

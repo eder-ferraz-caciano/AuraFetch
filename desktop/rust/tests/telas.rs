@@ -1,0 +1,26 @@
+//! Monta o app sem janela e confere que cada tela abre e que as ferramentas das abas
+//! (forms dentro de Frames) são criadas com os componentes.
+
+use aura_fetch::generated::*;
+
+// #region Telas
+// Cada tela de ferramenta e de categoria abre sem erro
+#[test]
+fn telas_abrem() {
+    let mut app = aura_fetch::app().expect("app");
+    let ui = &mut app.ui;
+    FrmDiagram::create(ui).expect("diagram");
+    FrmIngest::create(ui).expect("ingest");
+    FrmRtsp::create(ui).expect("rtsp");
+    FrmRede::create(ui).expect("rede");
+    FrmTexto::create(ui).expect("texto");
+}
+
+// A aba de Texto e dados traz a ferramenta Codificar montada no Frame
+#[test]
+fn abas_montam_ferramentas() {
+    let mut app = aura_fetch::app().expect("app");
+    FrmTexto::create(&mut app.ui).expect("texto");
+    assert!(FrmCodificar::components(&app.ui).is_some(), "o Frame não criou o frmCodificar");
+}
+// #endregion

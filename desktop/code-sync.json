@@ -1,5 +1,10 @@
 {
   "revisions": {
+    "frmCodificar.btnCopiar_click": 1,
+    "frmCodificar.btnInverter_click": 1,
+    "frmCodificar.cmbFormato_change": 1,
+    "frmCodificar.cmbSentido_change": 1,
+    "frmCodificar.memEntrada_change": 1,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
@@ -34,6 +39,11 @@
   "languages": {
     "rust": {
       "bindings": {
+        "frmCodificar/btnCopiar.on_click": "btnCopiar_click",
+        "frmCodificar/btnInverter.on_click": "btnInverter_click",
+        "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
+        "frmCodificar/cmbSentido.on_change": "cmbSentido_change",
+        "frmCodificar/memEntrada.on_change": "memEntrada_change",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
@@ -80,6 +90,26 @@
         "frmRtsp/vidCamera.on_ready": "vidCamera_ready"
       },
       "handlers": {
+        "frmCodificar.btnCopiar_click": {
+          "hash": "v2:31ba552db0fd9e5a",
+          "seen": 1
+        },
+        "frmCodificar.btnInverter_click": {
+          "hash": "v2:8b53725b8bd1b11e",
+          "seen": 1
+        },
+        "frmCodificar.cmbFormato_change": {
+          "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
+        "frmCodificar.cmbSentido_change": {
+          "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
+        "frmCodificar.memEntrada_change": {
+          "hash": "v2:6e79b9e6f7f00f71",
+          "seen": 1
+        },
         "frmDiagram.btnEscolher_click": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
@@ -209,6 +239,7 @@
     "btnDescobrir",
     "btnDns",
     "btnEscolher",
+    "btnInverter",
     "btnMeuIp",
     "btnPing",
     "btnPorta",
@@ -229,7 +260,9 @@
     "btnVisaoGeral",
     "chkSom",
     "clpArea",
+    "cmbFormato",
     "cmbSalvas",
+    "cmbSentido",
     "cmbTipoDns",
     "dlgPasta",
     "dlgSalvarResumo",
@@ -238,16 +271,20 @@
     "edtPorta",
     "edtPortaOnvif",
     "edtUrl",
+    "frmCodificar",
+    "frmCodificarQuadro",
     "frmDiagram",
     "frmIngest",
     "frmPrincipal",
     "frmRede",
     "frmRtsp",
+    "frmTexto",
     "grdPtz",
     "grfDiagrama",
     "lblDetalhes",
     "lblDiagnostico",
     "lblDns",
+    "lblInfo",
     "lblPasta",
     "lblPorta",
     "lblPtz",
@@ -256,8 +293,10 @@
     "lblTitulo",
     "memDetalhes",
     "memDiagnostico",
+    "memEntrada",
     "memResultado",
     "memResumo",
+    "memSaida",
     "memTexto",
     "navFerramentas",
     "pilhaFerramentas",
@@ -266,6 +305,7 @@
     "pnlEndereco",
     "pnlHost",
     "pnlLateral",
+    "pnlOpcoes",
     "pnlPorta",
     "pnlPortaOnvif",
     "pnlPtz",
@@ -273,6 +313,8 @@
     "pnlSalvas",
     "pnlTopo",
     "stoCameras",
+    "tabCodificar",
+    "tabFerramentas",
     "trkVelocidade",
     "vidCamera"
   ]

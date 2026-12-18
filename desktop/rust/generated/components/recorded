@@ -1,4 +1,8 @@
 {
+  "rust/frmCodificar": {
+    "nanos": 1797552988969462724,
+    "len": 3222
+  },
   "rust/frmDiagram": {
     "nanos": 1797551173765799134,
     "len": 6719
@@ -18,5 +22,9 @@
   "rust/frmRtsp": {
     "nanos": 1797552578380727154,
     "len": 9993
+  },
+  "rust/frmTexto": {
+    "nanos": 1797552988968462725,
+    "len": 463
   }
 }

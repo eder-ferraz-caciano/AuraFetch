@@ -4,3 +4,4 @@ pub mod diagram;
 pub mod ingest;
 pub mod rede;
 pub mod rtsp;
+pub mod texto;

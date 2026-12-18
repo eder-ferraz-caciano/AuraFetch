@@ -28,6 +28,16 @@
       "name": "frmRede",
       "file": "forms/rede/rede.json",
       "auto_create": false
+    },
+    {
+      "name": "frmTexto",
+      "file": "forms/texto/texto.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmCodificar",
+      "file": "forms/texto/codificar.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

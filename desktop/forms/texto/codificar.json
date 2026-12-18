@@ -1,0 +1,115 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmCodificar",
+    "caption": "Codificar",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbFormato",
+            "align": "left",
+            "width": 180,
+            "items": "Base64;Base64 (URL);URL (percent);Hexadecimal",
+            "item_index": 0,
+            "on_change": "cmbFormato_change"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbSentido",
+            "align": "left",
+            "width": 160,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "items": "Codificar;Decodificar",
+            "item_index": 0,
+            "on_change": "cmbSentido_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnInverter",
+            "text": "⇅ Inverter",
+            "align": "left",
+            "width": 120,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnInverter_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar resultado",
+            "align": "left",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblInfo",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Memo",
+        "name": "memSaida",
+        "align": "bottom",
+        "height": 260,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true,
+        "placeholder": "Resultado"
+      },
+      {
+        "class": "Memo",
+        "name": "memEntrada",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "placeholder": "Texto de entrada",
+        "on_change": "memEntrada_change"
+      }
+    ]
+  }
+}
