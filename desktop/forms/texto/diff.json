@@ -1,0 +1,106 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmDiff",
+    "caption": "Diff",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "CheckBox",
+            "name": "chkEspacos",
+            "text": "Ignorar espaços no fim",
+            "align": "left",
+            "width": 220,
+            "on_change": "chkEspacos_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar diff",
+            "align": "left",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblResumo",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlTextos",
+        "align": "top",
+        "height": 220,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Memo",
+            "name": "memAntigo",
+            "align": "left",
+            "width": 440,
+            "placeholder": "Texto antigo",
+            "on_change": "memTexto_change"
+          },
+          {
+            "class": "Memo",
+            "name": "memNovo",
+            "align": "client",
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "placeholder": "Texto novo",
+            "on_change": "memTexto_change"
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memDiferenca",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true,
+        "placeholder": "As diferenças aparecem aqui (+ adicionada, − removida)"
+      }
+    ]
+  }
+}

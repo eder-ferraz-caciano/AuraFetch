@@ -9,6 +9,9 @@
     "frmDiagram.btnVisaoGeral_click": 1,
     "frmDiagram.dlgPasta_select": 1,
     "frmDiagram.grfDiagrama_node_click": 1,
+    "frmDiff.btnCopiar_click": 1,
+    "frmDiff.chkEspacos_change": 1,
+    "frmDiff.memTexto_change": 1,
     "frmHash.btnArquivo_click": 1,
     "frmHash.btnCopiar_click": 1,
     "frmHash.dlgArquivo_select": 1,
@@ -56,6 +59,10 @@
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
+        "frmDiff/btnCopiar.on_click": "btnCopiar_click",
+        "frmDiff/chkEspacos.on_change": "chkEspacos_change",
+        "frmDiff/memAntigo.on_change": "memTexto_change",
+        "frmDiff/memNovo.on_change": "memTexto_change",
         "frmHash/btnArquivo.on_click": "btnArquivo_click",
         "frmHash/btnCopiar.on_click": "btnCopiar_click",
         "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
@@ -140,6 +147,18 @@
         },
         "frmDiagram.grfDiagrama_node_click": {
           "hash": "v2:2d544edf7d43fb2c",
+          "seen": 1
+        },
+        "frmDiff.btnCopiar_click": {
+          "hash": "v2:f75bdaa2df7e8702",
+          "seen": 1
+        },
+        "frmDiff.chkEspacos_change": {
+          "hash": "v2:8e292afb04afc52a",
+          "seen": 1
+        },
+        "frmDiff.memTexto_change": {
+          "hash": "v2:8e292afb04afc52a",
           "seen": 1
         },
         "frmHash.btnArquivo_click": {
@@ -307,6 +326,7 @@
     "btnSalvarTexto",
     "btnTestar",
     "btnVisaoGeral",
+    "chkEspacos",
     "chkSom",
     "clpArea",
     "cmbFormato",
@@ -326,6 +346,8 @@
     "frmCodificar",
     "frmCodificarQuadro",
     "frmDiagram",
+    "frmDiff",
+    "frmDiffQuadro",
     "frmHash",
     "frmHashQuadro",
     "frmIngest",
@@ -348,10 +370,13 @@
     "lblResumo",
     "lblSituacao",
     "lblTitulo",
+    "memAntigo",
     "memDetalhes",
     "memDiagnostico",
+    "memDiferenca",
     "memEntrada",
     "memHashes",
+    "memNovo",
     "memResultado",
     "memResumo",
     "memSaida",
@@ -369,10 +394,12 @@
     "pnlPtz",
     "pnlResumo",
     "pnlSalvas",
+    "pnlTextos",
     "pnlTopo",
     "splDivisao",
     "stoCameras",
     "tabCodificar",
+    "tabDiff",
     "tabFerramentas",
     "tabHash",
     "tabJsonYaml",

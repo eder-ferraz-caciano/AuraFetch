@@ -48,6 +48,11 @@
       "name": "frmJsonYaml",
       "file": "forms/texto/jsonyaml.json",
       "auto_create": false
+    },
+    {
+      "name": "frmDiff",
+      "file": "forms/texto/diff.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

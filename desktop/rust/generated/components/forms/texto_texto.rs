@@ -11,6 +11,8 @@ pub struct FrmTexto {
     pub frmHashQuadro: Frame,
     pub tabJsonYaml: TabItem,
     pub frmJsonYamlQuadro: Frame,
+    pub tabDiff: TabItem,
+    pub frmDiffQuadro: Frame,
     pub data: super::texto_texto::Data,
 }
 
@@ -26,6 +28,8 @@ pub struct FrmTextoComponents {
     pub frmHashQuadro: Frame,
     pub tabJsonYaml: TabItem,
     pub frmJsonYamlQuadro: Frame,
+    pub tabDiff: TabItem,
+    pub frmDiffQuadro: Frame,
 }
 
 impl std::ops::Deref for FrmTexto {
@@ -50,6 +54,8 @@ impl FrmTexto {
             frmHashQuadro: Frame { id: handles::resolve(ui, root, "frmHashQuadro", "Frame", &mut problems) },
             tabJsonYaml: TabItem { id: handles::resolve(ui, root, "tabJsonYaml", "TabItem", &mut problems) },
             frmJsonYamlQuadro: Frame { id: handles::resolve(ui, root, "frmJsonYamlQuadro", "Frame", &mut problems) },
+            tabDiff: TabItem { id: handles::resolve(ui, root, "tabDiff", "TabItem", &mut problems) },
+            frmDiffQuadro: Frame { id: handles::resolve(ui, root, "frmDiffQuadro", "Frame", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -64,6 +70,8 @@ impl FrmTexto {
             frmHashQuadro: instance.frmHashQuadro,
             tabJsonYaml: instance.tabJsonYaml,
             frmJsonYamlQuadro: instance.frmJsonYamlQuadro,
+            tabDiff: instance.tabDiff,
+            frmDiffQuadro: instance.frmDiffQuadro,
         }));
         Ok(Box::new(instance))
     }
@@ -124,6 +132,7 @@ impl FrmTexto {
             "frmCodificarQuadro" => Some(self.frmCodificarQuadro),
             "frmHashQuadro" => Some(self.frmHashQuadro),
             "frmJsonYamlQuadro" => Some(self.frmJsonYamlQuadro),
+            "frmDiffQuadro" => Some(self.frmDiffQuadro),
             _ => None,
         }
     }
@@ -152,6 +161,7 @@ impl FrmTexto {
             "tabCodificar" => Some(self.tabCodificar),
             "tabHash" => Some(self.tabHash),
             "tabJsonYaml" => Some(self.tabJsonYaml),
+            "tabDiff" => Some(self.tabDiff),
             _ => None,
         }
     }

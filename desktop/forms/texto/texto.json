@@ -51,6 +51,19 @@
                 "form": "frmJsonYaml"
               }
             ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabDiff",
+            "caption": "Diff",
+            "children": [
+              {
+                "class": "Frame",
+                "name": "frmDiffQuadro",
+                "align": "client",
+                "form": "frmDiff"
+              }
+            ]
           }
         ]
       }
