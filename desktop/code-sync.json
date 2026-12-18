@@ -20,6 +20,10 @@
     "frmDiff.btnCopiar_click": 1,
     "frmDiff.chkEspacos_change": 1,
     "frmDiff.memTexto_change": 1,
+    "frmDocumentos.btnCopiar_click": 1,
+    "frmDocumentos.btnGerarCnpj_click": 1,
+    "frmDocumentos.btnGerarCpf_click": 1,
+    "frmDocumentos.memDocumentos_change": 2,
     "frmHash.btnArquivo_click": 1,
     "frmHash.btnCopiar_click": 1,
     "frmHash.dlgArquivo_select": 1,
@@ -88,6 +92,10 @@
         "frmDiff/chkEspacos.on_change": "chkEspacos_change",
         "frmDiff/memAntigo.on_change": "memTexto_change",
         "frmDiff/memNovo.on_change": "memTexto_change",
+        "frmDocumentos/btnCopiar.on_click": "btnCopiar_click",
+        "frmDocumentos/btnGerarCnpj.on_click": "btnGerarCnpj_click",
+        "frmDocumentos/btnGerarCpf.on_click": "btnGerarCpf_click",
+        "frmDocumentos/memDocumentos.on_change": "memDocumentos_change",
         "frmHash/btnArquivo.on_click": "btnArquivo_click",
         "frmHash/btnCopiar.on_click": "btnCopiar_click",
         "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
@@ -234,6 +242,22 @@
         "frmDiff.memTexto_change": {
           "hash": "v2:8e292afb04afc52a",
           "seen": 1
+        },
+        "frmDocumentos.btnCopiar_click": {
+          "hash": "v2:5766e23ee9982a28",
+          "seen": 1
+        },
+        "frmDocumentos.btnGerarCnpj_click": {
+          "hash": "v2:5319de8b7bd992d1",
+          "seen": 1
+        },
+        "frmDocumentos.btnGerarCpf_click": {
+          "hash": "v2:ae1f8b4d6e74c9ab",
+          "seen": 1
+        },
+        "frmDocumentos.memDocumentos_change": {
+          "hash": "v2:b3929c4a76a0a156",
+          "seen": 2
         },
         "frmHash.btnArquivo_click": {
           "hash": "v2:806ee636661299f0",
@@ -419,6 +443,8 @@
     "btnDns",
     "btnEscolher",
     "btnGerar",
+    "btnGerarCnpj",
+    "btnGerarCpf",
     "btnInverter",
     "btnMeuIp",
     "btnPing",
@@ -478,6 +504,8 @@
     "frmDiagram",
     "frmDiff",
     "frmDiffQuadro",
+    "frmDocumentos",
+    "frmDocumentosQuadro",
     "frmGeradores",
     "frmHash",
     "frmHashQuadro",
@@ -494,6 +522,7 @@
     "frmTexto",
     "frmUuid",
     "frmUuidQuadro",
+    "frmValidacao",
     "grdPtz",
     "grfDiagrama",
     "lblDetalhes",
@@ -517,6 +546,7 @@
     "memDetalhes",
     "memDiagnostico",
     "memDiferenca",
+    "memDocumentos",
     "memEntrada",
     "memHashes",
     "memLote",
@@ -557,6 +587,7 @@
     "tabCodificar",
     "tabCodigos",
     "tabDiff",
+    "tabDocumentos",
     "tabFerramentas",
     "tabHash",
     "tabJsonYaml",

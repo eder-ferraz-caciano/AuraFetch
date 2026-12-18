@@ -78,6 +78,16 @@
       "name": "frmCodigos",
       "file": "forms/geradores/codigos.json",
       "auto_create": false
+    },
+    {
+      "name": "frmValidacao",
+      "file": "forms/validacao/validacao.json",
+      "auto_create": false
+    },
+    {
+      "name": "frmDocumentos",
+      "file": "forms/validacao/documentos.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",

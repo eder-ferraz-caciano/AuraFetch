@@ -6,3 +6,4 @@ pub mod ingest;
 pub mod rede;
 pub mod rtsp;
 pub mod texto;
+pub mod validacao;

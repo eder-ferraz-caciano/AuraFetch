@@ -1,0 +1,98 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmDocumentos",
+    "caption": "CPF / CNPJ",
+    "width": 900,
+    "height": 640,
+    "padding": 8,
+    "children": [
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "Panel",
+        "name": "pnlOpcoes",
+        "align": "top",
+        "height": 44,
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnGerarCpf",
+            "text": "Gerar CPF",
+            "align": "left",
+            "width": 120,
+            "on_click": "btnGerarCpf_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnGerarCnpj",
+            "text": "Gerar CNPJ",
+            "align": "left",
+            "width": 120,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnGerarCnpj_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnCopiar",
+            "text": "Copiar resultado",
+            "align": "left",
+            "width": 150,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnCopiar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblResumo",
+            "align": "client",
+            "margins": [
+              12,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Memo",
+        "name": "memDocumentos",
+        "align": "top",
+        "height": 220,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "placeholder": "Um CPF ou CNPJ por linha (com ou sem pontuação; CNPJ alfanumérico aceito)",
+        "on_change": "memDocumentos_change"
+      },
+      {
+        "class": "Memo",
+        "name": "memResultado",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "read_only": true
+      }
+    ]
+  }
+}

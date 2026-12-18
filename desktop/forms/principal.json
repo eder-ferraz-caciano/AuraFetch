@@ -11,14 +11,14 @@
       {
         "class": "NavigationRail",
         "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores",
-        "icons": "account_tree;description;videocam;lan;text_fields;auto_awesome",
+        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação",
+        "icons": "account_tree;description;videocam;lan;text_fields;auto_awesome;verified",
         "on_change": "navFerramentas_change"
       },
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao",
         "tab_index": 0
       }
     ]

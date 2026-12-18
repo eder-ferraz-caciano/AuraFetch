@@ -15,6 +15,10 @@
     "nanos": 1797553148411360040,
     "len": 1606
   },
+  "rust/frmDocumentos": {
+    "nanos": 1797553584220290895,
+    "len": 2233
+  },
   "rust/frmGeradores": {
     "nanos": 1797553285223271930,
     "len": 475
@@ -58,5 +62,9 @@
   "rust/frmUuid": {
     "nanos": 1797553285224271929,
     "len": 1393
+  },
+  "rust/frmValidacao": {
+    "nanos": 1797553544356105462,
+    "len": 475
   }
 }

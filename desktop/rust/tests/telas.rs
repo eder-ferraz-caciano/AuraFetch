@@ -39,3 +39,11 @@ fn geradores_montam() {
     assert!(FrmSenha::components(&app.ui).is_some(), "o Frame não criou o frmSenha");
     assert!(FrmCodigos::components(&app.ui).is_some(), "o Frame não criou o frmCodigos");
 }
+
+// A categoria Validação monta as ferramentas dela
+#[test]
+fn validacao_monta() {
+    let mut app = aura_fetch::app().expect("app");
+    FrmValidacao::create(&mut app.ui).expect("validacao");
+    assert!(FrmDocumentos::components(&app.ui).is_some(), "o Frame não criou o frmDocumentos");
+}
