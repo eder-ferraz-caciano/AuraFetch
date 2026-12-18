@@ -170,22 +170,23 @@
                 "item_index": 0,
                 "hint": "Ambiente ativo do workspace: as {{variaveis}} dele valem nas requisições",
                 "on_change": "cmbAmbiente_change"
-              },
-              {
-                "class": "Edit",
-                "name": "edtQaCaminho",
-                "align": "top",
-                "height": 36,
-                "visible": false,
-                "placeholder": "QA: caminho para Importar/Exportar sem diálogo",
-                "margins": [
-                  0,
-                  6,
-                  0,
-                  0
-                ]
               }
             ]
+          },
+          {
+            "class": "Label",
+            "name": "lblColecaoAviso",
+            "align": "top",
+            "height": 44,
+            "visible": false,
+            "wrap": true,
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ],
+            "text": ""
           },
           {
             "class": "TreeView",
@@ -202,6 +203,20 @@
             "on_expand": "trvColecao_expand",
             "on_collapse": "trvColecao_collapse",
             "on_key_down": "trvColecao_keyDown"
+          },
+          {
+            "class": "Edit",
+            "name": "edtQaCaminho",
+            "align": "bottom",
+            "height": 36,
+            "visible": false,
+            "placeholder": "QA: caminho para Importar/Exportar sem diálogo",
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ]
           }
         ]
       },

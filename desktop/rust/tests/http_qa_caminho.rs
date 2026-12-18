@@ -38,6 +38,14 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
         h.ui.get_prop(f.edtQaCaminho.id(), "visible").unwrap(),
         PropValue::Bool(true)
     );
+    // O campo de QA não esconde o seletor de ambiente (QA r12)
+    for (nome, id) in [
+        ("cmbAmbiente", f.cmbAmbiente.id()),
+        ("edtQaCaminho", f.edtQaCaminho.id()),
+    ] {
+        let altura = h.ui.absolute_rect(id).map_or(0.0, |r| r.height);
+        assert!(altura >= 30.0, "{nome} com {altura} px");
+    }
 
     let pasta = std::env::temp_dir().join(format!("aurafetch-qa-caminho-{}", std::process::id()));
     std::fs::create_dir_all(&pasta).unwrap();
@@ -52,6 +60,12 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
     h.settle();
     let texto = std::fs::read_to_string(&destino).expect("exportou sem diálogo");
     assert!(texto.contains("\"workspace\""));
+    let aviso = |h: &aylis::headless::Headless| match h.ui.get_prop(f.lblColecaoAviso.id(), "text")
+    {
+        Ok(PropValue::String(t)) => t,
+        outro => panic!("{outro:?}"),
+    };
+    assert!(aviso(&h).starts_with("✔ Exportado em "), "{}", aviso(&h));
 
     // Importa o mesmo arquivo: entra um workspace a mais
     let antes = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
@@ -71,6 +85,21 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
     h.advance(0.5);
     h.settle();
     assert!(contar() > n, "importou sem diálogo");
+    assert!(
+        aviso(&h).starts_with("✔ 1 workspace importado"),
+        "{}",
+        aviso(&h)
+    );
+    // Erro de importação também fica à vista, em português
+    h.ui.set_prop(
+        f.edtQaCaminho.id(),
+        "text",
+        pasta.join("nao-existe.json").to_string_lossy().to_string(),
+    )
+    .unwrap();
+    assert!(h.ui.click(f.btnImportar.id()));
+    h.settle();
+    assert!(aviso(&h).starts_with("✖ Não importou: "), "{}", aviso(&h));
 
     std::fs::remove_dir_all(&pasta).ok();
     std::fs::remove_dir_all(antes.parent().unwrap()).ok();

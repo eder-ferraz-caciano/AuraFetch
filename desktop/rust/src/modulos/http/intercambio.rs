@@ -383,7 +383,12 @@ pub struct Importado {
     pub workspaces: Vec<No>,
     pub globais: Vec<Variavel>,
     pub origem: &'static str,
+    /// O que não foi importado como estava (auth não suportada, scripts descartados…).
+    pub avisos: Vec<String>,
 }
+
+/// As auths que o AuraFetch sabe montar.
+pub const AUTHS_SUPORTADAS: [&str; 6] = ["inherit", "none", "bearer", "basic", "apikey", "oauth2"];
 
 // Lê um arquivo de coleção: o JSON do AuraFetch (React ou desktop) ou do Postman
 pub fn importar(texto: &str) -> Result<Importado, String> {
@@ -400,10 +405,17 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
         .and_then(Value::as_str)
         .is_some_and(|s| s.contains("postman"))
     {
+        let mut avisos = Vec::new();
+        let mut w = de_postman(&valor, &mut avisos)?;
+        // A coleção do Postman já começa pela pasta com o nome dela: o caminho parte dali
+        if let Some(filhos) = w.children.as_mut() {
+            sanear_auths(filhos, "", &mut avisos);
+        }
         return Ok(Importado {
-            workspaces: vec![de_postman(&valor)?],
+            workspaces: vec![w],
             globais: Vec::new(),
             origem: "Postman",
+            avisos,
         });
     }
     let banco = super::armazenamento::ler_texto(texto)?;
@@ -425,10 +437,13 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     if workspaces.is_empty() {
         return Err("O arquivo não tem workspaces, pastas nem requisições.".into());
     }
+    let mut avisos = Vec::new();
+    sanear_auths(&mut workspaces, "", &mut avisos);
     Ok(Importado {
         workspaces,
         globais: banco.globals,
         origem: "AuraFetch",
+        avisos,
     })
 }
 
@@ -467,16 +482,67 @@ pub fn exportar(banco: &Banco, so_workspace: Option<&str>) -> Result<String, Str
     .map_err(|e| e.to_string())
 }
 
-// Converte uma coleção do Postman (v2.0/v2.1) num workspace
-fn de_postman(v: &Value) -> Result<No, String> {
-    let nome = v
-        .pointer("/info/name")
-        .and_then(Value::as_str)
-        .unwrap_or("Postman");
-    let mut w = modelo::novo_workspace(nome);
-    // As variáveis da coleção viram o ambiente do workspace
-    let variaveis: Vec<Variavel> = v
-        .get("variable")
+// Auth que o AuraFetch não monta vira "Nenhuma" com aviso (nunca "Herdar": herdaria o
+// token de outro lugar sem o usuário escolher)
+fn sanear_auths(nos: &mut [No], pai: &str, avisos: &mut Vec<String>) {
+    for no in nos {
+        let caminho = if pai.is_empty() {
+            no.name.clone()
+        } else {
+            format!("{pai} / {}", no.name)
+        };
+        let auths = [
+            no.request.as_mut().map(|r| &mut r.auth),
+            no.folder_config.as_mut().map(|c| &mut c.auth),
+        ];
+        for auth in auths.into_iter().flatten() {
+            if !AUTHS_SUPORTADAS.contains(&auth.tipo.as_str()) {
+                avisos.push(format!(
+                    "Auth {} não suportada em \"{caminho}\": ficou Nenhuma (configure à mão).",
+                    crate::compartilhado::texto::valor(&auth.tipo)
+                ));
+                *auth = Auth {
+                    tipo: "none".into(),
+                    ..Default::default()
+                };
+            }
+        }
+        if let Some(filhos) = no.children.as_mut() {
+            sanear_auths(filhos, &caminho, avisos);
+        }
+    }
+}
+
+// Avisa dos scripts do Postman que o AuraFetch não roda (test, e o prerequest de requisição)
+fn avisar_eventos(v: &Value, onde: &str, de_requisicao: bool, avisos: &mut Vec<String>) {
+    for e in v
+        .get("event")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let tem_codigo = match e.pointer("/script/exec") {
+            Some(Value::Array(l)) => l
+                .iter()
+                .any(|x| x.as_str().is_some_and(|t| !t.trim().is_empty())),
+            Some(Value::String(t)) => !t.trim().is_empty(),
+            _ => false,
+        };
+        if !tem_codigo {
+            continue;
+        }
+        match e.get("listen").and_then(Value::as_str) {
+            Some("test") => avisos.push(format!("Script de teste (test) de \"{onde}\" descartado: o AuraFetch não roda testes depois da resposta.")),
+            Some("prerequest") if de_requisicao => avisos.push(format!("Pre-request de \"{onde}\" guardado, mas não roda: o AuraFetch só roda o script das pastas.")),
+            Some("prerequest") => avisos.push(format!("Pre-request de \"{onde}\" virou o script da pasta: roda pelo botão Rodar script, não a cada envio.")),
+            _ => {}
+        }
+    }
+}
+
+// As variáveis (key/value) de uma coleção ou pasta do Postman
+fn variaveis_postman(v: &Value) -> Vec<Variavel> {
+    v.get("variable")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
@@ -488,7 +554,18 @@ fn de_postman(v: &Value) -> Result<No, String> {
                 value: texto_de(x.get("value")),
             })
         })
-        .collect();
+        .collect()
+}
+
+// Converte uma coleção do Postman (v2.0/v2.1) num workspace
+fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, String> {
+    let nome = v
+        .pointer("/info/name")
+        .and_then(Value::as_str)
+        .unwrap_or("Postman");
+    let mut w = modelo::novo_workspace(nome);
+    // As variáveis da coleção viram o ambiente do workspace
+    let variaveis = variaveis_postman(v);
     let ambiente = Ambiente {
         id: modelo::novo_id(),
         name: format!("{nome} (variáveis)"),
@@ -500,7 +577,8 @@ fn de_postman(v: &Value) -> Result<No, String> {
         ..Default::default()
     });
     // Auth e script da coleção ficam numa pasta com tudo dentro (a pasta passa às requisições)
-    let filhos = itens_postman(v.get("item"))?;
+    avisar_eventos(v, nome, false, avisos);
+    let filhos = itens_postman(v.get("item"), nome, avisos)?;
     let auth = v.get("auth").map(auth_postman);
     let script = script_postman(v);
     if auth.as_ref().is_some_and(|a| a.tipo != "none") || script.is_some() {
@@ -519,16 +597,23 @@ fn de_postman(v: &Value) -> Result<No, String> {
 }
 
 // Os itens (pastas e requisições) do Postman
-fn itens_postman(itens: Option<&Value>) -> Result<Vec<No>, String> {
+fn itens_postman(
+    itens: Option<&Value>,
+    pai: &str,
+    avisos: &mut Vec<String>,
+) -> Result<Vec<No>, String> {
     let mut saida = Vec::new();
     for item in itens.and_then(Value::as_array).into_iter().flatten() {
         let nome = item
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or("Sem nome");
+        let caminho = format!("{pai} / {nome}");
         if item.get("item").is_some() {
+            avisar_eventos(item, &caminho, false, avisos);
             let mut pasta = modelo::nova_pasta(nome);
-            pasta.children = Some(itens_postman(item.get("item"))?);
+            pasta.children = Some(itens_postman(item.get("item"), &caminho, avisos)?);
+            let variaveis = variaveis_postman(item);
             let auth = item.get("auth").map(auth_postman);
             pasta.folder_config = Some(ConfigPasta {
                 auth: auth.unwrap_or_else(|| Auth {
@@ -536,10 +621,12 @@ fn itens_postman(itens: Option<&Value>) -> Result<Vec<No>, String> {
                     ..Default::default()
                 }),
                 setup_script: script_postman(item),
+                variables: (!variaveis.is_empty()).then_some(variaveis),
                 ..Default::default()
             });
             saida.push(pasta);
         } else if let Some(req) = item.get("request") {
+            avisar_eventos(item, &caminho, true, avisos);
             saida.push(requisicao_postman(nome, req, item));
         }
     }
@@ -600,8 +687,9 @@ fn requisicao_postman(nome: &str, req: &Value, item: &Value) -> No {
                     .and_then(Value::as_str)
                 {
                     Some("xml") => "xml",
-                    Some("text") | Some("html") | Some("javascript") => "text",
-                    _ => "json",
+                    Some("json") => "json",
+                    // Sem linguagem, o Postman manda texto
+                    _ => "text",
                 }
                 .into();
                 r.body = texto_de(corpo.get("raw"));
@@ -725,8 +813,9 @@ fn auth_postman(v: &Value) -> Auth {
             tipo: "none".into(),
             ..Default::default()
         },
-        _ => Auth {
-            tipo: "inherit".into(),
+        // Não suportada: guarda o nome (sanear_auths troca por Nenhuma e avisa)
+        outro => Auth {
+            tipo: outro.into(),
             ..Default::default()
         },
     }
@@ -863,6 +952,80 @@ mod testes {
         assert_eq!(r.body, "{\"a\":\"it's\"}");
         assert!(para_fetch(&p).contains("\"Content-Type\": \"application/json\""));
         assert!(para_python(&p).contains("requests.request(\"POST\", url"));
+    }
+
+    #[test]
+    fn postman_avisa_o_que_fica_de_fora() {
+        let texto = r#"{
+          "info": {"name": "C", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+          "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "tok-colecao"}]},
+          "event": [{"listen": "test", "script": {"exec": ["pm.test('x', () => {});"]}}],
+          "item": [
+            {"name": "Pasta A", "variable": [{"key": "rota", "value": "echo"}], "item": [
+              {"name": "Digest", "request": {"method": "GET", "url": "http://h/{{rota}}",
+                "auth": {"type": "digest", "digest": [{"key": "username", "value": "u"}]}},
+               "event": [{"listen": "test", "script": {"exec": ["1"]}}]},
+              {"name": "Raw", "request": {"method": "POST", "url": "http://h", "body": {"mode": "raw", "raw": "oi"}}}
+            ]}
+          ]
+        }"#;
+        let i = importar(texto).unwrap();
+        let w = &i.workspaces[0];
+        let raiz = &w.children.as_ref().unwrap()[0];
+        let pasta = &raiz.children.as_ref().unwrap()[0];
+        let vars = pasta
+            .folder_config
+            .as_ref()
+            .unwrap()
+            .variables
+            .as_ref()
+            .unwrap();
+        assert_eq!(
+            (vars[0].key.as_str(), vars[0].value.as_str()),
+            ("rota", "echo")
+        );
+        let filhos = pasta.children.as_ref().unwrap();
+        assert_eq!(
+            filhos[0].request.as_ref().unwrap().auth.tipo,
+            "none",
+            "nunca herda o Bearer"
+        );
+        assert_eq!(
+            filhos[1].request.as_ref().unwrap().body_type,
+            "text",
+            "raw sem linguagem é texto"
+        );
+        let avisos = i.avisos.join("\n");
+        assert!(
+            avisos.contains("Auth digest não suportada em \"C / Pasta A / Digest\""),
+            "{avisos}"
+        );
+        assert!(
+            avisos.contains("Script de teste (test) de \"C\" descartado"),
+            "{avisos}"
+        );
+        assert!(
+            avisos.contains("Script de teste (test) de \"C / Pasta A / Digest\""),
+            "{avisos}"
+        );
+        // Workspace JSON com auth hawk: Nenhuma com aviso
+        let json = r#"{"collection": [{"id": "w", "name": "W", "type": "workspace", "children": [
+            {"id": "r", "name": "R", "type": "request", "request": {"id": "r", "name": "R", "method": "GET", "url": "http://h", "auth": {"type": "hawk"}}}]}]}"#;
+        let i = importar(json).unwrap();
+        assert_eq!(
+            i.workspaces[0].children.as_ref().unwrap()[0]
+                .request
+                .as_ref()
+                .unwrap()
+                .auth
+                .tipo,
+            "none"
+        );
+        assert!(
+            i.avisos[0].starts_with("Auth hawk não suportada em \"W / R\""),
+            "{:?}",
+            i.avisos
+        );
     }
 
     #[test]

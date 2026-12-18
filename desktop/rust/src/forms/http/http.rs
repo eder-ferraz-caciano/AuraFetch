@@ -137,8 +137,20 @@ impl FrmHttp {
                 .set_width(ui, (largura * 0.27).clamp(170.0, 340.0).round());
         }
         if altura > 0.0 {
+            // Com o painel de cURL aberto, ele e as abas da requisição encolhem para a resposta
+            // continuar com altura útil (QA r12: 0 px em 760×640)
+            let aberto = self.pnlCurl.visible(ui);
+            let curl = (altura * 0.22).clamp(120.0, 176.0).round();
+            if aberto {
+                self.pnlCurl.set_height(ui, curl);
+            }
+            let (resto, fator, minimo) = if aberto {
+                (altura - curl, 0.24, 96.0)
+            } else {
+                (altura, 0.36, 190.0)
+            };
             self.tabRequisicao
-                .set_height(ui, (altura * 0.36).clamp(190.0, 320.0).round());
+                .set_height(ui, (resto * fator).clamp(minimo, 320.0).round());
         }
     }
     // #endregion
@@ -1062,14 +1074,7 @@ impl FrmHttp {
         }
         let pedido = match montagem::montar(&self.data.banco, &id, &r) {
             Ok(p) => p,
-            Err(erro) => {
-                // Falhou antes de sair: o status não pode continuar mostrando a resposta anterior
-                self.log(ui, &format!("✖ {erro}"));
-                self.mostrar_sem_resposta(ui);
-                self.lblStatus.set_text(ui, "✖ Não enviado");
-                self.aviso(ui, &format!("✖ {erro}"));
-                return;
-            }
+            Err(erro) => return self.falha_antes_do_envio(ui, &erro),
         };
         if let Some(ambiente) = self.ambiente_do_atual() {
             self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
@@ -1214,6 +1219,30 @@ impl FrmHttp {
     }
 
     // Volta ao estado "sem resposta"
+    // Falhou antes de sair: o motivo fica na área da resposta (aba Corpo), no aviso, no status e
+    // num toast; a resposta anterior some
+    fn falha_antes_do_envio(&mut self, ui: &mut Ui, erro: &str) {
+        self.log(ui, &format!("✖ {erro}"));
+        self.mostrar_sem_resposta(ui);
+        self.tabResposta.set_tab_index(ui, 0);
+        estados::mostrar(
+            ui,
+            self.estResposta.id(),
+            self.memResposta.id(),
+            Estado::Erro(&format!("Não enviado: {erro}")),
+        );
+        self.lblStatus.set_text(ui, "✖ Não enviado");
+        self.aviso(ui, &format!("✖ {erro}"));
+        crate::compartilhado::avisos::erro(ui, "Não enviado", erro);
+    }
+
+    // Retorno de importar/exportar: fica à vista no painel da coleção (e vai para o Console)
+    fn aviso_colecao(&mut self, ui: &mut Ui, texto: &str) {
+        self.log(ui, texto);
+        self.lblColecaoAviso.set_text(ui, texto);
+        self.lblColecaoAviso.set_visible(ui, !texto.is_empty());
+    }
+
     fn mostrar_sem_resposta(&mut self, ui: &mut Ui) {
         self.data.resposta = None;
         estados::mostrar(
@@ -1437,6 +1466,7 @@ impl FrmHttp {
     // Abre o painel para colar um cURL
     pub fn btnColarCurl_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         self.pnlCurl.set_visible(ui, true);
+        self.frmHttp_resize(ui, self.form);
         self.memCurl.set_text(ui, "");
         ui.set_focus(self.memCurl.id());
     }
@@ -1444,6 +1474,7 @@ impl FrmHttp {
     // Fecha o painel do cURL
     pub fn btnCurlFechar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         self.pnlCurl.set_visible(ui, false);
+        self.frmHttp_resize(ui, self.form);
     }
 
     // Cria a requisição do cURL colado (na pasta aberta)
@@ -1455,6 +1486,7 @@ impl FrmHttp {
                 let id = no.id.clone();
                 no.request = Some(Requisicao { id, ..r });
                 self.pnlCurl.set_visible(ui, false);
+                self.frmHttp_resize(ui, self.form);
                 self.log(ui, &format!("Requisição criada do cURL: {}", no.name));
                 self.incluir(ui, no);
             }
@@ -1515,6 +1547,7 @@ impl FrmHttp {
                     .first()
                     .map(|w| w.name.clone())
                     .unwrap_or_default();
+                let avisos = importado.avisos.clone();
                 let quantos = intercambio::juntar(&mut self.data.banco, importado);
                 let novo = self.data.banco.collection.last().map(|w| w.id.clone());
                 let texto = format!(
@@ -1526,12 +1559,27 @@ impl FrmHttp {
                     ),
                     if quantos > 1 { "…" } else { "" }
                 );
-                self.log(ui, &texto);
-                crate::compartilhado::avisos::sucesso(ui, "Coleção importada", &texto);
+                for aviso in &avisos {
+                    self.log(ui, &format!("⚠ {aviso}"));
+                }
+                let resumo = if avisos.is_empty() {
+                    format!("✔ {texto}")
+                } else {
+                    format!(
+                        "⚠ {texto} {} (veja o Console).",
+                        crate::compartilhado::texto::plural(
+                            avisos.len(),
+                            "item ficou de fora ou mudou",
+                            "itens ficaram de fora ou mudaram"
+                        )
+                    )
+                };
                 self.depois_de_mudar(ui, novo);
+                self.aviso_colecao(ui, &resumo);
+                crate::compartilhado::avisos::sucesso(ui, "Coleção importada", &resumo);
             }
             Err(erro) => {
-                self.log(ui, &format!("✖ Importar: {erro}"));
+                self.aviso_colecao(ui, &format!("✖ Não importou: {erro}"));
                 crate::compartilhado::avisos::erro(ui, "Não importou", &erro);
             }
         }
@@ -1573,11 +1621,11 @@ impl FrmHttp {
         });
         match resultado {
             Ok(()) => {
-                self.log(ui, &format!("Exportado em {destino}"));
+                self.aviso_colecao(ui, &format!("✔ Exportado em {destino}"));
                 crate::compartilhado::avisos::sucesso(ui, "Coleção exportada", &destino);
             }
             Err(erro) => {
-                self.log(ui, &format!("✖ Exportar: {erro}"));
+                self.aviso_colecao(ui, &format!("✖ Não exportou: {erro}"));
                 crate::compartilhado::avisos::erro(ui, "Não exportou", &erro);
             }
         }
@@ -1669,11 +1717,7 @@ impl FrmHttp {
             },
         ) {
             Ok(p) => p,
-            Err(erro) => {
-                self.log(ui, &format!("✖ {erro}"));
-                self.aviso(ui, &format!("✖ {erro}"));
-                return;
-            }
+            Err(erro) => return self.falha_antes_do_envio(ui, &erro),
         };
         // ureq não monta ws://, mas a montagem só troca variáveis, query e headers
         let url = pedido.url.clone();

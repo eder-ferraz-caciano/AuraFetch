@@ -81,6 +81,31 @@ fn erro_antes_de_enviar_aparece_na_tela() {
         PropValue::Bool(true)
     );
     assert_eq!(texto(&h, f.memResposta.id()), "");
+    // O motivo fica à vista na própria área da resposta (QA r12: só aparecia no Console)
+    let est = match h.ui.get_prop(f.estResposta.id(), "text") {
+        Ok(PropValue::String(t)) => t,
+        outro => panic!("{outro:?}"),
+    };
+    assert!(est.starts_with("Não enviado: A URL"), "{est}");
+    assert_eq!(
+        h.ui.get_prop(f.estResposta.id(), "visible").unwrap(),
+        PropValue::Bool(true)
+    );
+
+    // Painel de cURL aberto em 760×640: a resposta continua com altura útil
+    assert!(h.ui.click(f.btnColarCurl.id()));
+    h.settle();
+    h.advance(0.2);
+    let _ = h.render_rgba();
+    let altura =
+        h.ui.absolute_rect(f.tabResposta.id())
+            .map_or(0.0, |r| r.height);
+    assert!(
+        altura >= 100.0,
+        "tabResposta com {altura} px com o cURL aberto"
+    );
+    assert!(h.ui.click(f.btnColarCurl.id()) || true);
+    h.settle();
 
     // Header com acento
     digitar(&mut h, f.edtUrl.id(), "http://127.0.0.1:1/x");

@@ -119,7 +119,9 @@ fn curl_codigo_exportar_e_importar() {
         form.importar_arquivo(ui, &origem)
     });
     h.settle();
-    assert!(texto(&h, f.memConsole.id()).contains("✖ Importar: O arquivo não é um JSON válido"));
+    assert!(
+        texto(&h, f.memConsole.id()).contains("✖ Não importou: O arquivo não é um JSON válido")
+    );
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion
