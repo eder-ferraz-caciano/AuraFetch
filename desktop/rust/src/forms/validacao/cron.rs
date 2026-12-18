@@ -21,10 +21,9 @@ impl FrmCron {
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::Edit,
-        value: String,
+        _value: String,
     ) {
         self.avaliar(ui);
-        self.btnCopiar.set_enabled(ui, !value.trim().is_empty());
     }
 
     // Um atalho põe a expressão dele no campo
@@ -68,6 +67,7 @@ impl FrmCron {
         }
         match cron::ler(&expressao) {
             Ok(lida) => {
+                self.btnCopiar.set_enabled(ui, true);
                 // Expressão válida que nunca roda (31 de fevereiro): o aviso vem na descrição
                 let nunca = lida.proximas(chrono::Local::now(), 1).is_empty();
                 let descricao = if nunca {
@@ -83,6 +83,7 @@ impl FrmCron {
                     .set_text(ui, cron::proximas_locais(&lida, 10));
             }
             Err(erro) => {
+                self.btnCopiar.set_enabled(ui, false);
                 // O @reboot é válido, só não tem horário: aviso, não erro
                 let marca = if erro == cron::REBOOT { "ℹ" } else { "✖" };
                 self.lblDescricao.set_text(ui, format!("{marca} {erro}"));

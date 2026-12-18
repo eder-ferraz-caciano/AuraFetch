@@ -16,7 +16,7 @@
     "frmCodigos.memLote_change": 1,
     "frmCron.btnCopiar_click": 2,
     "frmCron.cmbAtalhos_change": 1,
-    "frmCron.edtExpressao_change": 2,
+    "frmCron.edtExpressao_change": 3,
     "frmDiagram.btnAbrirCaminho_click": 2,
     "frmDiagram.btnCancelar_click": 1,
     "frmDiagram.btnEscolher_click": 1,
@@ -60,7 +60,7 @@
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.frmJsonYaml_resize": 1,
     "frmJsonYaml.memEntrada_change": 1,
-    "frmJwt.btnAssinar_click": 2,
+    "frmJwt.btnAssinar_click": 3,
     "frmJwt.btnCopiar_click": 2,
     "frmJwt.edtSegredo_change": 2,
     "frmJwt.memPayload_change": 1,
@@ -84,22 +84,22 @@
     "frmRegex.flag_change": 1,
     "frmRegex.frmRegex_resize": 1,
     "frmRegex.memTexto_change": 1,
-    "frmRtsp.btnAoVivo_click": 3,
-    "frmRtsp.btnDescobrir_click": 3,
+    "frmRtsp.btnAoVivo_click": 4,
+    "frmRtsp.btnDescobrir_click": 4,
     "frmRtsp.btnFoto_click": 4,
     "frmRtsp.btnMjpeg_click": 3,
-    "frmRtsp.btnPtzParar_click": 2,
-    "frmRtsp.btnPtz_pointer_down": 2,
-    "frmRtsp.btnPtz_pointer_up": 2,
-    "frmRtsp.btnRemover_click": 1,
+    "frmRtsp.btnPtzParar_click": 3,
+    "frmRtsp.btnPtz_pointer_down": 3,
+    "frmRtsp.btnPtz_pointer_up": 3,
+    "frmRtsp.btnRemover_click": 2,
     "frmRtsp.btnSalvarFoto_click": 1,
-    "frmRtsp.btnSalvar_click": 1,
-    "frmRtsp.btnTestar_click": 2,
+    "frmRtsp.btnSalvar_click": 2,
+    "frmRtsp.btnTestar_click": 3,
     "frmRtsp.chkSom_change": 1,
     "frmRtsp.cmbProtocoloPtz_change": 1,
     "frmRtsp.cmbSalvas_change": 1,
     "frmRtsp.dlgSalvarFoto_select": 1,
-    "frmRtsp.edtUrl_change": 1,
+    "frmRtsp.edtUrl_change": 2,
     "frmRtsp.edtUrl_keyDown": 1,
     "frmRtsp.frmRtsp_show": 2,
     "frmRtsp.pnlVideo_resize": 1,
@@ -358,8 +358,8 @@
           "seen": 1
         },
         "frmCron.edtExpressao_change": {
-          "hash": "v2:bfe96d473f4327e3",
-          "seen": 2
+          "hash": "v2:36fbe6be5da16d2f",
+          "seen": 3
         },
         "frmDiagram.btnAbrirCaminho_click": {
           "hash": "v2:39eec8f1af8189f3",
@@ -534,8 +534,8 @@
           "seen": 1
         },
         "frmJwt.btnAssinar_click": {
-          "hash": "v2:953c02c7a74e8443",
-          "seen": 2
+          "hash": "v2:30c57548cc534de3",
+          "seen": 3
         },
         "frmJwt.btnCopiar_click": {
           "hash": "v2:c326d01f28a16279",
@@ -630,12 +630,12 @@
           "seen": 1
         },
         "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:54ee2b0e279bd4c7",
-          "seen": 3
+          "hash": "v2:1d09bd20d547f04a",
+          "seen": 4
         },
         "frmRtsp.btnDescobrir_click": {
-          "hash": "v2:760c286067c81a6d",
-          "seen": 3
+          "hash": "v2:7dccebe308aadd74",
+          "seen": 4
         },
         "frmRtsp.btnFoto_click": {
           "hash": "v2:5d4a645c527cce71",
@@ -646,32 +646,32 @@
           "seen": 3
         },
         "frmRtsp.btnPtzParar_click": {
-          "hash": "v2:2e9bd19debadca8d",
-          "seen": 2
+          "hash": "v2:e8cc4752652f5cbf",
+          "seen": 3
         },
         "frmRtsp.btnPtz_pointer_down": {
-          "hash": "v2:6f9ee4e09f710edb",
-          "seen": 2
+          "hash": "v2:b2e21492899eb206",
+          "seen": 3
         },
         "frmRtsp.btnPtz_pointer_up": {
-          "hash": "v2:2e9bd19debadca8d",
-          "seen": 2
+          "hash": "v2:07be366a32c169c6",
+          "seen": 3
         },
         "frmRtsp.btnRemover_click": {
-          "hash": "v2:b338972441589f4e",
-          "seen": 1
+          "hash": "v2:bc5e989564d393e3",
+          "seen": 2
         },
         "frmRtsp.btnSalvarFoto_click": {
           "hash": "v2:405f83829c6af988",
           "seen": 1
         },
         "frmRtsp.btnSalvar_click": {
-          "hash": "v2:e147b71059789bfb",
-          "seen": 1
+          "hash": "v2:b5dbec38e34c3104",
+          "seen": 2
         },
         "frmRtsp.btnTestar_click": {
-          "hash": "v2:07953ed274a4977c",
-          "seen": 2
+          "hash": "v2:539fb05512b57d6a",
+          "seen": 3
         },
         "frmRtsp.chkSom_change": {
           "hash": "v2:09c16122933de209",
@@ -690,8 +690,8 @@
           "seen": 1
         },
         "frmRtsp.edtUrl_change": {
-          "hash": "v2:fe9c5d317d4a49de",
-          "seen": 1
+          "hash": "v2:9f18ada1f9a4f81e",
+          "seen": 2
         },
         "frmRtsp.edtUrl_keyDown": {
           "hash": "v2:6d5705cd33401aea",

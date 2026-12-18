@@ -89,6 +89,20 @@ impl Endereco {
         )
     }
 
+    // O endereço para mostrar na tela: o usuário decodificado (usuário, não usu%C3%A1rio),
+    // a senha trocada por *** e caracteres invisíveis à vista
+    pub fn legivel(&self) -> String {
+        let credenciais = match (self.usuario.is_empty(), self.senha.is_empty()) {
+            (true, _) => String::new(),
+            (false, true) => format!("{}@", self.usuario),
+            (false, false) => format!("{}:***@", self.usuario),
+        };
+        crate::compartilhado::texto::valor(&format!(
+            "rtsp://{credenciais}{}:{}{}",
+            self.host, self.porta, self.caminho
+        ))
+    }
+
     // "usuario:senha@" (ou "usuario:***@"), vazio sem usuário
     pub fn credenciais(&self, com_senha: bool) -> String {
         match (self.usuario.is_empty(), self.senha.is_empty()) {

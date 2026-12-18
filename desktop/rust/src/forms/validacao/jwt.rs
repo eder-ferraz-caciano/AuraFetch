@@ -73,7 +73,7 @@ impl FrmJwt {
         let indice = usize::try_from(self.cmbAlgoritmo.item_index(ui)).unwrap_or(0);
         let algoritmo = ALGORITMOS.get(indice).copied().unwrap_or("HS256");
         let resultado = if segredo.is_empty() {
-            Err("Informe o segredo para assinar.".to_string())
+            Err("informe o segredo para assinar.".to_string())
         } else {
             jwt::assinar(&self.memPayload.text(ui), algoritmo, &segredo)
         };

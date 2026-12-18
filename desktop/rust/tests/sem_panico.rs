@@ -226,7 +226,7 @@ fn nenhuma_funcao_pura_da_panic() {
             }
             drop(zpl::montar(&z));
             drop(dpl::montar(&d));
-            drop(conversao::parece(&t));
+            let _ = conversao::parece(&t);
             drop(conversao::converter(&z, Linguagem::Dpl, 10.0, 5.0));
             drop(conversao::converter(&d, Linguagem::Zpl, 10.0, 5.0));
         });
@@ -237,7 +237,7 @@ fn nenhuma_funcao_pura_da_panic() {
         });
         sem_panico(e, "rede", &t, || {
             drop(rede::ler_host(&t));
-            drop(rede::host_valido(&t));
+            let _ = rede::host_valido(&t);
             drop(rede::erro_pt(&t));
             drop(ping::ler_porta(&t));
         });

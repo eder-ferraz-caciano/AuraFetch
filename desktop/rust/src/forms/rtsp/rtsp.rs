@@ -47,12 +47,17 @@ impl FrmRtsp {
         let texto = match endereco::ler(&value) {
             Ok(e) => format!(
                 "Host: {}\nPorta: {}\nUsuário: {}\nCaminho: {}\n",
-                e.host,
+                crate::compartilhado::texto::valor(&e.host),
                 e.porta,
-                vazio(&e.usuario),
-                e.caminho
+                crate::compartilhado::texto::valor(vazio(&e.usuario)),
+                crate::compartilhado::texto::valor(&e.caminho)
             ),
-            Err(_) if value.trim().is_empty() => String::new(),
+            // Campo vazio: o combo de salvas desmarca, para escolher a mesma câmera de novo
+            // disparar o change e preencher o campo
+            Err(_) if value.trim().is_empty() => {
+                self.cmbSalvas.set_item_index(ui, -1);
+                String::new()
+            }
             Err(erro) => erro,
         };
         self.memDiagnostico.set_text(ui, texto);
@@ -76,11 +81,11 @@ impl FrmRtsp {
             return;
         };
         self.memDiagnostico
-            .set_text(ui, format!("Testando {}…", endereco.mascarado()));
+            .set_text(ui, format!("Testando {}…", endereco.legivel()));
         self.btnTestar.set_enabled(ui, false);
         let memo = self.memDiagnostico;
         let botao = self.btnTestar;
-        let mascarado = endereco.mascarado();
+        let mascarado = endereco.legivel();
         ui.background(
             self.form.id(),
             move || sonda::testar(&endereco),
@@ -107,8 +112,7 @@ impl FrmRtsp {
             return Ok(());
         };
         // Antes do player, vê se a porta responde: recusada, o erro fica no diagnóstico
-        let (host, porta, mascarado) =
-            (endereco.host.clone(), endereco.porta, endereco.mascarado());
+        let (host, porta, mascarado) = (endereco.host.clone(), endereco.porta, endereco.legivel());
         let url = endereco.completo();
         let dono = self.form.id();
         self.memDiagnostico
@@ -183,6 +187,13 @@ impl FrmRtsp {
 
     // Guarda o endereço atual, sem a senha
     pub fn btnSalvar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let resultado = self.btnSalvar_click_tentar(ui, _sender);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnSalvar_click (o erro volta para o diagnóstico)
+    fn btnSalvar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let url = self.edtUrl.text(ui);
         self.data.salvas = salvas::incluir(&self.data.salvas, &url)?;
         self.gravar_salvas(ui)
@@ -190,6 +201,13 @@ impl FrmRtsp {
 
     // Tira o endereço escolhido da lista
     pub fn btnRemover_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let resultado = self.btnRemover_click_tentar(ui, _sender);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnRemover_click (o erro volta para o diagnóstico)
+    fn btnRemover_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let indice = self.cmbSalvas.item_index(ui);
         let Some(url) = usize::try_from(indice)
             .ok()
@@ -341,7 +359,22 @@ impl FrmRtsp {
 
     // Procura a porta do ONVIF nas portas comuns
     pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let resultado = self.btnDescobrir_click_tentar(ui, _sender);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnDescobrir_click (o erro volta para o diagnóstico)
+    fn btnDescobrir_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let host = self.endereco(ui)?.host;
+        // Uma porta digitada que não vale é dita, não ignorada
+        let digitada = self.edtPortaOnvif.text(ui);
+        let aviso = match crate::modulos::rede::ping::ler_porta(&digitada) {
+            Err(erro) if !digitada.trim().is_empty() => {
+                format!("⚠ {erro} Procurando nas portas comuns.\n")
+            }
+            _ => String::new(),
+        };
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
         memo.set_text(
@@ -365,7 +398,7 @@ impl FrmRtsp {
                 };
                 memo.set_text(
                     ui,
-                    format!("Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
+                    format!("{aviso}Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
                 );
             },
         );
@@ -374,6 +407,18 @@ impl FrmRtsp {
 
     // Segurar uma seta: começa a mover
     pub fn btnPtz_pointer_down(
+        &mut self,
+        ui: &mut Ui,
+        sender: Button,
+        _value: PointerEvent,
+    ) -> Result<(), String> {
+        let resultado = self.btnPtz_pointer_down_tentar(ui, sender, _value);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnPtz_pointer_down (o erro volta para o diagnóstico)
+    fn btnPtz_pointer_down_tentar(
         &mut self,
         ui: &mut Ui,
         sender: Button,
@@ -410,6 +455,18 @@ impl FrmRtsp {
         _sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
+        let resultado = self.btnPtz_pointer_up_tentar(ui, _sender, _value);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnPtz_pointer_up (o erro volta para o diagnóstico)
+    fn btnPtz_pointer_up_tentar(
+        &mut self,
+        ui: &mut Ui,
+        _sender: Button,
+        _value: PointerEvent,
+    ) -> Result<(), String> {
         if self.yoosee(ui) {
             return Ok(());
         }
@@ -420,6 +477,13 @@ impl FrmRtsp {
 
     // O botão do meio para o movimento
     pub fn btnPtzParar_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        let resultado = self.btnPtzParar_click_tentar(ui, _sender);
+        self.avisar(ui, resultado);
+        Ok(())
+    }
+
+    // O trabalho do btnPtzParar_click (o erro volta para o diagnóstico)
+    fn btnPtzParar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         if self.yoosee(ui) {
             return Ok(());
         }
@@ -430,6 +494,13 @@ impl FrmRtsp {
     // #endregion
 
     // #region Auxiliares
+    // Um erro de handler vai para o diagnóstico, à vista (o Err do handler não aparece)
+    fn avisar(&self, ui: &mut Ui, resultado: Result<(), String>) {
+        if let Err(erro) = resultado {
+            self.memDiagnostico.set_text(ui, format!("✖ {erro}"));
+        }
+    }
+
     // O endereço do campo, validado
     fn endereco(&self, ui: &Ui) -> Result<Endereco, String> {
         endereco::ler(&self.edtUrl.text(ui))
@@ -450,10 +521,11 @@ impl FrmRtsp {
     fn camera_onvif(&self, ui: &Ui) -> Result<Camera, String> {
         let e = self.endereco(ui)?;
         let texto = self.edtPortaOnvif.text(ui);
-        let porta = texto
-            .trim()
-            .parse::<u16>()
-            .map_err(|_| "Informe a porta ONVIF (ou use Descobrir).".to_string())?;
+        if texto.trim().is_empty() {
+            return Err("Informe a porta ONVIF (ou use Descobrir).".into());
+        }
+        let porta = crate::modulos::rede::ping::ler_porta(&texto)
+            .map_err(|erro| format!("ONVIF: {erro}"))?;
         Ok(Camera {
             host: e.host,
             porta,

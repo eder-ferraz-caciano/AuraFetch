@@ -149,7 +149,12 @@ pub fn requisitar(host: &str, porta: u16, pedido: &str) -> Result<Resposta, Stri
             Ok(0) => break,
             Ok(n) => bruto.extend_from_slice(&buffer[..n]),
             Err(_) if !bruto.is_empty() => break,
-            Err(e) => return Err(format!("A câmera não respondeu: {e}")),
+            Err(e) => {
+                return Err(format!(
+                    "A câmera não respondeu: {}",
+                    crate::compartilhado::rede::erro_pt(&e.to_string())
+                ));
+            }
         }
         if resposta_completa(&bruto) {
             break;

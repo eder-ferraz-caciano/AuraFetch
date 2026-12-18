@@ -129,10 +129,18 @@ pub fn conferir(token: &str, segredo: &str) -> Result<bool, String> {
 
 // Assina o payload (JSON) com o algoritmo e o segredo e devolve o token
 pub fn assinar(payload_json: &str, algoritmo: &str, segredo: &str) -> Result<String, String> {
-    let payload: Value = serde_json::from_str(payload_json)
-        .map_err(|e| format!("Payload não é JSON válido: {e}"))?;
+    if payload_json.trim().is_empty() {
+        return Err("o payload está vazio: escreva um objeto JSON ({ \"sub\": \"123\" }).".into());
+    }
+    let payload: Value = serde_json::from_str(payload_json).map_err(|e| {
+        format!(
+            "o payload não é JSON válido (linha {}, coluna {}).",
+            e.line(),
+            e.column()
+        )
+    })?;
     if !payload.is_object() {
-        return Err("O payload precisa ser um objeto JSON ({ ... }).".into());
+        return Err("o payload precisa ser um objeto JSON ({ ... }).".into());
     }
     let cabecalho = json!({ "alg": algoritmo, "typ": "JWT" });
     let conteudo = format!(

@@ -106,6 +106,8 @@ pub fn erro_pt(erro: &str) -> String {
         ("connection refused", "conexão recusada"),
         ("connection failed", "não conectou"),
         ("timed out", "sem resposta a tempo"),
+        ("resource temporarily unavailable", "sem resposta a tempo"),
+        ("would block", "sem resposta a tempo"),
         ("no route to host", "destino inalcançável"),
         ("network is unreachable", "rede inalcançável"),
         ("host is unreachable", "destino inalcançável"),
