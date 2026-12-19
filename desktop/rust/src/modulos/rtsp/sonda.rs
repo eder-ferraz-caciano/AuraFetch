@@ -113,8 +113,8 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
     texto
 }
 
-// O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 é senha
-// recusada, e outro código (404…) é caminho ou pedido errado
+// O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 (ou 400 depois
+// da autenticação) é senha recusada, e outro código (404…) é caminho ou pedido errado
 pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
     match diagnostico.codigo_describe {
         200..=299 => ("✔", "A câmera respondeu e descreveu o vídeo.".into()),
@@ -124,6 +124,13 @@ pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
                 "A câmera recusou o acesso ({}): confira o usuário e a senha na URL.",
                 diagnostico.codigo_describe
             ),
+        ),
+        // Algumas câmeras (Yoosee, realm HIipCamera) respondem 400, e não 401, à senha errada
+        400 if diagnostico.autenticacao != "nenhuma" => (
+            "✖",
+            "Usuário ou senha provavelmente errados: esta câmera responde 400 em vez de 401. \
+             Em câmeras Yoosee, use a senha NVR/ONVIF (Configurações → Segurança), não a do app."
+                .into(),
         ),
         404 => (
             "⚠",
@@ -318,6 +325,31 @@ fn midias_do_sdp(sdp: &str) -> Vec<String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn quatrocentos_depois_da_senha_e_senha_errada() {
+        let mut d = Diagnostico {
+            latencia_ms: 1,
+            servidor: String::new(),
+            metodos: String::new(),
+            autenticacao: "Digest".into(),
+            codigo_describe: 400,
+            midias: vec![],
+        };
+        let (icone, texto) = veredito(&d);
+        assert_eq!(icone, "✖");
+        assert!(
+            texto.starts_with("Usuário ou senha provavelmente errados")
+                && texto.contains("senha NVR/ONVIF"),
+            "{texto}"
+        );
+        // Sem autenticação, 400 continua sendo pedido errado
+        d.autenticacao = "nenhuma".into();
+        assert_eq!(
+            veredito(&d).1,
+            "A câmera respondeu, mas o DESCRIBE falhou (400)."
+        );
+    }
 
     #[test]
     fn le_resposta_e_sdp() {
