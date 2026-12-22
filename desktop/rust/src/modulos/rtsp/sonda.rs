@@ -113,6 +113,23 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
     texto
 }
 
+// Procura o ONVIF da câmera e pede a URL do vídeo; o texto diz o que achou ou o que falta
+pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> String {
+    let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host) else {
+        return "nenhuma porta ONVIF respondeu: ligue o ONVIF/RTSP no app da câmera (nas Yoosee vem desligado de fábrica).".into();
+    };
+    let camera = super::onvif::Camera {
+        host: endereco.host.clone(),
+        porta,
+        usuario: endereco.usuario.clone(),
+        senha: endereco.senha.clone(),
+    };
+    match super::onvif::url_do_stream(&camera) {
+        Ok(uri) => format!("porta {porta}, URL do vídeo: {uri}"),
+        Err(erro) => format!("porta {porta}: {erro} Nas Yoosee, ligue o ONVIF/RTSP no app e use a senha de RTSP definida lá."),
+    }
+}
+
 // O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 (ou 400 depois
 // da autenticação) é senha recusada, e outro código (404…) é caminho ou pedido errado
 pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
@@ -325,6 +342,23 @@ fn midias_do_sdp(sdp: &str) -> Vec<String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn digest_da_yoosee() {
+        let endereco = Endereco {
+            usuario: "admin".into(),
+            senha: "s3nha_X".into(),
+            host: "c".into(),
+            porta: 554,
+            caminho: "/onvif1".into(),
+        };
+        let uri = "rtsp://c:554/onvif1";
+        let a = autorizar("Digest realm=\"HIipCamera\",nonce=\"abc\"", &endereco, "DESCRIBE", uri).unwrap();
+        let ha1 = md5_hex("admin:HIipCamera:s3nha_X");
+        let esperado = md5_hex(&format!("{ha1}:abc:{}", md5_hex(&format!("DESCRIBE:{uri}"))));
+        assert!(a.starts_with("Digest username=\"admin\", realm=\"HIipCamera\", nonce=\"abc\""), "{a}");
+        assert!(a.ends_with(&format!("response=\"{esperado}\"")), "{a}");
+    }
 
     #[test]
     fn quatrocentos_depois_da_senha_e_senha_errada() {

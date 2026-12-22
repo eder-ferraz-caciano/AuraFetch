@@ -97,10 +97,17 @@ impl FrmRtsp {
         let mascarado = endereco.legivel();
         ui.background(
             self.form.id(),
-            move || sonda::testar(&endereco),
-            move |ui, resultado| {
+            move || {
+                let resultado = sonda::testar(&endereco);
+                // DESCRIBE sem 2xx: pergunta ao ONVIF a URL certa (e se ele aceita a senha)
+                let falhou = !matches!(&resultado, Ok(d) if (200..300).contains(&d.codigo_describe));
+                let onvif = (falhou && !endereco.usuario.is_empty())
+                    .then(|| sonda::onvif_da_camera(&endereco));
+                (resultado, onvif)
+            },
+            move |ui, (resultado, onvif)| {
                 botao.set_enabled(ui, true);
-                let texto = match resultado {
+                let mut texto = match resultado {
                     Ok(diagnostico) => format!(
                         "{} {mascarado}\n{}\n\n{}",
                         sonda::veredito(&diagnostico).0,
@@ -109,6 +116,9 @@ impl FrmRtsp {
                     ),
                     Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
                 };
+                if let Some(onvif) = onvif {
+                    texto.push_str(&format!("\nONVIF:\n  {onvif}\n"));
+                }
                 memo.set_text(ui, texto);
             },
         );

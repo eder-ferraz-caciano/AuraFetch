@@ -122,6 +122,48 @@ fn perfil(camera: &Camera) -> String {
 }
 // #endregion
 
+// #region URL do vídeo
+// Pergunta à câmera a URL do vídeo (GetProfiles + GetStreamUri), em vez de chutar o caminho
+pub fn url_do_stream(camera: &Camera) -> Result<String, String> {
+    let token = perfil(camera);
+    let corpo = envelope(
+        &seguranca(&camera.usuario, &camera.senha),
+        &format!(
+            "<trt:GetStreamUri xmlns:trt=\"http://www.onvif.org/ver10/media/wsdl\" xmlns:tt=\"http://www.onvif.org/ver10/schema\"><trt:StreamSetup><tt:Stream>RTP-Unicast</tt:Stream><tt:Transport><tt:Protocol>RTSP</tt:Protocol></tt:Transport></trt:StreamSetup><trt:ProfileToken>{}</trt:ProfileToken></trt:GetStreamUri>",
+            escapar_xml(&token)
+        ),
+    );
+    let resposta = requisitar(
+        &camera.host,
+        camera.porta,
+        &post(&camera.host, camera.porta, "/onvif/media_service", &corpo),
+    )?;
+    match resposta.codigo {
+        200 => uri_da_resposta(&resposta.corpo)
+            .ok_or_else(|| "A câmera respondeu ao ONVIF sem a URL do vídeo.".into()),
+        400 | 401 | 403 => Err(format!(
+            "O ONVIF recusou o usuário ou a senha ({}).",
+            resposta.codigo
+        )),
+        codigo => Err(format!("O ONVIF respondeu {codigo} ao GetStreamUri.")),
+    }
+}
+
+// O texto do <…:Uri> da resposta, com as entidades XML desfeitas
+fn uri_da_resposta(xml: &str) -> Option<String> {
+    let inicio = xml.find(":Uri>").map(|i| i + 5).or_else(|| xml.find("<Uri>").map(|i| i + 5))?;
+    let fim = xml[inicio..].find('<')?;
+    let uri = xml[inicio..inicio + fim]
+        .trim()
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'");
+    (!uri.is_empty()).then_some(uri)
+}
+// #endregion
+
 // #region SOAP
 // O envelope SOAP 1.2 com o cabeçalho de segurança e a ação
 fn envelope(cabecalho: &str, corpo: &str) -> String {
@@ -208,6 +250,14 @@ fn escapar_xml(texto: &str) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn le_a_uri_do_get_stream_uri() {
+        let xml = "<trt:GetStreamUriResponse><trt:MediaUri><tt:Uri>rtsp://192.168.1.51:554/onvif1?a=1&amp;b=2</tt:Uri><tt:InvalidAfterConnect>false</tt:InvalidAfterConnect></trt:MediaUri></trt:GetStreamUriResponse>";
+        assert_eq!(uri_da_resposta(xml).as_deref(), Some("rtsp://192.168.1.51:554/onvif1?a=1&b=2"));
+        assert_eq!(uri_da_resposta("<x><tt:Uri></tt:Uri></x>"), None);
+        assert_eq!(uri_da_resposta("<x/>"), None);
+    }
 
     #[test]
     fn perfil_e_seguranca() {
