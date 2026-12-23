@@ -107,16 +107,15 @@ impl FrmRtsp {
             },
             move |ui, (resultado, onvif)| {
                 botao.set_enabled(ui, true);
+                let respondeu = onvif.as_ref().is_some_and(|(r, _)| *r);
                 let mut texto = match resultado {
-                    Ok(diagnostico) => format!(
-                        "{} {mascarado}\n{}\n\n{}",
-                        sonda::veredito(&diagnostico).0,
-                        sonda::veredito(&diagnostico).1,
-                        sonda::descrever(&diagnostico)
-                    ),
+                    Ok(diagnostico) => {
+                        let (icone, frase) = sonda::veredito(&diagnostico, respondeu);
+                        format!("{icone} {mascarado}\n{frase}\n\n{}", sonda::descrever(&diagnostico))
+                    }
                     Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
                 };
-                if let Some(onvif) = onvif {
+                if let Some((_, onvif)) = onvif {
                     texto.push_str(&format!("\nONVIF:\n  {onvif}\n"));
                 }
                 memo.set_text(ui, texto);

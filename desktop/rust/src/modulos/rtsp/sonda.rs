@@ -113,10 +113,11 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
     texto
 }
 
-// Procura o ONVIF da câmera e pede a URL do vídeo; o texto diz o que achou ou o que falta
-pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> String {
+// Procura o ONVIF da câmera e pede a URL do vídeo: se ele respondeu e o texto do que achou
+// (ou do que falta)
+pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String) {
     let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host) else {
-        return "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into();
+        return (false, "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into());
     };
     let camera = super::onvif::Camera {
         host: endereco.host.clone(),
@@ -124,29 +125,37 @@ pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> String {
         usuario: endereco.usuario.clone(),
         senha: endereco.senha.clone(),
     };
-    match super::onvif::url_do_stream(&camera) {
-        Ok(uri) => format!("porta {porta}, URL do vídeo: {uri}"),
+    let texto = match super::onvif::url_do_stream(&camera) {
+        Ok(uri) => format!("porta {porta}, URL do vídeo: {uri} (o endereço está certo)"),
         Err(erro) => format!("porta {porta}: {erro} Nas Yoosee, ligue a Conexão NVR no app e use a senha definida lá."),
-    }
+    };
+    (true, texto)
 }
 
-// O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 (ou 400 depois
-// da autenticação) é senha recusada, e outro código (404…) é caminho ou pedido errado
-pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
+// O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 é senha recusada;
+// 400 depois da autenticação, com o ONVIF respondendo, é o firmware (Yoosee 38.x rejeita
+// todo DESCRIBE Digest, em qualquer cliente); outro código (404…) é caminho ou pedido errado
+pub fn veredito(diagnostico: &Diagnostico, onvif_respondeu: bool) -> (&'static str, String) {
     match diagnostico.codigo_describe {
         200..=299 => ("✔", "A câmera respondeu e descreveu o vídeo.".into()),
         401 | 403 => (
             "✖",
             format!(
-                "A câmera recusou o acesso ({}): confira o usuário e a senha na URL.",
+                "A câmera recusou o acesso ({}): confira o usuário e a senha na URL (nas Yoosee, a senha de RTSP da Conexão NVR).",
                 diagnostico.codigo_describe
             ),
         ),
-        // Algumas câmeras (Yoosee, realm HIipCamera) respondem 400, e não 401, à senha errada
+        400 if diagnostico.autenticacao != "nenhuma" && onvif_respondeu => (
+            "✖",
+            "O firmware da câmera não suporta RTSP padrão (DESCRIBE com Digest rejeitado com 400, \
+             em qualquer programa). Tente reiniciar a câmera, desligar e religar a Conexão NVR no app \
+             e procurar atualização de firmware."
+                .into(),
+        ),
         400 if diagnostico.autenticacao != "nenhuma" => (
             "✖",
-            "Usuário ou senha provavelmente errados: esta câmera responde 400 em vez de 401. \
-             Em câmeras Yoosee, ligue a Conexão NVR no app e use a senha definida nela, não a do login do app."
+            "A câmera rejeitou o pedido autenticado (400). Confira se a Conexão NVR está ligada no \
+             app e a senha dela; se estiver, o firmware pode não suportar RTSP padrão."
                 .into(),
         ),
         404 => (
@@ -370,17 +379,18 @@ mod testes {
             codigo_describe: 400,
             midias: vec![],
         };
-        let (icone, texto) = veredito(&d);
+        let (icone, texto) = veredito(&d, true);
         assert_eq!(icone, "✖");
-        assert!(
-            texto.starts_with("Usuário ou senha provavelmente errados")
-                && texto.contains("Conexão NVR"),
-            "{texto}"
-        );
+        assert!(texto.starts_with("O firmware da câmera não suporta RTSP padrão"), "{texto}");
+        let (_, texto) = veredito(&d, false);
+        assert!(texto.starts_with("A câmera rejeitou o pedido autenticado (400)") && texto.contains("Conexão NVR"), "{texto}");
+        d.codigo_describe = 401;
+        assert!(veredito(&d, true).1.contains("senha de RTSP da Conexão NVR"));
+        d.codigo_describe = 400;
         // Sem autenticação, 400 continua sendo pedido errado
         d.autenticacao = "nenhuma".into();
         assert_eq!(
-            veredito(&d).1,
+            veredito(&d, true).1,
             "A câmera respondeu, mas o DESCRIBE falhou (400)."
         );
     }
