@@ -4,6 +4,7 @@ pub mod chaveiro;
 pub mod endereco;
 pub mod http;
 pub mod onvif;
+pub mod ponte;
 pub mod salvas;
 pub mod sonda;
 pub mod yoosee;

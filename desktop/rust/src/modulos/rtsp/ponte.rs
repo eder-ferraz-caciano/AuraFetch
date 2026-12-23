@@ -1,0 +1,716 @@
+//! Ponte para câmeras que recusam o DESCRIBE com senha (Yoosee firmware 38.x: 400 em
+//! qualquer cliente). A câmera entrega o vídeo pulando o DESCRIBE: OPTIONS → SETUP
+//! `<url>/track1` com RTP/AVP/TCP interleaved → PLAY. O player (GStreamer) sempre faz
+//! DESCRIBE, então ele conecta numa ponte local em 127.0.0.1: a ponte responde o DESCRIBE
+//! com um SDP próprio (H.265, payload 96), abre a câmera pelo caminho curto e repassa os
+//! quadros interleaved sem mexer (o GStreamer depacketiza e decodifica o H.265).
+
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::endereco::Endereco;
+use super::sonda::{Resposta, autorizar_pedido, ler_resposta};
+
+// #region Tipos
+/// A ponte em funcionamento: o player abre `url`; parar (ou soltar) fecha tudo.
+pub struct Ponte {
+    pub url: String,
+    parar: Arc<AtomicBool>,
+}
+
+const PRAZO: Duration = Duration::from_secs(5);
+const AGENTE: &str = "AuraFetch";
+// #endregion
+
+// #region Caminho sem DESCRIBE
+// Abre o vídeo na câmera sem DESCRIBE: devolve a conexão já em PLAY (os quadros RTP
+// interleaved chegam por ela) e o Session da câmera
+pub fn abrir_sem_describe(
+    endereco: &Endereco,
+    canais: (u8, u8),
+) -> Result<(TcpStream, String, Vec<u8>), String> {
+    let base = endereco.sem_credenciais();
+    let mut conexao = conectar(&endereco.host, endereco.porta)?;
+    let mut cseq = 1;
+    let opcoes = trocar(&mut conexao, &pedido("OPTIONS", &base, cseq, "", ""))?;
+    if opcoes.codigo / 100 != 2 {
+        return Err(format!("A câmera respondeu {} ao OPTIONS.", opcoes.codigo));
+    }
+    cseq += 1;
+    let trilha = format!("{}/track1", base.trim_end_matches('/'));
+    let transporte = format!(
+        "Transport: RTP/AVP/TCP;unicast;interleaved={}-{}\r\n",
+        canais.0, canais.1
+    );
+    let mut setup = trocar(
+        &mut conexao,
+        &pedido("SETUP", &trilha, cseq, "", &transporte),
+    )?;
+    // A câmera da RE não pede senha aqui; se pedir, responde o desafio (Digest ou Basic)
+    if setup.codigo == 401 && !endereco.usuario.is_empty() {
+        let desafio = setup
+            .cabecalho("WWW-Authenticate")
+            .unwrap_or_default()
+            .to_string();
+        let autorizacao = autorizar_pedido(&desafio, endereco, "SETUP", &trilha)?;
+        cseq += 1;
+        setup = trocar(
+            &mut conexao,
+            &pedido("SETUP", &trilha, cseq, &autorizacao, &transporte),
+        )?;
+    }
+    if setup.codigo / 100 != 2 {
+        return Err(format!(
+            "A câmera respondeu {} ao SETUP de {trilha}.",
+            setup.codigo
+        ));
+    }
+    let sessao = setup
+        .cabecalho("Session")
+        .unwrap_or_default()
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    cseq += 1;
+    let (play, sobra) = trocar_com_sobra(
+        &mut conexao,
+        &pedido(
+            "PLAY",
+            &base,
+            cseq,
+            "",
+            &format!("Session: {sessao}\r\nRange: npt=0.000-\r\n"),
+        ),
+    )?;
+    if play.codigo / 100 != 2 {
+        return Err(format!("A câmera respondeu {} ao PLAY.", play.codigo));
+    }
+    Ok((conexao, sessao, sobra))
+}
+
+// Testa o caminho sem DESCRIBE: abre e espera o primeiro quadro RTP de vídeo
+pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
+    let (mut conexao, _, sobra) = abrir_sem_describe(endereco, (0, 1))?;
+    let limite = Instant::now() + PRAZO;
+    let mut leitor = Leitor::default();
+    let mut buffer = [0u8; 16384];
+    let mut primeiro = leitor.alimentar(&sobra);
+    while Instant::now() < limite {
+        if let Some(Item::Quadro { dados, .. }) = primeiro
+            .drain(..)
+            .find(|i| matches!(i, Item::Quadro { canal: 0, .. }))
+        {
+            let _ = conexao.shutdown(Shutdown::Both);
+            return Ok(format!(
+                "vídeo chegando (RTP payload {}, {} bytes no primeiro quadro)",
+                dados.get(1).map_or(0, |b| b & 0x7f),
+                dados.len()
+            ));
+        }
+        let lidos = match conexao.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                continue;
+            }
+            Err(e) => return Err(format!("A conexão caiu depois do PLAY: {e}.")),
+        };
+        primeiro = leitor.alimentar(&buffer[..lidos]);
+    }
+    let _ = conexao.shutdown(Shutdown::Both);
+    Err("o PLAY foi aceito, mas nenhum quadro de vídeo chegou em 5 s.".into())
+}
+// #endregion
+
+// #region Ponte local
+impl Ponte {
+    // Abre a ponte numa porta livre de 127.0.0.1 para este endereço da câmera
+    pub fn iniciar(endereco: Endereco) -> Result<Ponte, String> {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Ponte local: {e}."))?;
+        ouvinte
+            .set_nonblocking(true)
+            .map_err(|e| format!("Ponte local: {e}."))?;
+        let porta = ouvinte
+            .local_addr()
+            .map_err(|e| format!("Ponte local: {e}."))?
+            .port();
+        let caminho = if endereco.caminho.is_empty() {
+            "/".into()
+        } else {
+            endereco.caminho.clone()
+        };
+        let url = format!("rtsp://127.0.0.1:{porta}{caminho}");
+        let parar = Arc::new(AtomicBool::new(false));
+        let sinal = parar.clone();
+        thread::spawn(move || {
+            while !sinal.load(Ordering::SeqCst) {
+                match ouvinte.accept() {
+                    Ok((cliente, _)) => {
+                        let (endereco, sinal) = (endereco.clone(), sinal.clone());
+                        thread::spawn(move || atender(cliente, &endereco, &sinal));
+                    }
+                    Err(_) => thread::sleep(Duration::from_millis(50)),
+                }
+            }
+        });
+        Ok(Ponte { url, parar })
+    }
+}
+
+impl Drop for Ponte {
+    // Soltar a ponte fecha o ouvinte e as conexões
+    fn drop(&mut self) {
+        self.parar.store(true, Ordering::SeqCst);
+    }
+}
+
+// Conversa com o player: OPTIONS, DESCRIBE (SDP próprio), SETUP (só TCP), PLAY (abre a
+// câmera e repassa os quadros), GET_PARAMETER/TEARDOWN
+fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
+    let _ = cliente.set_read_timeout(Some(Duration::from_millis(200)));
+    let Ok(escrita) = cliente.try_clone() else {
+        return;
+    };
+    let escrita = Arc::new(Mutex::new(escrita));
+    let mut leitura = cliente;
+    let mut leitor = Leitor::default();
+    let mut canais = (0u8, 1u8);
+    let mut camera: Option<TcpStream> = None;
+    let mut buffer = [0u8; 8192];
+    while !parar.load(Ordering::SeqCst) {
+        let lidos = match leitura.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                continue;
+            }
+            Err(_) => break,
+        };
+        for item in leitor.alimentar(&buffer[..lidos]) {
+            let Item::Mensagem(texto) = item else {
+                continue;
+            };
+            let (metodo, uri, cseq, transporte) = ler_pedido(&texto);
+            let resposta = match metodo.as_str() {
+                "OPTIONS" => resposta_ok(
+                    &cseq,
+                    "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n",
+                    "",
+                ),
+                "DESCRIBE" => {
+                    let sdp = sdp_h265();
+                    resposta_ok(
+                        &cseq,
+                        &format!(
+                            "Content-Base: {}/\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n",
+                            uri.trim_end_matches('/'),
+                            sdp.len()
+                        ),
+                        &sdp,
+                    )
+                }
+                "SETUP" => match canais_tcp(&transporte) {
+                    Some(c) => {
+                        canais = c;
+                        resposta_ok(
+                            &cseq,
+                            &format!(
+                                "Transport: RTP/AVP/TCP;unicast;interleaved={}-{}\r\nSession: {SESSAO}\r\n",
+                                c.0, c.1
+                            ),
+                            "",
+                        )
+                    }
+                    // Só TCP: o player tenta de novo com interleaved
+                    None => format!("RTSP/1.0 461 Unsupported Transport\r\nCSeq: {cseq}\r\n\r\n"),
+                },
+                "PLAY" => match abrir_sem_describe(endereco, canais) {
+                    Ok((conexao, _, sobra)) => {
+                        let mut resposta = resposta_ok(
+                            &cseq,
+                            &format!("Session: {SESSAO}\r\nRange: npt=0.000-\r\n"),
+                            "",
+                        )
+                        .into_bytes();
+                        resposta.extend_from_slice(&sobra);
+                        if escrever(&escrita, &resposta).is_err() {
+                            return;
+                        }
+                        if let Ok(copia) = conexao.try_clone() {
+                            repassar(copia, escrita.clone(), canais);
+                        }
+                        camera = Some(conexao);
+                        continue;
+                    }
+                    Err(erro) => format!(
+                        "RTSP/1.0 502 Bad Gateway\r\nCSeq: {cseq}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{erro}",
+                        erro.len()
+                    ),
+                },
+                "TEARDOWN" => {
+                    let _ = escrever(&escrita, resposta_ok(&cseq, "", "").as_bytes());
+                    break;
+                }
+                _ => resposta_ok(&cseq, &format!("Session: {SESSAO}\r\n"), ""),
+            };
+            if escrever(&escrita, resposta.as_bytes()).is_err() {
+                return;
+            }
+        }
+    }
+    if let Some(c) = camera {
+        let _ = c.shutdown(Shutdown::Both);
+    }
+}
+
+const SESSAO: &str = "AuraFetch1";
+
+// Lê os quadros interleaved da câmera e os escreve para o player (respostas RTSP da câmera,
+// como as do keep-alive, ficam na ponte)
+fn repassar(mut camera: TcpStream, player: Arc<Mutex<TcpStream>>, canais: (u8, u8)) {
+    thread::spawn(move || {
+        let _ = camera.set_read_timeout(Some(Duration::from_secs(20)));
+        let mut leitor = Leitor::default();
+        let mut buffer = [0u8; 65536];
+        loop {
+            let lidos = match camera.read(&mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => n,
+            };
+            for item in leitor.alimentar(&buffer[..lidos]) {
+                if let Item::Quadro { canal, dados } = item
+                    && (canal == canais.0 || canal == canais.1)
+                {
+                    if escrever(&player, &quadro(canal, &dados)).is_err() {
+                        let _ = camera.shutdown(Shutdown::Both);
+                        return;
+                    }
+                }
+            }
+        }
+        if let Ok(p) = player.lock() {
+            let _ = p.shutdown(Shutdown::Both);
+        }
+    });
+}
+
+// Um quadro interleaved: `$`, canal, tamanho (16 bits) e os dados
+fn quadro(canal: u8, dados: &[u8]) -> Vec<u8> {
+    let mut q = Vec::with_capacity(dados.len() + 4);
+    q.push(b'$');
+    q.push(canal);
+    q.extend_from_slice(&(dados.len() as u16).to_be_bytes());
+    q.extend_from_slice(dados);
+    q
+}
+
+// Escreve tudo de uma vez (quadros e respostas não se misturam)
+fn escrever(destino: &Arc<Mutex<TcpStream>>, dados: &[u8]) -> std::io::Result<()> {
+    let mut conexao = destino
+        .lock()
+        .map_err(|_| std::io::Error::other("ponte travada"))?;
+    conexao.write_all(dados)
+}
+// #endregion
+
+// #region Protocolo
+/// O que vem de uma conexão RTSP com vídeo interleaved.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Item {
+    /// Um pedido ou resposta RTSP inteiro (cabeçalho + corpo).
+    Mensagem(String),
+    /// Um quadro `$ canal tamanho dados` (RTP ou RTCP).
+    Quadro { canal: u8, dados: Vec<u8> },
+}
+
+/// Separa mensagens e quadros de um fluxo que chega em pedaços.
+#[derive(Default)]
+pub struct Leitor {
+    pendente: Vec<u8>,
+}
+
+impl Leitor {
+    // Junta o pedaço novo e devolve os itens que ficaram completos
+    pub fn alimentar(&mut self, pedaco: &[u8]) -> Vec<Item> {
+        self.pendente.extend_from_slice(pedaco);
+        let mut itens = Vec::new();
+        loop {
+            match self.pendente.first() {
+                None => break,
+                Some(b'$') => {
+                    if self.pendente.len() < 4 {
+                        break;
+                    }
+                    let tamanho = u16::from_be_bytes([self.pendente[2], self.pendente[3]]) as usize;
+                    if self.pendente.len() < 4 + tamanho {
+                        break;
+                    }
+                    let canal = self.pendente[1];
+                    let dados = self.pendente[4..4 + tamanho].to_vec();
+                    self.pendente.drain(..4 + tamanho);
+                    itens.push(Item::Quadro { canal, dados });
+                }
+                Some(_) => {
+                    let Some(fim) = self.pendente.windows(4).position(|j| j == b"\r\n\r\n") else {
+                        break;
+                    };
+                    let cabeca = String::from_utf8_lossy(&self.pendente[..fim]).to_string();
+                    let corpo = tamanho_do_corpo(&cabeca);
+                    if self.pendente.len() < fim + 4 + corpo {
+                        break;
+                    }
+                    let texto =
+                        String::from_utf8_lossy(&self.pendente[..fim + 4 + corpo]).to_string();
+                    self.pendente.drain(..fim + 4 + corpo);
+                    itens.push(Item::Mensagem(texto));
+                }
+            }
+        }
+        itens
+    }
+}
+
+// O Content-Length do cabeçalho (0 sem ele)
+fn tamanho_do_corpo(cabeca: &str) -> usize {
+    cabeca
+        .lines()
+        .find_map(|l| {
+            l.split_once(':')
+                .filter(|(n, _)| n.trim().eq_ignore_ascii_case("content-length"))
+                .and_then(|(_, v)| v.trim().parse().ok())
+        })
+        .unwrap_or(0)
+}
+
+// Método, URI, CSeq e Transport de um pedido do player
+fn ler_pedido(texto: &str) -> (String, String, String, String) {
+    let mut linhas = texto.lines();
+    let mut primeira = linhas.next().unwrap_or_default().split_whitespace();
+    let metodo = primeira.next().unwrap_or_default().to_ascii_uppercase();
+    let uri = primeira.next().unwrap_or_default().to_string();
+    let (mut cseq, mut transporte) = (String::from("0"), String::new());
+    for linha in linhas {
+        if let Some((nome, valor)) = linha.split_once(':') {
+            match nome.trim().to_ascii_lowercase().as_str() {
+                "cseq" => cseq = valor.trim().to_string(),
+                "transport" => transporte = valor.trim().to_string(),
+                _ => {}
+            }
+        }
+    }
+    (metodo, uri, cseq, transporte)
+}
+
+// Os canais interleaved pedidos (só se o transporte for TCP); sem canais, 0-1
+fn canais_tcp(transporte: &str) -> Option<(u8, u8)> {
+    let opcao = transporte
+        .split(',')
+        .find(|o| o.to_ascii_uppercase().contains("RTP/AVP/TCP"))?;
+    let canais = opcao
+        .split(';')
+        .find_map(|p| p.trim().strip_prefix("interleaved="))
+        .and_then(|v| {
+            let (a, b) = v.split_once('-').unwrap_or((v, ""));
+            let a: u8 = a.trim().parse().ok()?;
+            Some((a, b.trim().parse().unwrap_or(a.saturating_add(1))))
+        });
+    Some(canais.unwrap_or((0, 1)))
+}
+
+// O SDP que a ponte dá ao player: um vídeo H.265 em payload 96, controle track1
+fn sdp_h265() -> String {
+    "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=AuraFetch\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\na=control:track1\r\n".into()
+}
+
+// Uma resposta 200 com cabeçalhos extras e corpo
+fn resposta_ok(cseq: &str, extras: &str, corpo: &str) -> String {
+    format!("RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nServer: {AGENTE}\r\n{extras}\r\n{corpo}")
+}
+
+// Um pedido RTSP para a câmera
+fn pedido(metodo: &str, uri: &str, cseq: u32, autorizacao: &str, extras: &str) -> String {
+    let autorizacao = if autorizacao.is_empty() {
+        String::new()
+    } else {
+        format!("Authorization: {autorizacao}\r\n")
+    };
+    format!(
+        "{metodo} {uri} RTSP/1.0\r\nCSeq: {cseq}\r\nUser-Agent: {AGENTE}\r\n{autorizacao}{extras}\r\n"
+    )
+}
+
+// Conecta na câmera com prazo
+fn conectar(host: &str, porta: u16) -> Result<TcpStream, String> {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let destino = (host, porta)
+        .to_socket_addrs()
+        .map_err(|e| format!("Endereço inválido: {e}."))?
+        .next()
+        .ok_or("Endereço sem IP.")?;
+    let conexao = TcpStream::connect_timeout(&destino, PRAZO)
+        .map_err(|e| format!("Não conectou em {host}:{porta}: {e}."))?;
+    let _ = conexao.set_read_timeout(Some(PRAZO));
+    Ok(conexao)
+}
+
+// Manda um pedido e lê a resposta inteira na mesma conexão
+fn trocar(conexao: &mut TcpStream, texto: &str) -> Result<Resposta, String> {
+    trocar_com_sobra(conexao, texto).map(|(r, _)| r)
+}
+
+// Como o trocar, mas devolve também os quadros que vieram junto da resposta (o PLAY já
+// manda vídeo na mesma leitura), recodificados como chegaram
+fn trocar_com_sobra(conexao: &mut TcpStream, texto: &str) -> Result<(Resposta, Vec<u8>), String> {
+    conexao
+        .write_all(texto.as_bytes())
+        .map_err(|e| format!("Falha ao enviar: {e}."))?;
+    let mut leitor = Leitor::default();
+    let mut buffer = [0u8; 4096];
+    let limite = Instant::now() + PRAZO;
+    while Instant::now() < limite {
+        let lidos = conexao
+            .read(&mut buffer)
+            .map_err(|e| format!("A câmera não respondeu: {e}."))?;
+        if lidos == 0 {
+            return Err("A câmera fechou a conexão.".into());
+        }
+        let mut resposta = None;
+        let mut sobra = Vec::new();
+        for item in leitor.alimentar(&buffer[..lidos]) {
+            match item {
+                Item::Mensagem(t) if resposta.is_none() && t.starts_with("RTSP/") => {
+                    resposta = Some(t)
+                }
+                Item::Quadro { canal, dados } if resposta.is_some() => {
+                    sobra.extend(quadro(canal, &dados))
+                }
+                _ => {}
+            }
+        }
+        if let Some(texto) = resposta {
+            sobra.extend_from_slice(&leitor.pendente);
+            return Ok((ler_resposta(&texto)?, sobra));
+        }
+    }
+    Err("A câmera não respondeu a tempo.".into())
+}
+// #endregion
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn leitor_separa_mensagens_e_quadros_em_pedacos() {
+        let mut fluxo = b"RTSP/1.0 200 OK\r\nCSeq: 3\r\nContent-Length: 2\r\n\r\nok".to_vec();
+        fluxo.extend_from_slice(&[b'$', 0, 0, 3, 0x80, 0x60, 0x01]);
+        fluxo.extend_from_slice(&[b'$', 1, 0, 1, 0xff]);
+        let mut leitor = Leitor::default();
+        let mut itens = Vec::new();
+        for pedaco in fluxo.chunks(5) {
+            itens.extend(leitor.alimentar(pedaco));
+        }
+        assert_eq!(itens.len(), 3);
+        assert!(matches!(&itens[0], Item::Mensagem(t) if t.ends_with("\r\n\r\nok")));
+        assert_eq!(
+            itens[1],
+            Item::Quadro {
+                canal: 0,
+                dados: vec![0x80, 0x60, 0x01]
+            }
+        );
+        assert_eq!(
+            itens[2],
+            Item::Quadro {
+                canal: 1,
+                dados: vec![0xff]
+            }
+        );
+    }
+
+    #[test]
+    fn transporte_so_tcp() {
+        assert_eq!(canais_tcp("RTP/AVP;unicast;client_port=5000-5001"), None);
+        assert_eq!(
+            canais_tcp("RTP/AVP/TCP;unicast;interleaved=2-3"),
+            Some((2, 3))
+        );
+        assert_eq!(
+            canais_tcp("RTP/AVP;unicast;client_port=1-2,RTP/AVP/TCP;unicast"),
+            Some((0, 1))
+        );
+    }
+
+    #[test]
+    fn pedidos_e_sdp() {
+        let p = pedido(
+            "SETUP",
+            "rtsp://c:554/onvif1/track1",
+            2,
+            "",
+            "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n",
+        );
+        assert_eq!(
+            p,
+            "SETUP rtsp://c:554/onvif1/track1 RTSP/1.0\r\nCSeq: 2\r\nUser-Agent: AuraFetch\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n\r\n"
+        );
+        assert!(sdp_h265().contains("a=rtpmap:96 H265/90000\r\na=control:track1"));
+        let (m, u, c, t) = ler_pedido(
+            "SETUP rtsp://127.0.0.1:9/onvif1/track1 RTSP/1.0\r\nCSeq: 4\r\nTransport: RTP/AVP/TCP;interleaved=0-1\r\n\r\n",
+        );
+        assert_eq!(
+            (m.as_str(), u.as_str(), c.as_str()),
+            ("SETUP", "rtsp://127.0.0.1:9/onvif1/track1", "4")
+        );
+        assert!(t.contains("TCP"));
+    }
+
+    // Câmera falsa no jeito da Yoosee 38.x: DESCRIBE dá 400; OPTIONS/SETUP track1
+    // (só TCP)/PLAY funcionam e mandam quadros RTP interleaved
+    fn camera_falsa() -> u16 {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        thread::spawn(move || {
+            for conexao in ouvinte.incoming() {
+                let Ok(mut c) = conexao else { break };
+                thread::spawn(move || {
+                    let mut leitor = Leitor::default();
+                    let mut b = [0u8; 4096];
+                    while let Ok(n) = c.read(&mut b) {
+                        if n == 0 {
+                            break;
+                        }
+                        for item in leitor.alimentar(&b[..n]) {
+                            let Item::Mensagem(t) = item else { continue };
+                            let (m, u, cseq, tr) = ler_pedido(&t);
+                            let r = match m.as_str() {
+                                "DESCRIBE" => {
+                                    format!("RTSP/1.0 400 Bad Request\r\nCSeq: {cseq}\r\n\r\n")
+                                }
+                                "SETUP" if u.ends_with("/onvif1/track1") && tr.contains("TCP") => {
+                                    format!(
+                                        "RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nSession: 77;timeout=60\r\nTransport: {tr}\r\n\r\n"
+                                    )
+                                }
+                                "SETUP" => format!(
+                                    "RTSP/1.0 461 Unsupported Transport\r\nCSeq: {cseq}\r\n\r\n"
+                                ),
+                                "PLAY" if t.contains("Session: 77") => {
+                                    let mut r = format!(
+                                        "RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nSession: 77\r\n\r\n"
+                                    )
+                                    .into_bytes();
+                                    for i in 0..3u8 {
+                                        r.extend_from_slice(&[b'$', 0, 0, 4, 0x80, 0x60, 0, i]);
+                                    }
+                                    let _ = c.write_all(&r);
+                                    continue;
+                                }
+                                _ => format!(
+                                    "RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nPublic: OPTIONS, DESCRIBE, SETUP, PLAY\r\n\r\n"
+                                ),
+                            };
+                            let _ = c.write_all(r.as_bytes());
+                        }
+                    }
+                });
+            }
+        });
+        porta
+    }
+
+    #[test]
+    fn caminho_sem_describe_recebe_video() {
+        let porta = camera_falsa();
+        let e = super::super::endereco::ler(&format!("rtsp://admin:x@127.0.0.1:{porta}/onvif1"))
+            .unwrap();
+        let ok = testar_sem_describe(&e).unwrap();
+        assert!(ok.starts_with("vídeo chegando (RTP payload 96"), "{ok}");
+    }
+
+    #[test]
+    fn ponte_entrega_sdp_e_quadros_ao_player() {
+        let porta = camera_falsa();
+        let e = super::super::endereco::ler(&format!("rtsp://admin:x@127.0.0.1:{porta}/onvif1"))
+            .unwrap();
+        let ponte = Ponte::iniciar(e).unwrap();
+        assert!(ponte.url.starts_with("rtsp://127.0.0.1:") && ponte.url.ends_with("/onvif1"));
+        let local: u16 = ponte
+            .url
+            .trim_start_matches("rtsp://127.0.0.1:")
+            .trim_end_matches("/onvif1")
+            .parse()
+            .unwrap();
+        let mut p = TcpStream::connect(("127.0.0.1", local)).unwrap();
+        let d = trocar(
+            &mut p,
+            &pedido("DESCRIBE", &ponte.url, 1, "", "Accept: application/sdp\r\n"),
+        )
+        .unwrap();
+        assert_eq!(d.codigo, 200);
+        assert!(d.corpo.contains("H265/90000"));
+        let s = trocar(
+            &mut p,
+            &pedido(
+                "SETUP",
+                &format!("{}/track1", ponte.url),
+                2,
+                "",
+                "Transport: RTP/AVP;unicast;client_port=5000-5001\r\n",
+            ),
+        )
+        .unwrap();
+        assert_eq!(s.codigo, 461);
+        let s = trocar(
+            &mut p,
+            &pedido(
+                "SETUP",
+                &format!("{}/track1", ponte.url),
+                3,
+                "",
+                "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n",
+            ),
+        )
+        .unwrap();
+        assert_eq!(s.codigo, 200);
+        let (pl, sobra) = trocar_com_sobra(
+            &mut p,
+            &pedido("PLAY", &ponte.url, 4, "", "Session: AuraFetch1\r\n"),
+        )
+        .unwrap();
+        assert_eq!(pl.codigo, 200);
+        let mut leitor = Leitor::default();
+        let mut quadros = leitor
+            .alimentar(&sobra)
+            .into_iter()
+            .filter(|i| matches!(i, Item::Quadro { canal: 0, .. }))
+            .count();
+        let mut b = [0u8; 1024];
+        let limite = Instant::now() + Duration::from_secs(3);
+        while quadros < 3 && Instant::now() < limite {
+            let n = p.read(&mut b).unwrap();
+            quadros += leitor
+                .alimentar(&b[..n])
+                .into_iter()
+                .filter(|i| matches!(i, Item::Quadro { canal: 0, .. }))
+                .count();
+        }
+        assert_eq!(quadros, 3);
+    }
+}

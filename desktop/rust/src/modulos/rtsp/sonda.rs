@@ -115,9 +115,9 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
 
 // Procura o ONVIF da câmera e pede a URL do vídeo: se ele respondeu e o texto do que achou
 // (ou do que falta)
-pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String) {
+pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String, Option<String>) {
     let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host) else {
-        return (false, "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into());
+        return (false, "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into(), None);
     };
     let camera = super::onvif::Camera {
         host: endereco.host.clone(),
@@ -125,11 +125,20 @@ pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String) {
         usuario: endereco.usuario.clone(),
         senha: endereco.senha.clone(),
     };
-    let texto = match super::onvif::url_do_stream(&camera) {
-        Ok(uri) => format!("porta {porta}, URL do vídeo: {uri} (o endereço está certo)"),
-        Err(erro) => format!("porta {porta}: {erro} Nas Yoosee, ligue a Conexão NVR no app e use a senha definida lá."),
-    };
-    (true, texto)
+    match super::onvif::url_do_stream(&camera) {
+        Ok(uri) => (
+            true,
+            format!("porta {porta}, URL do vídeo: {uri} (o endereço está certo)"),
+            Some(uri),
+        ),
+        Err(erro) => (
+            true,
+            format!(
+                "porta {porta}: {erro} Nas Yoosee, ligue a Conexão NVR no app e use a senha definida lá."
+            ),
+            None,
+        ),
+    }
 }
 
 // O resultado em uma linha: ✔ só quando o DESCRIBE deu certo (2xx); 401 é senha recusada;
@@ -253,7 +262,7 @@ fn resposta_completa(bruto: &[u8]) -> bool {
 }
 
 // Separa código, cabeçalhos e corpo
-fn ler_resposta(texto: &str) -> Result<Resposta, String> {
+pub fn ler_resposta(texto: &str) -> Result<Resposta, String> {
     let (cabeca, corpo) = texto.split_once("\r\n\r\n").unwrap_or((texto, ""));
     let mut linhas = cabeca.lines();
     let status = linhas.next().ok_or("Resposta vazia da câmera.")?;
@@ -285,6 +294,16 @@ impl Resposta {
 // #endregion
 
 // #region Autenticação
+// A autorização de um pedido (para a ponte, que fala com a câmera por conta própria)
+pub fn autorizar_pedido(
+    desafio: &str,
+    endereco: &Endereco,
+    metodo: &str,
+    uri: &str,
+) -> Result<String, String> {
+    autorizar(desafio, endereco, metodo, uri)
+}
+
 // Responde ao desafio do WWW-Authenticate (Basic ou Digest MD5)
 fn autorizar(
     desafio: &str,
@@ -362,10 +381,22 @@ mod testes {
             caminho: "/onvif1".into(),
         };
         let uri = "rtsp://c:554/onvif1";
-        let a = autorizar("Digest realm=\"HIipCamera\",nonce=\"abc\"", &endereco, "DESCRIBE", uri).unwrap();
+        let a = autorizar(
+            "Digest realm=\"HIipCamera\",nonce=\"abc\"",
+            &endereco,
+            "DESCRIBE",
+            uri,
+        )
+        .unwrap();
         let ha1 = md5_hex("admin:HIipCamera:s3nha_X");
-        let esperado = md5_hex(&format!("{ha1}:abc:{}", md5_hex(&format!("DESCRIBE:{uri}"))));
-        assert!(a.starts_with("Digest username=\"admin\", realm=\"HIipCamera\", nonce=\"abc\""), "{a}");
+        let esperado = md5_hex(&format!(
+            "{ha1}:abc:{}",
+            md5_hex(&format!("DESCRIBE:{uri}"))
+        ));
+        assert!(
+            a.starts_with("Digest username=\"admin\", realm=\"HIipCamera\", nonce=\"abc\""),
+            "{a}"
+        );
         assert!(a.ends_with(&format!("response=\"{esperado}\"")), "{a}");
     }
 
@@ -381,11 +412,22 @@ mod testes {
         };
         let (icone, texto) = veredito(&d, true);
         assert_eq!(icone, "✖");
-        assert!(texto.starts_with("O firmware da câmera não suporta RTSP padrão"), "{texto}");
+        assert!(
+            texto.starts_with("O firmware da câmera não suporta RTSP padrão"),
+            "{texto}"
+        );
         let (_, texto) = veredito(&d, false);
-        assert!(texto.starts_with("A câmera rejeitou o pedido autenticado (400)") && texto.contains("Conexão NVR"), "{texto}");
+        assert!(
+            texto.starts_with("A câmera rejeitou o pedido autenticado (400)")
+                && texto.contains("Conexão NVR"),
+            "{texto}"
+        );
         d.codigo_describe = 401;
-        assert!(veredito(&d, true).1.contains("senha de RTSP da Conexão NVR"));
+        assert!(
+            veredito(&d, true)
+                .1
+                .contains("senha de RTSP da Conexão NVR")
+        );
         d.codigo_describe = 400;
         // Sem autenticação, 400 continua sendo pedido errado
         d.autenticacao = "nenhuma".into();

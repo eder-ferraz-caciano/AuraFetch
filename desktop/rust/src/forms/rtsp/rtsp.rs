@@ -10,6 +10,7 @@ use crate::compartilhado::estados::{self, Estado};
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
+use crate::modulos::rtsp::ponte::Ponte;
 use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, yoosee, zoom};
 
 // #region Estado
@@ -25,6 +26,8 @@ pub struct Data {
     aviso: Option<(String, String)>,
     /// A última foto capturada pelo HTTP (para salvar).
     foto: Vec<u8>,
+    /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
+    ponte: Option<crate::modulos::rtsp::ponte::Ponte>,
 }
 
 const CHAVE_SALVAS: &str = "salvas";
@@ -103,20 +106,49 @@ impl FrmRtsp {
                 let falhou = !matches!(&resultado, Ok(d) if (200..300).contains(&d.codigo_describe));
                 let onvif = (falhou && !endereco.usuario.is_empty())
                     .then(|| sonda::onvif_da_camera(&endereco));
-                (resultado, onvif)
+                // 400 depois da senha: tenta o caminho sem DESCRIBE (OPTIONS → SETUP track1
+                // em TCP → PLAY), na URL do ONVIF quando ele deu uma
+                let curto = matches!(&resultado, Ok(d) if d.codigo_describe == 400 && d.autenticacao != "nenhuma")
+                    .then(|| {
+                        let alvo = onvif
+                            .as_ref()
+                            .and_then(|(_, _, uri)| uri.as_deref())
+                            .and_then(|uri| crate::modulos::rtsp::endereco::ler(uri).ok())
+                            .map(|mut e| {
+                                e.usuario = endereco.usuario.clone();
+                                e.senha = endereco.senha.clone();
+                                e
+                            })
+                            .unwrap_or_else(|| endereco.clone());
+                        crate::modulos::rtsp::ponte::testar_sem_describe(&alvo)
+                    });
+                (resultado, onvif.map(|(r, t, _)| (r, t)), curto)
             },
-            move |ui, (resultado, onvif)| {
+            move |ui, (resultado, onvif, curto)| {
                 botao.set_enabled(ui, true);
                 let respondeu = onvif.as_ref().is_some_and(|(r, _)| *r);
                 let mut texto = match resultado {
                     Ok(diagnostico) => {
-                        let (icone, frase) = sonda::veredito(&diagnostico, respondeu);
+                        let (icone, frase) = match &curto {
+                            Some(Ok(_)) => (
+                                "✔",
+                                "O vídeo funciona pelo caminho sem DESCRIBE (o firmware recusa o \
+                                 DESCRIBE com senha): Ver ao vivo usa esse caminho sozinho."
+                                    .to_string(),
+                            ),
+                            _ => sonda::veredito(&diagnostico, respondeu),
+                        };
                         format!("{icone} {mascarado}\n{frase}\n\n{}", sonda::descrever(&diagnostico))
                     }
                     Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
                 };
                 if let Some((_, onvif)) = onvif {
                     texto.push_str(&format!("\nONVIF:\n  {onvif}\n"));
+                }
+                match curto {
+                    Some(Ok(ok)) => texto.push_str(&format!("\nCaminho sem DESCRIBE:\n  ✔ {ok}\n")),
+                    Some(Err(erro)) => texto.push_str(&format!("\nCaminho sem DESCRIBE:\n  ✖ {erro}\n")),
+                    None => {}
                 }
                 memo.set_text(ui, texto);
             },
@@ -137,19 +169,37 @@ impl FrmRtsp {
         let (host, porta, mascarado) = (endereco.host.clone(), endereco.porta, endereco.legivel());
         let url = endereco.completo();
         let dono = self.form.id();
+        let endereco = endereco.clone();
         self.memDiagnostico
             .set_text(ui, format!("Conectando a {mascarado}…"));
         self.btnAoVivo.set_enabled(ui, false);
         ui.background(
             dono,
-            move || crate::modulos::rede::ping::testar_porta(&host, porta),
+            move || -> Result<(String, Option<Ponte>), String> {
+                crate::modulos::rede::ping::testar_porta(&host, porta)?;
+                // Firmware que recusa o DESCRIBE com senha (400): o player passa pela ponte
+                // local, que abre a câmera pulando o DESCRIBE
+                match sonda::testar(&endereco) {
+                    Ok(d) if d.codigo_describe == 400 && d.autenticacao != "nenhuma" => {
+                        let ponte = Ponte::iniciar(endereco.clone())?;
+                        Ok((ponte.url.clone(), Some(ponte)))
+                    }
+                    _ => Ok((url, None)),
+                }
+            },
             move |ui, resultado| {
                 ui.with_form::<FrmRtsp>(dono, move |form, ui| {
                     form.btnAoVivo.set_enabled(ui, true);
                     match resultado {
-                        Ok(_) => {
+                        Ok((url, ponte)) => {
+                            let caminho = if ponte.is_some() {
+                                " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)"
+                            } else {
+                                ""
+                            };
                             form.memDiagnostico
-                                .set_text(ui, format!("Abrindo o vídeo de {mascarado}…"));
+                                .set_text(ui, format!("Abrindo o vídeo de {mascarado}{caminho}…"));
+                            form.data.ponte = ponte;
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
@@ -674,6 +724,7 @@ impl FrmRtsp {
         self.tmrAoVivo.set_enabled(ui, false);
         self.vidCamera.stop(ui);
         self.vidCamera.set_file(ui, "");
+        self.data.ponte = None;
         self.data.ao_vivo = false;
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");

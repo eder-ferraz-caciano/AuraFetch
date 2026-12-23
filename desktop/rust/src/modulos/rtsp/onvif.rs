@@ -151,7 +151,10 @@ pub fn url_do_stream(camera: &Camera) -> Result<String, String> {
 
 // O texto do <…:Uri> da resposta, com as entidades XML desfeitas
 fn uri_da_resposta(xml: &str) -> Option<String> {
-    let inicio = xml.find(":Uri>").map(|i| i + 5).or_else(|| xml.find("<Uri>").map(|i| i + 5))?;
+    let inicio = xml
+        .find(":Uri>")
+        .map(|i| i + 5)
+        .or_else(|| xml.find("<Uri>").map(|i| i + 5))?;
     let fim = xml[inicio..].find('<')?;
     let uri = xml[inicio..inicio + fim]
         .trim()
@@ -254,7 +257,10 @@ mod testes {
     #[test]
     fn le_a_uri_do_get_stream_uri() {
         let xml = "<trt:GetStreamUriResponse><trt:MediaUri><tt:Uri>rtsp://192.168.1.51:554/onvif1?a=1&amp;b=2</tt:Uri><tt:InvalidAfterConnect>false</tt:InvalidAfterConnect></trt:MediaUri></trt:GetStreamUriResponse>";
-        assert_eq!(uri_da_resposta(xml).as_deref(), Some("rtsp://192.168.1.51:554/onvif1?a=1&b=2"));
+        assert_eq!(
+            uri_da_resposta(xml).as_deref(),
+            Some("rtsp://192.168.1.51:554/onvif1?a=1&b=2")
+        );
         assert_eq!(uri_da_resposta("<x><tt:Uri></tt:Uri></x>"), None);
         assert_eq!(uri_da_resposta("<x/>"), None);
     }
