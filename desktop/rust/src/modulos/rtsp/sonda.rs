@@ -116,7 +116,7 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
 // Procura o ONVIF da câmera e pede a URL do vídeo; o texto diz o que achou ou o que falta
 pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> String {
     let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host) else {
-        return "nenhuma porta ONVIF respondeu: ligue o ONVIF/RTSP no app da câmera (nas Yoosee vem desligado de fábrica).".into();
+        return "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into();
     };
     let camera = super::onvif::Camera {
         host: endereco.host.clone(),
@@ -126,7 +126,7 @@ pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> String {
     };
     match super::onvif::url_do_stream(&camera) {
         Ok(uri) => format!("porta {porta}, URL do vídeo: {uri}"),
-        Err(erro) => format!("porta {porta}: {erro} Nas Yoosee, ligue o ONVIF/RTSP no app e use a senha de RTSP definida lá."),
+        Err(erro) => format!("porta {porta}: {erro} Nas Yoosee, ligue a Conexão NVR no app e use a senha definida lá."),
     }
 }
 
@@ -146,7 +146,7 @@ pub fn veredito(diagnostico: &Diagnostico) -> (&'static str, String) {
         400 if diagnostico.autenticacao != "nenhuma" => (
             "✖",
             "Usuário ou senha provavelmente errados: esta câmera responde 400 em vez de 401. \
-             Em câmeras Yoosee, use a senha NVR/ONVIF (Configurações → Segurança), não a do app."
+             Em câmeras Yoosee, ligue a Conexão NVR no app e use a senha definida nela, não a do login do app."
                 .into(),
         ),
         404 => (
@@ -374,7 +374,7 @@ mod testes {
         assert_eq!(icone, "✖");
         assert!(
             texto.starts_with("Usuário ou senha provavelmente errados")
-                && texto.contains("senha NVR/ONVIF"),
+                && texto.contains("Conexão NVR"),
             "{texto}"
         );
         // Sem autenticação, 400 continua sendo pedido errado
