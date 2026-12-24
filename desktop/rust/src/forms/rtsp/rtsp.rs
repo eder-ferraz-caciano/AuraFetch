@@ -11,7 +11,7 @@ use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
 use crate::modulos::rtsp::ponte::Ponte;
-use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, yoosee, zoom};
+use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, yoosee, zoom};
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -30,9 +30,16 @@ pub struct Data {
     prazo_extra: bool,
     /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
     ponte: Option<crate::modulos::rtsp::ponte::Ponte>,
+    /// Cada Ver ao vivo (e cada Parar) é uma geração nova: o resultado em segundo plano de
+    /// uma geração antiga é descartado.
+    geracao: u64,
+    /// O vigia da posição do player (o "✔ Ao vivo" só aparece com o vídeo andando).
+    vigia: vigia::Vigia,
 }
 
 const CHAVE_SALVAS: &str = "salvas";
+/// Quantas vezes o vigia reconecta um vídeo que parou antes de desistir.
+const RECONEXOES: u32 = 3;
 // #endregion
 
 // Os handlers têm o nome do componente (`btnSalvar_click`).
@@ -180,6 +187,8 @@ impl FrmRtsp {
         self.memDiagnostico
             .set_text(ui, format!("Conectando a {mascarado}…"));
         self.btnAoVivo.set_enabled(ui, false);
+        self.data.geracao += 1;
+        let geracao = self.data.geracao;
         ui.background(
             dono,
             move || -> Result<(String, Option<Ponte>), String> {
@@ -200,6 +209,10 @@ impl FrmRtsp {
             move |ui, resultado| {
                 ui.with_form::<FrmRtsp>(dono, move |form, ui| {
                     form.btnAoVivo.set_enabled(ui, true);
+                    // Parado (ou outro Ver ao vivo) antes do resultado: este não abre nada
+                    if form.data.geracao != geracao {
+                        return;
+                    }
                     match resultado {
                         Ok((url, ponte)) => {
                             let caminho = if ponte.is_some() {
@@ -230,9 +243,34 @@ impl FrmRtsp {
         if !self.data.ao_vivo {
             return;
         }
-        self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
         self.data.pronto = true;
         self.tmrAoVivo.set_enabled(ui, false);
+        // O ✔ espera o vigia ver o vídeo andar
+        let posicao = self.vidCamera.position(ui);
+        self.data.vigia.comecar(posicao);
+        self.tmrVigia.set_enabled(ui, true);
+        self.memDiagnostico
+            .set_text(ui, "Primeira imagem recebida; conferindo se o vídeo anda…");
+    }
+
+    // A cada segundo: confirma o vídeo andando, ou reconecta o que parou
+    pub fn tmrVigia_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        if !self.data.ao_vivo {
+            self.tmrVigia.set_enabled(ui, false);
+            return;
+        }
+        let posicao = self.vidCamera.position(ui);
+        let tocando = self.vidCamera.playing(ui);
+        match self.data.vigia.observar(posicao, tocando) {
+            vigia::Veredito::Esperando => {}
+            vigia::Veredito::Andando => self.confirmar_ao_vivo(ui),
+            vigia::Veredito::Parou => self.reconectar(ui),
+        }
+    }
+
+    // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
+    fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
+        self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
         if let Ok(e) = self.endereco(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
             let caminho = if self.data.ponte.is_some() {
@@ -242,9 +280,34 @@ impl FrmRtsp {
             } else {
                 "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY)."
             };
-            self.memDiagnostico
-                .set_text(ui, format!("✔ Ao vivo: {}{caminho}", e.legivel()));
+            let reconectado = match self.data.vigia.reconexoes {
+                0 => String::new(),
+                n => format!("\n\nReconectado depois de o vídeo parar ({n}×)."),
+            };
+            self.memDiagnostico.set_text(
+                ui,
+                format!("✔ Ao vivo: {}{caminho}{reconectado}", e.legivel()),
+            );
         }
+    }
+
+    // O player parou de andar: fecha e abre de novo (até RECONEXOES vezes) e avisa
+    fn reconectar(&mut self, ui: &mut Ui) {
+        let tentativa = self.data.vigia.reconexoes + 1;
+        self.parar_video(ui);
+        if tentativa > RECONEXOES {
+            self.memDiagnostico.set_text(
+                ui,
+                format!("✖ O vídeo parou e não voltou depois de {RECONEXOES} reconexões.\nA câmera pode estar ocupada com outro aplicativo; feche-o e clique em Ver ao vivo."),
+            );
+            return;
+        }
+        self.memDiagnostico.set_text(
+            ui,
+            format!("↻ O vídeo parou; reconectando ({tentativa}/{RECONEXOES})…"),
+        );
+        let _ = self.btnAoVivo_click(ui, self.btnAoVivo);
+        self.data.vigia.reconexoes = tentativa;
     }
 
     // O vídeo não mandou imagem no prazo: encerra e diz o porquê
@@ -255,9 +318,15 @@ impl FrmRtsp {
             if self.data.ponte.is_some() && !self.data.prazo_extra {
                 self.data.prazo_extra = true;
                 self.tmrAoVivo.set_enabled(ui, true);
+                self.memDiagnostico.set_text(
+                    ui,
+                    "Conectado, esperando o quadro-chave da câmera (até mais 15 s)…",
+                );
                 return;
             }
+            let tentativa = self.data.vigia.reconexoes;
             self.parar_video(ui);
+            self.data.vigia.reconexoes = tentativa;
             self.memDiagnostico.set_text(
                 ui,
                 "✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
@@ -750,6 +819,9 @@ impl FrmRtsp {
 
     // Fecha o vídeo e volta o botão
     fn parar_video(&mut self, ui: &mut Ui) {
+        self.data.geracao += 1;
+        self.data.vigia = vigia::Vigia::default();
+        self.tmrVigia.set_enabled(ui, false);
         self.tmrAoVivo.set_enabled(ui, false);
         self.vidCamera.stop(ui);
         self.vidCamera.set_file(ui, "");

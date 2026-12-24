@@ -111,6 +111,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmIngest.estVazio_action", aylis::prelude::instances::form_handler(FrmIngest::estVazio_action));
     ui.register_form_class("frmRtsp", FrmRtsp::bind);
     ui.register_handler("frmRtsp.frmRtsp_show", aylis::prelude::instances::form_handler(FrmRtsp::frmRtsp_show));
+    ui.register_handler("frmRtsp.tmrVigia_timer", aylis::prelude::instances::form_handler(FrmRtsp::tmrVigia_timer));
     ui.register_handler("frmRtsp.tmrAoVivo_timer", aylis::prelude::instances::form_handler(FrmRtsp::tmrAoVivo_timer));
     ui.register_handler("frmRtsp.dlgSalvarFoto_select", aylis::prelude::instances::form_handler(FrmRtsp::dlgSalvarFoto_select));
     ui.register_handler("frmRtsp.edtUrl_change", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_change));

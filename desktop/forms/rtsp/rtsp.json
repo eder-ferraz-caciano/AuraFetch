@@ -11,6 +11,14 @@
     "children": [
       {
         "class": "Timer",
+        "name": "tmrVigia",
+        "interval": 1000,
+        "enabled": false,
+        "run_hidden": true,
+        "on_timer": "tmrVigia_timer"
+      },
+      {
+        "class": "Timer",
         "name": "tmrAoVivo",
         "interval": 15000,
         "enabled": false,

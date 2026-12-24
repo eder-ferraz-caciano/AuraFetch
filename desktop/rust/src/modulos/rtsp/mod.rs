@@ -7,5 +7,6 @@ pub mod onvif;
 pub mod ponte;
 pub mod salvas;
 pub mod sonda;
+pub mod vigia;
 pub mod yoosee;
 pub mod zoom;

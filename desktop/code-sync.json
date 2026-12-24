@@ -154,7 +154,7 @@
     "frmRegex.flag_change": 1,
     "frmRegex.frmRegex_resize": 1,
     "frmRegex.memTexto_change": 1,
-    "frmRtsp.btnAoVivo_click": 5,
+    "frmRtsp.btnAoVivo_click": 6,
     "frmRtsp.btnDescobrir_click": 4,
     "frmRtsp.btnFoto_click": 4,
     "frmRtsp.btnMjpeg_click": 3,
@@ -164,7 +164,7 @@
     "frmRtsp.btnRemover_click": 2,
     "frmRtsp.btnSalvarFoto_click": 1,
     "frmRtsp.btnSalvar_click": 2,
-    "frmRtsp.btnTestar_click": 4,
+    "frmRtsp.btnTestar_click": 5,
     "frmRtsp.chkSom_change": 1,
     "frmRtsp.cmbProtocoloPtz_change": 1,
     "frmRtsp.cmbSalvas_change": 2,
@@ -173,10 +173,11 @@
     "frmRtsp.edtUrl_keyDown": 1,
     "frmRtsp.frmRtsp_show": 2,
     "frmRtsp.pnlVideo_resize": 1,
-    "frmRtsp.tmrAoVivo_timer": 1,
+    "frmRtsp.tmrAoVivo_timer": 2,
+    "frmRtsp.tmrVigia_timer": 1,
     "frmRtsp.trkZoom_change": 1,
     "frmRtsp.vidCamera_error": 2,
-    "frmRtsp.vidCamera_ready": 2,
+    "frmRtsp.vidCamera_ready": 3,
     "frmSenha.btnCopiar_click": 2,
     "frmSenha.btnGerar_click": 4,
     "frmSenha.frmSenha_show": 1,
@@ -398,6 +399,7 @@
         "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
         "frmRtsp/pnlVideo.on_resize": "pnlVideo_resize",
         "frmRtsp/tmrAoVivo.on_timer": "tmrAoVivo_timer",
+        "frmRtsp/tmrVigia.on_timer": "tmrVigia_timer",
         "frmRtsp/trkPanX.on_change": "trkZoom_change",
         "frmRtsp/trkPanY.on_change": "trkZoom_change",
         "frmRtsp/trkZoom.on_change": "trkZoom_change",
@@ -1052,8 +1054,8 @@
           "seen": 1
         },
         "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:2ad556c73e5478ae",
-          "seen": 5
+          "hash": "v2:9f228da6e477daf0",
+          "seen": 6
         },
         "frmRtsp.btnDescobrir_click": {
           "hash": "v2:7dccebe308aadd74",
@@ -1092,8 +1094,8 @@
           "seen": 2
         },
         "frmRtsp.btnTestar_click": {
-          "hash": "v2:8e644d3e37a0f5b1",
-          "seen": 4
+          "hash": "v2:0cde427c3b075b61",
+          "seen": 5
         },
         "frmRtsp.chkSom_change": {
           "hash": "v2:09c16122933de209",
@@ -1128,7 +1130,11 @@
           "seen": 1
         },
         "frmRtsp.tmrAoVivo_timer": {
-          "hash": "v2:f8c82aa87d2453bf",
+          "hash": "v2:2a8ba4d803251d58",
+          "seen": 2
+        },
+        "frmRtsp.tmrVigia_timer": {
+          "hash": "v2:c6db1ab88e1f740b",
           "seen": 1
         },
         "frmRtsp.trkZoom_change": {
@@ -1140,8 +1146,8 @@
           "seen": 2
         },
         "frmRtsp.vidCamera_ready": {
-          "hash": "v2:82d65a78552fbee5",
-          "seen": 2
+          "hash": "v2:ed79893a62992185",
+          "seen": 3
         },
         "frmSenha.btnCopiar_click": {
           "hash": "v2:d92225e898a80ca7",
@@ -1631,6 +1637,7 @@
     "tmrJanela",
     "tmrProgresso",
     "tmrRunner",
+    "tmrVigia",
     "tmrWs",
     "trkPanX",
     "trkPanY",

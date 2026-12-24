@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmRtsp {
     pub form: Form,
+    pub tmrVigia: Timer,
     pub tmrAoVivo: Timer,
     pub dlgSalvarFoto: SaveDialog,
     pub stoCameras: LocalStorage,
@@ -63,6 +64,7 @@ pub struct FrmRtsp {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmRtspComponents {
     pub form: Form,
+    pub tmrVigia: Timer,
     pub tmrAoVivo: Timer,
     pub dlgSalvarFoto: SaveDialog,
     pub stoCameras: LocalStorage,
@@ -131,6 +133,7 @@ impl FrmRtsp {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrVigia: Timer { id: handles::resolve(ui, root, "tmrVigia", "Timer", &mut problems) },
             tmrAoVivo: Timer { id: handles::resolve(ui, root, "tmrAoVivo", "Timer", &mut problems) },
             dlgSalvarFoto: SaveDialog { id: handles::resolve(ui, root, "dlgSalvarFoto", "SaveDialog", &mut problems) },
             stoCameras: LocalStorage { id: handles::resolve(ui, root, "stoCameras", "LocalStorage", &mut problems) },
@@ -189,6 +192,7 @@ impl FrmRtsp {
         }
         ui.set_form_components(root, Box::new(FrmRtspComponents {
             form: instance.form,
+            tmrVigia: instance.tmrVigia,
             tmrAoVivo: instance.tmrAoVivo,
             dlgSalvarFoto: instance.dlgSalvarFoto,
             stoCameras: instance.stoCameras,
@@ -510,6 +514,7 @@ impl FrmRtsp {
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
     pub fn find_timer(&self, name: &str) -> Option<Timer> {
         match name {
+            "tmrVigia" => Some(self.tmrVigia),
             "tmrAoVivo" => Some(self.tmrAoVivo),
             _ => None,
         }
