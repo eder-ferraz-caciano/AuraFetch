@@ -7,7 +7,7 @@
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -23,6 +23,10 @@ pub struct Ponte {
 }
 
 const PRAZO: Duration = Duration::from_secs(5);
+
+/// Sessões que as pontes têm abertas na câmera agora (a Yoosee aceita uma por vez: a
+/// próxima ponte espera o TEARDOWN da anterior terminar).
+static SESSOES_NA_CAMERA: AtomicUsize = AtomicUsize::new(0);
 const AGENTE: &str = "AuraFetch";
 // #endregion
 
@@ -170,6 +174,11 @@ pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
 impl Ponte {
     // Abre a ponte numa porta livre de 127.0.0.1 para este endereço da câmera
     pub fn iniciar(endereco: Endereco) -> Result<Ponte, String> {
+        // Parar e Ver ao vivo em seguida: espera a ponte anterior fechar a sessão dela
+        let limite = Instant::now() + Duration::from_secs(3);
+        while SESSOES_NA_CAMERA.load(Ordering::SeqCst) > 0 && Instant::now() < limite {
+            thread::sleep(Duration::from_millis(50));
+        }
         let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Ponte local: {e}."))?;
         ouvinte
             .set_nonblocking(true)
@@ -292,6 +301,7 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
                         if let Ok(copia) = conexao.try_clone() {
                             repassar(copia, escrita.clone(), canais);
                         }
+                        SESSOES_NA_CAMERA.fetch_add(1, Ordering::SeqCst);
                         camera = Some((conexao, sessao_camera));
                         continue;
                     }
@@ -316,6 +326,7 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
     }
     if let Some((c, sessao)) = camera {
         encerrar(c, endereco, &sessao);
+        SESSOES_NA_CAMERA.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -643,9 +654,12 @@ mod testes {
     fn camera_falsa() -> u16 {
         let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
         let porta = ouvinte.local_addr().unwrap().port();
+        // Uma sessão por vez, como a câmera real: só o TEARDOWN libera
+        let ocupada = Arc::new(AtomicBool::new(false));
         thread::spawn(move || {
             for conexao in ouvinte.incoming() {
                 let Ok(mut c) = conexao else { break };
+                let ocupada = ocupada.clone();
                 thread::spawn(move || {
                     let mut leitor = Leitor::default();
                     let mut b = [0u8; 4096];
@@ -660,6 +674,13 @@ mod testes {
                                 "DESCRIBE" => {
                                     format!("RTSP/1.0 400 Bad Request\r\nCSeq: {cseq}\r\n\r\n")
                                 }
+                                "SETUP" if ocupada.load(Ordering::SeqCst) => format!(
+                                    "RTSP/1.0 503 Service Unavailable\r\nCSeq: {cseq}\r\n\r\n"
+                                ),
+                                "TEARDOWN" => {
+                                    ocupada.store(false, Ordering::SeqCst);
+                                    format!("RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\n\r\n")
+                                }
                                 "SETUP" if u.ends_with("/onvif1/track1") && tr.contains("TCP") => {
                                     format!(
                                         "RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nSession: 77;timeout=60\r\nTransport: {tr}\r\n\r\n"
@@ -670,6 +691,7 @@ mod testes {
                                 ),
                                 "PLAY" if t.contains("Session: 77") => {
                                     // Como a câmera real: não responde ao PLAY, só manda o vídeo
+                                    ocupada.store(true, Ordering::SeqCst);
                                     let mut r = Vec::new();
                                     for i in 0..3u8 {
                                         r.extend_from_slice(&[b'$', 0, 0, 4, 0x80, 0x60, 0, i]);
@@ -767,5 +789,68 @@ mod testes {
                 .count();
         }
         assert_eq!(quadros, 3);
+    }
+
+    // Parar e Ver ao vivo 10 vezes seguidas, rápido: a câmera aceita uma sessão por vez e
+    // todas as aberturas recebem vídeo (a ponte nova espera o TEARDOWN da anterior)
+    #[test]
+    fn dez_ciclos_rapidos_de_parar_e_ver() {
+        let porta = camera_falsa();
+        let e = super::super::endereco::ler(&format!("rtsp://127.0.0.1:{porta}/onvif1")).unwrap();
+        for ciclo in 1..=10 {
+            let inicio = Instant::now();
+            let ponte = Ponte::iniciar(e.clone()).unwrap();
+            let local: u16 = ponte
+                .url
+                .trim_start_matches("rtsp://127.0.0.1:")
+                .trim_end_matches("/onvif1")
+                .parse()
+                .unwrap();
+            let mut p = TcpStream::connect(("127.0.0.1", local)).unwrap();
+            let _ = trocar(&mut p, &pedido("DESCRIBE", &ponte.url, 1, "", "")).unwrap();
+            let _ = trocar(
+                &mut p,
+                &pedido(
+                    "SETUP",
+                    &format!("{}/track1", ponte.url),
+                    2,
+                    "",
+                    "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n",
+                ),
+            )
+            .unwrap();
+            let (pl, sobra) = trocar_com_sobra(
+                &mut p,
+                &pedido("PLAY", &ponte.url, 3, "", "Session: AuraFetch1\r\n"),
+            )
+            .unwrap();
+            assert_eq!(pl.codigo, 200, "ciclo {ciclo}");
+            let mut leitor = Leitor::default();
+            let mut quadros = leitor
+                .alimentar(&sobra)
+                .into_iter()
+                .filter(|i| matches!(i, Item::Quadro { canal: 0, .. }))
+                .count();
+            let mut b = [0u8; 1024];
+            let limite = Instant::now() + Duration::from_secs(3);
+            while quadros == 0 && Instant::now() < limite {
+                let n = p.read(&mut b).unwrap_or(0);
+                quadros += leitor
+                    .alimentar(&b[..n])
+                    .into_iter()
+                    .filter(|i| matches!(i, Item::Quadro { canal: 0, .. }))
+                    .count();
+            }
+            assert!(quadros > 0, "ciclo {ciclo} sem vídeo");
+            // Sem esperar as tentativas de 2 s: a espera pelo TEARDOWN resolve antes
+            assert!(
+                inicio.elapsed() < Duration::from_millis(1800),
+                "ciclo {ciclo} levou {:?}",
+                inicio.elapsed()
+            );
+            // Parar: o player some e a ponte é solta; o próximo Ver ao vivo vem logo em seguida
+            drop(p);
+            drop(ponte);
+        }
     }
 }
