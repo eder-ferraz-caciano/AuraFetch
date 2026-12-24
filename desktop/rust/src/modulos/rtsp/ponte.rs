@@ -94,9 +94,42 @@ pub fn abrir_sem_describe(
     Ok((conexao, sessao, sobra))
 }
 
+// Fecha a sessão na câmera com TEARDOWN (sem ele a câmera segura a sessão por até 60 s
+// e recusa a próxima) e derruba a conexão
+fn encerrar(mut conexao: TcpStream, endereco: &Endereco, sessao: &str) {
+    let teardown = pedido(
+        "TEARDOWN",
+        &endereco.sem_credenciais(),
+        99,
+        "",
+        &format!("Session: {sessao}\r\n"),
+    );
+    let _ = conexao.write_all(teardown.as_bytes());
+    let _ = conexao.shutdown(Shutdown::Both);
+}
+
+// Abre o caminho sem DESCRIBE com até 4 tentativas (a câmera pode estar liberando uma
+// sessão anterior)
+fn abrir_com_tentativas(
+    endereco: &Endereco,
+    canais: (u8, u8),
+) -> Result<(TcpStream, String, Vec<u8>), String> {
+    let mut ultimo = String::new();
+    for tentativa in 0..4 {
+        if tentativa > 0 {
+            thread::sleep(Duration::from_secs(2));
+        }
+        match abrir_sem_describe(endereco, canais) {
+            Ok(aberto) => return Ok(aberto),
+            Err(erro) => ultimo = erro,
+        }
+    }
+    Err(ultimo)
+}
+
 // Testa o caminho sem DESCRIBE: abre e espera o primeiro quadro RTP de vídeo
 pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
-    let (mut conexao, _, sobra) = abrir_sem_describe(endereco, (0, 1))?;
+    let (mut conexao, sessao, sobra) = abrir_com_tentativas(endereco, (0, 1))?;
     let limite = Instant::now() + PRAZO;
     let mut leitor = Leitor::default();
     let mut buffer = [0u8; 16384];
@@ -106,7 +139,7 @@ pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
             .drain(..)
             .find(|i| matches!(i, Item::Quadro { canal: 0, .. }))
         {
-            let _ = conexao.shutdown(Shutdown::Both);
+            encerrar(conexao, endereco, &sessao);
             return Ok(format!(
                 "vídeo chegando (RTP payload {}, {} bytes no primeiro quadro)",
                 dados.get(1).map_or(0, |b| b & 0x7f),
@@ -128,7 +161,7 @@ pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
         };
         primeiro = leitor.alimentar(&buffer[..lidos]);
     }
-    let _ = conexao.shutdown(Shutdown::Both);
+    encerrar(conexao, endereco, &sessao);
     Err("o PLAY foi aceito, mas nenhum quadro de vídeo chegou em 5 s.".into())
 }
 // #endregion
@@ -186,7 +219,7 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
     let mut leitura = cliente;
     let mut leitor = Leitor::default();
     let mut canais = (0u8, 1u8);
-    let mut camera: Option<TcpStream> = None;
+    let mut camera: Option<(TcpStream, String)> = None;
     let mut buffer = [0u8; 8192];
     while !parar.load(Ordering::SeqCst) {
         let lidos = match leitura.read(&mut buffer) {
@@ -240,8 +273,12 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
                     // Só TCP: o player tenta de novo com interleaved
                     None => format!("RTSP/1.0 461 Unsupported Transport\r\nCSeq: {cseq}\r\n\r\n"),
                 },
-                "PLAY" => match abrir_sem_describe(endereco, canais) {
-                    Ok((conexao, _, sobra)) => {
+                "PLAY" => match abrir_com_tentativas(endereco, canais) {
+                    Ok((conexao, sessao_camera, sobra)) => {
+                        eprintln!(
+                            "aurafetch[ponte] câmera em PLAY ({} bytes já chegaram)",
+                            sobra.len()
+                        );
                         let mut resposta = resposta_ok(
                             &cseq,
                             &format!("Session: {SESSAO}\r\nRange: npt=0.000-\r\n"),
@@ -255,13 +292,16 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
                         if let Ok(copia) = conexao.try_clone() {
                             repassar(copia, escrita.clone(), canais);
                         }
-                        camera = Some(conexao);
+                        camera = Some((conexao, sessao_camera));
                         continue;
                     }
-                    Err(erro) => format!(
-                        "RTSP/1.0 502 Bad Gateway\r\nCSeq: {cseq}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{erro}",
-                        erro.len()
-                    ),
+                    Err(erro) => {
+                        eprintln!("aurafetch[ponte] PLAY na câmera falhou: {erro}");
+                        format!(
+                            "RTSP/1.0 502 Bad Gateway\r\nCSeq: {cseq}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{erro}",
+                            erro.len()
+                        )
+                    }
                 },
                 "TEARDOWN" => {
                     let _ = escrever(&escrita, resposta_ok(&cseq, "", "").as_bytes());
@@ -274,8 +314,8 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool) {
             }
         }
     }
-    if let Some(c) = camera {
-        let _ = c.shutdown(Shutdown::Both);
+    if let Some((c, sessao)) = camera {
+        encerrar(c, endereco, &sessao);
     }
 }
 
@@ -288,6 +328,7 @@ fn repassar(mut camera: TcpStream, player: Arc<Mutex<TcpStream>>, canais: (u8, u
         let _ = camera.set_read_timeout(Some(Duration::from_secs(20)));
         let mut leitor = Leitor::default();
         let mut buffer = [0u8; 65536];
+        let mut repassados = 0u64;
         loop {
             let lidos = match camera.read(&mut buffer) {
                 Ok(0) | Err(_) => break,
@@ -297,6 +338,10 @@ fn repassar(mut camera: TcpStream, player: Arc<Mutex<TcpStream>>, canais: (u8, u
                 if let Item::Quadro { canal, dados } = item
                     && (canal == canais.0 || canal == canais.1)
                 {
+                    repassados += 1;
+                    if repassados == 1 {
+                        eprintln!("aurafetch[ponte] primeiro quadro da câmera repassado ao player");
+                    }
                     if escrever(&player, &quadro(canal, &dados)).is_err() {
                         let _ = camera.shutdown(Shutdown::Both);
                         return;
@@ -492,16 +537,28 @@ fn trocar_com_sobra(conexao: &mut TcpStream, texto: &str) -> Result<(Resposta, V
         }
         let mut resposta = None;
         let mut sobra = Vec::new();
+        let mut quadros_antes = false;
         for item in leitor.alimentar(&buffer[..lidos]) {
             match item {
                 Item::Mensagem(t) if resposta.is_none() && t.starts_with("RTSP/") => {
                     resposta = Some(t)
                 }
-                Item::Quadro { canal, dados } if resposta.is_some() => {
+                Item::Quadro { canal, dados } => {
+                    quadros_antes |= resposta.is_none();
                     sobra.extend(quadro(canal, &dados))
                 }
                 _ => {}
             }
+        }
+        // A Yoosee 38.x não responde ao PLAY: o vídeo já chegando vale como 200
+        if resposta.is_none() && quadros_antes {
+            sobra.extend_from_slice(&leitor.pendente);
+            let implicita = Resposta {
+                codigo: 200,
+                cabecalhos: vec![],
+                corpo: String::new(),
+            };
+            return Ok((implicita, sobra));
         }
         if let Some(texto) = resposta {
             sobra.extend_from_slice(&leitor.pendente);
@@ -612,10 +669,8 @@ mod testes {
                                     "RTSP/1.0 461 Unsupported Transport\r\nCSeq: {cseq}\r\n\r\n"
                                 ),
                                 "PLAY" if t.contains("Session: 77") => {
-                                    let mut r = format!(
-                                        "RTSP/1.0 200 OK\r\nCSeq: {cseq}\r\nSession: 77\r\n\r\n"
-                                    )
-                                    .into_bytes();
+                                    // Como a câmera real: não responde ao PLAY, só manda o vídeo
+                                    let mut r = Vec::new();
                                     for i in 0..3u8 {
                                         r.extend_from_slice(&[b'$', 0, 0, 4, 0x80, 0x60, 0, i]);
                                     }

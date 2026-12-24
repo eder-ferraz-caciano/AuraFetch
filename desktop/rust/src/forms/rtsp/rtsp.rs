@@ -26,6 +26,8 @@ pub struct Data {
     aviso: Option<(String, String)>,
     /// A última foto capturada pelo HTTP (para salvar).
     foto: Vec<u8>,
+    /// O vídeo pela ponte já ganhou o segundo prazo para a primeira imagem.
+    prazo_extra: bool,
     /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
     ponte: Option<crate::modulos::rtsp::ponte::Ponte>,
 }
@@ -108,8 +110,7 @@ impl FrmRtsp {
                     .then(|| sonda::onvif_da_camera(&endereco));
                 // 400 depois da senha: tenta o caminho sem DESCRIBE (OPTIONS → SETUP track1
                 // em TCP → PLAY), na URL do ONVIF quando ele deu uma
-                let curto = matches!(&resultado, Ok(d) if d.codigo_describe == 400 && d.autenticacao != "nenhuma")
-                    .then(|| {
+                let curto = falhou.then(|| {
                         let alvo = onvif
                             .as_ref()
                             .and_then(|(_, _, uri)| uri.as_deref())
@@ -140,7 +141,13 @@ impl FrmRtsp {
                         };
                         format!("{icone} {mascarado}\n{frase}\n\n{}", sonda::descrever(&diagnostico))
                     }
-                    Err(erro) => format!("✖ {mascarado}\n\n{erro}"),
+                    Err(erro) => match &curto {
+                        Some(Ok(_)) => format!(
+                            "✔ {mascarado}\nO vídeo funciona pelo caminho sem DESCRIBE, sem pedir senha \
+                             ({erro}): Ver ao vivo usa esse caminho sozinho.\n"
+                        ),
+                        _ => format!("✖ {mascarado}\n\n{erro}"),
+                    },
                 };
                 if let Some((_, onvif)) = onvif {
                     texto.push_str(&format!("\nONVIF:\n  {onvif}\n"));
@@ -179,12 +186,15 @@ impl FrmRtsp {
                 crate::modulos::rede::ping::testar_porta(&host, porta)?;
                 // Firmware que recusa o DESCRIBE com senha (400): o player passa pela ponte
                 // local, que abre a câmera pulando o DESCRIBE
+                // DESCRIBE sem 2xx (400 do firmware, ou 401 sem senha): o player vai pela
+                // ponte, que abre a câmera pulando o DESCRIBE
                 match sonda::testar(&endereco) {
-                    Ok(d) if d.codigo_describe == 400 && d.autenticacao != "nenhuma" => {
+                    Ok(d) if (200..300).contains(&d.codigo_describe) => Ok((url, None)),
+                    // Sem pré-teste: uma sessão a mais deixaria a câmera ocupada para a ponte
+                    _ => {
                         let ponte = Ponte::iniciar(endereco.clone())?;
                         Ok((ponte.url.clone(), Some(ponte)))
                     }
-                    _ => Ok((url, None)),
                 }
             },
             move |ui, resultado| {
@@ -216,12 +226,24 @@ impl FrmRtsp {
 
     // O vídeo abriu
     pub fn vidCamera_ready(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer) {
+        // Um "pronto" atrasado de um vídeo já parado não vale
+        if !self.data.ao_vivo {
+            return;
+        }
         self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
         self.data.pronto = true;
         self.tmrAoVivo.set_enabled(ui, false);
         if let Ok(e) = self.endereco(ui) {
+            // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
+            let caminho = if self.data.ponte.is_some() {
+                "\n\nCaminho: sem DESCRIBE, pela ponte local (OPTIONS → SETUP track1 em TCP → \
+                 PLAY). O firmware desta câmera recusa o DESCRIBE com senha; esse caminho não \
+                 precisa dela."
+            } else {
+                "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY)."
+            };
             self.memDiagnostico
-                .set_text(ui, format!("✔ Ao vivo: {}", e.legivel()));
+                .set_text(ui, format!("✔ Ao vivo: {}{caminho}", e.legivel()));
         }
     }
 
@@ -229,10 +251,16 @@ impl FrmRtsp {
     pub fn tmrAoVivo_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         self.tmrAoVivo.set_enabled(ui, false);
         if self.data.ao_vivo && !self.data.pronto {
+            // Pela ponte, a primeira imagem espera o quadro-chave da câmera: dá mais um prazo
+            if self.data.ponte.is_some() && !self.data.prazo_extra {
+                self.data.prazo_extra = true;
+                self.tmrAoVivo.set_enabled(ui, true);
+                return;
+            }
             self.parar_video(ui);
             self.memDiagnostico.set_text(
                 ui,
-                "✖ O vídeo não começou em 15 s: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
+                "✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
             );
         }
     }
@@ -715,6 +743,7 @@ impl FrmRtsp {
         self.vidCamera.play(ui);
         self.data.ao_vivo = true;
         self.data.pronto = false;
+        self.data.prazo_extra = false;
         self.tmrAoVivo.set_enabled(ui, true);
         self.btnAoVivo.set_text(ui, "Parar");
     }
