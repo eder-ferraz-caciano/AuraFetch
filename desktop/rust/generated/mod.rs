@@ -119,7 +119,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_keyDown));
     ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
-    ui.register_handler("frmRtsp.cmbProtocoloPtz_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbProtocoloPtz_change));
     ui.register_handler("frmRtsp.btnDescobrir_click", aylis::prelude::instances::form_handler(FrmRtsp::btnDescobrir_click));
     ui.register_handler("frmRtsp.btnPtz_pointer_down", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_down));
     ui.register_handler("frmRtsp.btnPtz_pointer_up", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_up));

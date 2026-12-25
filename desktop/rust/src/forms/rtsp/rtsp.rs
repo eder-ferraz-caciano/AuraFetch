@@ -11,7 +11,12 @@ use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
 use crate::modulos::rtsp::ponte::Ponte;
-use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, yoosee, zoom};
+use crate::modulos::rtsp::ptz::{self, Capacidade};
+use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, zoom};
+
+/// Altura do painel de PTZ com as setas, e só com a frase e a porta (sem ONVIF).
+const ALTURA_PTZ: f64 = 338.0;
+const ALTURA_PTZ_SEM_SETAS: f64 = 170.0;
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -28,6 +33,10 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
+    /// O PTZ que a câmera mostrou (setas só com ONVIF).
+    ptz: Capacidade,
+    /// O host cujo PTZ já foi conferido (não confere de novo a cada Ver ao vivo).
+    ptz_host: Option<String>,
     /// O vídeo pela ponte já ganhou o segundo prazo para a primeira imagem.
     prazo_extra: bool,
     /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
@@ -63,6 +72,12 @@ impl FrmRtsp {
 
     // Mostra o endereço separado em partes enquanto o usuário digita
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        // Outra câmera: o PTZ conferido era da anterior
+        let host = endereco::ler(&value).ok().map(|e| e.host);
+        if self.data.ptz_host.is_some() && host != self.data.ptz_host {
+            self.data.ptz_host = None;
+            self.aplicar_ptz(ui, Capacidade::Desconhecida);
+        }
         let aviso = match self.data.aviso.take() {
             Some((url, aviso)) if url == value => format!("{aviso}\n\n"),
             _ => String::new(),
@@ -275,6 +290,7 @@ impl FrmRtsp {
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
         self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+        self.conferir_ptz(ui);
         if let Ok(e) = self.endereco(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
             let caminho = if self.data.ponte.is_some() {
@@ -636,28 +652,6 @@ impl FrmRtsp {
     // #endregion
 
     // #region PTZ
-    // ONVIF usa a porta do campo; Yoosee usa a do vídeo (o campo some)
-    pub fn cmbProtocoloPtz_change(
-        &mut self,
-        ui: &mut Ui,
-        _sender: crate::generated::ComboBox,
-        _value: String,
-    ) {
-        let onvif = !self.yoosee(ui);
-        self.pnlPortaOnvif.set_visible(ui, onvif);
-        self.trkVelocidade.set_visible(ui, onvif);
-        // O erro do outro protocolo ("Informe a porta ONVIF") não vale mais
-        let atual = self.memDiagnostico.text(ui);
-        if atual.starts_with('✖') && (atual.contains("ONVIF") || atual.contains("PTZ")) {
-            let dica = if onvif {
-                "PTZ por ONVIF: informe a porta (ou Descobrir) e segure uma seta."
-            } else {
-                "PTZ Yoosee: segure uma seta (usa o endereço RTSP, sem porta ONVIF)."
-            };
-            self.memDiagnostico.set_text(ui, dica);
-        }
-    }
-
     // Procura a porta do ONVIF nas portas comuns
     pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let resultado = self.btnDescobrir_click_tentar(ui, _sender);
@@ -678,6 +672,7 @@ impl FrmRtsp {
         };
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
+        let dono = self.form.id();
         memo.set_text(
             ui,
             format!(
@@ -701,6 +696,8 @@ impl FrmRtsp {
                     ui,
                     format!("{aviso}Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
                 );
+                let capacidade = porta.map_or(Capacidade::SemOnvif, Capacidade::Onvif);
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
             },
         );
         Ok(())
@@ -728,32 +725,6 @@ impl FrmRtsp {
         let Some((x, y)) = self.direcao(sender) else {
             return Ok(());
         };
-        if self.yoosee(ui) {
-            let endereco = self.endereco(ui)?;
-            let memo = self.memDiagnostico;
-            let seta = nome_da_direcao(x, y);
-            memo.set_text(ui, format!("PTZ Yoosee: enviando {seta}…"));
-            ui.background(
-                self.form.id(),
-                move || yoosee::mover(&endereco, x, y),
-                move |ui, resultado| match resultado {
-                    Ok(resposta) => {
-                        let resposta = resposta.trim();
-                        let detalhe = if resposta.is_empty() {
-                            String::new()
-                        } else {
-                            format!("\nResposta da câmera: {resposta}")
-                        };
-                        memo.set_text(
-                            ui,
-                            format!("✔ PTZ Yoosee: a câmera aceitou o comando {seta}.{detalhe}"),
-                        )
-                    }
-                    Err(erro) => memo.set_text(ui, format!("✖ PTZ Yoosee ({seta}): {erro}")),
-                },
-            );
-            return Ok(());
-        }
         let velocidade = self.trkVelocidade.value(ui);
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || {
@@ -781,9 +752,6 @@ impl FrmRtsp {
         _sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
-        if self.yoosee(ui) {
-            return Ok(());
-        }
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -798,9 +766,6 @@ impl FrmRtsp {
 
     // O trabalho do btnPtzParar_click (o erro volta para o diagnóstico)
     fn btnPtzParar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
-        if self.yoosee(ui) {
-            return Ok(());
-        }
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -831,12 +796,53 @@ impl FrmRtsp {
         }
     }
 
+    // Mostra o PTZ que a câmera tem: setas só com ONVIF; sem ele, a frase do porquê
+    fn aplicar_ptz(&mut self, ui: &mut Ui, capacidade: Capacidade) {
+        let ativo = matches!(capacidade, Capacidade::Onvif(_));
+        if let Capacidade::Onvif(porta) = capacidade {
+            self.edtPortaOnvif.set_text(ui, porta.to_string());
+        }
+        // Sem ONVIF as setas somem (não ficam botões mortos); sem saber ainda, ficam apagadas
+        let sem = capacidade == Capacidade::SemOnvif;
+        self.grdPtz.set_visible(ui, !sem);
+        self.trkVelocidade.set_visible(ui, !sem);
+        // O painel encolhe junto, e o diagnóstico ganha o espaço das setas
+        self.pnlPtz.set_height(ui, if sem { ALTURA_PTZ_SEM_SETAS } else { ALTURA_PTZ });
+        // A frase do "sem PTZ" tem quatro linhas; as outras, duas
+        self.lblPtzEstado.set_height(ui, if sem { 80.0 } else { 44.0 });
+        self.grdPtz.set_enabled(ui, ativo);
+        self.trkVelocidade.set_enabled(ui, ativo);
+        self.lblPtzEstado.set_text(ui, ptz::frase(&capacidade));
+        self.data.ptz = capacidade;
+    }
+
+    // Confere o PTZ da câmera (uma vez por host), sem segurar a tela
+    fn conferir_ptz(&mut self, ui: &mut Ui) {
+        let Ok(endereco) = self.endereco(ui) else {
+            return;
+        };
+        if self.data.ptz_host.as_deref() == Some(endereco.host.as_str()) {
+            return;
+        }
+        self.data.ptz_host = Some(endereco.host.clone());
+        self.lblPtzEstado
+            .set_text(ui, "Procurando o ONVIF desta câmera para o PTZ…");
+        let dono = self.form.id();
+        ui.background(
+            dono,
+            move || ptz::verificar(&endereco.host).0,
+            move |ui, capacidade| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
+            },
+        );
+    }
+
     // A câmera ONVIF: o host e as credenciais do endereço, e a porta do campo
     fn camera_onvif(&self, ui: &Ui) -> Result<Camera, String> {
         let e = self.endereco(ui)?;
         let texto = self.edtPortaOnvif.text(ui);
         if texto.trim().is_empty() {
-            return Err("Informe a porta ONVIF (ou use Descobrir).".into());
+            return Err("Informe a porta ONVIF (ou use Procurar).".into());
         }
         let porta = crate::modulos::rede::ping::ler_porta(&texto)
             .map_err(|erro| format!("ONVIF: {erro}"))?;
@@ -846,11 +852,6 @@ impl FrmRtsp {
             usuario: e.usuario,
             senha: e.senha,
         })
-    }
-
-    // O PTZ escolhido é o das Yoosee
-    fn yoosee(&self, ui: &Ui) -> bool {
-        self.cmbProtocoloPtz.item_index(ui) == 1
     }
 
     // A direção (x, y) de cada seta
@@ -977,31 +978,6 @@ fn aviso_gst_debug(url: &str, gst_debug: bool) -> Option<&'static str> {
     )
 }
 
-// O nome da seta para o diagnóstico do PTZ
-fn nome_da_direcao(x: f64, y: f64) -> &'static str {
-    // Sinal com o zero (o f64::signum(0.0) dá 1)
-    let sinal = |v: f64| {
-        if v > 0.0 {
-            1
-        } else if v < 0.0 {
-            -1
-        } else {
-            0
-        }
-    };
-    match (sinal(x), sinal(y)) {
-        (0, 1) => "para cima",
-        (0, -1) => "para baixo",
-        (-1, 0) => "para a esquerda",
-        (1, 0) => "para a direita",
-        (-1, 1) => "para cima e à esquerda",
-        (1, 1) => "para cima e à direita",
-        (-1, -1) => "para baixo e à esquerda",
-        (1, -1) => "para baixo e à direita",
-        _ => "de parar",
-    }
-}
-
 // Largura do painel lateral e dos botões Salvar/Remover para a largura da tela
 fn medidas_estreitas(largura: f64) -> (f64, f64) {
     if largura < 900.0 {
@@ -1021,11 +997,4 @@ mod testes {
         assert!(super::aviso_gst_debug("rtsp://127.0.0.1:5000/af-1/onvif1", true).is_none());
     }
 
-    // Cada seta tem o nome certo (o zero não conta como positivo)
-    #[test]
-    fn nomes_das_setas() {
-        assert_eq!(super::nome_da_direcao(0.0, 1.0), "para cima");
-        assert_eq!(super::nome_da_direcao(-1.0, 0.0), "para a esquerda");
-        assert_eq!(super::nome_da_direcao(1.0, -1.0), "para baixo e à direita");
-    }
 }

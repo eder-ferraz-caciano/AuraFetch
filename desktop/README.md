@@ -10,7 +10,7 @@ repositório (que continua lá, sem mudanças).
 |---|---|
 | **Diagram** (Ctrl+1) | Mapa do projeto: pastas, arquivos e dependências em grafo |
 | **Ingest** (Ctrl+2) | Junta o projeto num texto para LLM (árvore, arquivos, tokens) e gera o `RESUMO.md` |
-| **RTSP** (Ctrl+3) | Testa câmeras IP (OPTIONS/DESCRIBE, codecs), vídeo ao vivo, foto/MJPEG por HTTP, PTZ ONVIF e Yoosee, câmeras salvas (senha opcional no chaveiro do sistema) |
+| **RTSP** (Ctrl+3) | Testa câmeras IP (OPTIONS/DESCRIBE, codecs), vídeo ao vivo, foto/MJPEG por HTTP, PTZ ONVIF (sem ONVIF, o painel diz que a câmera não expõe PTZ), câmeras salvas (senha opcional no chaveiro do sistema) |
 | **Rede** (Ctrl+4) | Ping, teste de porta TCP, DNS (A, AAAA, CNAME, MX, TXT, NS, SOA por DoH; nomes locais pelo sistema), meu IP público |
 | **Texto e dados** (Ctrl+5) | Codificar (Base64, Hex, URL), Hash, JSON↔YAML, Diff, Regex |
 | **Geradores** (Ctrl+6) | UUID, Senha, Códigos (QR, EAN-13/8, UPC-A, Code 39/128) |

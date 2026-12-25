@@ -13,7 +13,7 @@ pub const CABECALHOS: [(&str, &str); 9] = [
     ),
     (
         "RTSP",
-        "Câmeras IP: vídeo ao vivo, foto, MJPEG, PTZ (ONVIF e Yoosee) e zoom digital",
+        "Câmeras IP: vídeo ao vivo, foto, MJPEG, PTZ ONVIF e zoom digital",
     ),
     ("Rede", "Ping, porta TCP, DNS e o seu IP público"),
     (

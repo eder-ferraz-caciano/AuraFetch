@@ -166,10 +166,9 @@
     "frmRtsp.btnSalvar_click": 2,
     "frmRtsp.btnTestar_click": 6,
     "frmRtsp.chkSom_change": 1,
-    "frmRtsp.cmbProtocoloPtz_change": 2,
     "frmRtsp.cmbSalvas_change": 3,
     "frmRtsp.dlgSalvarFoto_select": 1,
-    "frmRtsp.edtUrl_change": 3,
+    "frmRtsp.edtUrl_change": 4,
     "frmRtsp.edtUrl_keyDown": 1,
     "frmRtsp.frmRtsp_resize": 1,
     "frmRtsp.frmRtsp_show": 2,
@@ -392,7 +391,6 @@
         "frmRtsp/btnSalvarFoto.on_click": "btnSalvarFoto_click",
         "frmRtsp/btnTestar.on_click": "btnTestar_click",
         "frmRtsp/chkSom.on_change": "chkSom_change",
-        "frmRtsp/cmbProtocoloPtz.on_change": "cmbProtocoloPtz_change",
         "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
         "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
         "frmRtsp/edtUrl.on_change": "edtUrl_change",
@@ -1103,10 +1101,6 @@
           "hash": "v2:09c16122933de209",
           "seen": 1
         },
-        "frmRtsp.cmbProtocoloPtz_change": {
-          "hash": "v2:f6af565b69b64926",
-          "seen": 2
-        },
         "frmRtsp.cmbSalvas_change": {
           "hash": "v2:ad17f96b9d42f61e",
           "seen": 3
@@ -1116,8 +1110,8 @@
           "seen": 1
         },
         "frmRtsp.edtUrl_change": {
-          "hash": "v2:1aa22242598f6c9d",
-          "seen": 3
+          "hash": "v2:c40183d91ed07f1c",
+          "seen": 4
         },
         "frmRtsp.edtUrl_keyDown": {
           "hash": "v2:6d5705cd33401aea",
@@ -1462,6 +1456,7 @@
     "lblPrevia",
     "lblProximas",
     "lblPtz",
+    "lblPtzEstado",
     "lblQuantidade",
     "lblResumo",
     "lblRunner",
