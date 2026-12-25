@@ -8,24 +8,29 @@ use aylis::prelude::*;
 use crate::compartilhado::arquivos::Varredura;
 use crate::compartilhado::estados::{self, Estado};
 
-use crate::generated::{FrmDiagram, GraphCable, GraphNode};
+use crate::generated::FrmDiagram;
 use crate::modulos::diagram::analise;
-use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, Projeto, TipoNo};
+use crate::modulos::diagram::grafo::{self, Projeto};
+use crate::modulos::diagram::navegacao::{Historico, Local};
+
+mod historico;
+use historico::Nivel;
 
 // #region Estado
-/// O projeto analisado e a pasta aberta na visão de arquivos (`None`: visão geral).
+/// O projeto analisado e o histórico da navegação (visão geral, pastas e arquivos abertos).
 #[derive(Default)]
 pub struct Data {
     projeto: Option<Projeto>,
-    pasta_aberta: Option<String>,
+    /// Os lugares visitados, cada um com o próprio grafo (zoom e posição preservados).
+    historico: Historico<Nivel>,
+    /// Os botões da trilha (raiz › pasta › arquivo), refeitos a cada lugar.
+    trilha: Vec<ComponentId>,
     /// O número da leitura atual: o resultado de uma leitura antiga é descartado.
     geracao: u64,
     /// O controle da leitura em andamento (progresso e cancelar).
     varredura: Option<Varredura>,
     /// O verbo do progresso ("Analisando").
     acao: &'static str,
-    /// A visão desenhada agora (sem o filtro), para filtrar e exportar.
-    visao: Diagrama,
     /// Os nós em ciclo de dependência (arquivos e pastas), em vermelho.
     em_ciclo: std::collections::BTreeSet<String>,
     /// Exportar em PNG (senão SVG) no diálogo aberto.
@@ -110,32 +115,17 @@ impl FrmDiagram {
     // #region Navegação no diagrama
     // Volta para a visão das pastas
     pub fn btnVisaoGeral_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        self.mostrar_visao_geral(ui);
+        self.ir_para(ui, Local::Geral);
     }
 
-    // Clique num nó: pasta abre a visão de arquivos; arquivo mostra os detalhes (ou abre a pasta dele)
+    // Clique num nó: pasta abre os arquivos dela; arquivo abre a visão dele
     pub fn grfDiagrama_node_click(
         &mut self,
         ui: &mut Ui,
         _sender: crate::generated::NodeGraph,
         value: String,
     ) {
-        let Some(projeto) = self.data.projeto.as_ref() else {
-            return;
-        };
-        match grafo::alvo_do_no(&value) {
-            Some(Alvo::Pasta(pasta)) => self.abrir_pasta(ui, &pasta),
-            Some(Alvo::Arquivo(arquivo)) => {
-                let pasta = crate::compartilhado::arquivos::pasta_de(&arquivo).to_string();
-                if self.data.pasta_aberta.as_deref() == Some(pasta.as_str()) {
-                    let texto = grafo::detalhes_arquivo(projeto, &arquivo);
-                    self.mostrar_detalhes(ui, "Arquivo", texto);
-                } else {
-                    self.abrir_pasta(ui, &pasta);
-                }
-            }
-            None => {}
-        }
+        self.clicou_no(ui, &value);
     }
     // #endregion
 
@@ -184,108 +174,19 @@ impl FrmDiagram {
                 }
                 self.data.projeto = Some(projeto);
                 self.estado(ui, Estado::Pronto);
-                self.mostrar_visao_geral(ui);
+                self.recomecar(ui);
             }
             Err(erro) => {
                 // Nada do projeto anterior fica na tela depois de um erro
                 self.data.projeto = None;
-                self.data.pasta_aberta = None;
+                self.recomecar(ui);
                 self.memDetalhes.set_text(ui, "");
-                self.btnVisaoGeral.set_enabled(ui, false);
                 self.lblPasta.set_text(ui, format!("✖ {erro}"));
                 self.estado(ui, Estado::Erro(&erro));
             }
         }
     }
 
-    // Desenha as pastas do projeto
-    fn mostrar_visao_geral(&mut self, ui: &mut Ui) {
-        let Some(projeto) = self.data.projeto.as_ref() else {
-            return;
-        };
-        let diagrama = grafo::visao_pastas(projeto);
-        let texto = format!("{}\n{}", analise::resumo(projeto), grafo::detalhes_pasta(projeto, "."));
-        self.data.pasta_aberta = None;
-        self.desenhar(ui, &diagrama);
-        self.btnVisaoGeral.set_enabled(ui, false);
-        self.mostrar_detalhes(ui, "Raiz do projeto", texto);
-    }
-
-    // Desenha os arquivos de uma pasta e os vizinhos dela
-    fn abrir_pasta(&mut self, ui: &mut Ui, pasta: &str) {
-        let Some(projeto) = self.data.projeto.as_ref() else {
-            return;
-        };
-        let diagrama = grafo::visao_arquivos(projeto, pasta);
-        let texto = grafo::detalhes_pasta(projeto, pasta);
-        self.data.pasta_aberta = Some(pasta.to_string());
-        self.desenhar(ui, &diagrama);
-        self.btnVisaoGeral.set_enabled(ui, true);
-        self.mostrar_detalhes(ui, "Pasta", texto);
-    }
-
-    // Guarda a visão e a desenha com o filtro atual
-    fn desenhar(&mut self, ui: &mut Ui, diagrama: &Diagrama) {
-        self.data.visao = diagrama.clone();
-        let filtrado = analise::filtrar(diagrama, &self.edtFiltro.text(ui));
-        self.pintar(ui, &filtrado);
-    }
-
-    // Passa o diagrama para o NodeGraph (nós em ciclo em vermelho)
-    fn pintar(&self, ui: &mut Ui, diagrama: &Diagrama) {
-        let nos: Vec<GraphNode> = diagrama
-            .nos
-            .iter()
-            .map(|no| GraphNode {
-                id: no.id.clone(),
-                title: no.titulo.clone(),
-                subtitle: if self.data.em_ciclo.contains(&no.id) {
-                    format!("{} · em ciclo", no.subtitulo).trim_start_matches(" · ").to_string()
-                } else {
-                    no.subtitulo.clone()
-                },
-                icon: match no.tipo {
-                    TipoNo::Pasta => "folder".into(),
-                    TipoNo::Arquivo | TipoNo::Externo => "description".into(),
-                },
-                color: Color::from_hex(match no.tipo {
-                    _ if self.data.em_ciclo.contains(&no.id) => "#EF4444",
-                    TipoNo::Pasta => "#3B82F6",
-                    TipoNo::Arquivo => "#10B981",
-                    TipoNo::Externo => "#9CA3AF",
-                }),
-                x: no.x,
-                y: no.y,
-                width: Some(280.0),
-                ..GraphNode::default()
-            })
-            .collect();
-        let cabos: Vec<GraphCable> = diagrama
-            .ligacoes
-            .iter()
-            .enumerate()
-            .map(|(i, l)| GraphCable {
-                id: format!("c{i}"),
-                from: l.de.clone(),
-                to: l.para.clone(),
-                label: if l.quantidade > 1 {
-                    l.quantidade.to_string()
-                } else {
-                    String::new()
-                },
-                ..GraphCable::default()
-            })
-            .collect();
-        self.grfDiagrama.set_cables(ui, &[]);
-        self.grfDiagrama.set_nodes(ui, &nos);
-        self.grfDiagrama.set_cables(ui, &cabos);
-    }
-
-    // Escreve o painel de detalhes
-    fn mostrar_detalhes(&self, ui: &mut Ui, titulo: &str, texto: String) {
-        self.lblDetalhes.set_text(ui, titulo);
-        self.memDetalhes.set_text(ui, texto);
-    }
     // #endregion
 
     // O botão do estado vazio: o mesmo que "Escolher pasta…"
@@ -295,7 +196,7 @@ impl FrmDiagram {
 
     // Troca o estado vazio, carregando ou erro pelo conteúdo e vice-versa
     fn estado(&self, ui: &mut Ui, estado: Estado) {
-        estados::mostrar(ui, self.estVazio.id(), self.grfDiagrama.id(), estado);
+        estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), estado);
     }
 
     // Progresso da leitura em segundo plano (quantos arquivos já passaram)
@@ -354,12 +255,7 @@ impl FrmDiagram {
     // #region Filtro e exportação
     // O filtro redesenha a visão atual só com os nós que casam
     pub fn edtFiltro_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
-        let filtrado = analise::filtrar(&self.data.visao, &value);
-        let total = self.data.visao.nos.len();
-        self.pintar(ui, &filtrado);
-        if !value.trim().is_empty() {
-            self.lblDetalhes.set_text(ui, format!("Filtro: {} de {total} nós", filtrado.nos.len()));
-        }
+        self.filtrar(ui, value);
     }
 
     // Exporta a visão em PNG
@@ -375,7 +271,10 @@ impl FrmDiagram {
     // Abre o diálogo com o filtro e o nome do formato
     fn pedir_exportacao(&mut self, ui: &mut Ui, png: bool) {
         let nome = self.data.projeto.as_ref().map_or("diagrama".to_string(), |p| p.nome.clone());
-        let pasta = self.data.pasta_aberta.as_deref().map(|p| format!("-{}", p.replace('/', "-"))).unwrap_or_default();
+        let pasta = match self.local_atual() {
+            Local::Geral => String::new(),
+            Local::Pasta(p) | Local::Arquivo(p) => format!("-{}", p.replace(['/', '.'], "-")),
+        };
         self.data.exportar_png = png;
         let (filtro, extensao) = if png { ("Imagem PNG|*.png", "png") } else { ("SVG|*.svg", "svg") };
         self.dlgExportar.set_filter(ui, filtro);
@@ -386,11 +285,13 @@ impl FrmDiagram {
     // Grava a visão (com o filtro) no arquivo escolhido
     pub fn dlgExportar_select(&mut self, ui: &mut Ui, _sender: crate::generated::SaveDialog, value: Vec<String>) {
         let Some(destino) = value.into_iter().next() else { return };
-        let diagrama = analise::filtrar(&self.data.visao, &self.edtFiltro.text(ui));
+        let Some((local, nivel)) = self.data.historico.atual() else { return };
+        let diagrama = analise::filtrar(&nivel.visao, &nivel.filtro);
         let nome = self.data.projeto.as_ref().map_or(String::new(), |p| p.nome.clone());
-        let titulo = match &self.data.pasta_aberta {
-            Some(pasta) => format!("{nome} — {pasta}/"),
-            None => nome,
+        let titulo = match local {
+            Local::Geral => nome,
+            Local::Pasta(pasta) => format!("{nome} — {pasta}/"),
+            Local::Arquivo(arquivo) => format!("{nome} — {arquivo}"),
         };
         let svg = analise::svg(&diagrama, &titulo, &self.data.em_ciclo);
         let bytes = if self.data.exportar_png { crate::compartilhado::desenho::svg_para_png(&svg, 2.0) } else { Ok(svg.into_bytes()) };
@@ -398,6 +299,53 @@ impl FrmDiagram {
             Ok(()) => crate::compartilhado::avisos::sucesso(ui, "Exportado", &destino),
             Err(erro) => crate::compartilhado::avisos::erro(ui, "Não exportado", &erro),
         }
+    }
+    // #endregion
+
+    // #region Navegação: voltar e avançar
+    // Botão Voltar
+    pub fn btnVoltar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.voltar(ui);
+    }
+
+    // Botão Avançar
+    pub fn btnAvancar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.avancar(ui);
+    }
+
+    // Botões voltar/avançar do mouse
+    pub fn frmDiagram_navigate(&mut self, ui: &mut Ui, _sender: crate::generated::Form, value: String) {
+        if value == "forward" {
+            self.avancar(ui);
+        } else {
+            self.voltar(ui);
+        }
+    }
+
+    // Alt+← e Backspace voltam (Backspace só fora dos campos de texto); Alt+→ avança
+    pub fn frmDiagram_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Form,
+        value: aylis::prelude::KeyEvent,
+    ) -> Result<(), String> {
+        let alt = value.modifiers.alt;
+        let digitando = || {
+            let raiz = ui.root_of(self.form.id());
+            ui.focused(raiz)
+                .and_then(|f| ui.class_name(f))
+                .is_some_and(|c| matches!(c, "Edit" | "Memo" | "CodeEditor"))
+        };
+        let tratou = match value.key {
+            Key::Left if alt => self.voltar(ui),
+            Key::Right if alt => self.avancar(ui),
+            Key::Backspace if !alt && !digitando() => self.voltar(ui),
+            _ => false,
+        };
+        if tratou {
+            ui.suppress_key();
+        }
+        Ok(())
     }
     // #endregion
 }

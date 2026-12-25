@@ -1600,6 +1600,36 @@ impl FrmHttp {
     }
 
     // #endregion
+
+    // Esc na barra de confirmação: o mesmo que "Não"
+    pub fn btnConfirmaNao_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        self.esc_fecha_confirmacao(ui, &value);
+        Ok(())
+    }
+
+    // Esc com o foco no botão de confirmar: também cancela
+    pub fn btnConfirmaSim_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        self.esc_fecha_confirmacao(ui, &value);
+        Ok(())
+    }
+
+    // Esc no cURL colado: fecha o painel, como o botão Fechar
+    pub fn memCurl_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        if value.key == Key::Escape {
+            self.pnlCurl.set_visible(ui, false);
+            self.frmHttp_resize(ui, self.form);
+            ui.suppress_key();
+        }
+        Ok(())
+    }
+
+    // Esc fecha a barra de confirmação sem executar a ação
+    fn esc_fecha_confirmacao(&mut self, ui: &mut Ui, value: &aylis::prelude::KeyEvent) {
+        if value.key == Key::Escape {
+            self.fechar_confirmacao(ui);
+            ui.suppress_key();
+        }
+    }
 }
 
 // #region Auxiliares sem tela

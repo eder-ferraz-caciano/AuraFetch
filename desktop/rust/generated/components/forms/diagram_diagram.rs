@@ -9,6 +9,8 @@ pub struct FrmDiagram {
     pub dlgExportar: SaveDialog,
     pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
+    pub btnVoltar: Button,
+    pub btnAvancar: Button,
     pub btnVisaoGeral: Button,
     pub edtFiltro: Edit,
     pub btnPng: Button,
@@ -22,6 +24,8 @@ pub struct FrmDiagram {
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
     pub estVazio: EmptyState,
+    pub pnlGrafos: Panel,
+    pub pnlTrilha: FlowLayout,
     pub grfDiagrama: NodeGraph,
     pub data: super::diagram_diagram::Data,
 }
@@ -36,6 +40,8 @@ pub struct FrmDiagramComponents {
     pub dlgExportar: SaveDialog,
     pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
+    pub btnVoltar: Button,
+    pub btnAvancar: Button,
     pub btnVisaoGeral: Button,
     pub edtFiltro: Edit,
     pub btnPng: Button,
@@ -49,6 +55,8 @@ pub struct FrmDiagramComponents {
     pub lblDetalhes: Label,
     pub memDetalhes: Memo,
     pub estVazio: EmptyState,
+    pub pnlGrafos: Panel,
+    pub pnlTrilha: FlowLayout,
     pub grfDiagrama: NodeGraph,
 }
 
@@ -72,6 +80,8 @@ impl FrmDiagram {
             dlgExportar: SaveDialog { id: handles::resolve(ui, root, "dlgExportar", "SaveDialog", &mut problems) },
             pnlTopo: FlowLayout { id: handles::resolve(ui, root, "pnlTopo", "FlowLayout", &mut problems) },
             btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
+            btnVoltar: Button { id: handles::resolve(ui, root, "btnVoltar", "Button", &mut problems) },
+            btnAvancar: Button { id: handles::resolve(ui, root, "btnAvancar", "Button", &mut problems) },
             btnVisaoGeral: Button { id: handles::resolve(ui, root, "btnVisaoGeral", "Button", &mut problems) },
             edtFiltro: Edit { id: handles::resolve(ui, root, "edtFiltro", "Edit", &mut problems) },
             btnPng: Button { id: handles::resolve(ui, root, "btnPng", "Button", &mut problems) },
@@ -85,6 +95,8 @@ impl FrmDiagram {
             lblDetalhes: Label { id: handles::resolve(ui, root, "lblDetalhes", "Label", &mut problems) },
             memDetalhes: Memo { id: handles::resolve(ui, root, "memDetalhes", "Memo", &mut problems) },
             estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
+            pnlGrafos: Panel { id: handles::resolve(ui, root, "pnlGrafos", "Panel", &mut problems) },
+            pnlTrilha: FlowLayout { id: handles::resolve(ui, root, "pnlTrilha", "FlowLayout", &mut problems) },
             grfDiagrama: NodeGraph { id: handles::resolve(ui, root, "grfDiagrama", "NodeGraph", &mut problems) },
             data: Default::default(),
         };
@@ -98,6 +110,8 @@ impl FrmDiagram {
             dlgExportar: instance.dlgExportar,
             pnlTopo: instance.pnlTopo,
             btnEscolher: instance.btnEscolher,
+            btnVoltar: instance.btnVoltar,
+            btnAvancar: instance.btnAvancar,
             btnVisaoGeral: instance.btnVisaoGeral,
             edtFiltro: instance.edtFiltro,
             btnPng: instance.btnPng,
@@ -111,6 +125,8 @@ impl FrmDiagram {
             lblDetalhes: instance.lblDetalhes,
             memDetalhes: instance.memDetalhes,
             estVazio: instance.estVazio,
+            pnlGrafos: instance.pnlGrafos,
+            pnlTrilha: instance.pnlTrilha,
             grfDiagrama: instance.grfDiagrama,
         }));
         Ok(Box::new(instance))
@@ -170,6 +186,8 @@ impl FrmDiagram {
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
             "btnEscolher" => Some(self.btnEscolher),
+            "btnVoltar" => Some(self.btnVoltar),
+            "btnAvancar" => Some(self.btnAvancar),
             "btnVisaoGeral" => Some(self.btnVisaoGeral),
             "btnPng" => Some(self.btnPng),
             "btnSvg" => Some(self.btnSvg),
@@ -215,6 +233,7 @@ impl FrmDiagram {
     pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
         match name {
             "pnlTopo" => Some(self.pnlTopo),
+            "pnlTrilha" => Some(self.pnlTrilha),
             _ => None,
         }
     }
@@ -282,6 +301,7 @@ impl FrmDiagram {
         match name {
             "pnlCaminho" => Some(self.pnlCaminho),
             "pnlDetalhes" => Some(self.pnlDetalhes),
+            "pnlGrafos" => Some(self.pnlGrafos),
             _ => None,
         }
     }

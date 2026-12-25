@@ -1,0 +1,262 @@
+//! A navegação da tela: cada lugar aberto (visão geral, pasta, arquivo) tem o próprio grafo,
+//! guardado no histórico. Voltar só mostra o grafo anterior de novo, com o zoom, a posição e
+//! o filtro de quando saiu dele.
+
+use aylis::prelude::handles::Handle;
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::compartilhado::arquivos::pasta_de;
+use crate::generated::{FrmDiagram, GraphCable, GraphNode, NodeGraph};
+use crate::modulos::diagram::analise;
+use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, TipoNo};
+use crate::modulos::diagram::navegacao::{self, Local};
+
+// #region Nível
+/// O que a tela guarda de cada lugar visitado.
+#[derive(Debug)]
+pub struct Nivel {
+    /// O grafo do lugar (a visão geral usa o `grfDiagrama` do form; os outros são criados).
+    pub grafo: NodeGraph,
+    /// O que foi desenhado (sem o filtro), para filtrar e exportar.
+    pub visao: Diagrama,
+    pub filtro: String,
+}
+// #endregion
+
+#[allow(non_snake_case)]
+impl FrmDiagram {
+    // #region Ir e voltar
+    // Projeto novo (ou erro): solta os grafos criados e abre a visão geral, se houver projeto
+    pub(super) fn recomecar(&mut self, ui: &mut Ui) {
+        for nivel in self.data.historico.limpar() {
+            self.soltar(ui, nivel);
+        }
+        self.edtFiltro.set_text(ui, "");
+        if self.data.projeto.is_some() {
+            self.ir_para(ui, Local::Geral);
+        } else {
+            self.atualizar_navegacao(ui);
+        }
+    }
+
+    // Abre um lugar: se ele está logo atrás no histórico (a trilha), volta até ele; senão, novo
+    pub(super) fn ir_para(&mut self, ui: &mut Ui, local: Local) {
+        if self.data.historico.atual().is_some_and(|(l, _)| *l == local) {
+            return;
+        }
+        if self.data.historico.voltar_para(&local) {
+            self.mostrar_atual(ui);
+            return;
+        }
+        let Some(projeto) = self.data.projeto.as_ref() else { return };
+        let visao = match &local {
+            Local::Geral => grafo::visao_pastas(projeto),
+            Local::Pasta(p) => grafo::visao_arquivos(projeto, p),
+            Local::Arquivo(a) => grafo::visao_arquivo(projeto, a),
+        };
+        // A visão geral é sempre a primeira e usa o grafo do form
+        let grafo = if self.data.historico.atual().is_none() {
+            Some(self.grfDiagrama)
+        } else {
+            self.criar_grafo(ui)
+        };
+        let Some(grafo) = grafo else { return };
+        let nivel = Nivel { grafo, visao, filtro: String::new() };
+        for antigo in self.data.historico.ir(local, nivel) {
+            self.soltar(ui, antigo);
+        }
+        if let Some((_, nivel)) = self.data.historico.atual() {
+            self.pintar(ui, nivel.grafo, &nivel.visao);
+        }
+        self.mostrar_atual(ui);
+    }
+
+    // Volta um lugar (false: não havia para onde)
+    pub(super) fn voltar(&mut self, ui: &mut Ui) -> bool {
+        let voltou = self.data.historico.voltar();
+        if voltou {
+            self.mostrar_atual(ui);
+        }
+        voltou
+    }
+
+    // Avança um lugar (false: não havia para onde)
+    pub(super) fn avancar(&mut self, ui: &mut Ui) -> bool {
+        let avancou = self.data.historico.avancar();
+        if avancou {
+            self.mostrar_atual(ui);
+        }
+        avancou
+    }
+
+    // O lugar aberto agora
+    pub(super) fn local_atual(&self) -> Local {
+        self.data.historico.atual().map_or(Local::Geral, |(l, _)| l.clone())
+    }
+
+    // Clique num nó: pasta abre a pasta; arquivo abre a visão dele (fora da pasta aberta, a pasta dele)
+    pub(super) fn clicou_no(&mut self, ui: &mut Ui, id: &str) {
+        let local = match (grafo::alvo_do_no(id), self.local_atual()) {
+            (Some(Alvo::Pasta(p)), _) => Local::Pasta(p),
+            (Some(Alvo::Arquivo(a)), Local::Pasta(aberta)) if pasta_de(&a) != aberta => Local::Pasta(pasta_de(&a).to_string()),
+            (Some(Alvo::Arquivo(a)), _) => Local::Arquivo(a),
+            (None, _) => return,
+        };
+        self.ir_para(ui, local);
+    }
+
+    // O filtro vale para o lugar atual (e volta com ele)
+    pub(super) fn filtrar(&mut self, ui: &mut Ui, texto: String) {
+        let Some((_, nivel)) = self.data.historico.atual_mut() else { return };
+        if nivel.filtro == texto {
+            return;
+        }
+        nivel.filtro = texto.clone();
+        let (grafo, filtrado, total) = (nivel.grafo, analise::filtrar(&nivel.visao, &texto), nivel.visao.nos.len());
+        self.pintar(ui, grafo, &filtrado);
+        if !texto.trim().is_empty() {
+            self.lblDetalhes.set_text(ui, format!("Filtro: {} de {total} nós", filtrado.nos.len()));
+        }
+    }
+    // #endregion
+
+    // #region Mostrar o lugar
+    // Mostra só o grafo do lugar atual e acerta filtro, detalhes, trilha e botões
+    fn mostrar_atual(&mut self, ui: &mut Ui) {
+        let Some((local, nivel)) = self.data.historico.atual() else { return };
+        let (local, grafo, filtro) = (local.clone(), nivel.grafo, nivel.filtro.clone());
+        let grafos: Vec<NodeGraph> = self.data.historico.guardados().map(|n| n.grafo).collect();
+        for g in grafos {
+            let _ = ui.set_prop(g.id(), "visible", g == grafo);
+        }
+        if self.edtFiltro.text(ui) != filtro {
+            self.edtFiltro.set_text(ui, filtro);
+        }
+        if let Some(projeto) = self.data.projeto.as_ref() {
+            let (titulo, texto) = match &local {
+                Local::Geral => ("Raiz do projeto", format!("{}\n{}", analise::resumo(projeto), grafo::detalhes_pasta(projeto, "."))),
+                Local::Pasta(p) => ("Pasta", grafo::detalhes_pasta(projeto, p)),
+                Local::Arquivo(a) => ("Arquivo", grafo::detalhes_arquivo(projeto, a)),
+            };
+            self.lblDetalhes.set_text(ui, titulo);
+            self.memDetalhes.set_text(ui, texto);
+        }
+        // O foco no grafo: as teclas de navegação (Backspace, Alt+←/→) já valem
+        ui.set_focus(grafo.id());
+        self.atualizar_navegacao(ui);
+    }
+
+    // Botões Voltar/Avançar/Visão geral e a trilha clicável
+    fn atualizar_navegacao(&mut self, ui: &mut Ui) {
+        let historico = &self.data.historico;
+        let (voltar, avancar) = (historico.pode_voltar(), historico.pode_avancar());
+        let na_raiz = historico.atual().is_none_or(|(l, _)| *l == Local::Geral);
+        self.btnVoltar.set_enabled(ui, voltar);
+        self.btnAvancar.set_enabled(ui, avancar);
+        self.btnVisaoGeral.set_enabled(ui, !na_raiz);
+        let antigos = std::mem::take(&mut self.data.trilha);
+        ui.free_many(&antigos);
+        let Some(projeto) = self.data.projeto.as_ref() else { return };
+        let itens = navegacao::trilha(&self.local_atual(), &projeto.nome);
+        let painel = self.pnlTrilha.id();
+        let dono = self.form.id();
+        let ultimo = itens.len() - 1;
+        for (i, (rotulo, local)) in itens.into_iter().enumerate() {
+            if i > 0 {
+                if let Ok(sep) = ui.create("Label", Some(painel)) {
+                    let _ = ui.set_prop(sep, "text", "›");
+                    let _ = ui.set_prop(sep, "width", 14.0);
+                    let _ = ui.set_prop(sep, "height", 30.0);
+                    self.data.trilha.push(sep);
+                }
+            }
+            let Ok(botao) = ui.create("Button", Some(painel)) else { continue };
+            let largura = (rotulo.chars().count() as f64 * 7.6 + 28.0).clamp(48.0, 420.0);
+            let _ = ui.set_prop(botao, "text", rotulo.as_str());
+            let _ = ui.set_prop(botao, "name", format!("btnTrilha{i}").as_str());
+            let _ = ui.set_prop(botao, "width", largura);
+            let _ = ui.set_prop(botao, "height", 30.0);
+            let _ = ui.set_prop(botao, "style", if i == ultimo { "secondary" } else { "ghost" });
+            let _ = ui.set_prop(botao, "enabled", i != ultimo);
+            ui.on(botao, "on_click", move |ui, _, _| {
+                let local = local.clone();
+                ui.with_form::<FrmDiagram>(dono, move |form, ui| form.ir_para(ui, local));
+            });
+            self.data.trilha.push(botao);
+        }
+    }
+    // #endregion
+
+    // #region Grafos
+    // Cria o grafo de um lugar novo (no mesmo painel, com o mesmo clique)
+    fn criar_grafo(&mut self, ui: &mut Ui) -> Option<NodeGraph> {
+        let id = ui.create("NodeGraph", Some(self.pnlGrafos.id())).ok()?;
+        let _ = ui.set_prop(id, "align", "client");
+        let dono = self.form.id();
+        ui.on(id, "on_node_click", move |ui, _, args| {
+            let no = args.text().unwrap_or_default().to_string();
+            ui.with_form::<FrmDiagram>(dono, move |form, ui| form.clicou_no(ui, &no));
+        });
+        Some(NodeGraph { id })
+    }
+
+    // Solta o grafo de um lugar que saiu do histórico (o do form fica, vazio)
+    fn soltar(&mut self, ui: &mut Ui, nivel: Nivel) {
+        if nivel.grafo == self.grfDiagrama {
+            let _ = ui.set_prop(nivel.grafo.id(), "visible", true);
+        } else {
+            ui.free(nivel.grafo.id());
+        }
+    }
+
+    // Passa o diagrama para o grafo (nós em ciclo em vermelho)
+    pub(super) fn pintar(&self, ui: &mut Ui, grafo: NodeGraph, diagrama: &Diagrama) {
+        let nos: Vec<GraphNode> = diagrama
+            .nos
+            .iter()
+            .map(|no| {
+                let em_ciclo = self.data.em_ciclo.contains(&no.id);
+                GraphNode {
+                    id: no.id.clone(),
+                    title: no.titulo.clone(),
+                    subtitle: match (em_ciclo, no.subtitulo.is_empty()) {
+                        (true, true) => "em ciclo".into(),
+                        (true, false) => format!("{} · em ciclo", no.subtitulo),
+                        _ => no.subtitulo.clone(),
+                    },
+                    icon: match no.tipo {
+                        TipoNo::Pasta => "material:folder".into(),
+                        TipoNo::Arquivo | TipoNo::Externo => "material:description".into(),
+                    },
+                    color: Color::from_hex(match no.tipo {
+                        _ if em_ciclo => "#EF4444",
+                        TipoNo::Pasta => "#3B82F6",
+                        TipoNo::Arquivo => "#10B981",
+                        TipoNo::Externo => "#9CA3AF",
+                    }),
+                    x: no.x,
+                    y: no.y,
+                    width: Some(280.0),
+                    ..GraphNode::default()
+                }
+            })
+            .collect();
+        let cabos: Vec<GraphCable> = diagrama
+            .ligacoes
+            .iter()
+            .enumerate()
+            .map(|(i, l)| GraphCable {
+                id: format!("c{i}"),
+                from: l.de.clone(),
+                to: l.para.clone(),
+                label: if l.quantidade > 1 { l.quantidade.to_string() } else { String::new() },
+                ..GraphCable::default()
+            })
+            .collect();
+        grafo.set_cables(ui, &[]);
+        grafo.set_nodes(ui, &nos);
+        grafo.set_cables(ui, &cabos);
+    }
+    // #endregion
+}

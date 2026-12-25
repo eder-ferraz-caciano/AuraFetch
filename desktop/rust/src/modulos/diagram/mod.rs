@@ -3,3 +3,4 @@
 pub mod analise;
 pub mod dependencias;
 pub mod grafo;
+pub mod navegacao;

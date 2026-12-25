@@ -90,10 +90,14 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.btnTema_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTema_click));
     ui.register_handler("frmPrincipal.cmdPaleta_select", aylis::prelude::instances::form_handler(FrmPrincipal::cmdPaleta_select));
     ui.register_form_class("frmDiagram", FrmDiagram::bind);
+    ui.register_handler("frmDiagram.frmDiagram_keyDown", aylis::prelude::instances::form_handler(FrmDiagram::frmDiagram_keyDown));
+    ui.register_handler("frmDiagram.frmDiagram_navigate", aylis::prelude::instances::form_handler(FrmDiagram::frmDiagram_navigate));
     ui.register_handler("frmDiagram.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmDiagram::tmrProgresso_timer));
     ui.register_handler("frmDiagram.dlgPasta_select", aylis::prelude::instances::form_handler(FrmDiagram::dlgPasta_select));
     ui.register_handler("frmDiagram.dlgExportar_select", aylis::prelude::instances::form_handler(FrmDiagram::dlgExportar_select));
     ui.register_handler("frmDiagram.btnEscolher_click", aylis::prelude::instances::form_handler(FrmDiagram::btnEscolher_click));
+    ui.register_handler("frmDiagram.btnVoltar_click", aylis::prelude::instances::form_handler(FrmDiagram::btnVoltar_click));
+    ui.register_handler("frmDiagram.btnAvancar_click", aylis::prelude::instances::form_handler(FrmDiagram::btnAvancar_click));
     ui.register_handler("frmDiagram.btnVisaoGeral_click", aylis::prelude::instances::form_handler(FrmDiagram::btnVisaoGeral_click));
     ui.register_handler("frmDiagram.edtFiltro_change", aylis::prelude::instances::form_handler(FrmDiagram::edtFiltro_change));
     ui.register_handler("frmDiagram.btnPng_click", aylis::prelude::instances::form_handler(FrmDiagram::btnPng_click));
@@ -245,9 +249,12 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.trvColecao_collapse", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_collapse));
     ui.register_handler("frmHttp.trvColecao_keyDown", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_keyDown));
     ui.register_handler("frmHttp.btnConfirmaNao_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaNao_click));
+    ui.register_handler("frmHttp.btnConfirmaNao_keyDown", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaNao_keyDown));
     ui.register_handler("frmHttp.btnConfirmaSim_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaSim_click));
+    ui.register_handler("frmHttp.btnConfirmaSim_keyDown", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaSim_keyDown));
     ui.register_handler("frmHttp.btnCurlFechar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlFechar_click));
     ui.register_handler("frmHttp.btnCurlCriar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlCriar_click));
+    ui.register_handler("frmHttp.memCurl_keyDown", aylis::prelude::instances::form_handler(FrmHttp::memCurl_keyDown));
     ui.register_handler("frmHttp.edtNome_change", aylis::prelude::instances::form_handler(FrmHttp::edtNome_change));
     ui.register_handler("frmHttp.cmbMetodo_change", aylis::prelude::instances::form_handler(FrmHttp::cmbMetodo_change));
     ui.register_handler("frmHttp.edtUrl_change", aylis::prelude::instances::form_handler(FrmHttp::edtUrl_change));

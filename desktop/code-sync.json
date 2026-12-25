@@ -57,13 +57,21 @@
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 3,
     "frmDiagram.btnAbrirCaminho_click": 2,
+    "frmDiagram.btnAvancar_click": 1,
     "frmDiagram.btnCancelar_click": 1,
     "frmDiagram.btnEscolher_click": 1,
-    "frmDiagram.btnVisaoGeral_click": 1,
+    "frmDiagram.btnPng_click": 1,
+    "frmDiagram.btnSvg_click": 1,
+    "frmDiagram.btnVisaoGeral_click": 2,
+    "frmDiagram.btnVoltar_click": 1,
+    "frmDiagram.dlgExportar_select": 2,
     "frmDiagram.dlgPasta_select": 2,
     "frmDiagram.edtCaminho_keyDown": 1,
+    "frmDiagram.edtFiltro_change": 2,
     "frmDiagram.estVazio_action": 1,
-    "frmDiagram.grfDiagrama_node_click": 1,
+    "frmDiagram.frmDiagram_keyDown": 1,
+    "frmDiagram.frmDiagram_navigate": 1,
+    "frmDiagram.grfDiagrama_node_click": 2,
     "frmDiagram.tmrProgresso_timer": 2,
     "frmDiff.btnCopiar_click": 2,
     "frmDiff.chkEspacos_change": 1,
@@ -303,16 +311,20 @@
         "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
         "frmCron/edtExpressao.on_change": "edtExpressao_change",
         "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
+        "frmDiagram/btnAvancar.on_click": "btnAvancar_click",
         "frmDiagram/btnCancelar.on_click": "btnCancelar_click",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
         "frmDiagram/btnPng.on_click": "btnPng_click",
         "frmDiagram/btnSvg.on_click": "btnSvg_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
+        "frmDiagram/btnVoltar.on_click": "btnVoltar_click",
         "frmDiagram/dlgExportar.on_select": "dlgExportar_select",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
         "frmDiagram/edtFiltro.on_change": "edtFiltro_change",
         "frmDiagram/estVazio.on_action": "estVazio_action",
+        "frmDiagram/frmDiagram.on_key_down": "frmDiagram_keyDown",
+        "frmDiagram/frmDiagram.on_navigate": "frmDiagram_navigate",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
         "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
         "frmDiff/btnCopiar.on_click": "btnCopiar_click",
@@ -337,7 +349,9 @@
         "frmHttp/btnArquivo.on_click": "btnArquivo_click",
         "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
         "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+        "frmHttp/btnConfirmaNao.on_key_down": "btnConfirmaNao_keyDown",
         "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
+        "frmHttp/btnConfirmaSim.on_key_down": "btnConfirmaSim_keyDown",
         "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
         "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
         "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
@@ -387,6 +401,7 @@
         "frmHttp/frmHttp.on_show": "frmHttp_show",
         "frmHttp/lstHistorico.on_change": "lstHistorico_change",
         "frmHttp/memCorpo.on_change": "memCorpo_change",
+        "frmHttp/memCurl.on_key_down": "memCurl_keyDown",
         "frmHttp/memGlobais.on_change": "memGlobais_change",
         "frmHttp/memGraphqlVariaveis.on_change": "memGraphqlVariaveis_change",
         "frmHttp/memHeaders.on_change": "memHeaders_change",
@@ -749,6 +764,10 @@
           "hash": "v2:39eec8f1af8189f3",
           "seen": 2
         },
+        "frmDiagram.btnAvancar_click": {
+          "hash": "v2:e9843e984c737e9f",
+          "seen": 1
+        },
         "frmDiagram.btnCancelar_click": {
           "hash": "v2:6cb4ae834ed5beb5",
           "seen": 1
@@ -758,20 +777,24 @@
           "seen": 1
         },
         "frmDiagram.btnPng_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:d0b3a2d72cc60be8",
+          "seen": 1
         },
         "frmDiagram.btnSvg_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:4d6ce4a78856cc2f",
+          "seen": 1
         },
         "frmDiagram.btnVisaoGeral_click": {
-          "hash": "v2:00f5584ab071c4be",
+          "hash": "v2:f764c98a83fbb20b",
+          "seen": 2
+        },
+        "frmDiagram.btnVoltar_click": {
+          "hash": "v2:03253b9ce19e9d83",
           "seen": 1
         },
         "frmDiagram.dlgExportar_select": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:c90bcdf63d3f0498",
+          "seen": 2
         },
         "frmDiagram.dlgPasta_select": {
           "hash": "v2:e82da42c24fabecb",
@@ -782,16 +805,24 @@
           "seen": 1
         },
         "frmDiagram.edtFiltro_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:bdb6220f526df6d2",
+          "seen": 2
         },
         "frmDiagram.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
         },
-        "frmDiagram.grfDiagrama_node_click": {
-          "hash": "v2:2d544edf7d43fb2c",
+        "frmDiagram.frmDiagram_keyDown": {
+          "hash": "v2:7bce718e0247a5d3",
           "seen": 1
+        },
+        "frmDiagram.frmDiagram_navigate": {
+          "hash": "v2:5e0821af6be67145",
+          "seen": 1
+        },
+        "frmDiagram.grfDiagrama_node_click": {
+          "hash": "v2:ae4fc277785d679f",
+          "seen": 2
         },
         "frmDiagram.tmrProgresso_timer": {
           "hash": "v2:3df76baf69a9d95b",
@@ -881,9 +912,17 @@
           "hash": "v2:b514d99eee98eb5d",
           "seen": 1
         },
+        "frmHttp.btnConfirmaNao_keyDown": {
+          "hash": "v2:2f28d01cda39ae44",
+          "seen": 0
+        },
         "frmHttp.btnConfirmaSim_click": {
           "hash": "v2:9becd4b407e0682e",
           "seen": 4
+        },
+        "frmHttp.btnConfirmaSim_keyDown": {
+          "hash": "v2:2f28d01cda39ae44",
+          "seen": 0
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -1080,6 +1119,10 @@
         "frmHttp.memCorpo_change": {
           "hash": "v2:70371e093e060baf",
           "seen": 3
+        },
+        "frmHttp.memCurl_keyDown": {
+          "hash": "v2:2f28d01cda39ae44",
+          "seen": 0
         },
         "frmHttp.memGlobais_change": {
           "hash": "v2:cb3df579eda96a11",
@@ -1516,6 +1559,7 @@
     "btnAplicar",
     "btnArquivo",
     "btnAssinar",
+    "btnAvancar",
     "btnBaixo",
     "btnCancelar",
     "btnCima",
@@ -1597,6 +1641,7 @@
     "btnTestar",
     "btnTodas",
     "btnVisaoGeral",
+    "btnVoltar",
     "btnWsEnviar",
     "btnWsLimpar",
     "chkCaixa",
@@ -1867,6 +1912,7 @@
     "pnlEndereco",
     "pnlExpressao",
     "pnlFlags",
+    "pnlGrafos",
     "pnlGraphqlVars",
     "pnlGrupos",
     "pnlHistoricoTopo",
@@ -1902,6 +1948,7 @@
     "pnlTitulos",
     "pnlToken",
     "pnlTopo",
+    "pnlTrilha",
     "pnlTroca",
     "pnlUrl",
     "pnlVideo",

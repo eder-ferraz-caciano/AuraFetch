@@ -221,6 +221,49 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
 }
 // #endregion
 
+// #region Visão de um arquivo
+// O arquivo no meio, quem o importa à esquerda e o que ele importa à direita
+pub fn visao_arquivo(projeto: &Projeto, arquivo: &str) -> Diagrama {
+    let Some(indice) = projeto.arquivos.iter().position(|a| a == arquivo) else {
+        return Diagrama::default();
+    };
+    let mut antes: BTreeSet<usize> = BTreeSet::new();
+    let mut depois: BTreeSet<usize> = BTreeSet::new();
+    let mut ligacoes = Vec::new();
+    for &(origem, destino) in &projeto.dependencias {
+        if origem == indice && destino != indice {
+            depois.insert(destino);
+        } else if destino == indice && origem != indice {
+            antes.insert(origem);
+        } else {
+            continue;
+        }
+        ligacoes.push(Ligacao {
+            de: id_arquivo(&projeto.arquivos[origem]),
+            para: id_arquivo(&projeto.arquivos[destino]),
+            quantidade: 1,
+        });
+    }
+    let mut nos = Vec::new();
+    let meio = antes.len().max(depois.len()).saturating_sub(1) as f64 / 2.0;
+    for (coluna, grupo) in [(0.0, antes.into_iter().collect::<Vec<_>>()), (1.0, vec![indice]), (2.0, depois.into_iter().collect())] {
+        for (linha, &i) in grupo.iter().enumerate() {
+            let caminho = &projeto.arquivos[i];
+            let central = i == indice;
+            nos.push(No {
+                id: id_arquivo(caminho),
+                titulo: caminho.rsplit('/').next().unwrap_or(caminho).to_string(),
+                subtitulo: format!("{}/", pasta_de(caminho)),
+                tipo: if central { TipoNo::Arquivo } else { TipoNo::Externo },
+                x: coluna * LARGURA_COLUNA,
+                y: if central { meio * ALTURA_LINHA } else { linha as f64 * ALTURA_LINHA },
+            });
+        }
+    }
+    Diagrama { nos, ligacoes }
+}
+// #endregion
+
 // #region Detalhes e clique
 // Traduz o id de um nó no que a tela deve abrir
 pub fn alvo_do_no(id: &str) -> Option<Alvo> {
