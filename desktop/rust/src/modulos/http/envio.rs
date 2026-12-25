@@ -232,7 +232,8 @@ pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
 // #region Auxiliares
 // Falha de rede em português
 fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
-    let texto = t.to_string();
+    // Sem a URL: o texto do ureq começa por ela (uma URL de 120 KB virava a mensagem)
+    let texto = texto_sem_url(t);
     let minusculo = texto.to_ascii_lowercase();
     if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {
         return certificado;
@@ -271,6 +272,19 @@ fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
             crate::compartilhado::rede::erro_pt(&texto)
         ),
     }
+}
+
+// O erro do ureq sem a URL: o tipo, a mensagem e a causa (o `to_string` traz a URL inteira)
+fn texto_sem_url(t: &ureq::Transport) -> String {
+    let mut partes = vec![t.kind().to_string()];
+    if let Some(m) = t.message() {
+        partes.push(m.to_string());
+    }
+    if let Some(causa) = std::error::Error::source(t) {
+        partes.push(causa.to_string());
+    }
+    let texto = partes.join(": ");
+    crate::compartilhado::texto::encurtar(&texto, 300)
 }
 // #endregion
 
@@ -503,6 +517,46 @@ mod testes {
             h
         );
         assert!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:9090/b").is_empty());
+    }
+
+    // N1: URL de 120 KB e o servidor fecha a conexão: mensagem curta, sem a URL, em pt-BR
+    #[test]
+    fn conexao_cortada_com_url_enorme() {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut conexao, _)) = ouvinte.accept() {
+                let mut lixo = [0u8; 4096];
+                let _ = std::io::Read::read(&mut conexao, &mut lixo);
+                drop(conexao);
+            }
+        });
+        let pedido = Pedido {
+            metodo: "GET".into(),
+            url: format!(
+                "http://127.0.0.1:{porta}/echo?q={}",
+                "%C3%A9".repeat(20_000)
+            ),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
+        assert!(
+            erro.len() < 400,
+            "{} bytes: {}",
+            erro.len(),
+            &erro[..200.min(erro.len())]
+        );
+        assert!(!erro.contains("%C3%A9"), "{erro}");
+        assert!(
+            !erro.to_ascii_lowercase().contains("unexpected eof"),
+            "{erro}"
+        );
+        assert!(
+            erro.contains("fechou a conexão") || erro.contains("caiu"),
+            "{erro}"
+        );
     }
 }
 // #endregion
