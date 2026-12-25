@@ -6,7 +6,7 @@ Version:        %{versao}
 Release:        1%{?dist}
 Summary:        Ferramentas de desenvolvimento: HTTP, RTSP, etiquetas, rede e validadores
 License:        MIT
-URL:            https://github.com/
+URL:            https://github.com/eder-ferraz-caciano/AuraFetch
 
 # O vídeo ao vivo (RTSP/MJPEG) decodifica pelo GStreamer; o H.265 das câmeras vem do libav
 Requires:       gstreamer1
