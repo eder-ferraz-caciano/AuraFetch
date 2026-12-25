@@ -1,0 +1,227 @@
+//! O modelo do diagrama: tabelas, campos, ligações e o que a tela guarda junto (posição,
+//! campos ocultos). É o mesmo do arquivo `.aurabanco.json`, versionável.
+
+use serde::{Deserialize, Serialize};
+
+// #region Tipos
+/// O diagrama inteiro: o que veio do banco (ou foi desenhado) e as opções da visão.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Diagrama {
+    /// Versão do formato do arquivo.
+    pub versao: u32,
+    pub nome: String,
+    /// De onde veio ("postgres", "mysql", "sqlserver", "sqlite" ou "" para projeto do zero).
+    pub origem: String,
+    pub tabelas: Vec<Tabela>,
+    /// As FKs reais (do catálogo ou do DDL) e as desenhadas à mão.
+    pub ligacoes: Vec<Ligacao>,
+    pub opcoes: Opcoes,
+}
+
+/// Uma tabela (ou view) e a posição do card dela.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Tabela {
+    pub schema: String,
+    pub nome: String,
+    pub comentario: String,
+    pub colunas: Vec<Coluna>,
+    pub x: f32,
+    pub y: f32,
+    /// Fora do desenho (o filtro de tabelas).
+    pub oculta: bool,
+    /// Só PK e FKs no card (os outros campos ocultos).
+    pub compacta: bool,
+    pub view: bool,
+}
+
+/// Um campo da tabela.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Coluna {
+    pub nome: String,
+    pub tipo: String,
+    pub nulo: bool,
+    pub pk: bool,
+    pub unico: bool,
+    pub padrao: String,
+    pub comentario: String,
+}
+
+/// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Ligacao {
+    pub nome: String,
+    pub de: String,
+    pub de_colunas: Vec<String>,
+    pub para: String,
+    pub para_colunas: Vec<String>,
+    /// Deduzida pela convenção de nomes (`cliente_id` → `cliente`), e não do catálogo.
+    pub inferida: bool,
+}
+
+/// As opções da visão, salvas com o diagrama.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Opcoes {
+    /// Mostra as FKs inferidas pela convenção de nomes.
+    pub mostrar_inferidas: bool,
+    /// A tabela referenciada pode estar no plural (`cliente_id` → `clientes`).
+    pub plural: bool,
+    /// Sufixo da convenção (`_id`).
+    pub sufixo: String,
+    /// Mostra o schema no título do card.
+    pub mostrar_schema: bool,
+}
+
+impl Default for Opcoes {
+    fn default() -> Self {
+        Opcoes { mostrar_inferidas: true, plural: true, sufixo: "_id".into(), mostrar_schema: false }
+    }
+}
+
+/// Quantos de cada lado: 1 ou muitos, e se o lado de muitos pode ficar sem (nulo).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cardinalidade {
+    /// A FK é única (ou é a PK inteira): um para um.
+    pub um_para_um: bool,
+    /// A FK aceita nulo: a ligação é opcional (zero ou um do lado referenciado).
+    pub opcional: bool,
+}
+// #endregion
+
+// #region Consultas
+impl Diagrama {
+    /// Versão atual do formato do arquivo.
+    pub const VERSAO: u32 = 1;
+
+    // A tabela pelo identificador (`schema.nome`, ou só `nome` sem schema)
+    pub fn tabela(&self, id: &str) -> Option<&Tabela> {
+        self.tabelas.iter().find(|t| t.id() == id)
+    }
+
+    // A tabela pelo identificador, para mudar
+    pub fn tabela_mut(&mut self, id: &str) -> Option<&mut Tabela> {
+        self.tabelas.iter_mut().find(|t| t.id() == id)
+    }
+
+    // As ligações reais mais as inferidas (se ligadas), sem repetir uma real
+    pub fn todas_ligacoes(&self) -> Vec<Ligacao> {
+        let mut todas = self.ligacoes.clone();
+        if self.opcoes.mostrar_inferidas {
+            for inferida in crate::modulos::banco::inferencia::inferir(self) {
+                todas.push(inferida);
+            }
+        }
+        todas
+    }
+
+    // A cardinalidade de uma ligação, pelos campos da FK
+    pub fn cardinalidade(&self, ligacao: &Ligacao) -> Cardinalidade {
+        let Some(tabela) = self.tabela(&ligacao.de) else {
+            return Cardinalidade { um_para_um: false, opcional: false };
+        };
+        let colunas: Vec<&Coluna> = ligacao.de_colunas.iter().filter_map(|n| tabela.coluna(n)).collect();
+        let pks: Vec<&str> = tabela.colunas.iter().filter(|c| c.pk).map(|c| c.nome.as_str()).collect();
+        let fk_e_pk = !pks.is_empty()
+            && pks.len() == ligacao.de_colunas.len()
+            && pks.iter().all(|p| ligacao.de_colunas.iter().any(|c| c == p));
+        let unica = colunas.len() == 1 && colunas[0].unico;
+        Cardinalidade { um_para_um: fk_e_pk || unica, opcional: colunas.iter().any(|c| c.nulo) }
+    }
+
+    // Os schemas presentes, em ordem
+    pub fn schemas(&self) -> Vec<String> {
+        let mut lista: Vec<String> = self.tabelas.iter().map(|t| t.schema.clone()).collect();
+        lista.sort();
+        lista.dedup();
+        lista
+    }
+
+    // Um nome de tabela novo que ainda não existe ("tabela_1", "tabela_2"...)
+    pub fn nome_livre(&self, base: &str) -> String {
+        (1..)
+            .map(|n| format!("{base}_{n}"))
+            .find(|nome| !self.tabelas.iter().any(|t| t.nome == *nome))
+            .unwrap_or_else(|| base.to_string())
+    }
+}
+
+impl Tabela {
+    // O identificador da tabela no diagrama: `schema.nome` (ou só o nome sem schema)
+    pub fn id(&self) -> String {
+        if self.schema.is_empty() { self.nome.clone() } else { format!("{}.{}", self.schema, self.nome) }
+    }
+
+    // O campo pelo nome (sem diferenciar maiúsculas)
+    pub fn coluna(&self, nome: &str) -> Option<&Coluna> {
+        self.colunas.iter().find(|c| c.nome.eq_ignore_ascii_case(nome))
+    }
+}
+// #endregion
+
+// #region Arquivo
+// O diagrama em JSON legível (o arquivo versionável)
+pub fn para_json(diagrama: &Diagrama) -> Result<String, String> {
+    let mut copia = diagrama.clone();
+    copia.versao = Diagrama::VERSAO;
+    serde_json::to_string_pretty(&copia).map_err(|e| format!("não foi possível gravar o diagrama: {e}"))
+}
+
+// Lê um diagrama salvo (recusa versão mais nova que a deste programa)
+pub fn de_json(texto: &str) -> Result<Diagrama, String> {
+    let diagrama: Diagrama =
+        serde_json::from_str(texto).map_err(|e| format!("o arquivo não é um diagrama do AuraFetch: {e}"))?;
+    if diagrama.versao > Diagrama::VERSAO {
+        return Err(format!("o diagrama é da versão {} do formato; este programa lê até a {}.", diagrama.versao, Diagrama::VERSAO));
+    }
+    Ok(diagrama)
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    // Tabela com campos (nome, nulo, pk)
+    pub fn tabela(nome: &str, campos: &[(&str, bool, bool)]) -> Tabela {
+        Tabela {
+            schema: "public".into(),
+            nome: nome.into(),
+            colunas: campos
+                .iter()
+                .map(|(n, nulo, pk)| Coluna { nome: (*n).into(), tipo: "integer".into(), nulo: *nulo, pk: *pk, ..Default::default() })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn json_ida_e_volta() {
+        let d = Diagrama { nome: "x".into(), tabelas: vec![tabela("a", &[("id", false, true)])], ..Default::default() };
+        let volta = de_json(&para_json(&d).unwrap()).unwrap();
+        assert_eq!(volta.tabelas, d.tabelas);
+        assert_eq!(volta.versao, Diagrama::VERSAO);
+    }
+
+    #[test]
+    fn recusa_versao_nova() {
+        assert!(de_json(r#"{"versao": 99}"#).is_err());
+        assert!(de_json("isso não é json").is_err());
+    }
+
+    #[test]
+    fn cardinalidade_pela_fk() {
+        let mut d = Diagrama::default();
+        d.tabelas.push(tabela("pedido", &[("id", false, true), ("cliente_id", true, false)]));
+        d.tabelas.push(tabela("perfil", &[("usuario_id", false, true)]));
+        let opcional = Ligacao { de: "public.pedido".into(), de_colunas: vec!["cliente_id".into()], ..Default::default() };
+        assert_eq!(d.cardinalidade(&opcional), Cardinalidade { um_para_um: false, opcional: true });
+        let um = Ligacao { de: "public.perfil".into(), de_colunas: vec!["usuario_id".into()], ..Default::default() };
+        assert_eq!(d.cardinalidade(&um), Cardinalidade { um_para_um: true, opcional: false });
+    }
+}
+// #endregion

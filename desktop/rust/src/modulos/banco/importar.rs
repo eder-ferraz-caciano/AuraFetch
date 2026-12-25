@@ -1,0 +1,517 @@
+//! Importa um `.sql` de DDL (PostgreSQL, MySQL, SQL Server ou SQLite): `CREATE TABLE`, as
+//! restrições (PK, UNIQUE, FOREIGN KEY, REFERENCES), `ALTER TABLE ... ADD ... FOREIGN KEY` e
+//! `COMMENT ON`. O resto (índices, inserts, funções) é pulado e contado, sem erro.
+
+use crate::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
+
+// #region Tipos
+/// O resultado da importação e o que ficou de fora.
+pub struct Importado {
+    pub diagrama: Diagrama,
+    /// Comandos que não são de estrutura de tabela (pulados).
+    pub pulados: usize,
+}
+
+/// Um pedaço do SQL: palavra, nome entre aspas, texto, símbolo ou um grupo entre parênteses.
+#[derive(Clone, Debug, PartialEq)]
+enum Pedaco {
+    Palavra(String),
+    Citado(String),
+    Texto(String),
+    Simbolo(char),
+    Grupo(Vec<Pedaco>),
+}
+// #endregion
+
+// #region Importação
+// Lê o DDL e monta o diagrama
+pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
+    let pedacos = agrupar(&mut tokens(sql)?.into_iter())?;
+    let mut diagrama = Diagrama { nome: nome.to_string(), versao: Diagrama::VERSAO, ..Default::default() };
+    let mut pulados = 0;
+    for comando in pedacos.split(|p| *p == Pedaco::Simbolo(';')).filter(|c| !c.is_empty()) {
+        let palavras: Vec<String> = comando.iter().take(4).filter_map(palavra).collect();
+        let inicio: Vec<&str> = palavras.iter().map(String::as_str).collect();
+        match inicio.as_slice() {
+            ["CREATE", "TABLE", ..] | ["CREATE", "TEMPORARY", "TABLE", ..] | ["CREATE", "UNLOGGED", "TABLE", ..] => {
+                criar_tabela(comando, &mut diagrama)?;
+            }
+            ["ALTER", "TABLE", ..] => alterar_tabela(comando, &mut diagrama),
+            ["COMMENT", "ON", ..] => comentario(comando, &mut diagrama),
+            _ => pulados += 1,
+        }
+    }
+    if diagrama.tabelas.is_empty() {
+        return Err("o arquivo não tem nenhum CREATE TABLE.".into());
+    }
+    resolver_referencias(&mut diagrama);
+    Ok(Importado { diagrama, pulados })
+}
+
+// CREATE TABLE [IF NOT EXISTS] nome ( campos e restrições )
+fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), String> {
+    let posicao = comando.iter().position(|p| palavra(p).as_deref() == Some("TABLE")).unwrap_or(0) + 1;
+    let mut resto = &comando[posicao..];
+    if resto.len() > 2 && palavra(&resto[0]).as_deref() == Some("IF") {
+        resto = &resto[3..];
+    }
+    let (schema, nome, depois) = nome_qualificado(resto).ok_or("CREATE TABLE sem o nome da tabela")?;
+    let Some(Pedaco::Grupo(corpo)) = depois.first() else {
+        // CREATE TABLE ... AS SELECT: sem campos para mostrar
+        return Ok(());
+    };
+    let mut tabela = Tabela { schema, nome, ..Default::default() };
+    let mut ligacoes = Vec::new();
+    for definicao in corpo.split(|p| *p == Pedaco::Simbolo(',')).filter(|d| !d.is_empty()) {
+        definicao_da_tabela(definicao, &mut tabela, &mut ligacoes);
+    }
+    // MySQL: COMMENT = '...' depois dos parênteses
+    if let Some(i) = depois.iter().position(|p| palavra(p).as_deref() == Some("COMMENT"))
+        && let Some(texto) = depois[i + 1..].iter().find_map(|p| if let Pedaco::Texto(t) = p { Some(t.clone()) } else { None }) {
+            tabela.comentario = texto;
+        }
+    diagrama.tabelas.retain(|t| t.id() != tabela.id());
+    diagrama.tabelas.push(tabela);
+    diagrama.ligacoes.extend(ligacoes);
+    Ok(())
+}
+
+// Uma linha dentro do CREATE TABLE: restrição da tabela ou campo
+fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
+    let primeira = palavra(&def[0]).unwrap_or_default();
+    let (nome_restricao, def) = if primeira == "CONSTRAINT" && def.len() > 2 {
+        (texto_de(&def[1]), &def[2..])
+    } else {
+        (String::new(), def)
+    };
+    let chave = palavra(&def[0]).unwrap_or_default();
+    match chave.as_str() {
+        "PRIMARY" => {
+            for nome in colunas_do_grupo(def) {
+                if let Some(c) = tabela.colunas.iter_mut().find(|c| c.nome.eq_ignore_ascii_case(&nome)) {
+                    c.pk = true;
+                    c.nulo = false;
+                }
+            }
+        }
+        "UNIQUE" => {
+            let nomes = colunas_do_grupo(def);
+            if let [unica] = nomes.as_slice()
+                && let Some(c) = tabela.colunas.iter_mut().find(|c| c.nome.eq_ignore_ascii_case(unica)) {
+                    c.unico = true;
+                }
+        }
+        "FOREIGN" => {
+            if let Some(l) = chave_estrangeira(def, &tabela.id(), nome_restricao) {
+                ligacoes.push(l);
+            }
+        }
+        "KEY" | "INDEX" | "CHECK" | "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
+        _ if !nome_restricao.is_empty() => {}
+        _ => campo(def, tabela, ligacoes),
+    }
+}
+
+// Um campo: nome, tipo e as opções (NOT NULL, PRIMARY KEY, UNIQUE, DEFAULT, REFERENCES, COMMENT)
+fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
+    let nome = texto_de(&def[0]);
+    if nome.is_empty() {
+        return;
+    }
+    let mut coluna = Coluna { nome: nome.clone(), nulo: true, ..Default::default() };
+    let opcoes = ["NOT", "NULL", "PRIMARY", "UNIQUE", "DEFAULT", "REFERENCES", "COMMENT", "CONSTRAINT", "CHECK", "GENERATED", "AUTO_INCREMENT", "AUTOINCREMENT", "IDENTITY", "COLLATE", "CHARACTER", "ON"];
+    let fim_do_tipo = def[1..].iter().position(|p| palavra(p).is_some_and(|w| opcoes.contains(&w.as_str()))).map(|i| i + 1).unwrap_or(def.len());
+    coluna.tipo = juntar(&def[1..fim_do_tipo]);
+    let mut i = fim_do_tipo;
+    while i < def.len() {
+        match palavra(&def[i]).as_deref() {
+            Some("NOT") => {
+                coluna.nulo = false;
+                i += 1;
+            }
+            Some("PRIMARY") => {
+                coluna.pk = true;
+                coluna.nulo = false;
+            }
+            Some("UNIQUE") => coluna.unico = true,
+            Some("AUTO_INCREMENT") | Some("AUTOINCREMENT") | Some("IDENTITY") => {
+                if !coluna.tipo.to_lowercase().contains("auto_increment") {
+                    coluna.tipo = format!("{} auto_increment", coluna.tipo).trim().to_string();
+                }
+            }
+            Some("DEFAULT") => {
+                let fim = def[i + 1..].iter().position(|p| palavra(p).is_some_and(|w| opcoes.contains(&w.as_str()))).map(|j| i + 1 + j).unwrap_or(def.len());
+                coluna.padrao = juntar(&def[i + 1..fim]);
+                i = fim;
+                continue;
+            }
+            Some("COMMENT") => {
+                if let Some(Pedaco::Texto(t)) = def.get(i + 1) {
+                    coluna.comentario = t.clone();
+                }
+            }
+            Some("REFERENCES") => {
+                if let Some((schema, alvo, depois)) = nome_qualificado(&def[i + 1..]) {
+                    let para_colunas = match depois.first() {
+                        Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
+                        _ => Vec::new(),
+                    };
+                    ligacoes.push(Ligacao {
+                        nome: format!("fk_{}_{}", tabela.nome, nome),
+                        de: tabela.id(),
+                        de_colunas: vec![nome.clone()],
+                        para: id(&schema, &alvo),
+                        para_colunas,
+                        inferida: false,
+                    });
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    tabela.colunas.push(coluna);
+}
+
+// ALTER TABLE t ADD [CONSTRAINT n] FOREIGN KEY (...) REFERENCES r (...)
+fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) {
+    let mut resto = &comando[2..];
+    while resto.first().and_then(palavra).is_some_and(|w| w == "ONLY" || w == "IF" || w == "EXISTS") {
+        resto = &resto[1..];
+    }
+    let Some((schema, nome, depois)) = nome_qualificado(resto) else { return };
+    let origem = id(&schema, &nome);
+    let Some(add) = depois.iter().position(|p| palavra(p).as_deref() == Some("ADD")) else { return };
+    let def = &depois[add + 1..];
+    let (nome_restricao, def) = if def.first().and_then(palavra).as_deref() == Some("CONSTRAINT") && def.len() > 2 {
+        (texto_de(&def[1]), &def[2..])
+    } else {
+        (String::new(), def)
+    };
+    match def.first().and_then(palavra).as_deref() {
+        Some("FOREIGN") => {
+            if let Some(l) = chave_estrangeira(def, &origem, nome_restricao) {
+                diagrama.ligacoes.push(l);
+            }
+        }
+        Some("PRIMARY") => {
+            let nomes = colunas_do_grupo(def);
+            if let Some(t) = diagrama.tabela_mut(&origem) {
+                for c in t.colunas.iter_mut().filter(|c| nomes.iter().any(|n| n.eq_ignore_ascii_case(&c.nome))) {
+                    c.pk = true;
+                    c.nulo = false;
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+// COMMENT ON TABLE t IS '...' / COMMENT ON COLUMN t.c IS '...'
+fn comentario(comando: &[Pedaco], diagrama: &mut Diagrama) {
+    let alvo = palavra(&comando[2]).unwrap_or_default();
+    let Some(Pedaco::Texto(texto)) = comando.last() else { return };
+    let partes: Vec<String> = comando[3..].iter().take_while(|p| palavra(p).as_deref() != Some("IS")).filter(|p| **p != Pedaco::Simbolo('.')).map(texto_de).collect();
+    match (alvo.as_str(), partes.as_slice()) {
+        ("TABLE", [t]) => definir_comentario(diagrama, "", t, None, texto),
+        ("TABLE", [s, t]) => definir_comentario(diagrama, s, t, None, texto),
+        ("COLUMN", [t, c]) => definir_comentario(diagrama, "", t, Some(c), texto),
+        ("COLUMN", [s, t, c]) => definir_comentario(diagrama, s, t, Some(c), texto),
+        _ => {}
+    }
+}
+
+// Põe o comentário na tabela ou no campo (procura com e sem schema)
+fn definir_comentario(diagrama: &mut Diagrama, schema: &str, tabela: &str, coluna: Option<&String>, texto: &str) {
+    let alvo = diagrama.tabelas.iter_mut().find(|t| t.nome.eq_ignore_ascii_case(tabela) && (schema.is_empty() || t.schema.eq_ignore_ascii_case(schema)));
+    if let Some(t) = alvo {
+        match coluna {
+            None => t.comentario = texto.to_string(),
+            Some(c) => {
+                if let Some(col) = t.colunas.iter_mut().find(|x| x.nome.eq_ignore_ascii_case(c)) {
+                    col.comentario = texto.to_string();
+                }
+            }
+        }
+    }
+}
+// #endregion
+
+// #region Auxiliares de comandos
+// FOREIGN KEY (a, b) REFERENCES t (x, y)
+fn chave_estrangeira(def: &[Pedaco], origem: &str, nome: String) -> Option<Ligacao> {
+    let de_colunas = colunas_do_grupo(def);
+    let refs = def.iter().position(|p| palavra(p).as_deref() == Some("REFERENCES"))?;
+    let (schema, alvo, depois) = nome_qualificado(&def[refs + 1..])?;
+    let para_colunas = match depois.first() {
+        Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
+        _ => Vec::new(),
+    };
+    Some(Ligacao { nome, de: origem.to_string(), de_colunas, para: id(&schema, &alvo), para_colunas, inferida: false })
+}
+
+// O schema e o nome no começo (`a.b` ou só `b`) e o que vem depois
+fn nome_qualificado(pedacos: &[Pedaco]) -> Option<(String, String, &[Pedaco])> {
+    let primeiro = texto_de(pedacos.first()?);
+    if primeiro.is_empty() {
+        return None;
+    }
+    if pedacos.get(1) == Some(&Pedaco::Simbolo('.')) {
+        let segundo = texto_de(pedacos.get(2)?);
+        // banco.schema.tabela (SQL Server): fica o schema e a tabela
+        if pedacos.get(3) == Some(&Pedaco::Simbolo('.')) {
+            return Some((segundo, texto_de(pedacos.get(4)?), &pedacos[5..]));
+        }
+        return Some((primeiro, segundo, &pedacos[3..]));
+    }
+    Some((String::new(), primeiro, &pedacos[1..]))
+}
+
+// Os campos do primeiro grupo entre parênteses
+fn colunas_do_grupo(def: &[Pedaco]) -> Vec<String> {
+    def.iter().find_map(|p| if let Pedaco::Grupo(g) = p { Some(nomes_do_grupo(g)) } else { None }).unwrap_or_default()
+}
+
+// Os nomes separados por vírgula de um grupo (sem `ASC`, tamanho de índice etc.)
+fn nomes_do_grupo(grupo: &[Pedaco]) -> Vec<String> {
+    grupo.split(|p| *p == Pedaco::Simbolo(',')).filter_map(|parte| parte.first().map(texto_de)).filter(|n| !n.is_empty()).collect()
+}
+
+// Refaz as referências para o id real da tabela (o DDL pode omitir o schema)
+fn resolver_referencias(diagrama: &mut Diagrama) {
+    let ids: Vec<(String, String)> = diagrama.tabelas.iter().map(|t| (t.id(), t.nome.to_lowercase())).collect();
+    let achar = |alvo: &str| -> Option<String> {
+        if ids.iter().any(|(id, _)| id == alvo) {
+            return Some(alvo.to_string());
+        }
+        let nome = alvo.rsplit('.').next().unwrap_or(alvo).to_lowercase();
+        ids.iter().find(|(_, n)| *n == nome).map(|(id, _)| id.clone())
+    };
+    let mut ligacoes = Vec::new();
+    for mut l in std::mem::take(&mut diagrama.ligacoes) {
+        if let (Some(de), Some(para)) = (achar(&l.de), achar(&l.para)) {
+            l.de = de;
+            l.para = para;
+            if l.para_colunas.is_empty()
+                && let Some(t) = diagrama.tabela(&l.para) {
+                    l.para_colunas = t.colunas.iter().filter(|c| c.pk).map(|c| c.nome.clone()).collect();
+                }
+            ligacoes.push(l);
+        }
+    }
+    diagrama.ligacoes = ligacoes;
+}
+
+// O identificador `schema.nome` (ou só `nome`)
+fn id(schema: &str, nome: &str) -> String {
+    if schema.is_empty() { nome.to_string() } else { format!("{schema}.{nome}") }
+}
+// #endregion
+
+// #region Pedaços do SQL
+// A palavra em maiúsculas (só palavras sem aspas)
+fn palavra(p: &Pedaco) -> Option<String> {
+    if let Pedaco::Palavra(w) = p { Some(w.to_uppercase()) } else { None }
+}
+
+// O nome de um pedaço (palavra ou entre aspas)
+fn texto_de(p: &Pedaco) -> String {
+    match p {
+        Pedaco::Palavra(w) | Pedaco::Citado(w) => w.clone(),
+        _ => String::new(),
+    }
+}
+
+// Junta pedaços de volta em texto (o tipo `varchar(80)`, o default `now()`)
+fn juntar(pedacos: &[Pedaco]) -> String {
+    let mut saida = String::new();
+    for p in pedacos {
+        let parte = match p {
+            Pedaco::Palavra(w) => w.clone(),
+            Pedaco::Citado(w) => format!("\"{w}\""),
+            Pedaco::Texto(t) => format!("'{}'", t.replace('\'', "''")),
+            Pedaco::Simbolo(c) => c.to_string(),
+            Pedaco::Grupo(g) => format!("({})", juntar(g).replace(" , ", ", ")),
+        };
+        let cola = matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.']) || saida.is_empty();
+        if !cola {
+            saida.push(' ');
+        }
+        saida.push_str(&parte);
+    }
+    saida.replace(",", ", ").replace(",  ", ", ")
+}
+
+// Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL)
+fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
+    let c: Vec<char> = sql.chars().collect();
+    let mut i = 0;
+    let mut saida = Vec::new();
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch == '-' && c.get(i + 1) == Some(&'-') || ch == '#' {
+            while i < c.len() && c[i] != '\n' {
+                i += 1;
+            }
+        } else if ch == '/' && c.get(i + 1) == Some(&'*') {
+            i += 2;
+            while i + 1 < c.len() && !(c[i] == '*' && c[i + 1] == '/') {
+                i += 1;
+            }
+            i += 2;
+        } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
+            if ch != '\'' {
+                i += 1;
+            }
+            let (texto, fim) = ate_fechar(&c, i, '\'', '\'')?;
+            saida.push(Pedaco::Texto(texto));
+            i = fim;
+        } else if ch == '"' || ch == '`' {
+            let (texto, fim) = ate_fechar(&c, i, ch, ch)?;
+            saida.push(Pedaco::Citado(texto));
+            i = fim;
+        } else if ch == '[' {
+            let (texto, fim) = ate_fechar(&c, i, '[', ']')?;
+            saida.push(Pedaco::Citado(texto));
+            i = fim;
+        } else if ch == '$' && c.get(i + 1).is_some_and(|x| *x == '$' || x.is_alphabetic()) {
+            // Corpo de função do Postgres ($$ ... $$): um texto só
+            let fim_tag = c[i + 1..].iter().position(|x| *x == '$').map(|p| i + 1 + p).ok_or("$ sem fechar")?;
+            let tag: String = c[i..=fim_tag].iter().collect();
+            let corpo: String = c[fim_tag + 1..].iter().collect();
+            let fim = corpo.find(&tag).ok_or("corpo $$ sem fechar")?;
+            saida.push(Pedaco::Texto(corpo[..fim].to_string()));
+            i = fim_tag + 1 + corpo[..fim].chars().count() + tag.chars().count();
+        } else if ch.is_alphanumeric() || ch == '_' {
+            let inicio = i;
+            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {
+                i += 1;
+            }
+            saida.push(Pedaco::Palavra(c[inicio..i].iter().collect()));
+        } else {
+            saida.push(Pedaco::Simbolo(ch));
+            i += 1;
+        }
+    }
+    Ok(saida)
+}
+
+// Lê até o fechamento (aspas dobradas contam como uma)
+fn ate_fechar(c: &[char], inicio: usize, abre: char, fecha: char) -> Result<(String, usize), String> {
+    let mut i = inicio + 1;
+    let mut texto = String::new();
+    while i < c.len() {
+        if c[i] == fecha {
+            if abre == fecha && c.get(i + 1) == Some(&fecha) {
+                texto.push(fecha);
+                i += 2;
+                continue;
+            }
+            return Ok((texto, i + 1));
+        }
+        if c[i] == '\\' && abre == '\'' && c.get(i + 1).is_some() {
+            texto.push(c[i + 1]);
+            i += 2;
+            continue;
+        }
+        texto.push(c[i]);
+        i += 1;
+    }
+    Err(format!("o SQL tem {abre} sem fechar"))
+}
+
+// Junta os parênteses em grupos
+fn agrupar(entrada: &mut std::vec::IntoIter<Pedaco>) -> Result<Vec<Pedaco>, String> {
+    let mut saida = Vec::new();
+    while let Some(p) = entrada.next() {
+        match p {
+            Pedaco::Simbolo('(') => saida.push(Pedaco::Grupo(agrupar(entrada)?)),
+            Pedaco::Simbolo(')') => return Ok(saida),
+            outro => saida.push(outro),
+        }
+    }
+    Ok(saida)
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    const POSTGRES: &str = r#"
+        -- comentário
+        CREATE SCHEMA vendas;
+        CREATE TABLE public.cliente (
+            id serial PRIMARY KEY,
+            email varchar(120) NOT NULL UNIQUE,
+            criado_em timestamp with time zone DEFAULT now(),
+            "Nome Completo" text
+        );
+        CREATE TABLE IF NOT EXISTS vendas.pedido (
+            id bigint GENERATED BY DEFAULT AS IDENTITY,
+            cliente_id integer REFERENCES cliente (id),
+            total numeric(12, 2) NOT NULL DEFAULT 0,
+            CONSTRAINT pedido_pk PRIMARY KEY (id)
+        );
+        CREATE INDEX idx ON vendas.pedido (cliente_id);
+        COMMENT ON TABLE public.cliente IS 'Quem compra';
+        COMMENT ON COLUMN vendas.pedido.total IS 'Em reais';
+        CREATE FUNCTION f() RETURNS trigger AS $$ BEGIN; END; $$ LANGUAGE plpgsql;
+    "#;
+
+    #[test]
+    fn importa_postgres() {
+        let r = importar(POSTGRES, "x").unwrap();
+        let d = r.diagrama;
+        assert_eq!(d.tabelas.len(), 2);
+        let cliente = d.tabela("public.cliente").unwrap();
+        assert_eq!(cliente.comentario, "Quem compra");
+        assert!(cliente.coluna("id").unwrap().pk);
+        let email = cliente.coluna("email").unwrap();
+        assert_eq!(email.tipo, "varchar(120)");
+        assert!(!email.nulo && email.unico);
+        assert_eq!(cliente.coluna("criado_em").unwrap().tipo, "timestamp with time zone");
+        assert_eq!(cliente.coluna("criado_em").unwrap().padrao, "now()");
+        assert!(cliente.coluna("Nome Completo").is_some());
+        let pedido = d.tabela("vendas.pedido").unwrap();
+        assert!(pedido.coluna("id").unwrap().pk);
+        assert_eq!(pedido.coluna("total").unwrap().tipo, "numeric(12, 2)");
+        assert_eq!(pedido.coluna("total").unwrap().comentario, "Em reais");
+        assert_eq!(d.ligacoes.len(), 1);
+        assert_eq!((d.ligacoes[0].de.as_str(), d.ligacoes[0].para.as_str()), ("vendas.pedido", "public.cliente"));
+        assert_eq!(r.pulados, 3);
+    }
+
+    #[test]
+    fn importa_mysql() {
+        let sql = "CREATE TABLE `lote` (`id` int NOT NULL AUTO_INCREMENT, `nome` varchar(80) COMMENT 'O nome', PRIMARY KEY (`id`)) ENGINE=InnoDB COMMENT='Lotes';\n\
+                   CREATE TABLE animal (id INT PRIMARY KEY, lote_id INT, KEY ix (lote_id), CONSTRAINT fk_l FOREIGN KEY (lote_id) REFERENCES lote(id) ON DELETE CASCADE);";
+        let d = importar(sql, "m").unwrap().diagrama;
+        let lote = d.tabela("lote").unwrap();
+        assert_eq!(lote.comentario, "Lotes");
+        assert_eq!(lote.coluna("nome").unwrap().comentario, "O nome");
+        assert!(lote.coluna("id").unwrap().tipo.contains("auto_increment"));
+        assert_eq!(d.ligacoes[0].nome, "fk_l");
+        assert_eq!(d.ligacoes[0].para_colunas, ["id"]);
+    }
+
+    #[test]
+    fn alter_table_e_sqlserver() {
+        let sql = "CREATE TABLE [dbo].[A] ([Id] INT IDENTITY(1,1) NOT NULL);\nCREATE TABLE dbo.B (Id INT NOT NULL, AId INT NULL);\n\
+                   ALTER TABLE ONLY dbo.A ADD CONSTRAINT PK_A PRIMARY KEY (Id);\n\
+                   ALTER TABLE dbo.B ADD CONSTRAINT FK_B_A FOREIGN KEY (AId) REFERENCES dbo.A (Id);";
+        let d = importar(sql, "s").unwrap().diagrama;
+        assert!(d.tabela("dbo.A").unwrap().coluna("Id").unwrap().pk);
+        assert_eq!(d.ligacoes[0].para, "dbo.A");
+    }
+
+    #[test]
+    fn erros() {
+        assert!(importar("SELECT 1;", "x").is_err());
+        assert!(importar("CREATE TABLE a (b text DEFAULT 'sem fim", "x").is_err());
+    }
+}
+// #endregion

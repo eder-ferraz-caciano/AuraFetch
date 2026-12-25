@@ -16,7 +16,7 @@ path = "src/main.rs"
 # De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
 [dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["mcp", "media", "providers", "ui", "vector"] }
+aylis = { version = "0.26.0", default-features = false, features = ["db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "mcp", "media", "providers", "ui", "vector"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
 # Contagem de tokens do Ingest (vocabulário o200k)
@@ -51,6 +51,9 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 rustls-native-certs = "0.8"
 webpki-roots = "1"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+resvg = "0.45"
+svg2pdf = "0.13.0"
+rust_xlsxwriter = "0.107.0"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

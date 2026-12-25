@@ -1,0 +1,869 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmBanco",
+    "caption": "Banco de dados",
+    "width": 1100,
+    "height": 720,
+    "padding": 8,
+    "on_show": "frmBanco_show",
+    "children": [
+      {
+        "class": "OpenDialog",
+        "name": "dlgAbrir",
+        "title": "Abrir um diagrama salvo",
+        "filter": "Diagrama do AuraFetch|*.json",
+        "on_select": "dlgAbrir_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgImportar",
+        "title": "Importar um DDL (.sql)",
+        "filter": "SQL|*.sql;*.ddl;*.txt",
+        "on_select": "dlgImportar_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgSqlite",
+        "title": "Escolha o arquivo do SQLite",
+        "filter": "SQLite|*.db;*.sqlite;*.sqlite3;*.db3",
+        "on_select": "dlgSqlite_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgExportar",
+        "title": "Exportar o diagrama",
+        "file_name": "diagrama.png",
+        "on_select": "dlgExportar_select"
+      },
+      {
+        "class": "LocalStorage",
+        "name": "stoBanco",
+        "prefix": "banco"
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpBanco"
+      },
+      {
+        "class": "FlowLayout",
+        "name": "pnlTopo",
+        "align": "top",
+        "auto_size": true,
+        "gap": 6,
+        "line_gap": 6,
+        "margins": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "v_align": "center",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnNovo",
+            "text": "Novo diagrama",
+            "height": 34,
+            "style": "secondary",
+            "on_click": "btnNovo_click",
+            "width": 136
+          },
+          {
+            "class": "Button",
+            "name": "btnAbrir",
+            "text": "Abrir…",
+            "height": 34,
+            "style": "secondary",
+            "on_click": "btnAbrir_click",
+            "width": 90
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvar",
+            "text": "Salvar…",
+            "height": 34,
+            "style": "secondary",
+            "on_click": "btnSalvar_click",
+            "width": 96
+          },
+          {
+            "class": "Button",
+            "name": "btnImportarSql",
+            "text": "Importar .sql…",
+            "height": 34,
+            "style": "secondary",
+            "on_click": "btnImportarSql_click",
+            "width": 136
+          },
+          {
+            "class": "Button",
+            "name": "btnPng",
+            "text": "PNG",
+            "height": 34,
+            "width": 64,
+            "style": "secondary",
+            "on_click": "btnPng_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSvg",
+            "text": "SVG",
+            "height": 34,
+            "width": 64,
+            "style": "secondary",
+            "on_click": "btnSvg_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnPdf",
+            "text": "PDF",
+            "height": 34,
+            "width": 64,
+            "style": "secondary",
+            "on_click": "btnPdf_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnExcel",
+            "text": "Dicionário (.xlsx)",
+            "height": 34,
+            "style": "secondary",
+            "on_click": "btnExcel_click",
+            "width": 168
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblStatus",
+        "align": "top",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "text": "Conecte a um banco (só leitura), abra um diagrama salvo, importe um .sql ou comece um do zero.",
+        "wrap": true,
+        "auto_size": true,
+        "min_height": 22
+      },
+      {
+        "class": "Panel",
+        "name": "pnlLateral",
+        "align": "left",
+        "width": 340,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "TabControl",
+            "name": "tabLateral",
+            "align": "client",
+            "children": [
+              {
+                "class": "TabItem",
+                "name": "tabConexao",
+                "caption": "Conexão",
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblTipo",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Banco",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cmbTipo",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "items": "PostgreSQL;MySQL / MariaDB;SQL Server;SQLite",
+                    "item_index": 0,
+                    "height": 34,
+                    "on_change": "cmbTipo_change"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblServidor",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Servidor e porta",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "Panel",
+                    "name": "pnlServidor",
+                    "align": "top",
+                    "height": 34,
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Edit",
+                        "name": "edtHost",
+                        "align": "client",
+                        "placeholder": "127.0.0.1",
+                        "text": "127.0.0.1"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtPorta",
+                        "align": "right",
+                        "width": 80,
+                        "margins": [
+                          6,
+                          0,
+                          0,
+                          0
+                        ],
+                        "placeholder": "5432"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblBanco",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Nome do banco",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "Panel",
+                    "name": "pnlBanco",
+                    "align": "top",
+                    "height": 34,
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Edit",
+                        "name": "edtBanco",
+                        "align": "client",
+                        "placeholder": "nome_do_banco"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnEscolherSqlite",
+                        "align": "right",
+                        "width": 90,
+                        "text": "Arquivo…",
+                        "style": "secondary",
+                        "visible": false,
+                        "margins": [
+                          6,
+                          0,
+                          0,
+                          0
+                        ],
+                        "on_click": "btnEscolherSqlite_click"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblUsuario",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Usuário e senha",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtUsuario",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "placeholder": "admin",
+                    "height": 34
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtSenha",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "placeholder": "••••••",
+                    "password": true,
+                    "height": 34
+                  },
+                  {
+                    "class": "CheckBox",
+                    "name": "chkLembrar",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "text": "Lembrar a senha no chaveiro do sistema",
+                    "height": 28
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnLer",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Ler o schema (só leitura)",
+                    "height": 38,
+                    "on_click": "btnLer_click"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblConexao",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      4
+                    ],
+                    "text": "Só consultas ao catálogo (information_schema / pg_catalog), numa sessão em modo READ ONLY. A senha nunca vai para arquivo.",
+                    "wrap": true,
+                    "auto_size": true,
+                    "font_size": 12
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblSalvas",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Conexões salvas",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "Panel",
+                    "name": "pnlSalvas",
+                    "align": "top",
+                    "height": 34,
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "ComboBox",
+                        "name": "cmbSalvas",
+                        "align": "client",
+                        "on_change": "cmbSalvas_change"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnEsquecer",
+                        "align": "right",
+                        "width": 90,
+                        "text": "Esquecer",
+                        "style": "secondary",
+                        "margins": [
+                          6,
+                          0,
+                          0,
+                          0
+                        ],
+                        "on_click": "btnEsquecer_click"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabTabelas",
+                "caption": "Tabelas",
+                "children": [
+                  {
+                    "class": "Edit",
+                    "name": "edtFiltro",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "placeholder": "Filtrar por nome ou prefixo (ex.: iatf_)",
+                    "height": 34,
+                    "on_change": "edtFiltro_change"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cmbSchema",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "items": "Todos os schemas",
+                    "item_index": 0,
+                    "height": 34,
+                    "on_change": "cmbSchema_change"
+                  },
+                  {
+                    "class": "CheckBox",
+                    "name": "chkInferidas",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "text": "FKs inferidas pelo nome (campo_id → tabela)",
+                    "checked": true,
+                    "height": 26,
+                    "on_change": "chkInferidas_change"
+                  },
+                  {
+                    "class": "CheckBox",
+                    "name": "chkPlural",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      2,
+                      0,
+                      0
+                    ],
+                    "text": "Aceitar plural e singular (lote_id → lotes)",
+                    "checked": true,
+                    "height": 26,
+                    "on_change": "chkPlural_change"
+                  },
+                  {
+                    "class": "CheckBox",
+                    "name": "chkSchema",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      2,
+                      0,
+                      0
+                    ],
+                    "text": "Mostrar o schema no título",
+                    "height": 26,
+                    "on_change": "chkSchema_change"
+                  },
+                  {
+                    "class": "FlowLayout",
+                    "name": "pnlAcoesTabelas",
+                    "align": "top",
+                    "auto_size": true,
+                    "gap": 6,
+                    "line_gap": 6,
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "v_align": "center",
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnSoFiltradas",
+                        "text": "Só as filtradas",
+                        "height": 34,
+                        "style": "secondary",
+                        "on_click": "btnSoFiltradas_click",
+                        "width": 136
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnTodas",
+                        "text": "Mostrar todas",
+                        "height": 34,
+                        "style": "secondary",
+                        "on_click": "btnTodas_click",
+                        "width": 128
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnOcultar",
+                        "text": "Ocultar / mostrar",
+                        "height": 34,
+                        "style": "secondary",
+                        "on_click": "btnOcultar_click",
+                        "width": 150
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnCompactar",
+                        "text": "Só chaves",
+                        "height": 34,
+                        "style": "secondary",
+                        "on_click": "btnCompactar_click",
+                        "width": 110
+                      }
+                    ]
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblContagem",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "text": "",
+                    "auto_size": true,
+                    "wrap": true,
+                    "font_size": 12
+                  },
+                  {
+                    "class": "ListBox",
+                    "name": "lstTabelas",
+                    "align": "client",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "on_change": "lstTabelas_change"
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabEditar",
+                "caption": "Editar",
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblAjuda",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "wrap": true,
+                    "auto_size": true,
+                    "style": "caption",
+                    "text": "Uma linha por campo: nome tipo [pk] [null] [unique] [-> tabela.campo] [# comentário]. Ex.: lote_id integer null -> lote.id"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblNomeTabela",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ],
+                    "text": "Tabela (schema.nome)",
+                    "style": "caption",
+                    "auto_size": true
+                  },
+                  {
+                    "class": "Edit",
+                    "name": "edtNomeTabela",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "placeholder": "public.clientes",
+                    "height": 34
+                  },
+                  {
+                    "class": "Panel",
+                    "name": "pnlEditarBase",
+                    "align": "bottom",
+                    "height": 84,
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAcoesEditar",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnAplicar",
+                            "text": "Aplicar",
+                            "height": 34,
+                            "on_click": "btnAplicar_click",
+                            "width": 120
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnNovaTabela",
+                            "text": "Nova tabela",
+                            "height": 34,
+                            "style": "secondary",
+                            "on_click": "btnNovaTabela_click",
+                            "width": 120
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluirTabela",
+                            "text": "Excluir",
+                            "height": 34,
+                            "style": "secondary",
+                            "on_click": "btnExcluirTabela_click",
+                            "width": 90
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlDdl",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbDialeto",
+                            "align": "client",
+                            "items": "DDL PostgreSQL;DDL MySQL",
+                            "item_index": 0
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnDdl",
+                            "align": "right",
+                            "width": 110,
+                            "text": "Gerar DDL…",
+                            "style": "secondary",
+                            "margins": [
+                              6,
+                              0,
+                              0,
+                              0
+                            ],
+                            "on_click": "btnDdl_click"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "class": "CodeEditor",
+                    "name": "memColunas",
+                    "align": "client",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "language": "sql"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splLateral",
+        "align": "left",
+        "width": 6,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlCanvas",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "pnlZoom",
+            "align": "bottom",
+            "auto_size": true,
+            "gap": 6,
+            "line_gap": 6,
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ],
+            "v_align": "center",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnMenos",
+                "text": "−",
+                "height": 34,
+                "width": 40,
+                "style": "secondary",
+                "on_click": "btnMenos_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblZoom",
+                "text": "100%",
+                "width": 56,
+                "height": 34,
+                "h_align": "center",
+                "v_align": "center"
+              },
+              {
+                "class": "Button",
+                "name": "btnMais",
+                "text": "+",
+                "height": 34,
+                "width": 40,
+                "style": "secondary",
+                "on_click": "btnMais_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnEnquadrar",
+                "text": "Enquadrar",
+                "height": 34,
+                "style": "secondary",
+                "on_click": "btnEnquadrar_click",
+                "width": 110
+              },
+              {
+                "class": "Button",
+                "name": "btnOrganizar",
+                "text": "Organizar",
+                "height": 34,
+                "style": "secondary",
+                "on_click": "btnOrganizar_click",
+                "width": 110
+              },
+              {
+                "class": "Edit",
+                "name": "edtBusca",
+                "width": 220,
+                "height": 34,
+                "placeholder": "Buscar tabela ou campo",
+                "on_change": "edtBusca_change",
+                "on_key_down": "edtBusca_keyDown"
+              }
+            ],
+            "visible": false
+          },
+          {
+            "class": "EmptyState",
+            "name": "estVazio",
+            "align": "client",
+            "icon": "material:schema",
+            "title": "Nenhum diagrama aberto",
+            "text": "Conecte a um PostgreSQL, MySQL, SQL Server ou SQLite (só leitura), importe um .sql ou desenhe as tabelas do zero.",
+            "action": "Começar do zero",
+            "on_action": "estVazio_action"
+          },
+          {
+            "class": "Panel",
+            "name": "pnlDesenho",
+            "align": "client",
+            "visible": false
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,227 @@
+//! O diagrama na tela: cria o componente, liga os eventos dele à tela e mantém a lista, o
+//! status, o zoom e o layout salvo em dia.
+
+#[allow(unused_imports)]
+use super::*;
+
+use aylis::prelude::handles::Handle;
+
+use crate::compartilhado::estados::{self, Estado};
+use crate::modulos::banco::diagrama_er::DiagramaEr;
+use crate::modulos::banco::modelo::{Diagrama, Opcoes};
+use crate::modulos::banco::{layout, visao};
+
+impl FrmBanco {
+    // #region Componente
+    // Cria o DiagramaEr dentro do painel e liga seleção, duplo clique, arrasto e zoom
+    pub(super) fn criar_canvas(&mut self, ui: &mut Ui) {
+        let Ok(id) = ui.create("DiagramaEr", Some(self.pnlDesenho.id())) else {
+            self.lblStatus.set_text(ui, "Não foi possível criar o diagrama (o componente DiagramaEr não está registrado).");
+            return;
+        };
+        let _ = ui.set_prop(id, "align", "client");
+        let _ = ui.set_prop(id, "name", "dgrDiagrama");
+        self.data.canvas = Some(id);
+        let dono = self.form.id();
+        ui.on(id, "on_select", move |ui, _, args| {
+            let escolhida = args.text().filter(|t| !t.is_empty()).map(str::to_string);
+            ui.with_form::<FrmBanco>(dono, move |form, ui| form.tabela_escolhida(ui, escolhida));
+        });
+        ui.on(id, "on_open", move |ui, _, args| {
+            let id = args.text().map(str::to_string);
+            ui.with_form::<FrmBanco>(dono, move |form, ui| {
+                form.tabela_escolhida(ui, id);
+                form.tabLateral.set_tab_index(ui, 2);
+                form.memColunas.set_focus(ui);
+            });
+        });
+        ui.on(id, "on_moved", move |ui, _, _| {
+            ui.with_form::<FrmBanco>(dono, |form, ui| form.salvar_visao(ui));
+        });
+        ui.on(id, "on_zoom", move |ui, _, _| {
+            ui.with_form::<FrmBanco>(dono, |form, ui| form.mostrar_zoom(ui));
+        });
+    }
+
+    // Mexe no diagrama e pede a repintura
+    pub(super) fn com_canvas<R>(&self, ui: &mut Ui, mudanca: impl FnOnce(&mut DiagramaEr) -> R) -> Option<R> {
+        let id = self.data.canvas?;
+        let resultado = ui.get_mut::<DiagramaEr>(id).map(mudanca);
+        ui.damage(id);
+        resultado
+    }
+
+    // Uma cópia do diagrama atual
+    pub(super) fn diagrama(&self, ui: &Ui) -> Option<Diagrama> {
+        ui.get::<DiagramaEr>(self.data.canvas?).map(|c| c.diagrama().clone())
+    }
+    // #endregion
+
+    // #region Carregar
+    // Mostra um diagrama novo: aplica o layout salvo do projeto (ou organiza) e enquadra
+    pub(super) fn carregar(&mut self, ui: &mut Ui, mut diagrama: Diagrama, projeto: String, origem: &str) {
+        let salvo = (!projeto.is_empty())
+            .then_some(())
+            .and_then(|_| self.stoBanco.read(ui, &visao::chave(&projeto), "").ok())
+            .and_then(|t| serde_json::from_str::<visao::Visao>(&t).ok());
+        let sem_posicao = match &salvo {
+            Some(v) => visao::aplicar(&mut diagrama, v),
+            None => diagrama.tabelas.len(),
+        };
+        if sem_posicao > 0 && diagrama.tabelas.iter().all(|t| t.x == 0.0 && t.y == 0.0) || salvo.is_none() && sem_posicao > 0 {
+            layout::organizar(&mut diagrama);
+        } else if sem_posicao > 0 {
+            // Tabelas novas no banco: vão para a direita do que já estava arrumado
+            let limites = layout::limites(&diagrama);
+            let mut y = limites.y;
+            let ligacoes = diagrama.todas_ligacoes();
+            let ids: Vec<String> = diagrama.tabelas.iter().map(|t| t.id()).filter(|id| !salvo.as_ref().is_some_and(|v| v.cards.contains_key(id))).collect();
+            for id in ids {
+                if let Some(t) = diagrama.tabela_mut(&id) {
+                    t.x = limites.x + limites.largura + 80.0;
+                    t.y = y;
+                    y += layout::caixa(t, &ligacoes, &t.nome).altura + 40.0;
+                }
+            }
+        }
+        self.data.projeto = projeto;
+        self.data.editando = None;
+        self.chkInferidas.set_checked(ui, diagrama.opcoes.mostrar_inferidas);
+        self.chkPlural.set_checked(ui, diagrama.opcoes.plural);
+        self.chkSchema.set_checked(ui, diagrama.opcoes.mostrar_schema);
+        let resumo = resumo(&diagrama, origem);
+        self.com_canvas(ui, |c| {
+            c.definir(diagrama);
+            c.selecionar(None, false);
+        });
+        estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Pronto);
+        self.pnlZoom.set_visible(ui, true);
+        self.atualizar_schemas(ui);
+        self.atualizar_lista(ui);
+        self.limpar_editor(ui);
+        self.lblStatus.set_text(ui, resumo);
+        // Enquadra depois do layout da tela (o painel acabou de aparecer)
+        let dono = self.form.id();
+        ui.poster().post(move |ui| {
+            ui.with_form::<FrmBanco>(dono, |form, ui| {
+                form.com_canvas(ui, |c| c.enquadrar());
+                form.mostrar_zoom(ui);
+            });
+        });
+        self.salvar_visao(ui);
+    }
+
+    // Um diagrama vazio para desenhar do zero, com o editor pronto para a primeira tabela
+    pub(super) fn novo_diagrama(&mut self, ui: &mut Ui) {
+        let diagrama = Diagrama { nome: "Novo diagrama".into(), versao: Diagrama::VERSAO, ..Default::default() };
+        self.carregar(ui, diagrama, String::new(), "do zero");
+        self.lblStatus.set_text(ui, "Diagrama novo: escreva os campos na aba Editar e clique em Aplicar. Salve em JSON para versionar.");
+        self.nova_tabela(ui);
+        self.edtNomeTabela.set_text(ui, "clientes");
+        self.memColunas.set_text(ui, "id serial pk\nnome varchar(120)\nemail varchar(160) unique\ncriado_em timestamp default now()");
+    }
+    // #endregion
+
+    // #region Estado da tela
+    // Muda uma opção da visão (inferidas, plural, schema) e salva
+    pub(super) fn mudar_opcoes(&mut self, ui: &mut Ui, mudanca: impl FnOnce(&mut Opcoes)) {
+        self.com_canvas(ui, |c| c.alterar(|d| mudanca(&mut d.opcoes)));
+        if let Some(d) = self.diagrama(ui) {
+            let origem = if d.origem.is_empty() { "do zero" } else { d.origem.as_str() };
+            self.lblStatus.set_text(ui, resumo(&d, origem));
+        }
+        self.atualizar_lista(ui);
+        self.salvar_visao(ui);
+    }
+
+    // Grava o layout do projeto (posições, ocultas, opções)
+    pub(super) fn salvar_visao(&mut self, ui: &mut Ui) {
+        if self.data.projeto.is_empty() {
+            return;
+        }
+        let Some(d) = self.diagrama(ui) else { return };
+        if let Ok(texto) = serde_json::to_string(&visao::extrair(&d)) {
+            let _ = self.stoBanco.write(ui, &visao::chave(&self.data.projeto), &texto);
+        }
+    }
+
+    // O zoom atual no rótulo
+    pub(super) fn mostrar_zoom(&self, ui: &mut Ui) {
+        if let Some(zoom) = self.com_canvas(ui, |c| c.zoom()) {
+            self.lblZoom.set_text(ui, format!("{:.0}%", zoom * 100.0));
+        }
+    }
+
+    // A tabela escolhida (no diagrama ou na lista): status, lista e editor
+    pub(super) fn tabela_escolhida(&mut self, ui: &mut Ui, id: Option<String>) {
+        let Some(d) = self.diagrama(ui) else { return };
+        match id.as_deref().and_then(|i| d.tabela(i)) {
+            Some(t) => {
+                let ligacoes = d.todas_ligacoes();
+                let id = t.id();
+                let saem = ligacoes.iter().filter(|l| l.de == id).count();
+                let chegam = ligacoes.iter().filter(|l| l.para == id).count();
+                let comentario = if t.comentario.is_empty() { String::new() } else { format!(" — {}", t.comentario) };
+                self.lblStatus.set_text(
+                    ui,
+                    format!("{id}: {} campo(s), referencia {saem} e é referenciada por {chegam}{comentario}. Duplo clique para editar.", t.colunas.len()),
+                );
+                if let Some(i) = self.data.lista.iter().position(|x| *x == id) {
+                    self.lstTabelas.set_item_index(ui, i as i64);
+                }
+                self.abrir_no_editor(ui, &id);
+            }
+            None => {
+                let origem = if d.origem.is_empty() { "do zero" } else { d.origem.as_str() };
+                self.lblStatus.set_text(ui, resumo(&d, origem));
+            }
+        }
+    }
+
+    // Realça as tabelas que casam com a busca
+    pub(super) fn buscar(&mut self, ui: &mut Ui, texto: &str) {
+        let achadas = self.com_canvas(ui, |c| {
+            c.buscar(texto);
+            c.encontrados().len()
+        });
+        if !texto.trim().is_empty() {
+            let n = achadas.unwrap_or(0);
+            self.lblStatus.set_text(ui, format!("Busca \"{}\": {n} tabela(s). Enter vai para a próxima.", texto.trim()));
+        }
+    }
+
+    // Seleciona e centraliza a próxima tabela encontrada
+    pub(super) fn proxima_encontrada(&mut self, ui: &mut Ui) {
+        let proxima = self.com_canvas(ui, |c| {
+            let achadas = c.encontrados();
+            let atual = c.selecionada().and_then(|s| achadas.iter().position(|a| a == s));
+            let proxima = achadas.get(atual.map_or(0, |i| (i + 1) % achadas.len().max(1))).cloned();
+            c.selecionar(proxima.clone(), true);
+            proxima
+        });
+        if let Some(Some(id)) = proxima {
+            self.tabela_escolhida(ui, Some(id));
+        }
+        self.mostrar_zoom(ui);
+    }
+    // #endregion
+}
+
+// #region Auxiliares
+// A frase do status com os números do diagrama
+fn resumo(d: &Diagrama, origem: &str) -> String {
+    let reais = d.ligacoes.len();
+    let inferidas = if d.opcoes.mostrar_inferidas { crate::modulos::banco::inferencia::inferir(d).len() } else { 0 };
+    let ocultas = d.tabelas.iter().filter(|t| t.oculta).count();
+    let nome = if d.nome.is_empty() { "Diagrama" } else { d.nome.as_str() };
+    let mut texto = format!("{nome} ({origem}): {} tabela(s), {reais} FK(s) reais", d.tabelas.len());
+    if d.opcoes.mostrar_inferidas {
+        texto.push_str(&format!(", {inferidas} inferida(s) pelo nome (tracejadas)"));
+    }
+    if ocultas > 0 {
+        texto.push_str(&format!(", {ocultas} oculta(s)"));
+    }
+    texto.push_str(". Clique numa tabela para realçar as ligadas; arraste para mover; roda do mouse para zoom.");
+    texto
+}
+// #endregion

@@ -45,8 +45,8 @@
       {
         "class": "NavigationRail",
         "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP",
-        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api",
+        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco",
+        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema",
         "on_change": "navFerramentas_change",
         "fab_icon": "",
         "style": "sidebar"
@@ -109,7 +109,7 @@
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp;frmBanco",
         "tab_index": 0
       },
       {

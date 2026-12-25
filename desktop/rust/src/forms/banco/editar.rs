@@ -1,0 +1,96 @@
+//! A aba Editar: a tabela escolhida em texto (um campo por linha), criar, alterar, renomear e
+//! excluir tabelas sem banco nenhum.
+
+#[allow(unused_imports)]
+use super::*;
+
+use aylis::prelude::handles::Handle;
+
+use crate::modulos::banco::edicao;
+
+impl FrmBanco {
+    // #region Editor
+    // Põe a tabela no editor
+    pub(super) fn abrir_no_editor(&mut self, ui: &mut Ui, id: &str) {
+        let Some(d) = self.diagrama(ui) else { return };
+        self.edtNomeTabela.set_text(ui, id.to_string());
+        self.memColunas.set_text(ui, edicao::para_texto(&d, id));
+        self.data.editando = Some(id.to_string());
+        self.btnExcluirTabela.set_enabled(ui, true);
+        self.btnAplicar.set_text(ui, "Aplicar");
+    }
+
+    // Esvazia o editor
+    pub(super) fn limpar_editor(&mut self, ui: &mut Ui) {
+        self.data.editando = None;
+        self.edtNomeTabela.set_text(ui, "");
+        self.memColunas.set_text(ui, "");
+        self.btnExcluirTabela.set_enabled(ui, false);
+        self.btnAplicar.set_text(ui, "Criar tabela");
+    }
+
+    // Editor pronto para uma tabela nova (com um id de exemplo)
+    pub(super) fn nova_tabela(&mut self, ui: &mut Ui) {
+        if self.estVazio.visible(ui) {
+            let diagrama = crate::modulos::banco::modelo::Diagrama { nome: "Novo diagrama".into(), versao: crate::modulos::banco::modelo::Diagrama::VERSAO, ..Default::default() };
+            self.carregar(ui, diagrama, String::new(), "do zero");
+        }
+        self.com_canvas(ui, |c| c.selecionar(None, false));
+        self.limpar_editor(ui);
+        let nome = self.diagrama(ui).map(|d| d.nome_livre("tabela")).unwrap_or_else(|| "tabela_1".into());
+        self.edtNomeTabela.set_text(ui, nome);
+        self.memColunas.set_text(ui, "id serial pk\n");
+        self.tabLateral.set_tab_index(ui, 2);
+        self.edtNomeTabela.set_focus(ui);
+    }
+    // #endregion
+
+    // #region Gravar
+    // Aplica o editor no diagrama (cria, altera ou renomeia)
+    pub(super) fn aplicar_edicao(&mut self, ui: &mut Ui) {
+        let nome = self.edtNomeTabela.text(ui);
+        let texto = self.memColunas.text(ui);
+        let antigo = self.data.editando.clone();
+        let resultado = self.com_canvas(ui, |c| {
+            let mut d = c.diagrama().clone();
+            let r = edicao::aplicar(&mut d, antigo.as_deref(), &nome, &texto);
+            if let Ok(id) = &r {
+                c.definir(d);
+                c.selecionar(Some(id.clone()), antigo.is_none());
+            }
+            r
+        });
+        match resultado {
+            Some(Ok(id)) => {
+                if self.estVazio.visible(ui) {
+                    crate::compartilhado::estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), crate::compartilhado::estados::Estado::Pronto);
+                }
+                self.atualizar_schemas(ui);
+                self.atualizar_lista(ui);
+                self.abrir_no_editor(ui, &id);
+                self.salvar_visao(ui);
+                let acao = if antigo.is_some() { "alterada" } else { "criada" };
+                self.lblStatus.set_text(ui, format!("Tabela {id} {acao}. Gere o DDL ou salve o diagrama em JSON."));
+            }
+            Some(Err(erro)) => self.lblStatus.set_text(ui, format!("⚠ {erro}")),
+            None => {}
+        }
+    }
+
+    // Exclui a tabela do editor (e as FKs dela)
+    pub(super) fn excluir_tabela(&mut self, ui: &mut Ui) {
+        let Some(id) = self.data.editando.clone() else { return };
+        self.com_canvas(ui, |c| {
+            c.alterar(|d| {
+                d.tabelas.retain(|t| t.id() != id);
+                d.ligacoes.retain(|l| l.de != id && l.para != id);
+            });
+            c.selecionar(None, false);
+        });
+        self.limpar_editor(ui);
+        self.atualizar_lista(ui);
+        self.salvar_visao(ui);
+        self.lblStatus.set_text(ui, format!("Tabela {id} excluída do diagrama (o banco não é alterado)."));
+    }
+    // #endregion
+}

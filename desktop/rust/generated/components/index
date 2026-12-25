@@ -20,5 +20,6 @@ frmCron
 frmEtiquetas
 frmHttp
 frmZplDpl
-theme themes/aurafetch-dark.json 1797557446880332318 5125
-theme themes/aurafetch-light.json 1797557446880790327 5122
+frmBanco
+theme themes/aurafetch-dark.json 1798162989421515850 5125
+theme themes/aurafetch-light.json 1798162989422354763 5122

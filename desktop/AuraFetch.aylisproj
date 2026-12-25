@@ -113,6 +113,11 @@
       "name": "frmZplDpl",
       "file": "forms/etiquetas/zpldpl.json",
       "auto_create": false
+    },
+    {
+      "name": "frmBanco",
+      "file": "forms/banco/banco.json",
+      "auto_create": false
     }
   ],
   "font": "Inter",
@@ -152,5 +157,11 @@
     "material:text_fields",
     "material:token",
     "material:videocam"
+  ],
+  "features": [
+    "db-postgres",
+    "db-mysql",
+    "db-sqlserver",
+    "db-sqlite"
   ]
 }

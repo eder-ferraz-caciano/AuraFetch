@@ -23,6 +23,7 @@ pub fn app() -> Result<aylis::Application, aylis::Error> {
     let mut app = aylis::Application::bundled(aylis::include_project!())?;
     generated::register(&mut app.ui);
     compartilhado::realce::registrar();
+    app.ui.register_class::<modulos::banco::diagrama_er::DiagramaEr>("AuraFetch");
     compartilhado::erros::instalar();
     Ok(app)
 }

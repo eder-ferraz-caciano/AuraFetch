@@ -224,12 +224,13 @@ pub enum FormName {
     FrmEtiquetas,
     FrmHttp,
     FrmZplDpl,
+    FrmBanco,
 }
 
 impl aylis::prelude::PropEnum for FormName {
-    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron", "frmEtiquetas", "frmHttp", "frmZplDpl"];
+    const NAMES: &'static [&'static str] = &["", "frmPrincipal", "frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmCodificar", "frmHash", "frmJsonYaml", "frmDiff", "frmRegex", "frmGeradores", "frmUuid", "frmSenha", "frmCodigos", "frmValidacao", "frmDocumentos", "frmJwt", "frmCron", "frmEtiquetas", "frmHttp", "frmZplDpl", "frmBanco"];
     fn from_index(index: usize) -> Option<Self> {
-        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron, Self::FrmEtiquetas, Self::FrmHttp, Self::FrmZplDpl].get(index).copied()
+        [Self::Default, Self::FrmPrincipal, Self::FrmDiagram, Self::FrmIngest, Self::FrmRtsp, Self::FrmRede, Self::FrmTexto, Self::FrmCodificar, Self::FrmHash, Self::FrmJsonYaml, Self::FrmDiff, Self::FrmRegex, Self::FrmGeradores, Self::FrmUuid, Self::FrmSenha, Self::FrmCodigos, Self::FrmValidacao, Self::FrmDocumentos, Self::FrmJwt, Self::FrmCron, Self::FrmEtiquetas, Self::FrmHttp, Self::FrmZplDpl, Self::FrmBanco].get(index).copied()
     }
     fn index(self) -> usize {
         self as usize
@@ -1190,3 +1191,4 @@ include!("components/forms/validacao_cron.rs");
 include!("components/forms/etiquetas_etiquetas.rs");
 include!("components/forms/http_http.rs");
 include!("components/forms/etiquetas_zpldpl.rs");
+include!("components/forms/banco_banco.rs");

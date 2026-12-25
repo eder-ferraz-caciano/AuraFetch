@@ -86,7 +86,7 @@ impl FrmPrincipal {
 
     /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
     // #region Atalhos e paleta
-    // Atalhos do app: Ctrl+K abre a paleta, Esc fecha, Ctrl+1…8 trocam de ferramenta
+    // Atalhos do app: Ctrl+K abre a paleta, Esc fecha, Ctrl+1…9 e Ctrl+0 trocam de ferramenta
     pub fn frmPrincipal_keyDown(
         &mut self,
         ui: &mut Ui,
@@ -112,6 +112,10 @@ impl FrmPrincipal {
             }
             Key::Char(c @ '1'..='9') if ctrl => {
                 agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
+                ui.suppress_key();
+            }
+            Key::Char('0') if ctrl => {
+                agendar_navegacao(ui, 9, None);
                 ui.suppress_key();
             }
             _ => {}
@@ -257,7 +261,7 @@ pub fn agendar_navegacao(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
 
 // Abre a categoria do trilho (o on_change dele troca a pilha e o cabeçalho) e a aba, se veio
 pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
-    if !(0..9).contains(&categoria) {
+    if !(0..CABECALHOS.len() as i64).contains(&categoria) {
         return;
     }
     let Some(principal) = FrmPrincipal::components(ui) else {
