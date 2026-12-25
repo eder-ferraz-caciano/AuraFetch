@@ -119,4 +119,58 @@ impl FrmHttp {
             .and_then(|c| c.environments.iter_mut().find(|a| a.id == id))
             .is_some_and(mudar)
     }
+
+    // #region Corpos dos eventos
+    // Trocou o ambiente ativo
+    pub(super) fn trocar_ambiente_ativo(&mut self, ui: &mut Ui) {
+        let indice = self.cmbAmbiente.item_index(ui);
+        let novo = usize::try_from(indice - 1)
+            .ok()
+            .and_then(|i| self.data.ambientes_ids.get(i))
+            .cloned();
+        let Some(config) = self
+            .workspace_atual_mut()
+            .and_then(|w| w.workspace_config.as_mut())
+        else {
+            return;
+        };
+        if troca(&mut config.active_environment_id, novo.clone()) {
+            let nome = config
+                .environments
+                .iter()
+                .find(|a| Some(&a.id) == novo.as_ref())
+                .map_or("nenhum".to_string(), nome_ambiente);
+            self.log(ui, &format!("Ambiente ativo: {nome}"));
+            self.agendar_gravacao(ui);
+            if let Some(r) = self.requisicao_atual().cloned() {
+                self.mostrar_auth(ui, &r);
+            }
+        }
+    }
+
+    // Cria um ambiente (o primeiro vira o ativo)
+    pub(super) fn criar_ambiente(&mut self, ui: &mut Ui) {
+        let numero = self.ambientes().len() + 1;
+        let novo = Ambiente {
+            id: modelo::novo_id(),
+            name: format!("Ambiente {numero}"),
+            variables: Vec::new(),
+        };
+        let id = novo.id.clone();
+        let Some(config) = self.workspace_atual_mut().and_then(|w| {
+            w.workspace_config
+                .get_or_insert_with(Default::default)
+                .into()
+        }) else {
+            return;
+        };
+        config.environments.push(novo);
+        if config.active_environment_id.is_none() {
+            config.active_environment_id = Some(id.clone());
+        }
+        self.gravar_agora(ui);
+        self.mostrar_ambiente_editado(ui, Some(id));
+        self.mostrar_ambientes_do_workspace(ui);
+    }
+    // #endregion
 }
