@@ -337,10 +337,11 @@ impl FrmRtsp {
                     form.data.conectando = false;
                     match resultado {
                         Ok((url, ponte)) => {
-                            let caminho = if ponte.is_some() {
-                                " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)"
-                            } else {
-                                ""
+                            let com_senha = form.endereco(ui).is_ok_and(|e| !e.senha.is_empty());
+                            let caminho = match (ponte.is_some(), com_senha) {
+                                (true, true) => " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)",
+                                (true, false) => " pelo caminho sem DESCRIBE (a câmera não aceitou o DESCRIBE)",
+                                _ => "",
                             };
                             form.comecar_fase(
                                 ui,
@@ -353,6 +354,8 @@ impl FrmRtsp {
                         Err(erro) => {
                             form.encerrar_fase(ui);
                             form.btnAoVivo.set_text(ui, "Ver ao vivo");
+                            // O motivo fica no Diagnóstico: a aba dele vem para a frente
+                            form.tabLateral.set_tab_index(ui, 0);
                             form.memDiagnostico
                                 .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
                             form.mostrar_video(ui, false);
@@ -451,7 +454,7 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
-        self.tabDiagnostico.set_caption(ui, "Diag. ●");
+        self.tabDiagnostico.set_caption(ui, "Diag.");
         self.conferir_ptz(ui);
         self.btnFotoVideo.set_enabled(ui, true);
         if let Ok(e) = self.endereco(ui) {
@@ -511,10 +514,17 @@ impl FrmRtsp {
             let tentativa = self.data.vigia.reconexoes;
             self.parar_video(ui);
             self.data.vigia.reconexoes = tentativa;
+            // Só fala de senha quando o endereço tem uma
+            let confira = if self.endereco(ui).is_ok_and(|e| !e.senha.is_empty()) {
+                "o caminho (ex.: /stream1) e a senha"
+            } else {
+                "o caminho (ex.: /stream1)"
+            };
             self.memDiagnostico.set_text(
                 ui,
-                "✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
+                format!("✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira {confira}, ou use Testar para ver o que ela responde."),
             );
+            self.tabLateral.set_tab_index(ui, 0);
         }
     }
 
@@ -539,6 +549,7 @@ impl FrmRtsp {
             None => format!("✖ O vídeo não abriu:\n{mensagem}"),
         };
         self.memDiagnostico.set_text(ui, texto);
+        self.tabLateral.set_tab_index(ui, 0);
     }
 
     // Liga e desliga o som da câmera
@@ -845,7 +856,11 @@ impl FrmRtsp {
             }
             _ => String::new(),
         };
-        let primeira = lida.ok();
+        let primeira = lida.as_ref().ok().copied();
+        let aviso_ptz = match &lida {
+            Err(erro) if !digitada.trim().is_empty() => format!("⚠ {erro}\n"),
+            _ => String::new(),
+        };
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
         let dono = self.form.id();
@@ -877,7 +892,15 @@ impl FrmRtsp {
                     format!("{aviso}Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
                 );
                 let capacidade = porta.map_or(Capacidade::SemOnvif, Capacidade::Onvif);
-                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    form.aplicar_ptz(ui, capacidade.clone());
+                    // Na aba PTZ também: o aviso da porta digitada e qual foi tentada
+                    let mut frase = ptz::frase(&capacidade);
+                    if let (Capacidade::SemOnvif, Some(p)) = (&capacidade, primeira) {
+                        frase = frase.replacen("respondeu (", &format!("respondeu ({p}, "), 1);
+                    }
+                    form.lblPtzEstado.set_text(ui, format!("{}{frase}", aviso_ptz));
+                });
             },
         );
         Ok(())
@@ -1080,6 +1103,10 @@ impl FrmRtsp {
         self.vidCamera.play(ui);
         self.data.ao_vivo = true;
         self.data.pronto = false;
+        // A detecção ligada recomeça as contas com o vídeo novo
+        if let Some(t) = &self.data.deteccao {
+            t.recomecar();
+        }
         self.data.quadros_vistos = (
             crate::modulos::rtsp::quadros::contagem(),
             Some(std::time::Instant::now()),

@@ -732,6 +732,7 @@
             "class": "FlowLayout",
             "name": "pnlAoVivo",
             "align": "top",
+            "auto_size": true,
             "margins": [
               0,
               4,

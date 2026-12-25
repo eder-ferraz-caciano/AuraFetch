@@ -62,6 +62,8 @@ pub struct Resultado {
 /// A detecção rodando: parar (ou soltar) encerra a thread.
 pub struct Trabalhador {
     parar: Arc<AtomicBool>,
+    /// O vídeo trocou: zera a contagem de quadros pulados e o resultado da câmera anterior.
+    recomecar: Arc<AtomicBool>,
     pub resultado: Arc<Mutex<Resultado>>,
     pub ajustes: Arc<Mutex<Ajustes>>,
     /// A thread devolve o motor ao sair: religar usa a mesma sessão do ONNX Runtime.
@@ -77,6 +79,8 @@ pub fn iniciar(
     ajustes: Ajustes,
 ) -> Trabalhador {
     let parar = Arc::new(AtomicBool::new(false));
+    let recomecar = Arc::new(AtomicBool::new(false));
+    let rc = recomecar.clone();
     let resultado = Arc::new(Mutex::new(Resultado::default()));
     let ajustes = Arc::new(Mutex::new(ajustes));
     let (p, r, a) = (parar.clone(), resultado.clone(), ajustes.clone());
@@ -86,6 +90,12 @@ pub fn iniciar(
             let (mut ultimo, mut descartados, mut fps) = (0u64, 0u64, 0f32);
             let mut anterior: Option<Instant> = None;
             while !p.load(Ordering::SeqCst) {
+                if rc.swap(false, Ordering::SeqCst) {
+                    (ultimo, descartados, fps, anterior) = (0, 0, 0.0, None);
+                    if let Ok(mut r) = r.lock() {
+                        *r = Resultado::default();
+                    }
+                }
                 let config = a.lock().map(|g| *g).unwrap_or_default();
                 // Respeita o FPS máximo: o próximo quadro só depois do intervalo
                 if let Some(t) = anterior {
@@ -138,6 +148,7 @@ pub fn iniciar(
         .ok();
     Trabalhador {
         parar,
+        recomecar,
         resultado,
         ajustes,
         thread,
@@ -170,6 +181,11 @@ pub fn analisar(
 
 // #region Fim
 impl Trabalhador {
+    // O vídeo trocou (Ver ao vivo de novo, outra câmera): recomeça as contas do zero
+    pub fn recomecar(&self) {
+        self.recomecar.store(true, Ordering::SeqCst);
+    }
+
     // Para a thread e espera ela sair
     pub fn parar(&mut self) {
         let _ = self.devolver();
