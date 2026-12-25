@@ -62,6 +62,8 @@ impl FrmPrincipal {
 
     // Liga o servidor MCP de QA só quando a variável do token existe (uso de desenvolvimento)
     pub fn frmPrincipal_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        // Antes de qualquer leitura do LocalStorage (tema, câmeras): a pasta de dados vale
+        crate::compartilhado::armazenamento_local::instalar(ui);
         self.mostrar_cabecalho(ui, self.navFerramentas.item_index(ui).max(0));
         // Fora do handler: aplicar o tema mexe no botão do próprio form
         ui.poster().post(|ui| {
