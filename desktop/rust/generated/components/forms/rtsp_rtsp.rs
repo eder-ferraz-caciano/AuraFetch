@@ -13,10 +13,33 @@ pub struct FrmRtsp {
     pub btnTestar: Button,
     pub btnAoVivo: Button,
     pub pnlLateral: Panel,
-    pub lblDiagnostico: Label,
+    pub tabLateral: TabControl,
+    pub tabDiagnostico: TabItem,
     pub memDiagnostico: Memo,
+    pub tabDeteccao: TabItem,
+    pub chkDetectar: CheckBox,
+    pub lblDetStatus: Label,
+    pub lblClasses: Label,
+    pub pnlClasses: FlowLayout,
+    pub chkPessoas: CheckBox,
+    pub chkVeiculos: CheckBox,
+    pub chkAnimais: CheckBox,
+    pub chkOutros: CheckBox,
+    pub lblConfianca: Label,
+    pub trkConfianca: TrackBar,
+    pub lblZonas: Label,
+    pub pnlZonas: FlowLayout,
+    pub btnZona: Button,
+    pub btnApagarZonas: Button,
+    pub lblZonasDica: Label,
+    pub tabAlertas: TabItem,
+    pub imgAlerta: Image,
+    pub pnlAlertasBotoes: Panel,
+    pub btnAbrirEventos: Button,
+    pub btnApagarAlertas: Button,
+    pub lstAlertas: ListBox,
+    pub tabPtz: TabItem,
     pub pnlPtz: Panel,
-    pub lblPtz: Label,
     pub lblPtzEstado: Label,
     pub pnlPortaOnvif: Panel,
     pub edtPortaOnvif: Edit,
@@ -52,10 +75,16 @@ pub struct FrmRtsp {
     pub lblPan: Label,
     pub trkPanX: TrackBar,
     pub trkPanY: TrackBar,
+    pub pnlAoVivo: FlowLayout,
+    pub lblImagem: Label,
+    pub cmbQualidade: ComboBox,
+    pub btnFotoVideo: Button,
     pub estVazio: EmptyState,
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrDeteccao: Timer,
+    pub ntfAlerta: Notification,
     pub tmrProgresso: Timer,
     pub data: super::rtsp_rtsp::Data,
 }
@@ -74,10 +103,33 @@ pub struct FrmRtspComponents {
     pub btnTestar: Button,
     pub btnAoVivo: Button,
     pub pnlLateral: Panel,
-    pub lblDiagnostico: Label,
+    pub tabLateral: TabControl,
+    pub tabDiagnostico: TabItem,
     pub memDiagnostico: Memo,
+    pub tabDeteccao: TabItem,
+    pub chkDetectar: CheckBox,
+    pub lblDetStatus: Label,
+    pub lblClasses: Label,
+    pub pnlClasses: FlowLayout,
+    pub chkPessoas: CheckBox,
+    pub chkVeiculos: CheckBox,
+    pub chkAnimais: CheckBox,
+    pub chkOutros: CheckBox,
+    pub lblConfianca: Label,
+    pub trkConfianca: TrackBar,
+    pub lblZonas: Label,
+    pub pnlZonas: FlowLayout,
+    pub btnZona: Button,
+    pub btnApagarZonas: Button,
+    pub lblZonasDica: Label,
+    pub tabAlertas: TabItem,
+    pub imgAlerta: Image,
+    pub pnlAlertasBotoes: Panel,
+    pub btnAbrirEventos: Button,
+    pub btnApagarAlertas: Button,
+    pub lstAlertas: ListBox,
+    pub tabPtz: TabItem,
     pub pnlPtz: Panel,
-    pub lblPtz: Label,
     pub lblPtzEstado: Label,
     pub pnlPortaOnvif: Panel,
     pub edtPortaOnvif: Edit,
@@ -113,10 +165,16 @@ pub struct FrmRtspComponents {
     pub lblPan: Label,
     pub trkPanX: TrackBar,
     pub trkPanY: TrackBar,
+    pub pnlAoVivo: FlowLayout,
+    pub lblImagem: Label,
+    pub cmbQualidade: ComboBox,
+    pub btnFotoVideo: Button,
     pub estVazio: EmptyState,
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrDeteccao: Timer,
+    pub ntfAlerta: Notification,
     pub tmrProgresso: Timer,
 }
 
@@ -144,10 +202,33 @@ impl FrmRtsp {
             btnTestar: Button { id: handles::resolve(ui, root, "btnTestar", "Button", &mut problems) },
             btnAoVivo: Button { id: handles::resolve(ui, root, "btnAoVivo", "Button", &mut problems) },
             pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
-            lblDiagnostico: Label { id: handles::resolve(ui, root, "lblDiagnostico", "Label", &mut problems) },
+            tabLateral: TabControl { id: handles::resolve(ui, root, "tabLateral", "TabControl", &mut problems) },
+            tabDiagnostico: TabItem { id: handles::resolve(ui, root, "tabDiagnostico", "TabItem", &mut problems) },
             memDiagnostico: Memo { id: handles::resolve(ui, root, "memDiagnostico", "Memo", &mut problems) },
+            tabDeteccao: TabItem { id: handles::resolve(ui, root, "tabDeteccao", "TabItem", &mut problems) },
+            chkDetectar: CheckBox { id: handles::resolve(ui, root, "chkDetectar", "CheckBox", &mut problems) },
+            lblDetStatus: Label { id: handles::resolve(ui, root, "lblDetStatus", "Label", &mut problems) },
+            lblClasses: Label { id: handles::resolve(ui, root, "lblClasses", "Label", &mut problems) },
+            pnlClasses: FlowLayout { id: handles::resolve(ui, root, "pnlClasses", "FlowLayout", &mut problems) },
+            chkPessoas: CheckBox { id: handles::resolve(ui, root, "chkPessoas", "CheckBox", &mut problems) },
+            chkVeiculos: CheckBox { id: handles::resolve(ui, root, "chkVeiculos", "CheckBox", &mut problems) },
+            chkAnimais: CheckBox { id: handles::resolve(ui, root, "chkAnimais", "CheckBox", &mut problems) },
+            chkOutros: CheckBox { id: handles::resolve(ui, root, "chkOutros", "CheckBox", &mut problems) },
+            lblConfianca: Label { id: handles::resolve(ui, root, "lblConfianca", "Label", &mut problems) },
+            trkConfianca: TrackBar { id: handles::resolve(ui, root, "trkConfianca", "TrackBar", &mut problems) },
+            lblZonas: Label { id: handles::resolve(ui, root, "lblZonas", "Label", &mut problems) },
+            pnlZonas: FlowLayout { id: handles::resolve(ui, root, "pnlZonas", "FlowLayout", &mut problems) },
+            btnZona: Button { id: handles::resolve(ui, root, "btnZona", "Button", &mut problems) },
+            btnApagarZonas: Button { id: handles::resolve(ui, root, "btnApagarZonas", "Button", &mut problems) },
+            lblZonasDica: Label { id: handles::resolve(ui, root, "lblZonasDica", "Label", &mut problems) },
+            tabAlertas: TabItem { id: handles::resolve(ui, root, "tabAlertas", "TabItem", &mut problems) },
+            imgAlerta: Image { id: handles::resolve(ui, root, "imgAlerta", "Image", &mut problems) },
+            pnlAlertasBotoes: Panel { id: handles::resolve(ui, root, "pnlAlertasBotoes", "Panel", &mut problems) },
+            btnAbrirEventos: Button { id: handles::resolve(ui, root, "btnAbrirEventos", "Button", &mut problems) },
+            btnApagarAlertas: Button { id: handles::resolve(ui, root, "btnApagarAlertas", "Button", &mut problems) },
+            lstAlertas: ListBox { id: handles::resolve(ui, root, "lstAlertas", "ListBox", &mut problems) },
+            tabPtz: TabItem { id: handles::resolve(ui, root, "tabPtz", "TabItem", &mut problems) },
             pnlPtz: Panel { id: handles::resolve(ui, root, "pnlPtz", "Panel", &mut problems) },
-            lblPtz: Label { id: handles::resolve(ui, root, "lblPtz", "Label", &mut problems) },
             lblPtzEstado: Label { id: handles::resolve(ui, root, "lblPtzEstado", "Label", &mut problems) },
             pnlPortaOnvif: Panel { id: handles::resolve(ui, root, "pnlPortaOnvif", "Panel", &mut problems) },
             edtPortaOnvif: Edit { id: handles::resolve(ui, root, "edtPortaOnvif", "Edit", &mut problems) },
@@ -183,10 +264,16 @@ impl FrmRtsp {
             lblPan: Label { id: handles::resolve(ui, root, "lblPan", "Label", &mut problems) },
             trkPanX: TrackBar { id: handles::resolve(ui, root, "trkPanX", "TrackBar", &mut problems) },
             trkPanY: TrackBar { id: handles::resolve(ui, root, "trkPanY", "TrackBar", &mut problems) },
+            pnlAoVivo: FlowLayout { id: handles::resolve(ui, root, "pnlAoVivo", "FlowLayout", &mut problems) },
+            lblImagem: Label { id: handles::resolve(ui, root, "lblImagem", "Label", &mut problems) },
+            cmbQualidade: ComboBox { id: handles::resolve(ui, root, "cmbQualidade", "ComboBox", &mut problems) },
+            btnFotoVideo: Button { id: handles::resolve(ui, root, "btnFotoVideo", "Button", &mut problems) },
             estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             pnlVideo: Panel { id: handles::resolve(ui, root, "pnlVideo", "Panel", &mut problems) },
             vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
+            tmrDeteccao: Timer { id: handles::resolve(ui, root, "tmrDeteccao", "Timer", &mut problems) },
+            ntfAlerta: Notification { id: handles::resolve(ui, root, "ntfAlerta", "Notification", &mut problems) },
             tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             data: Default::default(),
         };
@@ -204,10 +291,33 @@ impl FrmRtsp {
             btnTestar: instance.btnTestar,
             btnAoVivo: instance.btnAoVivo,
             pnlLateral: instance.pnlLateral,
-            lblDiagnostico: instance.lblDiagnostico,
+            tabLateral: instance.tabLateral,
+            tabDiagnostico: instance.tabDiagnostico,
             memDiagnostico: instance.memDiagnostico,
+            tabDeteccao: instance.tabDeteccao,
+            chkDetectar: instance.chkDetectar,
+            lblDetStatus: instance.lblDetStatus,
+            lblClasses: instance.lblClasses,
+            pnlClasses: instance.pnlClasses,
+            chkPessoas: instance.chkPessoas,
+            chkVeiculos: instance.chkVeiculos,
+            chkAnimais: instance.chkAnimais,
+            chkOutros: instance.chkOutros,
+            lblConfianca: instance.lblConfianca,
+            trkConfianca: instance.trkConfianca,
+            lblZonas: instance.lblZonas,
+            pnlZonas: instance.pnlZonas,
+            btnZona: instance.btnZona,
+            btnApagarZonas: instance.btnApagarZonas,
+            lblZonasDica: instance.lblZonasDica,
+            tabAlertas: instance.tabAlertas,
+            imgAlerta: instance.imgAlerta,
+            pnlAlertasBotoes: instance.pnlAlertasBotoes,
+            btnAbrirEventos: instance.btnAbrirEventos,
+            btnApagarAlertas: instance.btnApagarAlertas,
+            lstAlertas: instance.lstAlertas,
+            tabPtz: instance.tabPtz,
             pnlPtz: instance.pnlPtz,
-            lblPtz: instance.lblPtz,
             lblPtzEstado: instance.lblPtzEstado,
             pnlPortaOnvif: instance.pnlPortaOnvif,
             edtPortaOnvif: instance.edtPortaOnvif,
@@ -243,10 +353,16 @@ impl FrmRtsp {
             lblPan: instance.lblPan,
             trkPanX: instance.trkPanX,
             trkPanY: instance.trkPanY,
+            pnlAoVivo: instance.pnlAoVivo,
+            lblImagem: instance.lblImagem,
+            cmbQualidade: instance.cmbQualidade,
+            btnFotoVideo: instance.btnFotoVideo,
             estVazio: instance.estVazio,
             pnlVideo: instance.pnlVideo,
             vidCamera: instance.vidCamera,
             imgFoto: instance.imgFoto,
+            tmrDeteccao: instance.tmrDeteccao,
+            ntfAlerta: instance.ntfAlerta,
             tmrProgresso: instance.tmrProgresso,
         }));
         Ok(Box::new(instance))
@@ -307,6 +423,10 @@ impl FrmRtsp {
         match name {
             "btnTestar" => Some(self.btnTestar),
             "btnAoVivo" => Some(self.btnAoVivo),
+            "btnZona" => Some(self.btnZona),
+            "btnApagarZonas" => Some(self.btnApagarZonas),
+            "btnAbrirEventos" => Some(self.btnAbrirEventos),
+            "btnApagarAlertas" => Some(self.btnApagarAlertas),
             "btnDescobrir" => Some(self.btnDescobrir),
             "btnPtzNoroEste" => Some(self.btnPtzNoroEste),
             "btnPtzCima" => Some(self.btnPtzCima),
@@ -322,6 +442,7 @@ impl FrmRtsp {
             "btnFoto" => Some(self.btnFoto),
             "btnMjpeg" => Some(self.btnMjpeg),
             "btnSalvarFoto" => Some(self.btnSalvarFoto),
+            "btnFotoVideo" => Some(self.btnFotoVideo),
             _ => None,
         }
     }
@@ -334,6 +455,11 @@ impl FrmRtsp {
     /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
     pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
         match name {
+            "chkDetectar" => Some(self.chkDetectar),
+            "chkPessoas" => Some(self.chkPessoas),
+            "chkVeiculos" => Some(self.chkVeiculos),
+            "chkAnimais" => Some(self.chkAnimais),
+            "chkOutros" => Some(self.chkOutros),
             "chkSom" => Some(self.chkSom),
             "chkLembrarSenha" => Some(self.chkLembrarSenha),
             _ => None,
@@ -349,6 +475,7 @@ impl FrmRtsp {
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
             "cmbSalvas" => Some(self.cmbSalvas),
+            "cmbQualidade" => Some(self.cmbQualidade),
             _ => None,
         }
     }
@@ -388,8 +515,11 @@ impl FrmRtsp {
     /// O FlowLayout deste form com o nome (`None` se não há um FlowLayout com ele).
     pub fn find_flow_layout(&self, name: &str) -> Option<FlowLayout> {
         match name {
+            "pnlClasses" => Some(self.pnlClasses),
+            "pnlZonas" => Some(self.pnlZonas),
             "pnlHttp" => Some(self.pnlHttp),
             "pnlZoom" => Some(self.pnlZoom),
+            "pnlAoVivo" => Some(self.pnlAoVivo),
             _ => None,
         }
     }
@@ -415,6 +545,7 @@ impl FrmRtsp {
     /// O Image deste form com o nome (`None` se não há um Image com ele).
     pub fn find_image(&self, name: &str) -> Option<Image> {
         match name {
+            "imgAlerta" => Some(self.imgAlerta),
             "imgFoto" => Some(self.imgFoto),
             _ => None,
         }
@@ -428,12 +559,16 @@ impl FrmRtsp {
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
-            "lblDiagnostico" => Some(self.lblDiagnostico),
-            "lblPtz" => Some(self.lblPtz),
+            "lblDetStatus" => Some(self.lblDetStatus),
+            "lblClasses" => Some(self.lblClasses),
+            "lblConfianca" => Some(self.lblConfianca),
+            "lblZonas" => Some(self.lblZonas),
+            "lblZonasDica" => Some(self.lblZonasDica),
             "lblPtzEstado" => Some(self.lblPtzEstado),
             "lblHttp" => Some(self.lblHttp),
             "lblZoom" => Some(self.lblZoom),
             "lblPan" => Some(self.lblPan),
+            "lblImagem" => Some(self.lblImagem),
             _ => None,
         }
     }
@@ -441,6 +576,19 @@ impl FrmRtsp {
     /// O Label que disparou o evento (`None` se o `sender` não é um Label deste form).
     pub fn sender_as_label(&self, ui: &Ui, sender: ComponentId) -> Option<Label> {
         self.find_label(ui.name(sender)?)
+    }
+
+    /// O ListBox deste form com o nome (`None` se não há um ListBox com ele).
+    pub fn find_list_box(&self, name: &str) -> Option<ListBox> {
+        match name {
+            "lstAlertas" => Some(self.lstAlertas),
+            _ => None,
+        }
+    }
+
+    /// O ListBox que disparou o evento (`None` se o `sender` não é um ListBox deste form).
+    pub fn sender_as_list_box(&self, ui: &Ui, sender: ComponentId) -> Option<ListBox> {
+        self.find_list_box(ui.name(sender)?)
     }
 
     /// O LocalStorage deste form com o nome (`None` se não há um LocalStorage com ele).
@@ -469,6 +617,19 @@ impl FrmRtsp {
         self.find_memo(ui.name(sender)?)
     }
 
+    /// O Notification deste form com o nome (`None` se não há um Notification com ele).
+    pub fn find_notification(&self, name: &str) -> Option<Notification> {
+        match name {
+            "ntfAlerta" => Some(self.ntfAlerta),
+            _ => None,
+        }
+    }
+
+    /// O Notification que disparou o evento (`None` se o `sender` não é um Notification deste form).
+    pub fn sender_as_notification(&self, ui: &Ui, sender: ComponentId) -> Option<Notification> {
+        self.find_notification(ui.name(sender)?)
+    }
+
     /// O NumberBox deste form com o nome (`None` se não há um NumberBox com ele).
     pub fn find_number_box(&self, name: &str) -> Option<NumberBox> {
         match name {
@@ -487,6 +648,7 @@ impl FrmRtsp {
         match name {
             "pnlEndereco" => Some(self.pnlEndereco),
             "pnlLateral" => Some(self.pnlLateral),
+            "pnlAlertasBotoes" => Some(self.pnlAlertasBotoes),
             "pnlPtz" => Some(self.pnlPtz),
             "pnlPortaOnvif" => Some(self.pnlPortaOnvif),
             "pnlCorpo" => Some(self.pnlCorpo),
@@ -515,11 +677,41 @@ impl FrmRtsp {
         self.find_save_dialog(ui.name(sender)?)
     }
 
+    /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).
+    pub fn find_tab_control(&self, name: &str) -> Option<TabControl> {
+        match name {
+            "tabLateral" => Some(self.tabLateral),
+            _ => None,
+        }
+    }
+
+    /// O TabControl que disparou o evento (`None` se o `sender` não é um TabControl deste form).
+    pub fn sender_as_tab_control(&self, ui: &Ui, sender: ComponentId) -> Option<TabControl> {
+        self.find_tab_control(ui.name(sender)?)
+    }
+
+    /// O TabItem deste form com o nome (`None` se não há um TabItem com ele).
+    pub fn find_tab_item(&self, name: &str) -> Option<TabItem> {
+        match name {
+            "tabDiagnostico" => Some(self.tabDiagnostico),
+            "tabDeteccao" => Some(self.tabDeteccao),
+            "tabAlertas" => Some(self.tabAlertas),
+            "tabPtz" => Some(self.tabPtz),
+            _ => None,
+        }
+    }
+
+    /// O TabItem que disparou o evento (`None` se o `sender` não é um TabItem deste form).
+    pub fn sender_as_tab_item(&self, ui: &Ui, sender: ComponentId) -> Option<TabItem> {
+        self.find_tab_item(ui.name(sender)?)
+    }
+
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
     pub fn find_timer(&self, name: &str) -> Option<Timer> {
         match name {
             "tmrVigia" => Some(self.tmrVigia),
             "tmrAoVivo" => Some(self.tmrAoVivo),
+            "tmrDeteccao" => Some(self.tmrDeteccao),
             "tmrProgresso" => Some(self.tmrProgresso),
             _ => None,
         }
@@ -533,6 +725,7 @@ impl FrmRtsp {
     /// O TrackBar deste form com o nome (`None` se não há um TrackBar com ele).
     pub fn find_track_bar(&self, name: &str) -> Option<TrackBar> {
         match name {
+            "trkConfianca" => Some(self.trkConfianca),
             "trkVelocidade" => Some(self.trkVelocidade),
             "trkZoom" => Some(self.trkZoom),
             "trkPanX" => Some(self.trkPanX),

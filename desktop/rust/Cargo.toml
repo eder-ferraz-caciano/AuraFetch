@@ -42,6 +42,8 @@ hmac = "0.12"
 # Datas no horário local (próximas execuções do cron)
 chrono = "0.4"
 url = "2"
+# Foto do vídeo e miniaturas dos alertas (JPEG)
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
@@ -51,6 +53,9 @@ rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", 
 rustls-native-certs = "0.8"
 webpki-roots = "1"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+# Detecção de objetos: ONNX Runtime do sistema (dnf install onnxruntime), aberto em tempo de
+# execução (load-dynamic): nada de binário baixado no build
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "api-24"] }
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

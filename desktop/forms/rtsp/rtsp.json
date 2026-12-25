@@ -98,196 +98,422 @@
         ],
         "children": [
           {
-            "class": "Label",
-            "name": "lblDiagnostico",
-            "text": "Diagnóstico",
-            "bold": true,
-            "align": "top",
-            "height": 28,
-            "style": "caption"
-          },
-          {
-            "class": "Memo",
-            "name": "memDiagnostico",
+            "class": "TabControl",
+            "name": "tabLateral",
             "align": "client",
-            "read_only": true
-          },
-          {
-            "class": "Panel",
-            "name": "pnlPtz",
-            "align": "bottom",
-            "height": 338,
-            "margins": [
-              0,
-              8,
-              0,
-              0
-            ],
             "children": [
               {
-                "class": "Label",
-                "name": "lblPtz",
-                "text": "PTZ",
-                "bold": true,
-                "align": "top",
-                "height": 28,
-                "style": "caption"
-              },
-              {
-                "class": "Label",
-                "name": "lblPtzEstado",
-                "text": "Ver ao vivo (ou Procurar) confere se esta câmera tem PTZ por ONVIF.",
-                "wrap": true,
-                "align": "top",
-                "height": 44,
-                "margins": [
-                  0,
-                  0,
-                  0,
-                  4
+                "class": "TabItem",
+                "name": "tabDiagnostico",
+                "caption": "Diagnóstico",
+                "children": [
+                  {
+                    "class": "Memo",
+                    "name": "memDiagnostico",
+                    "align": "client",
+                    "read_only": true
+                  }
                 ]
               },
               {
-                "class": "Panel",
-                "name": "pnlPortaOnvif",
-                "align": "top",
-                "height": 40,
+                "class": "TabItem",
+                "name": "tabDeteccao",
+                "caption": "Detecção",
                 "children": [
                   {
-                    "class": "Edit",
-                    "name": "edtPortaOnvif",
-                    "align": "client",
-                    "placeholder": "Porta ONVIF"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnDescobrir",
-                    "text": "Procurar",
-                    "align": "right",
-                    "width": 110,
+                    "class": "CheckBox",
+                    "name": "chkDetectar",
+                    "text": "Detectar objetos",
+                    "align": "top",
+                    "height": 32,
                     "margins": [
-                      8,
                       0,
+                      6,
                       0,
                       0
                     ],
-                    "on_click": "btnDescobrir_click",
-                    "style": "secondary"
+                    "on_change": "chkDetectar_change"
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblDetStatus",
+                    "text": "Desligada. Tudo roda neste computador: nenhum quadro sai da máquina.",
+                    "wrap": true,
+                    "align": "top",
+                    "height": 96
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblClasses",
+                    "text": "Mostrar",
+                    "bold": true,
+                    "align": "top",
+                    "height": 26,
+                    "style": "caption",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "class": "FlowLayout",
+                    "name": "pnlClasses",
+                    "align": "top",
+                    "children": [
+                      {
+                        "class": "CheckBox",
+                        "name": "chkPessoas",
+                        "text": "Pessoas",
+                        "checked": true,
+                        "width": 104,
+                        "height": 30,
+                        "on_change": "filtroDeteccao_change"
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkVeiculos",
+                        "text": "Veículos",
+                        "checked": true,
+                        "width": 104,
+                        "height": 30,
+                        "on_change": "filtroDeteccao_change"
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkAnimais",
+                        "text": "Animais",
+                        "checked": true,
+                        "width": 104,
+                        "height": 30,
+                        "on_change": "filtroDeteccao_change"
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkOutros",
+                        "text": "Objetos",
+                        "checked": false,
+                        "width": 104,
+                        "height": 30,
+                        "on_change": "filtroDeteccao_change"
+                      }
+                    ],
+                    "height": 72,
+                    "gap": 8,
+                    "line_gap": 6
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblConfianca",
+                    "text": "Confiança mínima: 50%",
+                    "align": "top",
+                    "height": 26,
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "class": "TrackBar",
+                    "name": "trkConfianca",
+                    "align": "top",
+                    "height": 32,
+                    "min": 20,
+                    "max": 90,
+                    "value": 50,
+                    "on_change": "trkConfianca_change",
+                    "frequency": 5
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblZonas",
+                    "text": "Zonas de alerta",
+                    "bold": true,
+                    "align": "top",
+                    "height": 26,
+                    "style": "caption",
+                    "margins": [
+                      0,
+                      10,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "class": "FlowLayout",
+                    "name": "pnlZonas",
+                    "align": "top",
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnZona",
+                        "text": "Desenhar zona",
+                        "width": 140,
+                        "height": 36,
+                        "on_click": "btnZona_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnApagarZonas",
+                        "text": "Apagar",
+                        "width": 80,
+                        "height": 36,
+                        "on_click": "btnApagarZonas_click"
+                      }
+                    ],
+                    "height": 40,
+                    "gap": 8
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblZonasDica",
+                    "text": "Sem zonas, uma pessoa em qualquer lugar da imagem gera alerta.",
+                    "wrap": true,
+                    "align": "top",
+                    "height": 62,
+                    "margins": [
+                      0,
+                      4,
+                      0,
+                      0
+                    ]
                   }
                 ]
               },
               {
-                "class": "GridLayout",
-                "name": "grdPtz",
-                "align": "top",
-                "height": 156,
-                "columns": 3,
-                "gap": 4,
-                "margins": [
-                  0,
-                  8,
-                  0,
-                  0
-                ],
+                "class": "TabItem",
+                "name": "tabAlertas",
+                "caption": "Alertas",
                 "children": [
                   {
-                    "class": "Button",
-                    "name": "btnPtzNoroEste",
-                    "text": "↖",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
+                    "class": "Image",
+                    "name": "imgAlerta",
+                    "align": "top",
+                    "height": 170,
+                    "fit": "contain",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      6
+                    ]
                   },
                   {
-                    "class": "Button",
-                    "name": "btnPtzCima",
-                    "text": "↑",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
+                    "class": "Panel",
+                    "name": "pnlAlertasBotoes",
+                    "align": "bottom",
+                    "height": 40,
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Button",
+                        "name": "btnAbrirEventos",
+                        "text": "Abrir pasta",
+                        "align": "left",
+                        "width": 110,
+                        "on_click": "btnAbrirEventos_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnApagarAlertas",
+                        "text": "Apagar histórico",
+                        "align": "right",
+                        "width": 140,
+                        "on_click": "btnApagarAlertas_click"
+                      }
+                    ]
                   },
                   {
-                    "class": "Button",
-                    "name": "btnPtzNorDeste",
-                    "text": "↗",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzEsquerda",
-                    "text": "←",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzParar",
-                    "text": "⏹",
-                    "height": 44,
-                    "on_click": "btnPtzParar_click",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzDireita",
-                    "text": "→",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzSudoEste",
-                    "text": "↙",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzBaixo",
-                    "text": "↓",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnPtzSudEste",
-                    "text": "↘",
-                    "height": 44,
-                    "on_pointer_down": "btnPtz_pointer_down",
-                    "on_pointer_up": "btnPtz_pointer_up",
-                    "style": "secondary"
+                    "class": "ListBox",
+                    "name": "lstAlertas",
+                    "align": "client",
+                    "on_change": "lstAlertas_change"
                   }
-                ],
-                "enabled": false
+                ]
               },
               {
-                "class": "TrackBar",
-                "name": "trkVelocidade",
-                "align": "top",
-                "height": 32,
-                "min": 0.1,
-                "max": 1,
-                "value": 0.5,
-                "margins": [
-                  0,
-                  8,
-                  0,
-                  0
-                ],
-                "enabled": false
+                "class": "TabItem",
+                "name": "tabPtz",
+                "caption": "PTZ",
+                "children": [
+                  {
+                    "class": "Panel",
+                    "name": "pnlPtz",
+                    "align": "client",
+                    "margins": [
+                      0,
+                      8,
+                      0,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblPtzEstado",
+                        "text": "Ver ao vivo (ou Procurar) confere se esta câmera tem PTZ por ONVIF.",
+                        "wrap": true,
+                        "align": "top",
+                        "height": 44,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          4
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlPortaOnvif",
+                        "align": "top",
+                        "height": 40,
+                        "children": [
+                          {
+                            "class": "Edit",
+                            "name": "edtPortaOnvif",
+                            "align": "client",
+                            "placeholder": "Porta ONVIF"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnDescobrir",
+                            "text": "Procurar",
+                            "align": "right",
+                            "width": 110,
+                            "margins": [
+                              8,
+                              0,
+                              0,
+                              0
+                            ],
+                            "on_click": "btnDescobrir_click",
+                            "style": "secondary"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "GridLayout",
+                        "name": "grdPtz",
+                        "align": "top",
+                        "height": 156,
+                        "columns": 3,
+                        "gap": 4,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnPtzNoroEste",
+                            "text": "↖",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzCima",
+                            "text": "↑",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzNorDeste",
+                            "text": "↗",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzEsquerda",
+                            "text": "←",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzParar",
+                            "text": "⏹",
+                            "height": 44,
+                            "on_click": "btnPtzParar_click",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzDireita",
+                            "text": "→",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzSudoEste",
+                            "text": "↙",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzBaixo",
+                            "text": "↓",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnPtzSudEste",
+                            "text": "↘",
+                            "height": 44,
+                            "on_pointer_down": "btnPtz_pointer_down",
+                            "on_pointer_up": "btnPtz_pointer_up",
+                            "style": "secondary"
+                          }
+                        ],
+                        "enabled": false
+                      },
+                      {
+                        "class": "TrackBar",
+                        "name": "trkVelocidade",
+                        "align": "top",
+                        "height": 32,
+                        "min": 0.1,
+                        "max": 1,
+                        "value": 0.5,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "enabled": false
+                      }
+                    ]
+                  }
+                ]
               }
             ]
           },
@@ -491,6 +717,46 @@
             "v_align": "center"
           },
           {
+            "class": "FlowLayout",
+            "name": "pnlAoVivo",
+            "align": "top",
+            "margins": [
+              0,
+              4,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblImagem",
+                "text": "Imagem",
+                "width": 110,
+                "height": 36
+              },
+              {
+                "class": "ComboBox",
+                "name": "cmbQualidade",
+                "items": "Principal (onvif1);Leve (onvif2)",
+                "item_index": 0,
+                "width": 200,
+                "height": 36,
+                "on_change": "cmbQualidade_change",
+                "hint": "Principal: a imagem cheia. Leve: menos banda e CPU (a mesma câmera, em /onvif2)."
+              },
+              {
+                "class": "Button",
+                "name": "btnFotoVideo",
+                "text": "Foto do vídeo",
+                "width": 140,
+                "height": 36,
+                "enabled": false,
+                "on_click": "btnFotoVideo_click",
+                "hint": "Guarda o quadro que está na tela; Salvar foto… grava onde você escolher."
+              }
+            ]
+          },
+          {
             "class": "EmptyState",
             "name": "estVazio",
             "align": "client",
@@ -521,7 +787,8 @@
                 "left": 0,
                 "top": 0,
                 "width": 640,
-                "height": 360
+                "height": 360,
+                "on_pointer_down": "vidCamera_pointer_down"
               },
               {
                 "class": "Image",
@@ -535,6 +802,18 @@
             "visible": false
           }
         ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmrDeteccao",
+        "interval": 200,
+        "enabled": false,
+        "on_timer": "tmrDeteccao_timer"
+      },
+      {
+        "class": "Notification",
+        "name": "ntfAlerta",
+        "title": "AuraFetch"
       },
       {
         "class": "Timer",

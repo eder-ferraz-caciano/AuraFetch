@@ -14,9 +14,11 @@ use crate::modulos::rtsp::ponte::Ponte;
 use crate::modulos::rtsp::ptz::{self, Capacidade};
 use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, zoom};
 
-/// Altura do painel de PTZ com as setas, e só com a frase e a porta (sem ONVIF).
-const ALTURA_PTZ: f64 = 338.0;
-const ALTURA_PTZ_SEM_SETAS: f64 = 170.0;
+#[path = "sobreposicao.rs"]
+mod sobreposicao;
+#[path = "tela_deteccao.rs"]
+mod tela_deteccao;
+
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -54,6 +56,22 @@ pub struct Data {
     seta_apertada: Option<ComponentId>,
     /// A fase do Ver ao vivo à vista (conectando, abrindo): o tempo corre na tela.
     fase: Option<Fase>,
+    /// O desenho por cima do vídeo (caixas e zonas), lido pela pintura do player.
+    sobreposicao: std::sync::Arc<std::sync::Mutex<sobreposicao::Sobreposicao>>,
+    /// A detecção rodando (None: desligada).
+    deteccao: Option<crate::modulos::deteccao::trabalhador::Trabalhador>,
+    /// Cada liga/desliga é uma geração: o modelo que termina de abrir depois não vale.
+    geracao_deteccao: u64,
+    /// O modelo está abrindo em segundo plano.
+    abrindo_modelo: bool,
+    /// O último quadro cujas caixas já passaram pelo vigia dos alertas.
+    ultimo_analisado: u64,
+    vigia_alertas: crate::modulos::deteccao::alertas::Vigia,
+    /// O relógio dos alertas (o intervalo entre avisos da mesma zona).
+    relogio: Relogio,
+    cpu: Option<crate::modulos::deteccao::cpu::Medidor>,
+    /// O histórico mostrado na lista (o mais novo primeiro).
+    eventos: Vec<crate::modulos::deteccao::eventos::Evento>,
 }
 
 /// Uma fase do Ver ao vivo com o relógio: o texto base, desde quando e o prazo (se houver).
@@ -81,6 +99,23 @@ impl Vez {
     }
 }
 
+/// Um `Instant` com padrão (o `Data` é `Default`).
+pub struct Relogio(std::time::Instant);
+
+impl Default for Relogio {
+    // Começa a contar agora
+    fn default() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+
+impl Relogio {
+    // O tempo desde o começo
+    fn elapsed(&self) -> std::time::Duration {
+        self.0.elapsed()
+    }
+}
+
 const CHAVE_SALVAS: &str = "salvas";
 /// O prazo (s) da primeira imagem; é o intervalo do tmrAoVivo.
 const PRAZO_PRIMEIRA_IMAGEM: u64 = 15;
@@ -102,6 +137,7 @@ impl FrmRtsp {
         self.data.salvas = salvas::ler_lista(&texto);
         self.atualizar_salvas(ui);
         self.enquadrar(ui);
+        self.preparar_deteccao(ui);
         Ok(())
     }
 
@@ -134,6 +170,11 @@ impl FrmRtsp {
             Err(erro) => erro,
         };
         self.memDiagnostico.set_text(ui, format!("{aviso}{texto}"));
+        // A qualidade acompanha o endereço; as zonas são as desta câmera
+        if let Some(leve) = tela_deteccao::qualidade_do_endereco(&value) {
+            self.cmbQualidade.set_item_index(ui, i64::from(leve));
+        }
+        self.carregar_zonas(ui);
     }
 
     // Enter no endereço: Testar
@@ -377,8 +418,9 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
-        self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+        self.tabDiagnostico.set_caption(ui, "Diagnóstico · ao vivo");
         self.conferir_ptz(ui);
+        self.btnFotoVideo.set_enabled(ui, true);
         if let Ok(e) = self.endereco(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
             let caminho = if self.data.ponte.is_some() {
@@ -926,7 +968,6 @@ impl FrmRtsp {
         self.grdPtz.set_visible(ui, !sem);
         self.trkVelocidade.set_visible(ui, !sem);
         // O painel encolhe junto, e o diagnóstico ganha o espaço das setas
-        self.pnlPtz.set_height(ui, if sem { ALTURA_PTZ_SEM_SETAS } else { ALTURA_PTZ });
         // A frase do "sem PTZ" tem quatro linhas; as outras, duas
         self.lblPtzEstado.set_height(ui, if sem { 80.0 } else { 44.0 });
         self.grdPtz.set_enabled(ui, ativo);
@@ -1020,8 +1061,16 @@ impl FrmRtsp {
         self.data.conectando = false;
         self.data.vez.nova();
         self.encerrar_fase(ui);
+        self.btnFotoVideo.set_enabled(ui, false);
+        crate::modulos::rtsp::quadros::esquecer();
+        if let Ok(mut s) = self.data.sobreposicao.lock() {
+            s.caixas.clear();
+            s.desenhando = None;
+            (s.largura, s.altura) = (0, 0);
+        }
+        self.btnZona.set_text(ui, "Desenhar zona");
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
-        self.lblDiagnostico.set_text(ui, "Diagnóstico");
+        self.tabDiagnostico.set_caption(ui, "Diagnóstico");
         self.mostrar_video(ui, false);
         // A thread do decodificador sai no laço seguinte: depois dela, devolve a memória
         ui.set_timeout(1500, |_| crate::compartilhado::memoria::devolver_ao_sistema());
@@ -1067,6 +1116,101 @@ impl FrmRtsp {
             .set_enabled(ui, !self.data.salvas.is_empty());
     }
     // #endregion
+
+    // Liga ou desliga a detecção de objetos
+    pub fn chkDetectar_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if value {
+            self.ligar_deteccao(ui);
+        } else {
+            self.desligar_deteccao(ui);
+        }
+    }
+
+    // Uma classe a mais ou a menos nas caixas
+    pub fn filtroDeteccao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        let _ = value;
+        self.aplicar_ajustes(ui);
+    }
+
+    // A confiança mínima das caixas
+    pub fn trkConfianca_change(&mut self, ui: &mut Ui, _sender: crate::generated::TrackBar, value: f64) {
+        let _ = value;
+        self.aplicar_ajustes(ui);
+    }
+
+    // Começa (ou cancela) o desenho de uma zona de alerta
+    pub fn btnZona_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.alternar_desenho(ui);
+    }
+
+    // Apaga as zonas desta câmera
+    pub fn btnApagarZonas_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.apagar_zonas(ui);
+    }
+
+    // Abre a pasta das miniaturas no gerenciador de arquivos
+    pub fn btnAbrirEventos_click(&mut self, _ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
+        let pasta = crate::modulos::deteccao::eventos::pasta()?;
+        std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+        std::process::Command::new("xdg-open")
+            .arg(&pasta)
+            .spawn()
+            .map_err(|e| format!("Não consegui abrir a pasta {}: {e}", pasta.display()))?;
+        Ok(())
+    }
+
+    // Apaga o histórico de alertas e as miniaturas
+    pub fn btnApagarAlertas_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.apagar_eventos(ui);
+    }
+
+    // Mostra a miniatura do alerta escolhido
+    pub fn lstAlertas_change(&mut self, ui: &mut Ui, _sender: crate::generated::ListBox, value: String) {
+        let _ = value;
+        let i = self.lstAlertas.item_index(ui);
+        if i >= 0 {
+            self.mostrar_miniatura(ui, i as usize);
+        }
+    }
+
+    // Troca entre a imagem principal (/onvif1) e a leve (/onvif2)
+    pub fn cmbQualidade_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, value: String) -> Result<(), String> {
+        let _ = value;
+        let leve = self.cmbQualidade.item_index(ui) == 1;
+        let url = self.edtUrl.text(ui);
+        let Some(nova) = tela_deteccao::trocar_qualidade(&url, leve) else {
+            self.memDiagnostico.set_text(
+                ui,
+                "A qualidade troca /onvif1 (principal) por /onvif2 (leve) no fim do endereço; \
+                 este endereço não termina em nenhum dos dois.",
+            );
+            return Ok(());
+        };
+        if nova != url {
+            let estava = self.data.ao_vivo;
+            self.edtUrl.set_text(ui, nova);
+            if estava {
+                self.parar_video(ui);
+                return self.btnAoVivo_click(ui, self.btnAoVivo);
+            }
+        }
+        Ok(())
+    }
+
+    // Guarda o quadro do vídeo como a foto
+    pub fn btnFotoVideo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
+        self.foto_do_video(ui)
+    }
+
+    // Um clique no vídeo: um canto da zona sendo desenhada
+    pub fn vidCamera_pointer_down(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer, value: aylis::prelude::PointerEvent) {
+        self.clique_na_zona(ui, value.position.x, value.position.y, value.click_count >= 2);
+    }
+
+    // Atualiza as caixas, o status e os alertas da detecção
+    pub fn tmrDeteccao_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.atualizar_deteccao(ui);
+    }
 }
 
 // #region Auxiliares sem tela

@@ -101,6 +101,35 @@ O RTSP e o MJPEG tocam pelo GStreamer. O RPM pede `gstreamer1-plugins-base` e
 decodificador de **H.265**, o formato da maioria das câmeras (a Yoosee manda H.265 1920×2160).
 Sem ele, o Ver ao vivo diz qual pacote falta, em vez de ficar na tela preta.
 
+### Detecção de objetos (local)
+
+A aba **Detecção** do RTSP marca pessoas, veículos e animais no vídeo ao vivo, com zonas de
+alerta e um histórico com miniaturas. Tudo roda neste computador: nenhum quadro sai da
+máquina. A câmera dupla (1920×2160, duas lentes empilhadas) é analisada lente por lente.
+
+- **Modelo:** YOLOX-tiny (Megvii), licença **Apache-2.0**, entrada 416×416, 80 classes COCO.
+  Não usamos YOLOv5/v8 (AGPL). O arquivo não vem no RPM nem no repositório.
+- **Motor:** ONNX Runtime do sistema, na CPU, carregado em tempo de execução (o build não baixa
+  nada). Outra cópia da biblioteca: `AURAFETCH_ONNXRUNTIME=/caminho/libonnxruntime.so`.
+- **Dados:** zonas, eventos e miniaturas ficam em `<pasta de dados>/deteccao/`
+  (`AURAFETCH_DADOS` muda a pasta). O histórico se limpa sozinho: 30 dias ou 100 MB.
+
+Para ligar (esses comandos são seus):
+
+```bash
+sudo dnf install onnxruntime
+```
+
+```bash
+mkdir -p ~/.local/share/aurafetch/modelos && curl -L -o ~/.local/share/aurafetch/modelos/yolox_tiny.onnx https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx
+```
+
+```bash
+sha256sum ~/.local/share/aurafetch/modelos/yolox_tiny.onnx
+```
+
+O app confere o SHA-256 antes de abrir o modelo (valor em `rust/src/modulos/deteccao/modelo.rs`).
+
 ## Dependências para compilar (Fedora)
 
 ```bash

@@ -17,6 +17,7 @@ Requires:       alsa-lib
 Requires:       dbus-libs
 Requires:       fontconfig
 Recommends:     gnome-keyring
+Recommends:     onnxruntime
 
 %description
 AuraFetch reúne ferramentas do dia a dia de desenvolvimento num app só: cliente HTTP e

@@ -1,5 +1,6 @@
 //! A lógica de cada ferramenta, sem tela (uma pasta por assunto).
 
+pub mod deteccao;
 pub mod diagram;
 pub mod etiquetas;
 pub mod geradores;
