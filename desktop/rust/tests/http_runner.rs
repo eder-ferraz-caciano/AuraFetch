@@ -418,7 +418,8 @@ fn runner_extrai_confere_e_exporta() {
         "combo {cmb:?} cobre o Relatório {rel:?}"
     );
     assert!(rotulo.width > 200.0, "resumo com {} px", rotulo.width);
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

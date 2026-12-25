@@ -68,7 +68,8 @@ fn desconectar_enquanto_conecta() {
     assert_eq!(texto(&h, f.lblStatus.id()), "Desconectado");
     assert_eq!(texto(&h, f.btnEnviar.id()), "Conectar");
     assert!(inicio.elapsed() < Duration::from_secs(2));
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

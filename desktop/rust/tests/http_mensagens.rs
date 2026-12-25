@@ -105,7 +105,8 @@ fn mensagens_de_export_e_aviso() {
             PropValue::Bool(false)
         );
     }
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

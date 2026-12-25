@@ -170,7 +170,8 @@ fn trocar_de_item_mantem_ws_e_resposta() {
     esperar(&mut h, |h| texto(h, f.lblStatus.id()) == "Desconectado");
     esperar(&mut h, |_| fechou.load(std::sync::atomic::Ordering::SeqCst));
     assert!(fechou.load(std::sync::atomic::Ordering::SeqCst));
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion
@@ -250,7 +251,8 @@ fn respostas_grandes_antigas_nao_ficam_na_memoria() {
         form.estResposta_action(ui, form.estResposta)
     });
     esperar(&mut h, |h| texto(h, f.lblStatus.id()).contains("200"));
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 
@@ -362,7 +364,8 @@ mod durante_o_envio {
         h.settle();
         assert!(texto(&h, f.lblStatus.id()).starts_with('✔'));
         assert_eq!(texto(&h, f.memResposta.id()), "resposta1");
-        let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+        let arquivo =
+            aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
         std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
     }
     // #endregion

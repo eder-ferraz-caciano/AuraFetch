@@ -117,7 +117,7 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
     .unwrap();
 
     // Importa o mesmo arquivo: entra um workspace a mais
-    let antes = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let antes = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     let contar = || {
         std::fs::read_to_string(&antes)
             .unwrap_or_default()

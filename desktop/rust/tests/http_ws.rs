@@ -165,7 +165,8 @@ fn websocket_e_graphql() {
     );
     assert_eq!(enviado["variables"]["id"], 7);
 
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

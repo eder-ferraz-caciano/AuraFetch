@@ -149,7 +149,8 @@ fn editar_enviar_e_gravar() {
     // A gravação vem depois de uma pausa; o arquivo tem a edição e o histórico
     h.advance(1.0);
     h.settle();
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     let banco = aura_fetch::modulos::http::armazenamento::carregar(&arquivo).unwrap();
     let w = &banco.collection[0];
     let r = w.children.as_ref().unwrap()[0].request.as_ref().unwrap();

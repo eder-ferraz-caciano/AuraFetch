@@ -91,7 +91,8 @@ fn curl_codigo_exportar_e_importar() {
     }
 
     // Exportar e importar de volta: dois workspaces com o mesmo nome e ids diferentes
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     let exportado = arquivo.with_file_name("exportado.json");
     let destino = exportado.to_string_lossy().to_string();
     h.ui.with_form::<FrmHttp>(f.form.id(), move |form, ui| {

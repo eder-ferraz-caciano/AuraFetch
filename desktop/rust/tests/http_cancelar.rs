@@ -105,7 +105,8 @@ fn enviar_vira_cancelar_e_nao_duplica() {
     esperar(&mut h, |h| texto(h, f.lblStatus.id()).starts_with('✔'));
     assert_eq!(texto(&h, f.btnEnviar.id()), "Enviar");
     assert_eq!(conexoes.load(Ordering::SeqCst), 2);
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

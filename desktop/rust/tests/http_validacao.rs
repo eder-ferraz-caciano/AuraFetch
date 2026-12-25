@@ -133,7 +133,8 @@ fn erro_antes_de_enviar_aparece_na_tela() {
         h.settle();
         h.save_png(pasta.join("http-760.png")).unwrap();
     }
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion

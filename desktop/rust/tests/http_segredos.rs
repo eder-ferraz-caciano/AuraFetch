@@ -43,7 +43,8 @@ fn token_fora_do_arquivo_e_do_export() {
     h.settle();
 
     // O arquivo da coleção não tem o token
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     let gravado = std::fs::read_to_string(&arquivo).expect("workspace.json");
     assert!(
         !gravado.contains("tok-muito-secreto-123"),

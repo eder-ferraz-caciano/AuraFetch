@@ -63,7 +63,8 @@ fn excluir_com_confirmacao_na_tela() {
     h.settle();
     assert!(!visivel(&h));
     assert_eq!(texto(&h, f.edtNome.id()), "Meu workspace");
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     let banco = aura_fetch::modulos::http::armazenamento::carregar(&arquivo).unwrap();
     assert!(
         banco.collection[0].children.as_ref().unwrap().is_empty(),

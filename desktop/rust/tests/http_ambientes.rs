@@ -196,7 +196,8 @@ fn ambiente_e_pasta_valem_no_envio() {
         std::fs::create_dir_all(&pasta).unwrap();
         h.save_png(pasta.join("http-workspace.png")).unwrap();
     }
-    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao();
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion
