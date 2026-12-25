@@ -228,8 +228,12 @@ impl FrmBanco {
             self.lblConexao.set_text(ui, "Escolha a conexão a esquecer.");
             return;
         };
-        let rotulo = self.data.conexoes[indice].rotulo();
-        self.pedir_confirmacao(ui, Pendente::Esquecer(indice), &format!("Esquecer a conexão {rotulo}? A senha guardada no chaveiro também sai."), "Esquecer");
+        let c = &self.data.conexoes[indice];
+        let rotulo = c.rotulo();
+        // Só fala da senha se há uma guardada (SQLite e conexão salva sem senha não têm)
+        let tem_senha = c.tipo != crate::modulos::banco::conexao::TipoBanco::Sqlite && matches!(crate::modulos::banco::conexao::ler_senha(c), Ok(Some(_)));
+        let texto = if tem_senha { format!("Esquecer a conexão {rotulo}? A senha guardada no chaveiro também sai.") } else { format!("Esquecer a conexão {rotulo}?") };
+        self.pedir_confirmacao(ui, Pendente::Esquecer(indice), &texto, "Esquecer");
     }
     // #endregion
 

@@ -542,6 +542,7 @@ fn baixos_da_r3() {
     assert!(h.ui.click(f.btnEsquecer.id()));
     h.settle();
     assert!(f.pnlConfirma.visible(&h.ui) && f.lblConfirma.text(&h.ui).starts_with("Esquecer a conexão"));
+    assert!(!f.lblConfirma.text(&h.ui).contains("senha"), "sem senha guardada, a pergunta não fala dela: {}", f.lblConfirma.text(&h.ui));
     assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas, "ainda não esqueceu");
     assert!(h.ui.click(f.btnConfirmaNao.id()));
     h.settle();

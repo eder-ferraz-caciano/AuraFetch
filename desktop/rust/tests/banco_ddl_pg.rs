@@ -116,7 +116,7 @@ fn diagrama_dificil() -> Diagrama {
         &mut d,
         None,
         "public.animal",
-        "id serial pk\nlote_id integer null -> cadastro.lote.id\nem timestamp with time zone default now()\npeso numeric(8, 2) default 0\npar_a int null\npar_b int null",
+        "id serial pk\nlote_id integer null -> cadastro.lote.id\nem timestamp with time zone default now()\npeso numeric(8, 2) default 0\npar_a int null\npar_b int null\ndobro numeric(10, 2) null generated (peso * 2)\ncodigo bigint identity always\nordem integer null identity",
     )
     .unwrap();
     d.ligacoes.push(Ligacao {
@@ -186,6 +186,14 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     let animal = lido.tabela("public.animal").unwrap();
     assert_eq!(animal.regras.iter().map(|r| r.nome.as_str()).collect::<Vec<_>>(), ["animal_peso_check"]);
     assert_eq!(animal.indices.len(), 1);
+    // Calculada e identidade: lidas como tal, e não como DEFAULT
+    let dobro = animal.coluna("dobro").unwrap();
+    assert!(dobro.padrao.is_empty() && dobro.gerada.contains("peso"), "{dobro:?}");
+    assert_eq!(animal.coluna("codigo").unwrap().identidade, "ALWAYS");
+    assert_eq!(animal.coluna("ordem").unwrap().identidade, "BY DEFAULT");
+    assert!(animal.coluna("codigo").unwrap().padrao.is_empty());
+    let my = ddl::gerar(&lido, Dialeto::Mysql);
+    assert!(my.contains("GENERATED ALWAYS AS (") && my.contains(") STORED"), "{my}");
     assert_eq!(animal.indices[0].colunas, ["lote_id"]);
     let mut tipos: Vec<(String, String)> = lido.tipos.iter().map(|t| (t.nome.clone(), t.tipo.clone())).collect();
     tipos.sort();
@@ -223,8 +231,10 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     // 3c. MySQL e SQL Server apontados para a porta do Postgres: protocolo errado, não senha
     for tipo in [TipoBanco::Mysql, TipoBanco::Sqlserver] {
         let errado = Conexao { tipo, ..conexao.clone() };
+        let inicio = std::time::Instant::now();
         let e = errado.conectar("qualquer").err().expect("não conecta");
-        assert!(e.contains("fechou a conexão") && !e.contains("senha"), "{tipo:?}: {e}");
+        assert!((e.contains("fechou a conexão") || e.contains("não se apresentou como MySQL")) && !e.contains("senha"), "{tipo:?}: {e}");
+        assert!(inicio.elapsed() < Duration::from_secs(12), "{tipo:?} levou {:?} para falhar", inicio.elapsed());
     }
 
     // 4. Queda da conexão no meio: o servidor derruba a sessão do app; a leitura dá erro claro

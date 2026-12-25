@@ -111,6 +111,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDiagram.btnCancelar_click", aylis::prelude::instances::form_handler(FrmDiagram::btnCancelar_click));
     ui.register_handler("frmDiagram.estVazio_action", aylis::prelude::instances::form_handler(FrmDiagram::estVazio_action));
     ui.register_handler("frmDiagram.grfDiagrama_node_click", aylis::prelude::instances::form_handler(FrmDiagram::grfDiagrama_node_click));
+    ui.register_handler("frmDiagram.estFiltroVazio_action", aylis::prelude::instances::form_handler(FrmDiagram::estFiltroVazio_action));
     ui.register_form_class("frmIngest", FrmIngest::bind);
     ui.register_handler("frmIngest.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmIngest::tmrProgresso_timer));
     ui.register_handler("frmIngest.dlgPasta_select", aylis::prelude::instances::form_handler(FrmIngest::dlgPasta_select));

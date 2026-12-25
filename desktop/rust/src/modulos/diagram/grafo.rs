@@ -188,6 +188,9 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
             quantidade: 1,
         });
     }
+    // Quem usa a pasta e é usado por ela (um ciclo com fora) aparece uma vez só, à esquerda:
+    // dois nós com o mesmo id quebravam o clique e a seleção
+    usam.retain(|i| !usados_por.contains(i));
     let internos: Vec<usize> = (0..projeto.arquivos.len())
         .filter(|&i| de_dentro(i))
         .collect();
@@ -380,6 +383,19 @@ mod testes {
                 .iter()
                 .any(|l| l.de == "pasta:src" && l.para == "pasta:src/util")
         );
+    }
+
+    #[test]
+    fn arquivo_que_usa_e_e_usado_aparece_uma_vez() {
+        let mut p = exemplo();
+        p.dependencias.push((3, 1));
+        let d = visao_arquivos(&p, "src/util");
+        let mut ids: Vec<&str> = d.nos.iter().map(|n| n.id.as_str()).collect();
+        let total = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "sem id repetido: {ids:?}");
+        assert_eq!(d.nos.iter().filter(|n| n.id == "arquivo:src/App.tsx").count(), 1);
     }
 
     #[test]

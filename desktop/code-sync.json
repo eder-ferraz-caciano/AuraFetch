@@ -46,7 +46,7 @@
     "frmBanco.edtBusca_keyDown": 1,
     "frmBanco.edtFiltro_change": 1,
     "frmBanco.edtNomeTabela_keyDown": 1,
-    "frmBanco.edtPorta_change": 2,
+    "frmBanco.edtPorta_change": 3,
     "frmBanco.estVazio_action": 1,
     "frmBanco.frmBanco_keyDown": 3,
     "frmBanco.frmBanco_show": 2,
@@ -82,6 +82,7 @@
     "frmDiagram.dlgPasta_select": 2,
     "frmDiagram.edtCaminho_keyDown": 1,
     "frmDiagram.edtFiltro_change": 2,
+    "frmDiagram.estFiltroVazio_action": 1,
     "frmDiagram.estVazio_action": 1,
     "frmDiagram.frmDiagram_keyDown": 2,
     "frmDiagram.frmDiagram_navigate": 1,
@@ -368,6 +369,7 @@
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
         "frmDiagram/edtFiltro.on_change": "edtFiltro_change",
+        "frmDiagram/estFiltroVazio.on_action": "estFiltroVazio_action",
         "frmDiagram/estVazio.on_action": "estVazio_action",
         "frmDiagram/frmDiagram.on_key_down": "frmDiagram_keyDown",
         "frmDiagram/frmDiagram.on_navigate": "frmDiagram_navigate",
@@ -771,8 +773,8 @@
           "seen": 1
         },
         "frmBanco.edtPorta_change": {
-          "hash": "v2:5200e7ef3897476b",
-          "seen": 2
+          "hash": "v2:4519f595daf6f09e",
+          "seen": 3
         },
         "frmBanco.estVazio_action": {
           "hash": "v2:0951ebd3fe37b78a",
@@ -913,6 +915,10 @@
         "frmDiagram.edtFiltro_change": {
           "hash": "v2:bdb6220f526df6d2",
           "seen": 2
+        },
+        "frmDiagram.estFiltroVazio_action": {
+          "hash": "v2:651915d4e1f61743",
+          "seen": 1
         },
         "frmDiagram.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
@@ -1854,6 +1860,7 @@
     "edtUrl",
     "edtUsuario",
     "edtWsMensagem",
+    "estFiltroVazio",
     "estResposta",
     "estVazio",
     "frmBanco",

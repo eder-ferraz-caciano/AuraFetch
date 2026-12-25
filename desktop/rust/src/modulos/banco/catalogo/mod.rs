@@ -138,6 +138,8 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 nulo: campo(l, "nulo").eq_ignore_ascii_case("YES"),
                 padrao: campo(l, "padrao"),
                 comentario: campo(l, "comentario"),
+                gerada: campo(l, "gerada"),
+                identidade: campo(l, "identidade"),
                 ..Default::default()
             });
         }

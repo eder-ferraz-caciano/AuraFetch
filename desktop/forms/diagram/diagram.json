@@ -241,6 +241,17 @@
             ],
             "show_grid": true,
             "on_node_click": "grfDiagrama_node_click"
+          },
+          {
+            "class": "EmptyState",
+            "name": "estFiltroVazio",
+            "align": "client",
+            "visible": false,
+            "icon": "material:account_tree",
+            "title": "Nenhum nó corresponde ao filtro",
+            "text": "",
+            "action": "Limpar filtro",
+            "on_action": "estFiltroVazio_action"
           }
         ]
       }

@@ -164,6 +164,9 @@ impl Conexao {
     // Abre a conexão (curta: o pool é de uma) e põe a sessão em só leitura
     pub fn conectar(&self, senha: &str) -> Result<Db, String> {
         self.validar()?;
+        if self.tipo == TipoBanco::Mysql && !self.host.trim().starts_with('/') {
+            saudacao_mysql(self.host.trim(), self.porta_efetiva())?;
+        }
         let alvo = DbSettings {
             host: self.host.trim().to_string(),
             port: self.porta_efetiva(),
@@ -224,6 +227,28 @@ pub fn encerrar_sessao(conexao: &Conexao, senha: &str, id: i64) -> Result<(), St
 }
 
 // A porta digitada: vazia é a padrão; fora de 1..65535 é erro
+// O MySQL fala primeiro: o servidor manda a saudação assim que aceita a conexão. Se em 4 s
+// nada chega, a porta não é de um MySQL (um Postgres espera o cliente falar, e o driver
+// ficaria preso até o servidor desistir, um minuto depois)
+fn saudacao_mysql(host: &str, porta: u16) -> Result<(), String> {
+    use std::net::ToSocketAddrs;
+    let Some(endereco) = (host, porta).to_socket_addrs().ok().and_then(|mut a| a.next()) else { return Ok(()) };
+    let Ok(socket) = std::net::TcpStream::connect_timeout(&endereco, Duration::from_secs(8)) else { return Ok(()) };
+    let _ = socket.set_read_timeout(Some(SAUDACAO));
+    let mut byte = [0u8; 1];
+    match socket.peek(&mut byte) {
+        Ok(n) if n > 0 => Ok(()),
+        Ok(_) => Err("O servidor fechou a conexão antes de responder (a porta é mesmo de um banco desse tipo?).".into()),
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
+            Err(format!("O servidor em {host}:{porta} não se apresentou como MySQL em {} s (a porta é mesmo de um MySQL? A do Postgres costuma ser 5432).", SAUDACAO.as_secs()))
+        }
+        Err(_) => Ok(()),
+    }
+}
+
+/// Quanto esperar a saudação do MySQL.
+const SAUDACAO: Duration = Duration::from_secs(4);
+
 // O aviso curto para debaixo do campo (o longo vai para a mensagem da conexão)
 pub const PORTA_CURTA: &str = "Use 1 a 65535";
 

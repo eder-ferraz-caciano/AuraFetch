@@ -27,6 +27,15 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
         if !c.padrao.is_empty() {
             partes.push(format!("default {}", c.padrao));
         }
+        if !c.gerada.is_empty() {
+            // Sempre com um par de fora: a leitura tira só ele, e a expressão volta igual
+            partes.push(format!("generated ({})", c.gerada.trim()));
+        }
+        match c.identidade.as_str() {
+            "" => {}
+            "BY DEFAULT" => partes.push("identity".into()),
+            _ => partes.push("identity always".into()),
+        }
         if let Some(l) = diagrama.ligacoes.iter().find(|l| l.de == id && l.de_colunas.len() == 1 && l.de_colunas[0] == c.nome) {
             let alvo = diagrama.tabela(&l.para).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| l.para.clone());
             let campo = l.para_colunas.first().cloned().unwrap_or_else(|| "id".into());
@@ -99,6 +108,7 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         // mesmo que o campo já tinha (lido do banco)
         let era = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).map(|c| c.tipo.clone());
         conferir_tipo(&coluna.tipo, diagrama, era.as_deref()).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
+        conferir_padrao(&coluna.tipo, &coluna.padrao).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
         if colunas.iter().any(|c: &Coluna| c.nome == coluna.nome) {
             return Err(format!("Linha {}: o campo \"{}\" está repetido.", n + 1, coluna.nome));
         }
@@ -187,7 +197,7 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
 }
 
 // As palavras do editor (um campo com um desses nomes vai entre aspas)
-const PALAVRAS: [&str; 5] = ["pk", "null", "unique", "default", "->"];
+const PALAVRAS: [&str; 7] = ["pk", "null", "unique", "default", "->", "generated", "identity"];
 
 // Uma linha: o campo e, se houver, o alvo da FK (`tabela.campo`)
 fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
@@ -195,7 +205,11 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     let mut partes = partes.into_iter().peekable();
     let bruto = partes.next().ok_or("falta o nome do campo")?;
     let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido: use letras (com acento), números e _, sem começar com número; para espaço ou símbolos, ponha entre aspas duplas."))?;
-    let eh_palavra = |p: &String| PALAVRAS.contains(&p.to_lowercase().as_str()) || p.starts_with("->");
+    // O PostgreSQL corta nomes em 63 bytes (e o MySQL recusa acima de 64)
+    if nome.len() > 63 {
+        return Err(format!("o nome do campo tem {} caracteres; o limite do banco é 63.", nome.chars().count()));
+    }
+    let eh_palavra = |p: &String| PALAVRAS.contains(&p.to_lowercase().as_str()) || p.starts_with("->") || p.to_lowercase().starts_with("generated(");
     // O tipo vai até a primeira palavra do editor (aceita `timestamp with time zone`)
     let mut tipo = Vec::new();
     while let Some(p) = partes.next_if(|p| !eh_palavra(p)) {
@@ -216,9 +230,17 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
                 }
                 coluna.padrao = valor.join(" ");
             }
+            "generated" => {
+                let expr = partes.next().filter(|e| e.starts_with('(') && e.ends_with(')')).ok_or("generated pede a expressão entre parênteses: generated (preco * qtd)")?;
+                coluna.gerada = expr[1..expr.len() - 1].trim().to_string();
+            }
+            _ if p.to_lowercase().starts_with("generated(") && p.ends_with(')') => coluna.gerada = p[10..p.len() - 1].trim().to_string(),
+            "identity" => {
+                coluna.identidade = if partes.next_if(|w| w.eq_ignore_ascii_case("always")).is_some() { "ALWAYS".into() } else { "BY DEFAULT".into() };
+            }
             "->" => alvo = Some(partes.next().ok_or("-> sem a tabela de destino")?),
             _ if p.starts_with("->") => alvo = Some(p[2..].to_string()),
-            _ => return Err(format!("não entendi \"{p}\" (use pk, null, unique, default ou ->)")),
+            _ => return Err(format!("não entendi \"{p}\" (use pk, null, unique, default, generated (expr), identity ou ->)")),
         }
     }
     if coluna.pk {
@@ -258,6 +280,29 @@ fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+// O default combina com o tipo: número para os numéricos, verdadeiro/falso para o boolean
+// (expressões, funções e casts passam: quem confere é o banco)
+fn conferir_padrao(tipo: &str, padrao: &str) -> Result<(), String> {
+    let padrao = padrao.trim();
+    if padrao.is_empty() || padrao.eq_ignore_ascii_case("null") || padrao.contains(['(', ':']) {
+        return Ok(());
+    }
+    let t = tipo.trim().to_lowercase();
+    if t.ends_with(']') {
+        return Ok(());
+    }
+    let base = t.split('(').next().unwrap_or("").trim();
+    let literal = padrao.strip_prefix('\'').and_then(|p| p.strip_suffix('\'')).unwrap_or(padrao);
+    let numerico = ["smallint", "integer", "int", "bigint", "int2", "int4", "int8", "tinyint", "mediumint", "numeric", "decimal", "real", "float", "float4", "float8", "double", "double precision", "money"].contains(&base) || base.contains("serial");
+    if numerico && literal.trim().parse::<f64>().is_err() && !["nan", "infinity", "-infinity"].contains(&literal.trim().to_lowercase().as_str()) {
+        return Err(format!("o default {padrao} não é um número, e o campo é {tipo}."));
+    }
+    if matches!(base, "boolean" | "bool") && !["true", "false", "t", "f", "yes", "no", "on", "off", "1", "0", "y", "n"].contains(&literal.trim().to_lowercase().as_str()) {
+        return Err(format!("o default {padrao} não é verdadeiro/falso (use true ou false), e o campo é boolean."));
+    }
+    Ok(())
+}
+
 /// Os tipos que o editor reconhece (PostgreSQL, MySQL, SQL Server e SQLite), em minúsculas.
 const TIPOS: &[&str] = &[
     "smallint", "integer", "int", "bigint", "int2", "int4", "int8", "tinyint", "mediumint", "serial", "serial2", "serial4", "serial8", "smallserial", "bigserial",
@@ -290,6 +335,10 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
         }
         None => (sem_array.to_string(), None),
     };
+    // `varchar(10)(5)`: um par de parênteses só
+    if sem_array.find(')').is_some_and(|f| sem_array[f + 1..].contains('(')) {
+        return Err(format!("\"{tipo}\" tem parênteses a mais: o tamanho vai num par só, como varchar(10) ou numeric(10,2)."));
+    }
     // As palavras de continuação depois dos parênteses (`timestamp(3) with time zone`)
     let base: String = cabeca
         .split_whitespace()
@@ -300,6 +349,15 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
     let do_diagrama = diagrama.tipos.iter().any(|t| t.nome.eq_ignore_ascii_case(&base) || format!("{}.{}", t.schema, t.nome).eq_ignore_ascii_case(&base));
     let com_schema = base.contains('.') || base.starts_with('"');
     let enum_mysql = matches!(base.as_str(), "enum" | "set");
+    // Com schema: o schema tem que existir no diagrama (ou ser um dos do sistema)
+    if com_schema && !do_diagrama && !base.starts_with('"') {
+        let schema = base.rsplit_once('.').map(|(s, _)| s.trim_matches('"')).unwrap_or("");
+        let conhecidos = diagrama.tabelas.iter().map(|t| t.schema.as_str()).chain(diagrama.tipos.iter().map(|t| t.schema.as_str()));
+        let existe = ["public", "pg_catalog", "dbo"].contains(&schema) || conhecidos.into_iter().any(|s| s.eq_ignore_ascii_case(schema));
+        if !existe {
+            return Err(format!("o schema \"{schema}\" de \"{tipo}\" não existe neste diagrama (use public.{} ou um schema das tabelas).", base.rsplit('.').next().unwrap_or("")));
+        }
+    }
     if !(tipo_conhecido(&base) || do_diagrama || com_schema) {
         return Err(format!("o tipo \"{tipo}\" não é reconhecido. Use um tipo do banco (integer, varchar(80), text, numeric(10,2), timestamp…); se é um enum ou domínio, escreva com o schema (public.{base})."));
     }
@@ -320,6 +378,19 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
         }
         if !escala_ok(&v) {
             return Err(format!("em \"{tipo}\", as casas decimais vão de 0 até a precisão."));
+        }
+        // Os limites do PostgreSQL
+        let maximo: Option<(i64, &str)> = match base.as_str() {
+            "numeric" | "decimal" => Some((1000, "a precisão vai até 1000")),
+            "varchar" | "character varying" | "char" | "character" | "nchar" | "nvarchar" => Some((10_485_760, "o tamanho vai até 10485760")),
+            "time" | "timestamp" | "timetz" | "timestamptz" | "interval" => Some((6, "a precisão de tempo vai até 6")),
+            "bit" | "bit varying" | "varbit" => Some((83_886_080, "o tamanho vai até 83886080")),
+            _ => None,
+        };
+        if let (Some((limite, explica)), Some(n)) = (maximo, v.first()) {
+            if *n > limite {
+                return Err(format!("em \"{tipo}\", {explica}."));
+            }
         }
     }
     Ok(())
@@ -567,6 +638,15 @@ mod testes {
             ("x12 varchar(0) null", "pelo menos 1"),
             ("x13 numeric(2,5)", "casas decimais"),
             ("x15 varchar(abc)", "número inteiro"),
+            ("x16 numeric(1001)", "até 1000"),
+            ("x17 varchar(10485761)", "até 10485760"),
+            ("x18 timestamp(7)", "até 6"),
+            ("x19 int default 'abc'", "não é um número"),
+            ("x20 int default abc", "não é um número"),
+            ("x21 boolean default 'talvez'", "verdadeiro/falso"),
+            ("x22 vendas.tipo_x", "schema \"vendas\""),
+            ("x23 varchar(10)(5)", "parênteses a mais"),
+            (&format!("{} int", "n".repeat(70)), "limite do banco é 63"),
         ] {
             let e = aplicar(&mut d, None, "t", linha).unwrap_err();
             assert!(e.contains(pedaco), "{linha}: {e}");
@@ -578,8 +658,9 @@ mod testes {
         let e = aplicar(&mut d, None, "t", "1abc int").unwrap_err();
         assert!(!e.contains("espaço ou acento") && e.contains("sem começar com número"), "{e}");
         // Válidos: tamanhos, precisão de tempo, varchar(max), com schema, array e o tipo que o campo já tinha
+        aplicar(&mut d, None, "t0", "n1 int default '5'\nn2 numeric default -1.5\nn3 boolean default 'true'\nn4 int default nextval('s')\nn5 numeric(1000)\nn6 varchar(10485760)").unwrap();
         aplicar(&mut d, None, "t", "a varchar(1)\nb numeric(10,2)\nc timestamp(0)\nd nvarchar(max)\ne public.meu_tipo\nf int[]\ng double precision\nh bit varying(8)").unwrap();
-        d.tabelas[0].colunas[0].tipo = "tipo_estranho_do_banco".into();
+        d.tabela_mut("t").unwrap().colunas[0].tipo = "tipo_estranho_do_banco".into();
         aplicar(&mut d, Some("t"), "t", "a tipo_estranho_do_banco").expect("o tipo lido do banco continua valendo");
     }
 

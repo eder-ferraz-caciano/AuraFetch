@@ -187,6 +187,22 @@ fn abrir_pelo_teclado(h: &mut Headless, no: &str) {
     panic!("o nó {no} não foi alcançado pelas setas: {}", qa_nos(h));
 }
 
+// O nó está no centro do grafo: um clique de verdade no centro da área abre esse nó (o hit
+// test do próprio NodeGraph); volta em seguida
+fn no_no_centro(h: &mut Headless, grafo: aylis::prelude::ComponentId, no: &str) -> bool {
+    let r = h.ui.absolute_rect(grafo).expect("área");
+    let antes = qa_nos(h)["local"].clone();
+    h.click_at(r.x + r.width / 2.0, r.y + r.height / 2.0);
+    h.settle();
+    h.advance(0.2);
+    h.settle();
+    let local = qa_nos(h)["local"].clone();
+    if local != antes {
+        tecla(h, Key::Backspace);
+    }
+    local == no
+}
+
 #[test]
 fn tres_niveis_pelo_teclado_e_pelo_mcp_de_qa() {
     let mut h = abrir();
@@ -204,6 +220,14 @@ fn tres_niveis_pelo_teclado_e_pelo_mcp_de_qa() {
     assert_ne!(qa_nos(&mut h)["selecionado"], primeiro.as_str());
     tecla(&mut h, Key::Up);
     assert_eq!(qa_nos(&mut h)["selecionado"], primeiro.as_str());
+
+    // A seta leva a vista até o nó: o último (End) fica no centro do grafo
+    tecla(&mut h, Key::End);
+    let ultimo = qa_nos(&mut h)["selecionado"].as_str().unwrap().to_string();
+    assert!(no_no_centro(&mut h, raiz, &ultimo), "a vista não foi até {ultimo}");
+    tecla(&mut h, Key::Home);
+    let primeiro_no = qa_nos(&mut h)["selecionado"].as_str().unwrap().to_string();
+    assert!(no_no_centro(&mut h, raiz, &primeiro_no), "a vista não voltou até {primeiro_no}");
 
     // Desce 3 níveis só com setas e Enter: pasta › arquivo › outro arquivo
     abrir_pelo_teclado(&mut h, "pasta:modulos/diagram");
@@ -252,13 +276,14 @@ fn filtro_sem_resultado_mostra_o_estado_vazio() {
     f.edtFiltro.set_text(&mut h.ui, "zzzz");
     h.ui.fire(f.edtFiltro.id(), "on_change", &aylis::prelude::EventArgs::Text("zzzz".into()));
     h.settle();
-    assert!(f.estVazio.visible(&h.ui), "o canvas não fica em branco");
-    assert_eq!(h.ui.get_prop(f.estVazio.id(), "title").ok().and_then(|v| v.to_str().ok().map(str::to_string)).as_deref(), Some("Nenhum nó corresponde ao filtro"));
+    assert!(f.estFiltroVazio.visible(&h.ui), "o canvas não fica em branco");
+    assert!(f.pnlGrafos.visible(&h.ui) && f.pnlTrilha.visible(&h.ui), "a trilha continua à mostra");
     assert!(!f.btnPng.enabled(&h.ui) && !f.btnSvg.enabled(&h.ui), "sem nós, sem exportar");
-    f.edtFiltro.set_text(&mut h.ui, "");
-    h.ui.fire(f.edtFiltro.id(), "on_change", &aylis::prelude::EventArgs::Text(String::new()));
+    // O botão Limpar filtro do estado vazio
+    h.ui.fire(f.estFiltroVazio.id(), "on_action", &aylis::prelude::EventArgs::None);
     h.settle();
-    assert!(!f.estVazio.visible(&h.ui) && f.pnlGrafos.visible(&h.ui));
+    assert_eq!(f.edtFiltro.text(&h.ui), "");
+    assert!(!f.estFiltroVazio.visible(&h.ui) && f.grfDiagrama.visible(&h.ui));
     assert!(f.btnPng.enabled(&h.ui));
 }
 // #endregion

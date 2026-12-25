@@ -213,6 +213,15 @@ impl FrmDiagram {
         self.dlgPasta.execute(ui);
     }
 
+    // Limpar filtro (no estado vazio do filtro sem resultado)
+    pub fn estFiltroVazio_action(&mut self, ui: &mut Ui, _sender: crate::generated::EmptyState) {
+        self.edtFiltro.set_text(ui, "");
+        self.filtrar(ui, String::new());
+        if let Some(g) = self.grafo_atual() {
+            ui.set_focus(g);
+        }
+    }
+
     // Troca o estado vazio, carregando ou erro pelo conteúdo e vice-versa
     fn estado(&self, ui: &mut Ui, estado: Estado) {
         estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), estado);

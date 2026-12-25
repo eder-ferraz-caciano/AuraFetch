@@ -129,12 +129,22 @@ pub fn svg_para_pdf_paginas(svg: &str, conteudo: &[(f32, f32, f32, f32)]) -> Res
             c.restore_state();
             // A grade das folhas por cima, com o rótulo de cada uma (o índice do pôster)
             c.set_stroke_rgb(0.92, 0.35, 0.05).set_line_width(0.8);
-            c.set_fill_rgb(0.92, 0.35, 0.05);
             for f in &folhas {
                 let fx = x + f.x * ajuste;
                 let fy = y + (h - f.y - f.h) * ajuste;
                 c.rect(fx, fy, f.w * ajuste, f.h * ajuste).stroke();
-                texto(&mut c, fx + 3.0, fy + f.h * ajuste - 10.0, 8.0, &format!("L{} C{} (p. {})", f.linha, f.coluna, folhas.iter().position(|o| std::ptr::eq(o, f)).unwrap_or(0) + 2));
+            }
+            // Os rótulos depois das linhas, no meio de cada folha e numa etiqueta branca: não se
+            // misturam com os títulos das tabelas embaixo
+            for (n, f) in folhas.iter().enumerate() {
+                let rotulo = format!("L{} C{} (p. {})", f.linha, f.coluna, n + 2);
+                let (lw, lh) = (rotulo.chars().count() as f32 * 4.6 + 8.0, 13.0);
+                let cx = x + (f.x + f.w / 2.0) * ajuste;
+                let cy = y + (h - f.y - f.h / 2.0) * ajuste;
+                c.set_fill_rgb(1.0, 1.0, 1.0);
+                c.rect(cx - lw / 2.0, cy - lh / 2.0, lw, lh).fill_nonzero_and_stroke();
+                c.set_fill_rgb(0.85, 0.3, 0.02);
+                texto(&mut c, cx - lw / 2.0 + 4.0, cy - 3.0, 8.0, &rotulo);
             }
             c.set_fill_rgb(0.2, 0.2, 0.25);
             let rotulo = if folhas.is_empty() { "Visão geral".to_string() } else { format!("Visão geral: {} folhas no pôster (L = linha, C = coluna; as vizinhas repetem uma faixa para colar)", folhas.len()) };

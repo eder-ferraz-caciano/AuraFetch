@@ -136,6 +136,7 @@ impl Contexto<'_> {
             let (linha, unico_a_parte) = self.coluna(tabela, c);
             linhas.push(format!("    {linha}"));
             if unico_a_parte {
+                self.perdas.borrow_mut().insert(format!("{}.{}: o prefixo (255) faz a chave/único valer só para os 255 primeiros caracteres", tabela.nome, c.nome));
                 depois.push(format!("    UNIQUE KEY {} ({}(255))", ident(&format!("uq_{}_{}", tabela.nome, c.nome), dialeto), ident(&c.nome, dialeto)));
             }
         }
@@ -146,6 +147,9 @@ impl Contexto<'_> {
             .filter(|c| c.pk)
             .map(|c| {
                 let longo = dialeto == Dialeto::Mysql && texto_longo(&self.tipo(tabela, c).0);
+                if longo {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: o prefixo (255) faz a chave/único valer só para os 255 primeiros caracteres", tabela.nome, c.nome));
+                }
                 if longo { format!("{}(255)", ident(&c.nome, dialeto)) } else { ident(&c.nome, dialeto) }
             })
             .collect();
@@ -221,6 +225,9 @@ impl Contexto<'_> {
             .iter()
             .map(|c| {
                 let longo = dialeto == Dialeto::Mysql && tabela.coluna(c).is_some_and(|k| texto_longo(&self.tipo(tabela, k).0));
+                if longo && i.unico {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: o prefixo (255) faz o índice único {} valer só para os 255 primeiros caracteres", tabela.nome, c, i.nome));
+                }
                 if longo { format!("{}(255)", ident(c, dialeto)) } else { ident(c, dialeto) }
             })
             .collect();
@@ -232,13 +239,26 @@ impl Contexto<'_> {
     fn coluna(&self, tabela: &Tabela, c: &Coluna) -> (String, bool) {
         let dialeto = self.dialeto;
         let (tipo, autoincremento) = self.tipo(tabela, c);
+        let gerada = c.gerada.trim();
+        let autoincremento = (autoincremento || !c.identidade.is_empty()) && gerada.is_empty();
         let mut partes = vec![ident(&c.nome, dialeto), tipo.clone()];
+        // Calculada: a expressão vai igual nos dois (a sintaxe é a mesma, STORED)
+        if !gerada.is_empty() {
+            let expr = gerada;
+            partes.push(format!("GENERATED ALWAYS AS ({expr}) STORED"));
+            if dialeto == Dialeto::Mysql && expr.contains("::") {
+                self.perdas.borrow_mut().insert(format!("{}.{}: a expressão calculada tem cast do Postgres (::); confira", tabela.nome, c.nome));
+            }
+        }
+        if dialeto == Dialeto::Postgres && !c.identidade.is_empty() && gerada.is_empty() && !tipo.contains("serial") {
+            partes.push(format!("GENERATED {} AS IDENTITY", if c.identidade.eq_ignore_ascii_case("BY DEFAULT") { "BY DEFAULT" } else { "ALWAYS" }));
+        }
         if !c.nulo || c.pk {
             partes.push("NOT NULL".into());
         }
         if autoincremento && dialeto == Dialeto::Mysql {
             // O MySQL aceita um só AUTO_INCREMENT por tabela, e ele precisa ser chave (erro 1075)
-            let primeira = tabela.colunas.iter().find(|k| k.pk && self.tipo(tabela, k).1).is_some_and(|k| k.nome == c.nome);
+            let primeira = tabela.colunas.iter().find(|k| k.pk && k.gerada.trim().is_empty() && (self.tipo(tabela, k).1 || !k.identidade.is_empty())).is_some_and(|k| k.nome == c.nome);
             if primeira {
                 partes.push("AUTO_INCREMENT".into());
             } else {
@@ -251,7 +271,7 @@ impl Contexto<'_> {
             partes.push("UNIQUE".into());
         }
         let padrao = c.padrao.trim();
-        if !padrao.is_empty() && !autoincremento {
+        if !padrao.is_empty() && !autoincremento && gerada.is_empty() {
             let convertido = match dialeto {
                 Dialeto::Postgres => Some(padrao.to_string()),
                 Dialeto::Mysql if eh_array(&c.tipo) => padrao_array_mysql(padrao, &c.tipo),
@@ -280,6 +300,11 @@ impl Contexto<'_> {
         }
         if self.dialeto == Dialeto::Mysql {
             if let Some(t) = tipo_do_usuario(self.diagrama, bruto) {
+                // Array de enum ou de domínio: JSON, como os outros arrays
+                if bruto.ends_with(']') {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: {bruto} vira JSON (array guardado como JSON, sem conferir os valores do {})", tabela.nome, c.nome, t.tipo));
+                    return ("JSON".into(), false);
+                }
                 return match t.tipo.as_str() {
                     "enum" => (format!("ENUM({})", t.valores.iter().map(|v| texto(v)).collect::<Vec<_>>().join(", ")), false),
                     _ => traduzir_tipo(&t.base, &c.padrao, self.dialeto),
@@ -309,6 +334,8 @@ fn perda_mysql(original: &str, traduzido: &str) -> Option<String> {
         "interval" => de_para("texto, sem aritmética de datas"),
         "character varying" | "varchar" if !t.contains('(') => de_para("o Postgres não limita o tamanho"),
         "money" => de_para("sem a moeda"),
+        "numeric" | "decimal" if traduzido.starts_with("DECIMAL") && !traduzido.ends_with(&t[raiz.len()..].replace(' ', "").to_uppercase()) => de_para("o MySQL aceita até 65 dígitos e 30 casas"),
+        "character varying" | "varchar" if traduzido.ends_with("TEXT") => de_para("acima de 16383 caracteres o VARCHAR passa do limite de linha do MySQL"),
         _ if traduzido == "TEXT" && !matches!(raiz, "text" | "citext" | "tinytext" | "mediumtext" | "longtext") => de_para("tipo que o MySQL não tem"),
         _ => None,
     }
@@ -637,6 +664,18 @@ fn usa_campo(expressao: &str, campo: &str) -> bool {
 }
 
 // TEXT, BLOB e JSON no MySQL: índice/único precisam de prefixo e default de parênteses
+// Os números de `(p)` ou `(p, s)`
+fn tamanho(parenteses: &str) -> Option<(u64, u64)> {
+    let dentro = parenteses.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let mut n = dentro.split(',').map(|x| x.trim().parse::<u64>());
+    let p = n.next()?.ok()?;
+    let s = match n.next() {
+        Some(v) => v.ok()?,
+        None => 0,
+    };
+    Some((p, s))
+}
+
 fn texto_longo(tipo_mysql: &str) -> bool {
     let t = tipo_mysql.to_uppercase();
     t.ends_with("TEXT") || t.ends_with("BLOB") || t == "JSON" || t == "GEOMETRY"
@@ -680,7 +719,12 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "int2" | "smallint" => "SMALLINT".into(),
             "boolean" | "bool" => "TINYINT(1)".into(),
             "text" => "TEXT".into(),
-            "character varying" | "varchar" => if parenteses.is_empty() { "VARCHAR(255)".into() } else { format!("VARCHAR{parenteses}") },
+            "character varying" | "varchar" => match tamanho(&parenteses) {
+                None if parenteses.is_empty() => "VARCHAR(255)".into(),
+                // utf8mb4: 4 bytes por caractere, a linha toda cabe em 65535 bytes
+                Some((n, _)) if n > 16383 => if n > 16_777_215 { "LONGTEXT".into() } else { "MEDIUMTEXT".into() },
+                _ => format!("VARCHAR{parenteses}"),
+            },
             "character" | "char" => format!("CHAR{}", if parenteses.is_empty() { "(1)" } else { &parenteses }),
             "uuid" => "CHAR(36)".into(),
             "jsonb" | "json" => "JSON".into(),
@@ -688,7 +732,11 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "double precision" | "float8" => "DOUBLE".into(),
             "real" | "float4" => "FLOAT".into(),
             // Sem precisão: DECIMAL no MySQL é (10,0) e perderia os decimais
-            "numeric" | "decimal" => if parenteses.is_empty() { "DECIMAL(65,30)".into() } else { format!("DECIMAL{parenteses}") },
+            "numeric" | "decimal" => match tamanho(&parenteses) {
+                None if parenteses.is_empty() => "DECIMAL(65,30)".into(),
+                Some((p, s)) if p > 65 || s > 30 => format!("DECIMAL({},{})", p.min(65), s.min(30).min(p.min(65))),
+                _ => format!("DECIMAL{}", parenteses.replace(' ', "")),
+            },
             r if r.starts_with("timestamp") => "DATETIME".into(),
             r if r.starts_with("time") => "TIME".into(),
             "date" => "DATE".into(),
@@ -1123,6 +1171,60 @@ mod testes {
             assert!(topo.contains(esperado), "{esperado}:\n{topo}");
         }
         assert!(!topo.contains("t.g"), "text não perde nada");
+    }
+
+    #[test]
+    fn calculada_e_identidade_nos_dois_dialetos() {
+        let colunas = vec![
+            Coluna { pk: true, nulo: false, identidade: "ALWAYS".into(), ..c("id", "bigint", "") },
+            Coluna { gerada: "preco * qtd".into(), ..c("total", "numeric(12,2)", "") },
+            Coluna { identidade: "BY DEFAULT".into(), ..c("seq", "integer", "") },
+            c("preco", "numeric(10,2)", ""),
+            c("qtd", "integer", ""),
+        ];
+        let my = mysql_de(colunas.clone(), |_| {});
+        let corpo_my = corpo(&my);
+        assert!(corpo_my.contains("id BIGINT NOT NULL AUTO_INCREMENT"), "{my}");
+        assert!(corpo_my.contains("total DECIMAL(12,2) GENERATED ALWAYS AS (preco * qtd) STORED"), "{my}");
+        assert!(!corpo_my.contains("total DECIMAL(12,2) GENERATED ALWAYS AS (preco * qtd) STORED DEFAULT"));
+        assert_eq!(corpo_my.matches("AUTO_INCREMENT").count(), 1, "a identidade fora da chave não ganha outro: {my}");
+        let d = Diagrama { tabelas: vec![Tabela { nome: "t".into(), colunas, ..Default::default() }], ..Default::default() };
+        let pg = gerar(&d, Dialeto::Postgres);
+        valida(&pg, &sqlparser::dialect::PostgreSqlDialect {});
+        assert!(pg.contains("id bigint GENERATED ALWAYS AS IDENTITY NOT NULL"), "{pg}");
+        assert!(pg.contains("seq integer GENERATED BY DEFAULT AS IDENTITY"), "{pg}");
+        assert!(pg.contains("total numeric(12,2) GENERATED ALWAYS AS (preco * qtd) STORED"), "{pg}");
+        // E a importação lê de volta igual
+        let de_volta = crate::modulos::banco::importar::importar(&pg, "x").unwrap().diagrama;
+        let t = &de_volta.tabelas[0];
+        assert_eq!(t.coluna("id").unwrap().identidade, "ALWAYS");
+        assert_eq!(t.coluna("seq").unwrap().identidade, "BY DEFAULT");
+        assert_eq!(t.coluna("total").unwrap().gerada, "preco * qtd");
+        assert!(t.coluna("total").unwrap().padrao.is_empty());
+    }
+
+    #[test]
+    fn mysql_tamanhos_grandes_array_de_enum_e_aviso_do_prefixo() {
+        let sql = mysql_de(
+            vec![
+                c("a", "numeric(70,2)", ""),
+                c("b", "numeric(40,35)", ""),
+                c("v", "varchar(70000)", ""),
+                c("w", "varchar(20000000)", ""),
+                c("e", "tipo_animal[]", ""),
+                Coluna { unico: true, ..c("u", "text", "") },
+                Coluna { pk: true, nulo: false, ..c("k", "text", "") },
+            ],
+            |d| d.tipos.push(TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["a".into()], ..Default::default() }),
+        );
+        let corpo = corpo(&sql);
+        assert!(corpo.contains("a DECIMAL(65,2)") && corpo.contains("b DECIMAL(40,30)"), "{sql}");
+        assert!(corpo.contains("v MEDIUMTEXT") && corpo.contains("w LONGTEXT"), "{sql}");
+        assert!(corpo.contains("e JSON") && !corpo.contains("ENUM"), "{sql}");
+        let topo: String = sql.lines().take_while(|l| l.starts_with("--")).collect::<Vec<_>>().join("\n");
+        for esperado in ["t.a: numeric(70,2) vira DECIMAL(65,2)", "t.v: varchar(70000) vira MEDIUMTEXT", "t.e: tipo_animal[] vira JSON", "t.u: o prefixo (255)", "t.k: o prefixo (255)"] {
+            assert!(topo.contains(esperado), "{esperado}:\n{topo}");
+        }
     }
 
     #[test]

@@ -91,6 +91,10 @@ pub struct Coluna {
     pub unico: bool,
     pub padrao: String,
     pub comentario: String,
+    /// Coluna calculada (`GENERATED ALWAYS AS (expr) STORED`): a expressão, sem parênteses.
+    pub gerada: String,
+    /// Identidade do SQL padrão: "ALWAYS" ou "BY DEFAULT" (`GENERATED … AS IDENTITY`).
+    pub identidade: String,
 }
 
 /// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).

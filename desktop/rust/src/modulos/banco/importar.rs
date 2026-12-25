@@ -153,6 +153,38 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 coluna.nulo = false;
             }
             Some("UNIQUE") => coluna.unico = true,
+            // GENERATED { ALWAYS | BY DEFAULT } AS IDENTITY [(opções)] e
+            // GENERATED ALWAYS AS (expr) [STORED | VIRTUAL]
+            Some("GENERATED") => {
+                let mut j = i + 1;
+                let mut modo = Vec::new();
+                while let Some(w) = def.get(j).and_then(palavra) {
+                    j += 1;
+                    if w == "AS" {
+                        break;
+                    }
+                    modo.push(w);
+                }
+                match def.get(j) {
+                    Some(p) if palavra(p).as_deref() == Some("IDENTITY") => {
+                        coluna.identidade = if modo.join(" ") == "BY DEFAULT" { "BY DEFAULT".into() } else { "ALWAYS".into() };
+                        j += 1;
+                        if matches!(def.get(j), Some(Pedaco::Grupo(_))) {
+                            j += 1;
+                        }
+                    }
+                    Some(Pedaco::Grupo(g)) => {
+                        coluna.gerada = juntar(g);
+                        j += 1;
+                        if matches!(def.get(j).and_then(palavra).as_deref(), Some("STORED" | "VIRTUAL")) {
+                            j += 1;
+                        }
+                    }
+                    _ => {}
+                }
+                i = j;
+                continue;
+            }
             Some("AUTO_INCREMENT") | Some("AUTOINCREMENT") | Some("IDENTITY") => {
                 if !coluna.tipo.to_lowercase().contains("auto_increment") {
                     coluna.tipo = format!("{} auto_increment", coluna.tipo).trim().to_string();
@@ -444,7 +476,16 @@ fn juntar(pedacos: &[Pedaco]) -> String {
             Pedaco::Simbolo(c) => c.to_string(),
             Pedaco::Grupo(g) => format!("({})", juntar(g)),
         };
-        let cola = matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.', '[']) || saida.is_empty();
+        const OPERADORES: [char; 10] = ['*', '+', '-', '/', '=', '<', '>', '|', '%', '&'];
+        let operador = matches!(p, Pedaco::Simbolo(c) if OPERADORES.contains(c));
+        // Operador binário com espaço dos dois lados (`preco * qtd`, `a >= b`); o unário
+        // (`-1`, `(-x)`) e o de dois caracteres (`>=`, `||`) ficam juntos
+        let unario = saida.trim_end().is_empty() || saida.trim_end().ends_with(['(', ',']) || saida.ends_with(OPERADORES);
+        let cola = if operador {
+            unario || saida.ends_with(OPERADORES)
+        } else {
+            matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.', '[']) || saida.is_empty() || (saida.ends_with(OPERADORES) && unario_antes(&saida))
+        };
         if !cola {
             saida.push(' ');
         }
@@ -452,6 +493,12 @@ fn juntar(pedacos: &[Pedaco]) -> String {
     }
     // A vírgula ganha o espaço depois pela regra acima; os literais ficam como vieram
     saida
+}
+
+// O operador no fim do texto é unário (`-` no começo, depois de `(` ou de `,`)
+fn unario_antes(saida: &str) -> bool {
+    let sem = saida.trim_end_matches(['*', '+', '-', '/', '=', '<', '>', '|', '%', '&']);
+    sem.trim_end().is_empty() || sem.trim_end().ends_with(['(', ','])
 }
 
 // Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL)

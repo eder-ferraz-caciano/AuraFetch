@@ -12,7 +12,6 @@ use aylis::prelude::handles::Handle;
 use aylis::prelude::*;
 
 use crate::compartilhado::arquivos::pasta_de;
-use crate::compartilhado::estados::{self, Estado};
 use crate::generated::{FrmDiagram, GraphCable, GraphNode, NodeGraph};
 use crate::modulos::diagram::analise;
 use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, TipoNo};
@@ -116,24 +115,25 @@ impl FrmDiagram {
     // Aplica o filtro da tela no grafo do lugar atual
     pub(super) fn filtrar(&mut self, ui: &mut Ui, texto: String) {
         let Some((_, nivel)) = self.data.historico.atual_mut() else { return };
-        if nivel.filtro == texto {
-            return;
-        }
+        let mudou = nivel.filtro != texto;
         nivel.filtro = texto.clone();
         let (grafo, filtrado, total) = (nivel.grafo, analise::filtrar(&nivel.visao, &texto), nivel.visao.nos.len());
-        self.pintar(ui, grafo, &filtrado);
+        if mudou {
+            self.pintar(ui, grafo, &filtrado);
+        }
         if !texto.trim().is_empty() {
             self.lblDetalhes.set_text(ui, format!("Filtro: {} de {total} nós", filtrado.nos.len()));
         }
         // Filtro sem resultado: o estado vazio explica, em vez do canvas em branco; sem nós
         // não há o que exportar
         let vazio = filtrado.nos.is_empty() && !texto.trim().is_empty();
+        // A trilha continua à mostra (dá para voltar), e o botão limpa o filtro
         if vazio {
-            let explica = format!("Nada com \"{}\" entre os {total} nós deste nível. Apague ou mude o filtro para ver o diagrama.", texto.trim());
-            estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), Estado::Vazio { titulo: "Nenhum nó corresponde ao filtro", texto: &explica, icone: "material:account_tree" });
-        } else if self.estVazio.visible(ui) && self.data.projeto.is_some() {
-            estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), Estado::Pronto);
+            let explica = format!("Nada com \"{}\" entre os {total} nós deste nível. Mude o filtro ou limpe para ver o diagrama todo.", texto.trim());
+            self.estFiltroVazio.set_text(ui, explica);
         }
+        self.estFiltroVazio.set_visible(ui, vazio);
+        let _ = ui.set_prop(grafo.id(), "visible", !vazio);
         self.btnPng.set_enabled(ui, !vazio);
         self.btnSvg.set_enabled(ui, !vazio);
     }
@@ -166,6 +166,7 @@ impl FrmDiagram {
         if let Some(g) = ui.get_mut::<aylis::controls::NodeGraph>(grafo) {
             g.select(aylis::controls::GraphSelection::Node(id.to_string()));
         }
+        trazer_para_a_vista(ui, grafo, id);
         ui.invalidate();
         let (_, titulo, subtitulo) = &nos[i];
         let extra = if subtitulo.is_empty() { String::new() } else { format!(" ({subtitulo})") };
@@ -365,4 +366,33 @@ impl FrmDiagram {
         grafo.set_cables(ui, &cabos);
     }
     // #endregion
+}
+
+// Centraliza o nó na vista, mantendo o zoom: o NodeGraph não expõe a posição da vista, então
+// enquadra tudo (posição conhecida pela conta do `fit`), e um gesto leva o nó ao centro e
+// volta ao zoom de antes
+fn trazer_para_a_vista(ui: &mut Ui, grafo: ComponentId, id: &str) {
+    let Some(area) = ui.absolute_rect(grafo) else { return };
+    let Some(g) = ui.get_mut::<aylis::controls::NodeGraph>(grafo) else { return };
+    let caixa = |n: &aylis::controls::GraphNode| (n.position.x, n.position.y, n.width, if n.level.is_some() { 84.0 } else { 72.0 });
+    let Some(no) = g.nodes().iter().find(|n| n.id == id).map(caixa) else { return };
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for (x, y, w, h) in g.nodes().iter().map(caixa) {
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x + w), y1.max(y + h));
+    }
+    let zoom_antes = g.zoom();
+    g.fit();
+    let z = g.zoom();
+    let pan = (area.width / 2.0 - (x0 + x1) / 2.0 * z, area.height / 2.0 - (y0 + y1) / 2.0 * z);
+    let na_tela = ((no.0 + no.2 / 2.0) * z + pan.0, (no.1 + no.3 / 2.0) * z + pan.1);
+    let centro = (area.width / 2.0, area.height / 2.0);
+    let gesto = aylis::prelude::GestureEvent {
+        center: aylis::prelude::PointF::new(area.x + centro.0, area.y + centro.1),
+        pan: aylis::prelude::PointF::new(centro.0 - na_tela.0, centro.1 - na_tela.1),
+        scale: 1.0,
+        delta_scale: zoom_antes / z,
+        ..Default::default()
+    };
+    let raiz = ui.root_of(grafo);
+    ui.gesture(raiz, gesto);
 }

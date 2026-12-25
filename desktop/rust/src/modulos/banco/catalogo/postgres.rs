@@ -16,7 +16,9 @@ pub const CONSULTAS: Consultas = Consultas {
     colunas: "SELECT n.nspname::text AS esquema, c.relname::text AS tabela, a.attname::text AS nome, \
               format_type(a.atttypid, a.atttypmod) AS tipo, \
               CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS nulo, \
-              COALESCE(pg_get_expr(d.adbin, d.adrelid), '') AS padrao, \
+              CASE WHEN a.attgenerated = 's' THEN '' ELSE COALESCE(pg_get_expr(d.adbin, d.adrelid), '') END AS padrao, \
+              CASE WHEN a.attgenerated = 's' THEN COALESCE(pg_get_expr(d.adbin, d.adrelid), '') ELSE '' END AS gerada, \
+              CASE a.attidentity WHEN 'a' THEN 'ALWAYS' WHEN 'd' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
               COALESCE(col_description(c.oid, a.attnum), '') AS comentario, a.attnum::bigint AS ordem \
               FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid \
               JOIN pg_namespace n ON n.oid = c.relnamespace \

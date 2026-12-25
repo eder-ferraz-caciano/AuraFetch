@@ -27,6 +27,7 @@ pub struct FrmDiagram {
     pub pnlGrafos: Panel,
     pub pnlTrilha: FlowLayout,
     pub grfDiagrama: NodeGraph,
+    pub estFiltroVazio: EmptyState,
     pub data: super::diagram_diagram::Data,
 }
 
@@ -58,6 +59,7 @@ pub struct FrmDiagramComponents {
     pub pnlGrafos: Panel,
     pub pnlTrilha: FlowLayout,
     pub grfDiagrama: NodeGraph,
+    pub estFiltroVazio: EmptyState,
 }
 
 impl std::ops::Deref for FrmDiagram {
@@ -98,6 +100,7 @@ impl FrmDiagram {
             pnlGrafos: Panel { id: handles::resolve(ui, root, "pnlGrafos", "Panel", &mut problems) },
             pnlTrilha: FlowLayout { id: handles::resolve(ui, root, "pnlTrilha", "FlowLayout", &mut problems) },
             grfDiagrama: NodeGraph { id: handles::resolve(ui, root, "grfDiagrama", "NodeGraph", &mut problems) },
+            estFiltroVazio: EmptyState { id: handles::resolve(ui, root, "estFiltroVazio", "EmptyState", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -128,6 +131,7 @@ impl FrmDiagram {
             pnlGrafos: instance.pnlGrafos,
             pnlTrilha: instance.pnlTrilha,
             grfDiagrama: instance.grfDiagrama,
+            estFiltroVazio: instance.estFiltroVazio,
         }));
         Ok(Box::new(instance))
     }
@@ -220,6 +224,7 @@ impl FrmDiagram {
     pub fn find_empty_state(&self, name: &str) -> Option<EmptyState> {
         match name {
             "estVazio" => Some(self.estVazio),
+            "estFiltroVazio" => Some(self.estFiltroVazio),
             _ => None,
         }
     }
