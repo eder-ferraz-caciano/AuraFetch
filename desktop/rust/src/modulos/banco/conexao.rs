@@ -120,6 +120,19 @@ impl Conexao {
     }
 
     // A porta escolhida ou a padrão
+    // A mesma conexão passando por um repasse local que o Cancelar consegue fechar (só para
+    // servidor na própria máquina, sem TLS; nos outros casos, None e a conexão é direta)
+    pub fn pelo_rele(&self) -> Option<(crate::modulos::banco::rele::Rele, Conexao)> {
+        let local = DbSettings { host: self.host.trim().to_string(), ..DbSettings::default() }.real_tls() == DbTls::Off;
+        if self.tipo == TipoBanco::Sqlite || !local || self.host.trim().starts_with('/') {
+            return None;
+        }
+        let host = if self.host.trim().is_empty() || self.host.trim().eq_ignore_ascii_case("localhost") { "127.0.0.1" } else { self.host.trim() };
+        let rele = crate::modulos::banco::rele::Rele::abrir(host, self.porta_efetiva()).ok()?;
+        let por = Conexao { host: "127.0.0.1".into(), porta: rele.porta, ..self.clone() };
+        Some((rele, por))
+    }
+
     pub fn porta_efetiva(&self) -> u16 {
         if self.porta == 0 { self.tipo.porta_padrao() } else { self.porta }
     }
@@ -211,6 +224,9 @@ pub fn encerrar_sessao(conexao: &Conexao, senha: &str, id: i64) -> Result<(), St
 }
 
 // A porta digitada: vazia é a padrão; fora de 1..65535 é erro
+// O aviso curto para debaixo do campo (o longo vai para a mensagem da conexão)
+pub const PORTA_CURTA: &str = "Use 1 a 65535";
+
 pub fn ler_porta(texto: &str) -> Result<u16, String> {
     let texto = texto.trim();
     if texto.is_empty() {
@@ -325,9 +341,11 @@ pub fn ler_senha(conexao: &Conexao) -> Result<Option<String>, String> {
 }
 
 // Apaga a senha guardada (sem erro quando não havia)
-pub fn esquecer_senha(conexao: &Conexao) -> Result<(), String> {
+// Tira a senha do chaveiro: Ok(true) se havia uma guardada, Ok(false) se não havia
+pub fn esquecer_senha(conexao: &Conexao) -> Result<bool, String> {
     match Entry::new(SERVICO, &conexao.chave()).and_then(|e| e.delete_credential()) {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Ok(()) => Ok(true),
+        Err(keyring::Error::NoEntry) => Ok(false),
         Err(erro) => Err(traduzir_chaveiro(erro)),
     }
 }

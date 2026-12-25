@@ -37,6 +37,7 @@
     "frmBanco.cmbSalvas_change": 1,
     "frmBanco.cmbSchema_change": 1,
     "frmBanco.cmbTipo_change": 1,
+    "frmBanco.controleConexao_enter": 1,
     "frmBanco.dlgAbrir_select": 1,
     "frmBanco.dlgExportar_select": 1,
     "frmBanco.dlgImportar_select": 1,
@@ -82,7 +83,7 @@
     "frmDiagram.edtCaminho_keyDown": 1,
     "frmDiagram.edtFiltro_change": 2,
     "frmDiagram.estVazio_action": 1,
-    "frmDiagram.frmDiagram_keyDown": 1,
+    "frmDiagram.frmDiagram_keyDown": 2,
     "frmDiagram.frmDiagram_navigate": 1,
     "frmDiagram.grfDiagrama_node_click": 2,
     "frmDiagram.tmrProgresso_timer": 2,
@@ -201,8 +202,10 @@
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 5,
     "frmPrincipal.frmPrincipal_show": 5,
+    "frmPrincipal.mcpQaAbrirNo_execute": 1,
     "frmPrincipal.mcpQaAvisos_execute": 1,
     "frmPrincipal.mcpQaCaptura_execute": 1,
+    "frmPrincipal.mcpQaNos_execute": 1,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
@@ -275,6 +278,7 @@
         "frmBanco/btnAbrir.on_click": "btnAbrir_click",
         "frmBanco/btnAplicar.on_click": "btnAplicar_click",
         "frmBanco/btnCancelarLeitura.on_click": "btnCancelarLeitura_click",
+        "frmBanco/btnCancelarLeitura.on_enter": "controleConexao_enter",
         "frmBanco/btnCompactar.on_click": "btnCompactar_click",
         "frmBanco/btnConfirmaNao.on_click": "btnConfirmaNao_click",
         "frmBanco/btnConfirmaNao.on_key_down": "btnConfirmaNao_keyDown",
@@ -284,11 +288,14 @@
         "frmBanco/btnDesfazer.on_click": "btnDesfazer_click",
         "frmBanco/btnEnquadrar.on_click": "btnEnquadrar_click",
         "frmBanco/btnEscolherSqlite.on_click": "btnEscolherSqlite_click",
+        "frmBanco/btnEscolherSqlite.on_enter": "controleConexao_enter",
         "frmBanco/btnEsquecer.on_click": "btnEsquecer_click",
+        "frmBanco/btnEsquecer.on_enter": "controleConexao_enter",
         "frmBanco/btnExcel.on_click": "btnExcel_click",
         "frmBanco/btnExcluirTabela.on_click": "btnExcluirTabela_click",
         "frmBanco/btnImportarSql.on_click": "btnImportarSql_click",
         "frmBanco/btnLer.on_click": "btnLer_click",
+        "frmBanco/btnLer.on_enter": "controleConexao_enter",
         "frmBanco/btnMais.on_click": "btnMais_click",
         "frmBanco/btnMenos.on_click": "btnMenos_click",
         "frmBanco/btnNovaTabela.on_click": "btnNovaTabela_click",
@@ -304,20 +311,28 @@
         "frmBanco/btnTodas.on_click": "btnTodas_click",
         "frmBanco/btnVoltarAba.on_click": "btnVoltarAba_click",
         "frmBanco/chkInferidas.on_change": "chkInferidas_change",
+        "frmBanco/chkLembrar.on_enter": "controleConexao_enter",
         "frmBanco/chkPlural.on_change": "chkPlural_change",
         "frmBanco/chkSchema.on_change": "chkSchema_change",
         "frmBanco/cmbSalvas.on_change": "cmbSalvas_change",
+        "frmBanco/cmbSalvas.on_enter": "controleConexao_enter",
         "frmBanco/cmbSchema.on_change": "cmbSchema_change",
         "frmBanco/cmbTipo.on_change": "cmbTipo_change",
+        "frmBanco/cmbTipo.on_enter": "controleConexao_enter",
         "frmBanco/dlgAbrir.on_select": "dlgAbrir_select",
         "frmBanco/dlgExportar.on_select": "dlgExportar_select",
         "frmBanco/dlgImportar.on_select": "dlgImportar_select",
         "frmBanco/dlgSqlite.on_select": "dlgSqlite_select",
+        "frmBanco/edtBanco.on_enter": "controleConexao_enter",
         "frmBanco/edtBusca.on_change": "edtBusca_change",
         "frmBanco/edtBusca.on_key_down": "edtBusca_keyDown",
         "frmBanco/edtFiltro.on_change": "edtFiltro_change",
+        "frmBanco/edtHost.on_enter": "controleConexao_enter",
         "frmBanco/edtNomeTabela.on_key_down": "edtNomeTabela_keyDown",
         "frmBanco/edtPorta.on_change": "edtPorta_change",
+        "frmBanco/edtPorta.on_enter": "controleConexao_enter",
+        "frmBanco/edtSenha.on_enter": "controleConexao_enter",
+        "frmBanco/edtUsuario.on_enter": "controleConexao_enter",
         "frmBanco/estVazio.on_action": "estVazio_action",
         "frmBanco/frmBanco.on_key_down": "frmBanco_keyDown",
         "frmBanco/frmBanco.on_show": "frmBanco_show",
@@ -476,8 +491,10 @@
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/mcpQa.on_result": "mcpQa_result",
+        "frmPrincipal/mcpQaAbrirNo.on_execute": "mcpQaAbrirNo_execute",
         "frmPrincipal/mcpQaAvisos.on_execute": "mcpQaAvisos_execute",
         "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
+        "frmPrincipal/mcpQaNos.on_execute": "mcpQaNos_execute",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
         "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
@@ -717,6 +734,10 @@
           "hash": "v2:1d46c3712fe6f91a",
           "seen": 1
         },
+        "frmBanco.controleConexao_enter": {
+          "hash": "v2:37c2039b00e41a44",
+          "seen": 1
+        },
         "frmBanco.dlgAbrir_select": {
           "hash": "v2:d082153996cd8b98",
           "seen": 1
@@ -898,8 +919,8 @@
           "seen": 1
         },
         "frmDiagram.frmDiagram_keyDown": {
-          "hash": "v2:7bce718e0247a5d3",
-          "seen": 1
+          "hash": "v2:4b895f7ac62113d6",
+          "seen": 2
         },
         "frmDiagram.frmDiagram_navigate": {
           "hash": "v2:5e0821af6be67145",
@@ -1373,12 +1394,20 @@
           "hash": "v2:8c667600716dbef8",
           "seen": 5
         },
+        "frmPrincipal.mcpQaAbrirNo_execute": {
+          "hash": "v2:e88f7e14332134a6",
+          "seen": 1
+        },
         "frmPrincipal.mcpQaAvisos_execute": {
           "hash": "v2:2b99206a3341478a",
           "seen": 1
         },
         "frmPrincipal.mcpQaCaptura_execute": {
           "hash": "v2:e9934aa45a2a621a",
+          "seen": 1
+        },
+        "frmPrincipal.mcpQaNos_execute": {
+          "hash": "v2:c5ac10cac975e30d",
           "seen": 1
         },
         "frmPrincipal.mcpQa_error": {
@@ -1923,8 +1952,10 @@
     "lstLinhas",
     "lstTabelas",
     "mcpQa",
+    "mcpQaAbrirNo",
     "mcpQaAvisos",
     "mcpQaCaptura",
+    "mcpQaNos",
     "memAntigo",
     "memCabecalho",
     "memCodigo",
@@ -2054,6 +2085,7 @@
     "pnlWorkspace",
     "pnlWs",
     "pnlZoom",
+    "scrConexao",
     "splColecao",
     "splDivisao",
     "splLateral",

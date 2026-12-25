@@ -82,7 +82,7 @@ fn desenhar(h: &mut Headless, f: &FrmBancoComponents) {
     assert!(h.ui.click(f.btnNovaTabela.id()));
     h.settle();
     f.edtNomeTabela.set_text(&mut h.ui, "\"Animal Ção\"");
-    f.memColunas.set_text(&mut h.ui, "id serial pk\nlote_id integer null -> lotes.id\nsit tipo_animal");
+    f.memColunas.set_text(&mut h.ui, "id serial pk\nlote_id integer null -> lotes.id\nsit public.tipo_animal");
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
     assert_eq!(diagrama(h).tabelas.len(), 2, "{}", f.lblStatus.text(&h.ui));
@@ -143,7 +143,7 @@ fn exporta_cada_formato_pelo_campo_de_qa_e_confere_o_arquivo() {
     com_caminho(&mut h, &f, f.btnDdl.id(), &p.join("d.sql"));
     let sql = std::fs::read_to_string(p.join("d.sql")).expect("ddl");
     assert!(sql.contains("CREATE TABLE \"Animal Ção\""), "{sql}");
-    assert!(sql.contains("sit tipo_animal") && sql.contains("DEFAULT 'em aberto'"), "{sql}");
+    assert!(sql.contains("sit public.tipo_animal") && sql.contains("DEFAULT 'em aberto'"), "{sql}");
     assert!(sql.contains("REFERENCES lotes (id)"), "{sql}");
 
     // JSON: salvar e abrir dá o mesmo diagrama
@@ -162,7 +162,7 @@ fn exporta_cada_formato_pelo_campo_de_qa_e_confere_o_arquivo() {
     assert!(nomes.contains(&"lotes") && nomes.contains(&"Animal Ção"), "{nomes:?} — {}", f.lblStatus.text(&h.ui));
     assert_eq!(importado.ligacoes.len(), 1);
     let animal = importado.tabelas.iter().find(|t| t.nome == "Animal Ção").unwrap();
-    assert_eq!(animal.coluna("sit").unwrap().tipo, "tipo_animal");
+    assert_eq!(animal.coluna("sit").unwrap().tipo, "public.tipo_animal");
 
     // Caminho ruim: erro no status, nada quebra
     com_caminho(&mut h, &f, f.btnAbrir.id(), &p.join("nao-existe.json"));
@@ -287,6 +287,7 @@ fn campos_da_conexao_dependem_do_tipo_e_a_porta_e_validada() {
         assert!(aviso.contains("1 a 65535"), "{porta}: {aviso}");
         assert!(f.btnLer.enabled(&h.ui), "não começou a ler");
         assert!(f.edtPorta.error(&h.ui).contains("1 a 65535"));
+        assert!(f.edtPorta.error(&h.ui).chars().count() <= 16, "curto, cabe embaixo do campo: {}", f.edtPorta.error(&h.ui));
     }
 
     // Sem senha digitada nem guardada: pede a senha, sem culpar o banco
@@ -329,13 +330,29 @@ fn servidor_que_nao_responde_tem_cancelar_e_limite() {
     // Um "servidor" que aceita a conexão e nunca responde
     let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let porta = ouvinte.local_addr().unwrap().port();
-    let presos = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let guarda = presos.clone();
+    // Conta as conexões aceitas e as que o app fechou (read devolve 0 quando o outro lado fecha)
+    let abertas = std::sync::Arc::new(std::sync::atomic::AtomicI64::new(0));
+    let contador = abertas.clone();
     std::thread::spawn(move || {
-        for s in ouvinte.incoming().flatten() {
-            guarda.lock().unwrap().push(s);
+        for mut s in ouvinte.incoming().flatten() {
+            contador.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let c = contador.clone();
+            std::thread::spawn(move || {
+                let mut b = [0u8; 512];
+                while matches!(std::io::Read::read(&mut s, &mut b), Ok(n) if n > 0) {}
+                c.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+            });
         }
     });
+    let espera_fechar = |abertas: &std::sync::atomic::AtomicI64| {
+        for _ in 0..200 {
+            if abertas.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        false
+    };
     let mut h = abrir();
     let f = FrmBanco::components(&h.ui).expect("tela");
     let ler = |h: &mut Headless| {
@@ -351,10 +368,20 @@ fn servidor_que_nao_responde_tem_cancelar_e_limite() {
 
     // Cancelar devolve a tela na hora
     ler(&mut h);
+    let mut conectou = false;
+    for _ in 0..200 {
+        if abertas.load(std::sync::atomic::Ordering::SeqCst) >= 1 {
+            conectou = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(conectou, "o app chegou a conectar no servidor mudo");
     assert!(h.ui.click(f.btnCancelarLeitura.id()));
     h.settle();
     assert!(f.btnLer.enabled(&h.ui) && !f.btnCancelarLeitura.visible(&h.ui));
     assert!(f.lblConexao.text(&h.ui).contains("cancelada"));
+    assert!(espera_fechar(&abertas), "o Cancelar fecha o socket do app (sobraram {})", abertas.load(std::sync::atomic::Ordering::SeqCst));
 
     // Sem Cancelar: o relógio desiste no limite, com mensagem amigável
     ler(&mut h);
@@ -364,7 +391,7 @@ fn servidor_que_nao_responde_tem_cancelar_e_limite() {
     h.settle();
     assert!(f.btnLer.enabled(&h.ui) && !f.btnCancelarLeitura.visible(&h.ui));
     assert!(f.lblConexao.text(&h.ui).contains("parou de responder"), "{}", f.lblConexao.text(&h.ui));
-    drop(presos);
+    assert!(espera_fechar(&abertas), "o limite fecha o socket do app");
 }
 // #endregion
 
@@ -525,5 +552,52 @@ fn baixos_da_r3() {
     h.settle();
     assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas - 1);
     assert!(f.lblConexao.text(&h.ui).starts_with("Esquecida"));
+    assert!(!f.lblConexao.text(&h.ui).contains("chaveiro"), "sem senha guardada, não fala do chaveiro: {}", f.lblConexao.text(&h.ui));
+    // Outra origem (Novo): a mensagem velha da conexão sai
+    f.lblConexao.set_text(&mut h.ui, "⚠ O servidor parou de responder (teste).");
+    clicar_confirmando(&mut h, &f, f.btnNovo.id());
+    assert!(f.lblConexao.text(&h.ui).starts_with("Só consultas ao catálogo"), "{}", f.lblConexao.text(&h.ui));
     let _ = std::fs::remove_dir_all(&p);
+}
+
+#[test]
+fn janela_minima_o_painel_conexao_rola() {
+    let mut h = abrir();
+    h.resize(760.0, 640.0);
+    h.settle();
+    let _ = h.render_rgba();
+    h.settle();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    f.tabLateral.set_tab_index(&mut h.ui, 0);
+    h.settle();
+    let _ = h.render_rgba();
+    let caixa = h.ui.absolute_rect(f.scrConexao.id()).expect("caixa rolável");
+    // O conteúdo passa da altura: sem rolar, o Esquecer fica abaixo da caixa
+    let esquecer = h.ui.absolute_rect(f.btnEsquecer.id()).unwrap();
+    assert!(esquecer.y + esquecer.height > caixa.y + caixa.height, "o teste precisa de uma janela pequena: {esquecer:?} em {caixa:?}");
+    // Andando com Tab do primeiro campo até as Conexões salvas: cada controle com foco fica inteiro à
+    // vista (a caixa rola), passando pelo Ler
+    h.ui.set_focus(f.cmbTipo.id());
+    h.settle();
+    let mut vistos = Vec::new();
+    for _ in 0..60 {
+        h.press_with(KeyEvent { key: Key::Tab, ..Default::default() });
+        h.settle();
+        let _ = h.render_rgba();
+        h.settle();
+        let Some(foco) = h.ui.focused(h.ui.root_of(f.cmbTipo.id())) else { break };
+        let b = h.ui.absolute_rect(foco).unwrap();
+        let caixa = h.ui.absolute_rect(f.scrConexao.id()).unwrap();
+        let do_painel = [f.cmbTipo.id(), f.edtHost.id(), f.edtPorta.id(), f.edtBanco.id(), f.edtUsuario.id(), f.edtSenha.id(), f.chkLembrar.id(), f.btnLer.id(), f.cmbSalvas.id(), f.btnEsquecer.id()];
+        if !do_painel.contains(&foco) {
+            continue;
+        }
+        assert!(b.y >= caixa.y - 0.5 && b.y + b.height <= caixa.y + caixa.height + 0.5, "{foco:?} fora: {b:?} em {caixa:?}");
+        vistos.push(foco);
+        if foco == f.cmbSalvas.id() {
+            break;
+        }
+    }
+    // (o Esquecer fica desabilitado sem conexão salva e o Tab pula)
+    assert!(vistos.contains(&f.btnLer.id()) && vistos.contains(&f.cmbSalvas.id()), "o Tab chegou ao Ler e às Conexões salvas: {vistos:?}");
 }

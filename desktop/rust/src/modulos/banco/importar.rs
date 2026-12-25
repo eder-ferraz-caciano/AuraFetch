@@ -442,7 +442,7 @@ fn juntar(pedacos: &[Pedaco]) -> String {
             Pedaco::Citado(w) => format!("\"{w}\""),
             Pedaco::Texto(t) => format!("'{}'", t.replace('\'', "''")),
             Pedaco::Simbolo(c) => c.to_string(),
-            Pedaco::Grupo(g) => format!("({})", juntar(g).replace(" , ", ", ")),
+            Pedaco::Grupo(g) => format!("({})", juntar(g)),
         };
         let cola = matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.', '[']) || saida.is_empty();
         if !cola {
@@ -450,7 +450,8 @@ fn juntar(pedacos: &[Pedaco]) -> String {
         }
         saida.push_str(&parte);
     }
-    saida.replace(",", ", ").replace(",  ", ", ")
+    // A vírgula ganha o espaço depois pela regra acima; os literais ficam como vieram
+    saida
 }
 
 // Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL)
@@ -473,19 +474,20 @@ fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
             }
             i += 2;
         } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
+            let escape = ch == 'E';
             if ch != '\'' {
                 i += 1;
             }
-            let (texto, fim) = ate_fechar(&c, i, '\'', '\'')?;
+            let (texto, fim) = ate_fechar(&c, i, '\'', '\'', escape)?;
             saida.push(Pedaco::Texto(texto));
             i = fim;
         } else if ch == '"' || ch == '`' {
-            let (texto, fim) = ate_fechar(&c, i, ch, ch)?;
+            let (texto, fim) = ate_fechar(&c, i, ch, ch, false)?;
             saida.push(Pedaco::Citado(texto));
             i = fim;
         } else if ch == '[' && !(i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ')' | ']'))) {
             // [nome] do SQL Server (depois de um tipo ou ARRAY, `[` é símbolo: `text[]`)
-            let (texto, fim) = ate_fechar(&c, i, '[', ']')?;
+            let (texto, fim) = ate_fechar(&c, i, '[', ']', false)?;
             saida.push(Pedaco::Citado(texto));
             i = fim;
         } else if ch == '$' && c.get(i + 1).is_some_and(|x| *x == '$' || x.is_alphabetic()) {
@@ -511,7 +513,7 @@ fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
 }
 
 // Lê até o fechamento (aspas dobradas contam como uma)
-fn ate_fechar(c: &[char], inicio: usize, abre: char, fecha: char) -> Result<(String, usize), String> {
+fn ate_fechar(c: &[char], inicio: usize, abre: char, fecha: char, escape: bool) -> Result<(String, usize), String> {
     let mut i = inicio + 1;
     let mut texto = String::new();
     while i < c.len() {
@@ -523,7 +525,9 @@ fn ate_fechar(c: &[char], inicio: usize, abre: char, fecha: char) -> Result<(Str
             }
             return Ok((texto, i + 1));
         }
-        if c[i] == '\\' && abre == '\'' && c.get(i + 1).is_some() {
+        // Barra: escape no E'...' do Postgres e no \' e \\ do MySQL; fora disso ela é do
+        // texto (o bytea '\x00' do Postgres guarda a barra)
+        if c[i] == '\\' && abre == '\'' && c.get(i + 1).is_some() && (escape || matches!(c[i + 1], '\'' | '\\')) {
             texto.push(c[i + 1]);
             i += 2;
             continue;

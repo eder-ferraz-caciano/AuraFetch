@@ -27,6 +27,7 @@ pub struct FrmBanco {
     pub pnlLateral: Panel,
     pub tabLateral: TabControl,
     pub tabConexao: TabItem,
+    pub scrConexao: ScrollBox,
     pub lblTipo: Label,
     pub cmbTipo: ComboBox,
     pub lblServidor: Label,
@@ -121,6 +122,7 @@ pub struct FrmBancoComponents {
     pub pnlLateral: Panel,
     pub tabLateral: TabControl,
     pub tabConexao: TabItem,
+    pub scrConexao: ScrollBox,
     pub lblTipo: Label,
     pub cmbTipo: ComboBox,
     pub lblServidor: Label,
@@ -224,6 +226,7 @@ impl FrmBanco {
             pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
             tabLateral: TabControl { id: handles::resolve(ui, root, "tabLateral", "TabControl", &mut problems) },
             tabConexao: TabItem { id: handles::resolve(ui, root, "tabConexao", "TabItem", &mut problems) },
+            scrConexao: ScrollBox { id: handles::resolve(ui, root, "scrConexao", "ScrollBox", &mut problems) },
             lblTipo: Label { id: handles::resolve(ui, root, "lblTipo", "Label", &mut problems) },
             cmbTipo: ComboBox { id: handles::resolve(ui, root, "cmbTipo", "ComboBox", &mut problems) },
             lblServidor: Label { id: handles::resolve(ui, root, "lblServidor", "Label", &mut problems) },
@@ -317,6 +320,7 @@ impl FrmBanco {
             pnlLateral: instance.pnlLateral,
             tabLateral: instance.tabLateral,
             tabConexao: instance.tabConexao,
+            scrConexao: instance.scrConexao,
             lblTipo: instance.lblTipo,
             cmbTipo: instance.cmbTipo,
             lblServidor: instance.lblServidor,
@@ -680,6 +684,19 @@ impl FrmBanco {
     /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
     pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
         self.find_save_dialog(ui.name(sender)?)
+    }
+
+    /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).
+    pub fn find_scroll_box(&self, name: &str) -> Option<ScrollBox> {
+        match name {
+            "scrConexao" => Some(self.scrConexao),
+            _ => None,
+        }
+    }
+
+    /// O ScrollBox que disparou o evento (`None` se o `sender` não é um ScrollBox deste form).
+    pub fn sender_as_scroll_box(&self, ui: &Ui, sender: ComponentId) -> Option<ScrollBox> {
+        self.find_scroll_box(ui.name(sender)?)
     }
 
     /// O Splitter deste form com o nome (`None` se não há um Splitter com ele).

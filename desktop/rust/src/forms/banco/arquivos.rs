@@ -114,7 +114,7 @@ impl FrmBanco {
                 move || {
                     let bytes = match formato {
                         Formato::Png => desenho::svg_para_png(&cena::svg(&d, None), 2.0),
-                        Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None)),
+                        Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None), &cena::caixas_no_svg(&d)),
                         Formato::Svg => Ok(cena::svg(&d, None).into_bytes()),
                         _ => planilha::dicionario(&d),
                     }?;
@@ -135,7 +135,7 @@ impl FrmBanco {
         let bytes: Result<Vec<u8>, String> = match formato {
             Formato::Png => desenho::svg_para_png(&cena::svg(&d, None), 2.0),
             Formato::Svg => Ok(cena::svg(&d, None).into_bytes()),
-            Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None)),
+            Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None), &cena::caixas_no_svg(&d)),
             Formato::Planilha => planilha::dicionario(&d),
             Formato::Json => modelo::para_json(&d).map(String::into_bytes),
             Formato::DdlPostgres => Ok(ddl::gerar(&d, Dialeto::Postgres).into_bytes()),

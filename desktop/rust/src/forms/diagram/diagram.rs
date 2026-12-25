@@ -358,10 +358,22 @@ impl FrmDiagram {
                 .and_then(|f| ui.class_name(f))
                 .is_some_and(|c| matches!(c, "Edit" | "Memo" | "CodeEditor"))
         };
+        // No grafo: as setas andam pelos nós, Home/End vão às pontas e Enter abre o nó
+        let no_grafo = self.grafo_atual().is_some_and(|g| ui.focused(ui.root_of(self.form.id())) == Some(g));
         let tratou = match value.key {
             Key::Left if alt => self.voltar(ui),
             Key::Right if alt => self.avancar(ui),
-            Key::Backspace if !alt && !digitando() => self.voltar(ui),
+            Key::Right | Key::Down if no_grafo => self.andar_nos(ui, 1),
+            Key::Left | Key::Up if no_grafo => self.andar_nos(ui, -1),
+            Key::Home if no_grafo => self.andar_nos(ui, i64::MIN),
+            Key::End if no_grafo => self.andar_nos(ui, i64::MAX),
+            Key::Enter if no_grafo => self.abrir_selecionado(ui),
+            // Backspace volta; na raiz, não faz nada (o grafo apagaria o nó selecionado)
+            Key::Backspace if !alt && !digitando() => {
+                self.voltar(ui);
+                true
+            }
+            Key::Delete if no_grafo => true,
             _ => false,
         };
         if tratou {

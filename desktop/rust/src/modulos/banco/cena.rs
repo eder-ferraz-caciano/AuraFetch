@@ -103,6 +103,22 @@ pub fn marcador(ponto: (f32, f32), lado: f32, muitos: bool, opcional: bool) -> (
 
 // #region SVG
 // O diagrama inteiro em SVG (só as tabelas visíveis; `destaque` realça uma tabela e as ligadas)
+// Os retângulos dos cards visíveis em px do SVG exportado (para o pôster em PDF pular as
+// folhas vazias)
+pub fn caixas_no_svg(diagrama: &Diagrama) -> Vec<(f32, f32, f32, f32)> {
+    let ligacoes = diagrama.todas_ligacoes();
+    let limites = layout::limites(diagrama);
+    let margem = 40.0;
+    let (ox, oy) = (limites.x - margem, limites.y - margem);
+    diagrama
+        .tabelas
+        .iter()
+        .filter(|t| !t.oculta)
+        .map(|t| layout::caixa(t, &ligacoes, &layout::titulo(t, diagrama.opcoes.mostrar_schema)))
+        .map(|c| (c.x - ox, c.y - oy, c.largura, c.altura))
+        .collect()
+}
+
 pub fn svg(diagrama: &Diagrama, destaque: Option<&str>) -> String {
     let ligacoes = diagrama.todas_ligacoes();
     let limites = layout::limites(diagrama);

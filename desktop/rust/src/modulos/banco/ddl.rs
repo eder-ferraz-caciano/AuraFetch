@@ -22,13 +22,21 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
     sql.push_str(&format!("-- DDL gerado pelo AuraFetch ({}) a partir de \"{titulo}\"\n", rotulo(dialeto)));
     let tabelas: Vec<&Tabela> = diagrama.tabelas.iter().filter(|t| !t.view).collect();
     let nomes = Nomes::novo(&tabelas, dialeto);
-    let ctx = Contexto { diagrama, dialeto, nomes: &nomes };
-    if dialeto == Dialeto::Mysql {
+    let ctx = Contexto { diagrama, dialeto, nomes: &nomes, perdas: Default::default() };
+    let cabecalho_mysql = |sql: &mut String, ctx: &Contexto| {
         sql.push_str("-- Requer MySQL 8.0.16 ou mais novo (DEFAULT de expressão e CHECK).\n");
         for (id, novo) in &nomes.renomeadas {
             sql.push_str(&format!("-- {id} vira {novo}: o MySQL não tem schemas e o nome se repetia.\n"));
         }
-    }
+        let perdas = ctx.perdas.borrow();
+        if !perdas.is_empty() {
+            sql.push_str("-- Conversões com perda (confira antes de usar):\n");
+            for p in perdas.iter() {
+                sql.push_str(&format!("--   {p}\n"));
+            }
+        }
+    };
+    let inicio = sql.len();
     sql.push('\n');
 
     if dialeto == Dialeto::Postgres {
@@ -99,6 +107,11 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         sql.push_str(&linha);
         sql.push_str(";\n");
     }
+    if dialeto == Dialeto::Mysql {
+        let mut topo = String::new();
+        cabecalho_mysql(&mut topo, &ctx);
+        sql.insert_str(inicio, &topo);
+    }
     sql
 }
 
@@ -107,6 +120,8 @@ struct Contexto<'a> {
     diagrama: &'a Diagrama,
     dialeto: Dialeto,
     nomes: &'a Nomes,
+    /// As conversões com perda (só MySQL), para o aviso no topo do script.
+    perdas: std::cell::RefCell<std::collections::BTreeSet<String>>,
 }
 
 impl Contexto<'_> {
@@ -124,9 +139,18 @@ impl Contexto<'_> {
                 depois.push(format!("    UNIQUE KEY {} ({}(255))", ident(&format!("uq_{}_{}", tabela.nome, c.nome), dialeto), ident(&c.nome, dialeto)));
             }
         }
-        let pks: Vec<String> = tabela.colunas.iter().filter(|c| c.pk).map(|c| c.nome.clone()).collect();
+        // PK em TEXT/BLOB no MySQL: com prefixo (erro 1170 sem ele)
+        let pks: Vec<String> = tabela
+            .colunas
+            .iter()
+            .filter(|c| c.pk)
+            .map(|c| {
+                let longo = dialeto == Dialeto::Mysql && texto_longo(&self.tipo(tabela, c).0);
+                if longo { format!("{}(255)", ident(&c.nome, dialeto)) } else { ident(&c.nome, dialeto) }
+            })
+            .collect();
         if !pks.is_empty() {
-            linhas.push(format!("    PRIMARY KEY ({})", lista(&pks, dialeto)));
+            linhas.push(format!("    PRIMARY KEY ({})", pks.join(", ")));
         }
         linhas.extend(depois);
         let mut avisos = Vec::new();
@@ -153,7 +177,7 @@ impl Contexto<'_> {
             let bloqueia = com_acao.iter().find(|c| usa_campo(&r.expressao, c));
             let expressao = match dialeto {
                 Dialeto::Postgres => Ok(r.expressao.clone()),
-                Dialeto::Mysql if bloqueia.is_some() => Err(format!("o campo {} é de uma FK com ação (o MySQL recusa, erro 3823)", bloqueia.unwrap())),
+                Dialeto::Mysql if bloqueia.is_some() => Err(format!("o campo {} é de uma FK com ação; o MySQL recusa, erro 3823", bloqueia.unwrap())),
                 Dialeto::Mysql => expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()),
             };
             match expressao {
@@ -213,7 +237,14 @@ impl Contexto<'_> {
             partes.push("NOT NULL".into());
         }
         if autoincremento && dialeto == Dialeto::Mysql {
-            partes.push("AUTO_INCREMENT".into());
+            // O MySQL aceita um só AUTO_INCREMENT por tabela, e ele precisa ser chave (erro 1075)
+            let primeira = tabela.colunas.iter().find(|k| k.pk && self.tipo(tabela, k).1).is_some_and(|k| k.nome == c.nome);
+            if primeira {
+                partes.push("AUTO_INCREMENT".into());
+            } else {
+                partes.push(format!("/* era {}: sequência não convertida */", c.tipo.trim().replace("*/", "* /")));
+                self.perdas.borrow_mut().insert(format!("{}.{}: {} fora da chave vira inteiro sem AUTO_INCREMENT", tabela.nome, c.nome, c.tipo.trim()));
+            }
         }
         let unico_a_parte = c.unico && !c.pk && dialeto == Dialeto::Mysql && texto_longo(&tipo);
         if c.unico && !c.pk && !unico_a_parte {
@@ -223,12 +254,15 @@ impl Contexto<'_> {
         if !padrao.is_empty() && !autoincremento {
             let convertido = match dialeto {
                 Dialeto::Postgres => Some(padrao.to_string()),
-                Dialeto::Mysql if eh_array(&c.tipo) => padrao_array_mysql(padrao),
+                Dialeto::Mysql if eh_array(&c.tipo) => padrao_array_mysql(padrao, &c.tipo),
                 Dialeto::Mysql => padrao_mysql(padrao, &tipo),
             };
             match convertido {
                 Some(p) => partes.push(format!("DEFAULT {p}")),
-                None if dialeto == Dialeto::Mysql && !padrao_e_sequencia(padrao) => partes.push(format!("/* DEFAULT {} não convertido */", padrao.replace("*/", "* /"))),
+                None if dialeto == Dialeto::Mysql && !padrao_e_sequencia(padrao) => {
+                    partes.push(format!("/* DEFAULT {} não convertido */", padrao.replace("*/", "* /")));
+                    self.perdas.borrow_mut().insert(format!("{}.{}: DEFAULT {} sem equivalente, ficou sem default", tabela.nome, c.nome, padrao));
+                }
                 None => {}
             }
         }
@@ -252,7 +286,31 @@ impl Contexto<'_> {
                 };
             }
         }
-        traduzir_tipo(bruto, &c.padrao, self.dialeto)
+        let traduzido = traduzir_tipo(bruto, &c.padrao, self.dialeto);
+        if self.dialeto == Dialeto::Mysql {
+            if let Some(motivo) = perda_mysql(bruto, &traduzido.0) {
+                self.perdas.borrow_mut().insert(format!("{}.{}: {motivo}", tabela.nome, c.nome));
+            }
+        }
+        traduzido
+    }
+}
+
+// Por que a tradução para o MySQL perde algo (None quando é equivalente)
+fn perda_mysql(original: &str, traduzido: &str) -> Option<String> {
+    let t = original.trim().to_lowercase();
+    let raiz = t.split('(').next().unwrap_or("").trim();
+    let de_para = |explica: &str| Some(format!("{} vira {traduzido} ({explica})", original.trim()));
+    match raiz {
+        _ if t.contains('[') => de_para("array guardado como JSON"),
+        "numeric" | "decimal" if !t.contains('(') => de_para("o numeric do Postgres não tem limite de casas"),
+        "timestamptz" | "timestamp with time zone" => de_para("sem o fuso horário"),
+        "timetz" | "time with time zone" => de_para("sem o fuso horário"),
+        "interval" => de_para("texto, sem aritmética de datas"),
+        "character varying" | "varchar" if !t.contains('(') => de_para("o Postgres não limita o tamanho"),
+        "money" => de_para("sem a moeda"),
+        _ if traduzido == "TEXT" && !matches!(raiz, "text" | "citext" | "tinytext" | "mediumtext" | "longtext") => de_para("tipo que o MySQL não tem"),
+        _ => None,
     }
 }
 
@@ -391,6 +449,16 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
     if minusculo == "gen_random_uuid()" || minusculo == "uuid_generate_v4()" {
         return Some("(UUID())".into());
     }
+    // O MySQL não tem NaN nem infinito
+    if matches!(minusculo.trim_matches('\''), "nan" | "infinity" | "-infinity" | "inf" | "-inf") {
+        return None;
+    }
+    // bytea '\x00ff' → X'00ff'
+    if let Some(hexa) = v.strip_prefix("'\\x").and_then(|r| r.strip_suffix('\'')) {
+        if hexa.len() % 2 == 0 && hexa.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(format!("(X'{hexa}')"));
+        }
+    }
     let literal = v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 && !v[1..v.len() - 1].replace("''", "").contains('\'')
         || v.parse::<f64>().is_ok()
         || matches!(minusculo.as_str(), "true" | "false" | "null" | "current_date" | "current_time");
@@ -510,13 +578,25 @@ fn eh_array(tipo: &str) -> bool {
 }
 
 // Default de array no MySQL (JSON): '{}' vira '[]'; '{a,b}' vira o array JSON
-fn padrao_array_mysql(padrao: &str) -> Option<String> {
+fn padrao_array_mysql(padrao: &str, tipo: &str) -> Option<String> {
     let v = tirar_casts(padrao.trim());
     let dentro = v.trim().strip_prefix("'{")?.strip_suffix("}'")?;
     if dentro.trim().is_empty() {
         return Some("('[]')".into());
     }
-    let itens: Vec<String> = dentro.split(',').map(|i| serde_json::Value::String(i.trim().trim_matches('"').to_string()).to_string()).collect();
+    // Array de número: os itens ficam números no JSON
+    let base = tipo.trim().to_lowercase();
+    let numerico = ["int", "smallint", "bigint", "integer", "numeric", "decimal", "real", "double", "float"].iter().any(|n| base.starts_with(n));
+    let itens: Vec<String> = dentro
+        .split(',')
+        .map(|i| {
+            let i = i.trim().trim_matches('"');
+            match i.parse::<f64>() {
+                Ok(_) if numerico => i.to_string(),
+                _ => serde_json::Value::String(i.to_string()).to_string(),
+            }
+        })
+        .collect();
     Some(format!("('[{}]')", itens.join(",").replace('\'', "''")))
 }
 
@@ -573,7 +653,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
     let raiz = base.split('(').next().unwrap_or("").trim().to_string();
     let traduzido = match dialeto {
         Dialeto::Postgres => match raiz.as_str() {
-            _ if auto && (raiz.contains("big") || raiz == "bigserial") => "bigserial".to_string(),
+            _ if auto && (raiz.contains("big") || raiz == "bigserial" || raiz == "serial8" || raiz == "int8") => "bigserial".to_string(),
+            _ if auto && (raiz.contains("small") || matches!(raiz.as_str(), "serial2" | "int2" | "tinyint")) => "smallserial".to_string(),
             _ if auto => "serial".to_string(),
             "tinyint" if parenteses == "(1)" => "boolean".into(),
             "tinyint" | "smallint" => "smallint".into(),
@@ -606,7 +687,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "bytea" => "LONGBLOB".into(),
             "double precision" | "float8" => "DOUBLE".into(),
             "real" | "float4" => "FLOAT".into(),
-            "numeric" | "decimal" => format!("DECIMAL{parenteses}"),
+            // Sem precisão: DECIMAL no MySQL é (10,0) e perderia os decimais
+            "numeric" | "decimal" => if parenteses.is_empty() { "DECIMAL(65,30)".into() } else { format!("DECIMAL{parenteses}") },
             r if r.starts_with("timestamp") => "DATETIME".into(),
             r if r.starts_with("time") => "TIME".into(),
             "date" => "DATE".into(),
@@ -906,6 +988,11 @@ mod testes {
         sql
     }
 
+    // O script sem as linhas de comentário (o cabeçalho cita tipos e AUTO_INCREMENT)
+    fn corpo(sql: &str) -> String {
+        sql.lines().filter(|l| !l.trim_start().starts_with("--")).collect::<Vec<_>>().join("\n")
+    }
+
     fn c(nome: &str, tipo: &str, padrao: &str) -> Coluna {
         Coluna { nome: nome.into(), tipo: tipo.into(), padrao: padrao.into(), nulo: true, ..Default::default() }
     }
@@ -913,7 +1000,8 @@ mod testes {
     #[test]
     fn mysql_todo_array_vira_json() {
         let sql = mysql_de(vec![c("a", "character varying(30)[]", ""), c("b", "integer[]", ""), c("d", "text[][]", ""), c("e", "_int4", "")], |_| {});
-        assert!(!sql.contains("[]") && !sql.contains("_INT4"), "{sql}");
+        let corpo = corpo(&sql);
+        assert!(!corpo.contains("[]") && !corpo.contains("_INT4"), "{sql}");
         for campo in ["a", "b", "d", "e"] {
             assert!(sql.contains(&format!("{campo} JSON")), "{campo}: {sql}");
         }
@@ -974,6 +1062,76 @@ mod testes {
         assert!(sql.contains("CONSTRAINT animal_peso_check CHECK ((peso >= 0))"), "o outro CHECK continua:\n{sql}");
         // No Postgres não há essa limitação
         assert!(gerar(&d, Dialeto::Postgres).contains("CONSTRAINT animal_lote_check CHECK"));
+    }
+
+    #[test]
+    fn mysql_um_auto_increment_so_na_chave() {
+        let mut id = c("id", "bigserial", "");
+        id.pk = true;
+        id.nulo = false;
+        let sql = mysql_de(vec![id, c("pequeno", "smallserial", ""), c("extra", "bigserial", "")], |_| {});
+        assert_eq!(corpo(&sql).matches("AUTO_INCREMENT").count(), 1, "{sql}");
+        assert!(sql.contains("id BIGINT NOT NULL AUTO_INCREMENT"), "{sql}");
+        assert!(sql.contains("pequeno SMALLINT /* era smallserial: sequência não convertida */"), "{sql}");
+        assert!(sql.contains("--   t.extra: bigserial fora da chave vira inteiro sem AUTO_INCREMENT"), "{sql}");
+        // Tabela sem PK auto: nenhum AUTO_INCREMENT
+        let mut codigo = c("codigo", "integer", "");
+        codigo.pk = true;
+        let sql = mysql_de(vec![codigo, c("extra", "bigserial", "")], |_| {});
+        assert!(!corpo(&sql).contains(" AUTO_INCREMENT"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_pk_em_text_ganha_prefixo() {
+        let mut codigo = c("codigo", "text", "");
+        codigo.pk = true;
+        let sql = mysql_de(vec![codigo, c("n", "integer", "")], |_| {});
+        assert!(sql.contains("PRIMARY KEY (codigo(255))"), "{sql}");
+    }
+
+    #[test]
+    fn postgres_mantem_smallserial() {
+        let mut d = Diagrama { tabelas: vec![Tabela { nome: "t".into(), colunas: vec![c("a", "smallserial", ""), c("b", "bigserial", ""), c("d", "serial", "")], ..Default::default() }], ..Default::default() };
+        let sql = gerar(&d, Dialeto::Postgres);
+        assert!(sql.contains("a smallserial") && sql.contains("b bigserial") && sql.contains("d serial"), "{sql}");
+        // smallint com nextval (como o catálogo lê) volta a smallserial
+        d.tabelas[0].colunas = vec![c("a", "smallint", "nextval('t_a_seq'::regclass)")];
+        assert!(gerar(&d, Dialeto::Postgres).contains("a smallserial"));
+    }
+
+    #[test]
+    fn mysql_numeric_sem_precisao_guarda_os_decimais() {
+        let sql = mysql_de(vec![c("n", "numeric", ""), c("p", "numeric(8,2)", "")], |_| {});
+        assert!(sql.contains("n DECIMAL(65,30)") && sql.contains("p DECIMAL(8,2)"), "{sql}");
+        assert!(sql.contains("--   t.n: numeric vira DECIMAL(65,30)"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_defaults_nan_bytea_e_array_de_numeros() {
+        let sql = mysql_de(vec![c("f", "double precision", "'NaN'::double precision"), c("b", "bytea", r"'\x00'::bytea"), c("i", "integer[]", "'{1,2}'::integer[]")], |_| {});
+        assert!(!sql.contains("DOUBLE DEFAULT") && sql.contains("/* DEFAULT 'NaN'::double precision não convertido */"), "{sql}");
+        assert!(sql.contains("b LONGBLOB DEFAULT (X'00')"), "{sql}");
+        assert!(sql.contains("i JSON DEFAULT ('[1,2]')"), "{sql}");
+        assert!(sql.contains("ficou sem default"), "o cabeçalho avisa: {sql}");
+    }
+
+    #[test]
+    fn mysql_cabecalho_lista_as_perdas() {
+        let sql = mysql_de(vec![c("a", "box", ""), c("b", "interval", ""), c("d", "timestamp with time zone", ""), c("e", "varchar", ""), c("g", "text", "")], |_| {});
+        let topo: String = sql.lines().take_while(|l| l.starts_with("--")).collect::<Vec<_>>().join("\n");
+        for esperado in ["t.a: box vira TEXT", "t.b: interval vira VARCHAR(64)", "t.d: timestamp with time zone vira DATETIME", "t.e: varchar vira VARCHAR(255)"] {
+            assert!(topo.contains(esperado), "{esperado}:\n{topo}");
+        }
+        assert!(!topo.contains("t.g"), "text não perde nada");
+    }
+
+    #[test]
+    fn importar_guarda_barra_do_bytea_e_literal_do_array() {
+        let d = crate::modulos::banco::importar::importar("create table t (b bytea default '\\x00', i int[] default '{1,2}', s text default E'a\\'b');", "x").unwrap().diagrama;
+        let t = &d.tabelas[0];
+        assert_eq!(t.coluna("b").unwrap().padrao, "'\\x00'");
+        assert_eq!(t.coluna("i").unwrap().padrao, "'{1,2}'");
+        assert_eq!(t.coluna("s").unwrap().padrao, "'a''b'");
     }
 }
 // #endregion

@@ -12,6 +12,7 @@ use aylis::prelude::handles::Handle;
 use aylis::prelude::*;
 
 use crate::compartilhado::arquivos::pasta_de;
+use crate::compartilhado::estados::{self, Estado};
 use crate::generated::{FrmDiagram, GraphCable, GraphNode, NodeGraph};
 use crate::modulos::diagram::analise;
 use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, TipoNo};
@@ -124,6 +125,106 @@ impl FrmDiagram {
         if !texto.trim().is_empty() {
             self.lblDetalhes.set_text(ui, format!("Filtro: {} de {total} nós", filtrado.nos.len()));
         }
+        // Filtro sem resultado: o estado vazio explica, em vez do canvas em branco; sem nós
+        // não há o que exportar
+        let vazio = filtrado.nos.is_empty() && !texto.trim().is_empty();
+        if vazio {
+            let explica = format!("Nada com \"{}\" entre os {total} nós deste nível. Apague ou mude o filtro para ver o diagrama.", texto.trim());
+            estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), Estado::Vazio { titulo: "Nenhum nó corresponde ao filtro", texto: &explica, icone: "material:account_tree" });
+        } else if self.estVazio.visible(ui) && self.data.projeto.is_some() {
+            estados::mostrar(ui, self.estVazio.id(), self.pnlGrafos.id(), Estado::Pronto);
+        }
+        self.btnPng.set_enabled(ui, !vazio);
+        self.btnSvg.set_enabled(ui, !vazio);
+    }
+    // #endregion
+
+    // #region Teclado e QA nos nós
+    // O grafo à mostra
+    pub(super) fn grafo_atual(&self) -> Option<ComponentId> {
+        self.data.historico.atual().map(|(_, n)| n.grafo.id())
+    }
+
+    // Os nós do grafo à mostra, na ordem de leitura (de cima para baixo, da esquerda para a
+    // direita): (id, título, subtítulo), e o índice do selecionado
+    pub(super) fn nos_em_ordem(&self, ui: &Ui) -> (Vec<(String, String, String)>, Option<usize>) {
+        let Some(g) = self.grafo_atual().and_then(|id| ui.get::<aylis::controls::NodeGraph>(id)) else { return (Vec::new(), None) };
+        let mut nos: Vec<&aylis::controls::GraphNode> = g.nodes().iter().collect();
+        nos.sort_by(|a, b| (a.position.y, a.position.x).partial_cmp(&(b.position.y, b.position.x)).unwrap_or(std::cmp::Ordering::Equal));
+        let selecionado = match g.selection() {
+            aylis::controls::GraphSelection::Node(id) => nos.iter().position(|n| &n.id == id),
+            _ => None,
+        };
+        (nos.into_iter().map(|n| (n.id.clone(), n.title.clone(), n.subtitle.clone())).collect(), selecionado)
+    }
+
+    // Seleciona um nó do grafo à mostra e diz qual é (o leitor de tela lê o detalhe)
+    pub(super) fn selecionar_no(&mut self, ui: &mut Ui, id: &str) -> bool {
+        let Some(grafo) = self.grafo_atual() else { return false };
+        let (nos, _) = self.nos_em_ordem(ui);
+        let Some(i) = nos.iter().position(|n| n.0 == id) else { return false };
+        if let Some(g) = ui.get_mut::<aylis::controls::NodeGraph>(grafo) {
+            g.select(aylis::controls::GraphSelection::Node(id.to_string()));
+        }
+        ui.invalidate();
+        let (_, titulo, subtitulo) = &nos[i];
+        let extra = if subtitulo.is_empty() { String::new() } else { format!(" ({subtitulo})") };
+        self.lblDetalhes.set_text(ui, format!("Nó {} de {}: {titulo}{extra} · Enter abre", i + 1, nos.len()));
+        true
+    }
+
+    // Setas andam pelos nós (passo +1/-1; Home/End: as pontas)
+    pub(super) fn andar_nos(&mut self, ui: &mut Ui, passo: i64) -> bool {
+        let (nos, atual) = self.nos_em_ordem(ui);
+        if nos.is_empty() {
+            return false;
+        }
+        let ultimo = nos.len() as i64 - 1;
+        let novo = match (atual, passo) {
+            (_, i64::MIN) => 0,
+            (_, i64::MAX) => ultimo,
+            (None, p) if p < 0 => ultimo,
+            (None, _) => 0,
+            (Some(i), p) => (i as i64 + p).clamp(0, ultimo),
+        } as usize;
+        let id = nos[novo].0.clone();
+        self.selecionar_no(ui, &id)
+    }
+
+    // Enter: abre o nó selecionado (como o clique)
+    pub(super) fn abrir_selecionado(&mut self, ui: &mut Ui) -> bool {
+        let (nos, atual) = self.nos_em_ordem(ui);
+        let Some(i) = atual else { return false };
+        let id = nos[i].0.clone();
+        self.clicou_no(ui, &id);
+        true
+    }
+
+    // Para o MCP de QA: o lugar aberto e os nós à mostra
+    pub fn qa_nos(&self, ui: &Ui) -> serde_json::Value {
+        let (nos, selecionado) = self.nos_em_ordem(ui);
+        let local = match self.local_atual() {
+            Local::Geral => "geral".to_string(),
+            Local::Pasta(p) => format!("pasta:{p}"),
+            Local::Arquivo(a) => format!("arquivo:{a}"),
+        };
+        serde_json::json!({
+            "local": local,
+            "pode_voltar": self.data.historico.pode_voltar(),
+            "pode_avancar": self.data.historico.pode_avancar(),
+            "selecionado": selecionado.map(|i| nos[i].0.clone()),
+            "nos": nos.iter().map(|(id, titulo, sub)| serde_json::json!({ "id": id, "titulo": titulo, "subtitulo": sub })).collect::<Vec<_>>(),
+        })
+    }
+
+    // Para o MCP de QA: abre o nó pelo id (como o clique) e devolve o lugar novo
+    pub fn qa_abrir_no(&mut self, ui: &mut Ui, id: &str) -> Result<serde_json::Value, String> {
+        let (nos, _) = self.nos_em_ordem(ui);
+        if !nos.iter().any(|n| n.0 == id) {
+            return Err(format!("o nó \"{id}\" não está no grafo à mostra (veja qa_nos)."));
+        }
+        self.clicou_no(ui, id);
+        Ok(self.qa_nos(ui))
     }
     // #endregion
 

@@ -65,7 +65,7 @@ pub struct Data {
     exportando: bool,
     /// A leitura em andamento: a conexão, a senha (só na memória, até ela acabar) e o número
     /// da sessão no servidor, para encerrá-la se a leitura for abandonada.
-    leitura: Option<(crate::modulos::banco::conexao::Conexao, String, std::sync::Arc<std::sync::Mutex<Option<i64>>>)>,
+    leitura: Option<(crate::modulos::banco::conexao::Conexao, String, std::sync::Arc<std::sync::Mutex<Option<i64>>>, Option<crate::modulos::banco::rele::Rele>)>,
 }
 
 /// O que a barra de confirmação vai fazer.
@@ -196,7 +196,7 @@ impl FrmBanco {
         }
         let value = numeros;
         let erro = crate::modulos::banco::conexao::ler_porta(&value).err().unwrap_or_default();
-        self.edtPorta.set_error(ui, erro);
+        self.edtPorta.set_error(ui, if erro.is_empty() { String::new() } else { crate::modulos::banco::conexao::PORTA_CURTA.to_string() });
     }
 
     // Interrompe a leitura do schema (o servidor pode ter parado de responder)
@@ -501,6 +501,13 @@ impl FrmBanco {
             ui.suppress_key();
         }
         Ok(())
+    }
+    // #endregion
+
+    // #region Rolagem do painel Conexão
+    // O controle que ganhou o foco (Tab) fica inteiro à vista na janela pequena
+    pub fn controleConexao_enter(&mut self, ui: &mut Ui, sender: ComponentId) {
+        let _ = aylis::prelude::handles::try_call(ui, self.scrConexao.id, "scroll_to", &[aylis::prelude::PropValue::Component(Some(sender))]);
     }
     // #endregion
 }

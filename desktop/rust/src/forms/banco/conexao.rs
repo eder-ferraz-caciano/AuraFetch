@@ -74,7 +74,7 @@ impl FrmBanco {
         let conexao = self.conexao_da_tela(ui);
         if conexao.tipo != TipoBanco::Sqlite {
             if let Err(erro) = conexao_banco::ler_porta(&self.edtPorta.text(ui)) {
-                self.edtPorta.set_error(ui, erro.clone());
+                self.edtPorta.set_error(ui, conexao_banco::PORTA_CURTA);
                 self.lblConexao.set_text(ui, format!("⚠ {erro}"));
                 self.edtPorta.set_focus(ui);
                 return;
@@ -109,10 +109,14 @@ impl FrmBanco {
             estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Carregando("Lendo o schema (só leitura)…"));
         }
         let dono = self.form.id();
-        let para_ler = conexao.clone();
+        // Servidor local: pelo repasse, que o Cancelar fecha (o driver não deixa fechar o socket)
+        let (rele, para_ler) = match conexao.pelo_rele() {
+            Some((rele, por)) => (Some(rele), por),
+            None => (None, conexao.clone()),
+        };
         // A sessão do servidor fica anotada: se a leitura for abandonada, ela é encerrada lá
         let sessao = std::sync::Arc::new(std::sync::Mutex::new(None));
-        self.data.leitura = Some((conexao.clone(), senha.clone(), sessao.clone()));
+        self.data.leitura = Some((conexao.clone(), senha.clone(), sessao.clone(), rele));
         // O status antigo ("Salvo em…") sai: agora a tela está lendo
         self.lblStatus.set_text(ui, format!("⏳ Lendo o schema de {}…", conexao.rotulo()));
         ui.background(
@@ -158,7 +162,11 @@ impl FrmBanco {
     pub(super) fn cancelar_leitura(&mut self, ui: &mut Ui, aviso: &str) {
         self.data.geracao += 1;
         // Encerra a sessão no servidor (em segundo plano: o servidor pode estar mudo)
-        if let Some((conexao, senha, sessao)) = self.data.leitura.take() {
+        if let Some((conexao, senha, sessao, rele)) = self.data.leitura.take() {
+            // O socket local fecha já; a sessão no servidor é encerrada em segundo plano
+            if let Some(rele) = rele {
+                rele.fechar();
+            }
             std::thread::spawn(move || {
                 if let Some(id) = sessao.lock().ok().and_then(|s| *s) {
                     let _ = conexao_banco::encerrar_sessao(&conexao, &senha, id);
@@ -274,7 +282,7 @@ impl FrmBanco {
             return;
         }
         let c = self.data.conexoes.remove(indice);
-        let senha = conexao_banco::esquecer_senha(&c);
+        let senha = if c.tipo == TipoBanco::Sqlite { Ok(false) } else { conexao_banco::esquecer_senha(&c) };
         let _ = self.stoBanco.remove(ui, &crate::modulos::banco::visao::chave(&format!("db:{}", c.chave())));
         if let Ok(texto) = serde_json::to_string(&self.data.conexoes) {
             let _ = self.stoBanco.write(ui, CHAVE_CONEXOES, &texto);
@@ -283,7 +291,8 @@ impl FrmBanco {
         self.lblConexao.set_text(
             ui,
             match senha {
-                Ok(()) => format!("Esquecida: {} (e a senha no chaveiro).", c.rotulo()),
+                Ok(true) => format!("Esquecida: {} (e a senha guardada no chaveiro).", c.rotulo()),
+                Ok(false) => format!("Esquecida: {}.", c.rotulo()),
                 Err(erro) => format!("Esquecida: {}. ⚠ {erro}", c.rotulo()),
             },
         );

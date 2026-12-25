@@ -95,6 +95,10 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
             continue;
         }
         let (mut coluna, alvo) = ler_linha(linha).map_err(|e| format!("Linha {}: {e}", n + 1))?;
+        // O tipo tem que existir: conhecido, do diagrama (enum/domínio), com schema, ou o
+        // mesmo que o campo já tinha (lido do banco)
+        let era = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).map(|c| c.tipo.clone());
+        conferir_tipo(&coluna.tipo, diagrama, era.as_deref()).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
         if colunas.iter().any(|c: &Coluna| c.nome == coluna.nome) {
             return Err(format!("Linha {}: o campo \"{}\" está repetido.", n + 1, coluna.nome));
         }
@@ -190,7 +194,7 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     let (partes, comentario) = pedacos(linha)?;
     let mut partes = partes.into_iter().peekable();
     let bruto = partes.next().ok_or("falta o nome do campo")?;
-    let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido (use aspas duplas para espaço ou acento)."))?;
+    let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido: use letras (com acento), números e _, sem começar com número; para espaço ou símbolos, ponha entre aspas duplas."))?;
     let eh_palavra = |p: &String| PALAVRAS.contains(&p.to_lowercase().as_str()) || p.starts_with("->");
     // O tipo vai até a primeira palavra do editor (aceita `timestamp with time zone`)
     let mut tipo = Vec::new();
@@ -242,8 +246,81 @@ fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
     let sobra = tipo[1..].iter().find(|t| !CONTINUA_TIPO.contains(&base(t).to_lowercase().as_str()));
     if !palavra_ok(primeiro) || sobra.is_some() {
         let tudo = tipo.join(" ");
-        let sugestao = if tipo.len() > 1 { format!(" Se o nome tem espaço, use aspas: \"{nome} {}\" {}.", tipo[..tipo.len() - 1].join(" "), tipo[tipo.len() - 1]) } else { String::new() };
+        if tudo.contains(';') {
+            return Err("o ; não vale numa linha de campo (um campo por linha: nome tipo ...).".into());
+        }
+        // A sugestão de aspas só quando faz sentido: palavras simples e um tipo conhecido no fim
+        let ultimo = &tipo[tipo.len() - 1];
+        let faz_sentido = tipo.len() > 1 && tipo[..tipo.len() - 1].iter().all(|p| valido(p)) && tipo_conhecido(&base(ultimo).to_lowercase());
+        let sugestao = if faz_sentido { format!(" Se o nome tem espaço, use aspas: \"{nome} {}\" {ultimo}.", tipo[..tipo.len() - 1].join(" ")) } else { String::new() };
         return Err(format!("\"{tudo}\" não é um tipo válido.{sugestao}"));
+    }
+    Ok(())
+}
+
+/// Os tipos que o editor reconhece (PostgreSQL, MySQL, SQL Server e SQLite), em minúsculas.
+const TIPOS: &[&str] = &[
+    "smallint", "integer", "int", "bigint", "int2", "int4", "int8", "tinyint", "mediumint", "serial", "serial2", "serial4", "serial8", "smallserial", "bigserial",
+    "numeric", "decimal", "real", "float", "float4", "float8", "double", "double precision", "money", "smallmoney", "bit", "bit varying", "varbit", "boolean",
+    "bool", "char", "character", "nchar", "varchar", "character varying", "nvarchar", "text", "tinytext", "mediumtext", "longtext", "ntext", "citext", "name",
+    "bytea", "blob", "tinyblob", "mediumblob", "longblob", "binary", "varbinary", "image", "date", "time", "timetz", "timestamp", "timestamptz", "datetime",
+    "datetime2", "smalldatetime", "datetimeoffset", "year", "interval", "uuid", "uniqueidentifier", "json", "jsonb", "xml", "inet", "cidr", "macaddr",
+    "macaddr8", "point", "line", "lseg", "box", "path", "polygon", "circle", "tsvector", "tsquery", "oid", "regclass", "int4range", "int8range", "numrange",
+    "tsrange", "tstzrange", "daterange", "geometry", "geography", "hstore", "ltree", "enum", "set", "sql_variant", "rowversion", "hierarchyid", "number",
+];
+
+// O tipo (sem tamanho, colchetes nem as palavras de continuação) é conhecido
+fn tipo_conhecido(base: &str) -> bool {
+    TIPOS.contains(&base.trim())
+}
+
+// Confere o tipo do campo: nome conhecido (ou do diagrama, ou com schema, ou o mesmo de
+// antes) e tamanhos que fazem sentido (`varchar(0)`, `varchar(-1)`, `numeric(2,5)` não)
+fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(), String> {
+    let tipo = tipo.trim();
+    if tipo.is_empty() || era.is_some_and(|e| e.trim().eq_ignore_ascii_case(tipo)) {
+        return Ok(());
+    }
+    let minusculo = tipo.to_lowercase();
+    let sem_array = minusculo.trim_end_matches("[]").trim();
+    let (cabeca, args) = match sem_array.find('(') {
+        Some(i) => {
+            let fim = sem_array[i..].find(')').map(|f| i + f).unwrap_or(sem_array.len());
+            (format!("{} {}", sem_array[..i].trim(), sem_array.get(fim + 1..).unwrap_or("").trim()).trim().to_string(), Some(sem_array[i + 1..fim].to_string()))
+        }
+        None => (sem_array.to_string(), None),
+    };
+    // As palavras de continuação depois dos parênteses (`timestamp(3) with time zone`)
+    let base: String = cabeca
+        .split_whitespace()
+        .filter(|p| !["unsigned", "signed", "zerofill", "with", "without", "time", "zone", "auto_increment"].contains(p) || cabeca.starts_with(p))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let base = if base.starts_with("time") { base.split_whitespace().next().unwrap_or("").to_string() } else { base };
+    let do_diagrama = diagrama.tipos.iter().any(|t| t.nome.eq_ignore_ascii_case(&base) || format!("{}.{}", t.schema, t.nome).eq_ignore_ascii_case(&base));
+    let com_schema = base.contains('.') || base.starts_with('"');
+    let enum_mysql = matches!(base.as_str(), "enum" | "set");
+    if !(tipo_conhecido(&base) || do_diagrama || com_schema) {
+        return Err(format!("o tipo \"{tipo}\" não é reconhecido. Use um tipo do banco (integer, varchar(80), text, numeric(10,2), timestamp…); se é um enum ou domínio, escreva com o schema (public.{base})."));
+    }
+    if let (Some(args), false) = (args, enum_mysql || do_diagrama || com_schema) {
+        let numeros: Vec<&str> = args.split(',').map(str::trim).collect();
+        let valores: Vec<Option<i64>> = numeros.iter().map(|n| n.parse::<i64>().ok()).collect();
+        if numeros.iter().any(|n| n.eq_ignore_ascii_case("max")) && numeros.len() == 1 {
+            return Ok(());
+        }
+        if valores.iter().any(Option::is_none) {
+            return Err(format!("o tamanho em \"{tipo}\" tem que ser um número inteiro."));
+        }
+        let v: Vec<i64> = valores.into_iter().flatten().collect();
+        let escala_ok = |v: &[i64]| v.len() < 2 || (v[1] >= 0 && v[1] <= v[0]);
+        let minimo = if matches!(base.as_str(), "time" | "timestamp" | "timetz" | "timestamptz" | "datetime" | "datetime2" | "interval") { 0 } else { 1 };
+        if v.first().is_some_and(|n| *n < minimo) {
+            return Err(format!("o tamanho em \"{tipo}\" tem que ser pelo menos {minimo}."));
+        }
+        if !escala_ok(&v) {
+            return Err(format!("em \"{tipo}\", as casas decimais vão de 0 até a precisão."));
+        }
     }
     Ok(())
 }
@@ -466,7 +543,7 @@ mod testes {
 
     #[test]
     fn tipo_invalido_e_nome_com_acento() {
-        let mut d = Diagrama::default();
+        let mut d = Diagrama { tipos: vec![crate::modulos::banco::modelo::TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["boi".into()], ..Default::default() }], ..Default::default() };
         let e = aplicar(&mut d, None, "t", "nome com espaço int").unwrap_err();
         assert!(e.contains("não é um tipo válido") && e.contains("\"nome com espaço\" int"), "{e}");
         assert!(aplicar(&mut d, None, "t", "x varchar(10) lixo").is_err());
@@ -481,8 +558,34 @@ mod testes {
     }
 
     #[test]
-    fn aceita_default_com_espaco_e_nomes_entre_aspas() {
+    fn tipos_desconhecidos_e_tamanhos_invalidos() {
         let mut d = Diagrama::default();
+        for (linha, pedaco) in [
+            ("x1 inteiro null", "não é reconhecido"),
+            ("x2 varchr(10) null", "não é reconhecido"),
+            ("x11 varchar(-1) null", "pelo menos 1"),
+            ("x12 varchar(0) null", "pelo menos 1"),
+            ("x13 numeric(2,5)", "casas decimais"),
+            ("x15 varchar(abc)", "número inteiro"),
+        ] {
+            let e = aplicar(&mut d, None, "t", linha).unwrap_err();
+            assert!(e.contains(pedaco), "{linha}: {e}");
+        }
+        // Sem sugestão de aspas sem sentido; o ; tem mensagem própria
+        let e = aplicar(&mut d, None, "t", "x14 int; drop table t1").unwrap_err();
+        assert!(e.contains("o ; não vale") && !e.contains("use aspas"), "{e}");
+        // A mensagem do nome não fala mais de acento
+        let e = aplicar(&mut d, None, "t", "1abc int").unwrap_err();
+        assert!(!e.contains("espaço ou acento") && e.contains("sem começar com número"), "{e}");
+        // Válidos: tamanhos, precisão de tempo, varchar(max), com schema, array e o tipo que o campo já tinha
+        aplicar(&mut d, None, "t", "a varchar(1)\nb numeric(10,2)\nc timestamp(0)\nd nvarchar(max)\ne public.meu_tipo\nf int[]\ng double precision\nh bit varying(8)").unwrap();
+        d.tabelas[0].colunas[0].tipo = "tipo_estranho_do_banco".into();
+        aplicar(&mut d, Some("t"), "t", "a tipo_estranho_do_banco").expect("o tipo lido do banco continua valendo");
+    }
+
+    #[test]
+    fn aceita_default_com_espaco_e_nomes_entre_aspas() {
+        let mut d = Diagrama { tipos: vec![crate::modulos::banco::modelo::TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["boi".into()], ..Default::default() }], ..Default::default() };
         let id = aplicar(&mut d, None, "\"Minha Tabela\"", "id serial pk\nobs text default 'em aberto'\nsit tipo_animal\n\"ção é\" text").unwrap();
         assert_eq!(id, "Minha Tabela");
         let t = d.tabela(&id).unwrap();

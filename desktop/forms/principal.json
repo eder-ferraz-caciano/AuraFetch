@@ -65,6 +65,30 @@
             "destructive": false,
             "idempotent": true,
             "on_execute": "mcpQaAvisos_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaNos",
+            "tool_name": "qa_nos",
+            "title": "Nós do Diagram",
+            "description": "O lugar aberto no Diagram (geral, pasta:… ou arquivo:…), se dá para voltar e avançar, o nó selecionado e os nós à mostra (id, título, subtítulo), na ordem de leitura.",
+            "params": "",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaNos_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaAbrirNo",
+            "tool_name": "qa_abrir_no",
+            "title": "Abrir um nó do Diagram",
+            "description": "Abre um nó do grafo à mostra pelo id (o mesmo que clicar nele) e devolve o lugar novo, como o qa_nos.",
+            "params": "id: string",
+            "read_only": false,
+            "destructive": false,
+            "idempotent": false,
+            "on_execute": "mcpQaAbrirNo_execute"
           }
         ]
       },

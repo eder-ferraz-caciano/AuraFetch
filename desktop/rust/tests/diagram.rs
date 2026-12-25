@@ -155,6 +155,112 @@ fn desce_tres_niveis_e_volta_ate_a_raiz() {
     h.settle();
     assert_eq!(grafo_visivel(&h, &f), raiz, "Backspace volta fora dos campos de texto");
 }
+
+// O que o Diagram diz pelo MCP de QA (qa_nos), lido direto do form
+fn qa_nos(h: &mut Headless) -> serde_json::Value {
+    let id = h.ui.find_path("frmDiagram").expect("form");
+    let saida = std::rc::Rc::new(std::cell::RefCell::new(serde_json::Value::Null));
+    let guarda = saida.clone();
+    assert!(h.ui.with_form::<FrmDiagram>(id, move |form, ui| *guarda.borrow_mut() = form.qa_nos(ui)));
+    let v = saida.borrow().clone();
+    v
+}
+
+// Uma tecla sem modificador
+fn tecla(h: &mut Headless, key: Key) {
+    h.press(key);
+    h.settle();
+    h.advance(0.2);
+    h.settle();
+}
+
+// Anda com as setas até o nó e abre com Enter (só teclado)
+fn abrir_pelo_teclado(h: &mut Headless, no: &str) {
+    tecla(h, Key::Home);
+    for _ in 0..400 {
+        if qa_nos(h)["selecionado"] == no {
+            tecla(h, Key::Enter);
+            return;
+        }
+        tecla(h, Key::Down);
+    }
+    panic!("o nó {no} não foi alcançado pelas setas: {}", qa_nos(h));
+}
+
+#[test]
+fn tres_niveis_pelo_teclado_e_pelo_mcp_de_qa() {
+    let mut h = abrir();
+    let f = FrmDiagram::components(&h.ui).expect("diagram");
+    analisar(&mut h, &f, concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+    let raiz = grafo_visivel(&h, &f);
+    assert_eq!(h.ui.focused(h.ui.root_of(raiz)), Some(raiz), "o foco começa no grafo");
+    assert_eq!(qa_nos(&mut h)["local"], "geral");
+
+    // As setas selecionam e o detalhe diz qual nó é
+    tecla(&mut h, Key::Down);
+    let primeiro = qa_nos(&mut h)["selecionado"].as_str().expect("selecionou").to_string();
+    assert!(f.lblDetalhes.text(&h.ui).starts_with("Nó 1 de "), "{}", f.lblDetalhes.text(&h.ui));
+    tecla(&mut h, Key::Down);
+    assert_ne!(qa_nos(&mut h)["selecionado"], primeiro.as_str());
+    tecla(&mut h, Key::Up);
+    assert_eq!(qa_nos(&mut h)["selecionado"], primeiro.as_str());
+
+    // Desce 3 níveis só com setas e Enter: pasta › arquivo › outro arquivo
+    abrir_pelo_teclado(&mut h, "pasta:modulos/diagram");
+    assert_eq!(qa_nos(&mut h)["local"], "pasta:modulos/diagram");
+    abrir_pelo_teclado(&mut h, "arquivo:modulos/diagram/grafo.rs");
+    assert_eq!(qa_nos(&mut h)["local"], "arquivo:modulos/diagram/grafo.rs");
+    abrir_pelo_teclado(&mut h, "arquivo:modulos/diagram/analise.rs");
+    assert_eq!(qa_nos(&mut h)["local"], "arquivo:modulos/diagram/analise.rs");
+    assert_eq!(qa_nos(&mut h)["pode_avancar"], false);
+
+    // Backspace volta até a raiz (e na raiz não apaga o nó selecionado)
+    for esperado in ["arquivo:modulos/diagram/grafo.rs", "pasta:modulos/diagram", "geral"] {
+        tecla(&mut h, Key::Backspace);
+        assert_eq!(qa_nos(&mut h)["local"], esperado);
+    }
+    tecla(&mut h, Key::Down);
+    let antes = qa_nos(&mut h)["nos"].as_array().unwrap().len();
+    tecla(&mut h, Key::Backspace);
+    tecla(&mut h, Key::Delete);
+    assert_eq!(qa_nos(&mut h)["nos"].as_array().unwrap().len(), antes, "Backspace e Delete não apagam nó");
+    assert_eq!(qa_nos(&mut h)["pode_voltar"], false);
+
+    // Alt+→ avança os 3 de novo
+    for esperado in ["pasta:modulos/diagram", "arquivo:modulos/diagram/grafo.rs", "arquivo:modulos/diagram/analise.rs"] {
+        alt(&mut h, Key::Right);
+        assert_eq!(qa_nos(&mut h)["local"], esperado);
+    }
+
+    // As ferramentas do MCP: qa_abrir_no abre pelo id (a raiz pela trilha antes)
+    assert!(h.ui.click(f.btnVisaoGeral.id()));
+    h.settle();
+    let p = FrmPrincipal::components(&h.ui).expect("principal");
+    let args = aylis::prelude::EventArgs::Text(r#"{"id":"pasta:modulos/diagram"}"#.into());
+    h.ui.fire(p.mcpQaAbrirNo.id(), "on_execute", &args);
+    h.settle();
+    assert_eq!(qa_nos(&mut h)["local"], "pasta:modulos/diagram");
+    h.ui.fire(p.mcpQaNos.id(), "on_execute", &aylis::prelude::EventArgs::Text("{}".into()));
+    h.settle();
+}
+
+#[test]
+fn filtro_sem_resultado_mostra_o_estado_vazio() {
+    let mut h = abrir();
+    let f = FrmDiagram::components(&h.ui).expect("diagram");
+    analisar(&mut h, &f, concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+    f.edtFiltro.set_text(&mut h.ui, "zzzz");
+    h.ui.fire(f.edtFiltro.id(), "on_change", &aylis::prelude::EventArgs::Text("zzzz".into()));
+    h.settle();
+    assert!(f.estVazio.visible(&h.ui), "o canvas não fica em branco");
+    assert_eq!(h.ui.get_prop(f.estVazio.id(), "title").ok().and_then(|v| v.to_str().ok().map(str::to_string)).as_deref(), Some("Nenhum nó corresponde ao filtro"));
+    assert!(!f.btnPng.enabled(&h.ui) && !f.btnSvg.enabled(&h.ui), "sem nós, sem exportar");
+    f.edtFiltro.set_text(&mut h.ui, "");
+    h.ui.fire(f.edtFiltro.id(), "on_change", &aylis::prelude::EventArgs::Text(String::new()));
+    h.settle();
+    assert!(!f.estVazio.visible(&h.ui) && f.pnlGrafos.visible(&h.ui));
+    assert!(f.btnPng.enabled(&h.ui));
+}
 // #endregion
 
 #[cfg(test)]

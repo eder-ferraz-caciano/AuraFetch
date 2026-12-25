@@ -220,6 +220,13 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     assert_eq!(viva(id), "0", "a sessão abandonada não ficou aberta no servidor");
     drop(abandonada);
 
+    // 3c. MySQL e SQL Server apontados para a porta do Postgres: protocolo errado, não senha
+    for tipo in [TipoBanco::Mysql, TipoBanco::Sqlserver] {
+        let errado = Conexao { tipo, ..conexao.clone() };
+        let e = errado.conectar("qualquer").err().expect("não conecta");
+        assert!(e.contains("fechou a conexão") && !e.contains("senha"), "{tipo:?}: {e}");
+    }
+
     // 4. Queda da conexão no meio: o servidor derruba a sessão do app; a leitura dá erro claro
     let pid = texto(&db, "SELECT pg_backend_pid()::text");
     escrita.execute(&format!("SELECT pg_terminate_backend({pid})"), &[]).expect("derrubar a sessão");

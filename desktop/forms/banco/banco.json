@@ -219,280 +219,306 @@
                 "caption": "Conexão",
                 "children": [
                   {
-                    "class": "Label",
-                    "name": "lblTipo",
-                    "align": "top",
-                    "margins": [
+                    "class": "ScrollBox",
+                    "name": "scrConexao",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
                       0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Banco",
-                    "style": "caption",
-                    "auto_size": true
-                  },
-                  {
-                    "class": "ComboBox",
-                    "name": "cmbTipo",
-                    "align": "top",
-                    "margins": [
                       0,
                       6,
-                      0,
-                      0
-                    ],
-                    "items": "PostgreSQL;MySQL / MariaDB;SQL Server;SQLite",
-                    "item_index": 0,
-                    "height": 34,
-                    "on_change": "cmbTipo_change"
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblServidor",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Servidor e porta",
-                    "style": "caption",
-                    "auto_size": true
-                  },
-                  {
-                    "class": "Panel",
-                    "name": "pnlServidor",
-                    "align": "top",
-                    "height": 34,
-                    "margins": [
-                      0,
-                      6,
-                      0,
                       0
                     ],
                     "children": [
                       {
-                        "class": "Edit",
-                        "name": "edtHost",
-                        "align": "client",
-                        "placeholder": "127.0.0.1",
-                        "text": "127.0.0.1"
-                      },
-                      {
-                        "class": "Edit",
-                        "name": "edtPorta",
-                        "align": "right",
-                        "width": 80,
+                        "class": "Label",
+                        "name": "lblTipo",
+                        "align": "top",
                         "margins": [
-                          6,
                           0,
+                          10,
                           0,
                           0
                         ],
-                        "placeholder": "5432",
-                        "allowed_chars": "0123456789",
-                        "max_length": 5,
-                        "on_change": "edtPorta_change"
-                      }
-                    ]
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblBanco",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Nome do banco",
-                    "style": "caption",
-                    "auto_size": true
-                  },
-                  {
-                    "class": "Panel",
-                    "name": "pnlBanco",
-                    "align": "top",
-                    "height": 34,
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "children": [
-                      {
-                        "class": "Edit",
-                        "name": "edtBanco",
-                        "align": "client",
-                        "placeholder": "nome_do_banco"
+                        "text": "Banco",
+                        "style": "caption",
+                        "auto_size": true
                       },
-                      {
-                        "class": "Button",
-                        "name": "btnEscolherSqlite",
-                        "align": "right",
-                        "width": 90,
-                        "text": "Arquivo…",
-                        "style": "secondary",
-                        "visible": false,
-                        "margins": [
-                          6,
-                          0,
-                          0,
-                          0
-                        ],
-                        "on_click": "btnEscolherSqlite_click"
-                      }
-                    ]
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblUsuario",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Usuário e senha",
-                    "style": "caption",
-                    "auto_size": true
-                  },
-                  {
-                    "class": "Edit",
-                    "name": "edtUsuario",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "placeholder": "admin",
-                    "height": 34
-                  },
-                  {
-                    "class": "Edit",
-                    "name": "edtSenha",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "placeholder": "••••••",
-                    "password": true,
-                    "height": 34
-                  },
-                  {
-                    "class": "CheckBox",
-                    "name": "chkLembrar",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "text": "Lembrar a senha no chaveiro do sistema",
-                    "height": 28
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnLer",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Ler o schema (só leitura)",
-                    "height": 38,
-                    "on_click": "btnLer_click"
-                  },
-                  {
-                    "class": "Button",
-                    "name": "btnCancelarLeitura",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "text": "Cancelar a leitura",
-                    "style": "secondary",
-                    "visible": false,
-                    "height": 34,
-                    "on_click": "btnCancelarLeitura_click"
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblConexao",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      8,
-                      0,
-                      4
-                    ],
-                    "text": "Só consultas ao catálogo (information_schema / pg_catalog), numa sessão em modo READ ONLY. A senha nunca vai para arquivo.",
-                    "wrap": true,
-                    "auto_size": true,
-                    "font_size": 12
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblSalvas",
-                    "align": "top",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ],
-                    "text": "Conexões salvas",
-                    "style": "caption",
-                    "auto_size": true
-                  },
-                  {
-                    "class": "Panel",
-                    "name": "pnlSalvas",
-                    "align": "top",
-                    "height": 34,
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "children": [
                       {
                         "class": "ComboBox",
-                        "name": "cmbSalvas",
-                        "align": "client",
-                        "on_change": "cmbSalvas_change"
-                      },
-                      {
-                        "class": "Button",
-                        "name": "btnEsquecer",
-                        "align": "right",
-                        "width": 90,
-                        "text": "Esquecer",
-                        "style": "secondary",
+                        "name": "cmbTipo",
+                        "align": "top",
                         "margins": [
-                          6,
                           0,
+                          6,
                           0,
                           0
                         ],
-                        "on_click": "btnEsquecer_click"
+                        "items": "PostgreSQL;MySQL / MariaDB;SQL Server;SQLite",
+                        "item_index": 0,
+                        "height": 34,
+                        "on_change": "cmbTipo_change",
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblServidor",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Servidor e porta",
+                        "style": "caption",
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlServidor",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Edit",
+                            "name": "edtHost",
+                            "align": "client",
+                            "placeholder": "127.0.0.1",
+                            "text": "127.0.0.1",
+                            "on_enter": "controleConexao_enter"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtPorta",
+                            "align": "right",
+                            "width": 80,
+                            "margins": [
+                              6,
+                              0,
+                              0,
+                              0
+                            ],
+                            "placeholder": "5432",
+                            "allowed_chars": "0123456789",
+                            "max_length": 5,
+                            "on_change": "edtPorta_change",
+                            "on_enter": "controleConexao_enter"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblBanco",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Nome do banco",
+                        "style": "caption",
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlBanco",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Edit",
+                            "name": "edtBanco",
+                            "align": "client",
+                            "placeholder": "nome_do_banco",
+                            "on_enter": "controleConexao_enter"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnEscolherSqlite",
+                            "align": "right",
+                            "width": 90,
+                            "text": "Arquivo…",
+                            "style": "secondary",
+                            "visible": false,
+                            "margins": [
+                              6,
+                              0,
+                              0,
+                              0
+                            ],
+                            "on_click": "btnEscolherSqlite_click",
+                            "on_enter": "controleConexao_enter"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblUsuario",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Usuário e senha",
+                        "style": "caption",
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtUsuario",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "admin",
+                        "height": 34,
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtSenha",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "••••••",
+                        "password": true,
+                        "height": 34,
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "CheckBox",
+                        "name": "chkLembrar",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Lembrar a senha no chaveiro do sistema",
+                        "height": 28,
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnLer",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Ler o schema (só leitura)",
+                        "height": 38,
+                        "on_click": "btnLer_click",
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnCancelarLeitura",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Cancelar a leitura",
+                        "style": "secondary",
+                        "visible": false,
+                        "height": 34,
+                        "on_click": "btnCancelarLeitura_click",
+                        "on_enter": "controleConexao_enter"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblConexao",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          4
+                        ],
+                        "text": "Só consultas ao catálogo (information_schema / pg_catalog), numa sessão em modo READ ONLY. A senha nunca vai para arquivo.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 12
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblSalvas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Conexões salvas",
+                        "style": "caption",
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlSalvas",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbSalvas",
+                            "align": "client",
+                            "on_change": "cmbSalvas_change",
+                            "on_enter": "controleConexao_enter"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnEsquecer",
+                            "align": "right",
+                            "width": 90,
+                            "text": "Esquecer",
+                            "style": "secondary",
+                            "margins": [
+                              6,
+                              0,
+                              0,
+                              0
+                            ],
+                            "on_click": "btnEsquecer_click",
+                            "on_enter": "controleConexao_enter"
+                          }
+                        ]
                       }
                     ]
                   }

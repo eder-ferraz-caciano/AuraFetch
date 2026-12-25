@@ -216,6 +216,25 @@ impl FrmPrincipal {
         Ok(())
     }
 
+    // qa_nos: o lugar aberto no Diagram e os nós à mostra
+    pub fn mcpQaNos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let resposta = com_diagram(ui, |form, ui| Ok(form.qa_nos(ui)))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
+    // qa_abrir_no: abre um nó do grafo à mostra (como o clique)
+    pub fn mcpQaAbrirNo_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let id = a["id"].as_str().unwrap_or("").trim().to_string();
+        if id.is_empty() {
+            return Err("id: o id do nó (veja qa_nos).".into());
+        }
+        let resposta = com_diagram(ui, move |form, ui| form.qa_abrir_no(ui, &id))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
     // qa_avisos: os últimos toasts (título, texto, tipo, há quantos segundos)
     pub fn mcpQaAvisos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
         let a = aylis::prelude::McpTool::arguments(args);
@@ -360,3 +379,18 @@ fn usar_tema(ui: &mut Ui, escuro: bool) -> Result<(), String> {
     Ok(())
 }
 // #endregion
+
+// Roda uma consulta no form do Diagram e devolve o resultado (o form precisa estar livre)
+fn com_diagram(ui: &mut Ui, f: impl FnOnce(&mut crate::generated::FrmDiagram, &mut Ui) -> Result<serde_json::Value, String> + 'static) -> Result<serde_json::Value, String> {
+    let id = ui.find_path("frmDiagram").ok_or("a tela do Diagram não está aberta.")?;
+    let saida = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let guarda = saida.clone();
+    let rodou = ui.with_form::<crate::generated::FrmDiagram>(id, move |form, ui| {
+        *guarda.borrow_mut() = Some(f(form, ui));
+    });
+    let resultado = saida.borrow_mut().take();
+    match (rodou, resultado) {
+        (true, Some(r)) => r,
+        _ => Err("o Diagram está ocupado; tente de novo.".into()),
+    }
+}

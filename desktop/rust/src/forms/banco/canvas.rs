@@ -11,6 +11,9 @@ use crate::modulos::banco::diagrama_er::DiagramaEr;
 use crate::modulos::banco::modelo::{Diagrama, Opcoes};
 use crate::modulos::banco::{layout, visao};
 
+/// O texto do painel Conexão quando não há mensagem de leitura.
+pub(super) const AJUDA_CONEXAO: &str = "Só consultas ao catálogo (information_schema / pg_catalog), numa sessão em modo READ ONLY. A senha nunca vai para arquivo.";
+
 impl FrmBanco {
     // #region Componente
     // Cria o DiagramaEr dentro do painel e liga seleção, duplo clique, arrasto e zoom
@@ -83,6 +86,11 @@ impl FrmBanco {
                     y += layout::caixa(t, &ligacoes, &t.nome).altura + 40.0;
                 }
             }
+        }
+        // O diagrama veio de outra origem (arquivo, .sql, do zero): a mensagem da última
+        // conexão não vale mais
+        if !projeto.starts_with("db:") {
+            self.lblConexao.set_text(ui, AJUDA_CONEXAO);
         }
         self.data.projeto = projeto;
         self.data.editando = None;
