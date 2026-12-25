@@ -7,12 +7,14 @@ pub const CONSULTAS: Consultas = Consultas {
     tabelas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS nome, TABLE_TYPE AS tipo, \
               COALESCE(TABLE_COMMENT, '') AS comentario \
               FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
+    // O default literal volta entre aspas, com a barra quadruplicada: o `normalizar` tira um
+    // nível (o escape do information_schema) e o leitor do MySQL tira outro
     colunas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS nome, COLUMN_TYPE AS tipo, \
               IS_NULLABLE AS nulo, \
               CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' OR COLUMN_DEFAULT IS NULL THEN '' \
               WHEN EXTRA LIKE '%DEFAULT_GENERATED%' THEN COLUMN_DEFAULT \
               WHEN DATA_TYPE IN ('tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double', 'bit', 'year') THEN COLUMN_DEFAULT \
-              ELSE CONCAT('''', REPLACE(COLUMN_DEFAULT, '''', ''''''), '''') END AS padrao, \
+              ELSE CONCAT('''', REPLACE(REPLACE(COLUMN_DEFAULT, '\\\\', '\\\\\\\\\\\\\\\\'), '''', ''''''), '''') END AS padrao, \
               CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
               CASE WHEN EXTRA LIKE '%VIRTUAL GENERATED%' THEN 'YES' ELSE '' END AS gerada_virtual, \
               CASE WHEN EXTRA LIKE '%auto_increment%' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
@@ -96,6 +98,25 @@ pub fn normalizar(bruto: &str) -> String {
                 continue;
             }
         }
+        // `CAST(x AS char charset utf8mb4)`: o charset sai (o tipo fica)
+        if let Token::Word(w) = f {
+            if w.quote_style.is_none()
+                && (w.value.eq_ignore_ascii_case("charset")
+                    || w.value.eq_ignore_ascii_case("collate"))
+            {
+                let mut j = i + 1;
+                while matches!(fichas.get(j), Some(Token::Whitespace(_))) {
+                    j += 1;
+                }
+                if matches!(fichas.get(j), Some(Token::Word(_))) {
+                    while saida.ends_with(' ') {
+                        saida.pop();
+                    }
+                    i = j + 1;
+                    continue;
+                }
+            }
+        }
         match f {
             Token::Word(w) if w.quote_style == Some('`') => {
                 let simples = w
@@ -137,5 +158,9 @@ mod testes {
         assert_eq!(normalizar("_utf8mb4'it''s'"), "'it''s'");
         assert_eq!(normalizar("_utf8mb4\\'it\\\\\\'s\\'"), "'it''s'");
         assert_eq!(normalizar("uuid()"), "uuid()");
+        assert_eq!(
+            normalizar("cast(now() as char charset utf8mb4)"),
+            "cast(now() as char)"
+        );
     }
 }

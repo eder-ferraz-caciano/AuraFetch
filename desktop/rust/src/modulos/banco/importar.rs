@@ -113,6 +113,30 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
     {
         tabela.comentario = texto;
     }
+    // MySQL: AUTO_INCREMENT = n depois dos parênteses (o próximo id): o campo vira identidade
+    // com o último usado, como o leitor do catálogo
+    if let Some(i) = depois
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("AUTO_INCREMENT"))
+    {
+        let n = depois[i + 1..].iter().find_map(|p| match p {
+            Pedaco::Palavra(w) => w.parse::<i64>().ok(),
+            _ => None,
+        });
+        if let (Some(n), Some(c)) = (
+            n,
+            tabela
+                .colunas
+                .iter_mut()
+                .find(|c| c.tipo.to_lowercase().ends_with(" auto_increment")),
+        ) {
+            c.tipo = c.tipo[..c.tipo.len() - " auto_increment".len()]
+                .trim()
+                .to_string();
+            c.identidade = "BY DEFAULT".into();
+            c.seq_atual = Some(n - 1);
+        }
+    }
     diagrama.tabelas.retain(|t| t.id() != tabela.id());
     diagrama.tabelas.push(tabela);
     diagrama.ligacoes.extend(ligacoes);
@@ -170,7 +194,23 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                 });
             }
         }
-        "KEY" | "INDEX" | "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
+        // MySQL: `KEY nome (campos)` / `INDEX nome (campos)` dentro do CREATE TABLE
+        "KEY" | "INDEX" => {
+            let colunas = colunas_do_grupo(def);
+            let nome = match def.get(1) {
+                Some(p @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) => texto_de(p),
+                _ => format!("{}_{}_idx", tabela.nome, colunas.join("_")),
+            };
+            if !colunas.is_empty() {
+                tabela.indices.push(Indice {
+                    nome,
+                    colunas,
+                    unico: false,
+                    definicao: String::new(),
+                });
+            }
+        }
+        "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
         _ if !nome_restricao.is_empty() => {}
         _ => campo(def, tabela, ligacoes),
     }
@@ -515,9 +555,10 @@ fn criar_indice(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
                 .iter()
                 .all(|x| matches!(palavra(x).as_deref(), Some("ASC" | "DESC")))
     });
+    // WHERE, INCLUDE e WITH (fillfactor...) só cabem na definição inteira
     let tem_where = depois
         .iter()
-        .any(|p| palavra(p).as_deref() == Some("WHERE"));
+        .any(|p| matches!(palavra(p).as_deref(), Some("WHERE" | "INCLUDE" | "WITH")));
     let colunas = if simples && !tem_where {
         partes.iter().map(|p| texto_de(&p[0])).collect()
     } else {
@@ -725,7 +766,7 @@ fn juntar(pedacos: &[Pedaco]) -> String {
     for p in pedacos {
         let parte = match p {
             Pedaco::Palavra(w) => w.clone(),
-            Pedaco::Citado(w) => format!("\"{w}\""),
+            Pedaco::Citado(w) => format!("\"{}\"", w.replace('"', "\"\"")),
             Pedaco::Texto(t) => format!("'{}'", t.replace('\'', "''")),
             Pedaco::Simbolo(c) => c.to_string(),
             Pedaco::Grupo(g) => format!("({})", juntar(g)),
@@ -995,5 +1036,26 @@ mod testes {
         assert!(importar("SELECT 1;", "x").is_err());
         assert!(importar("CREATE TABLE a (b text DEFAULT 'sem fim", "x").is_err());
     }
+
+    #[test]
+    fn mysql_com_key_inline_e_auto_increment_da_tabela() {
+        let sql = "CREATE TABLE `t` (`id` int NOT NULL AUTO_INCREMENT, `a` varchar(10), PRIMARY KEY (`id`), KEY `k1` (`a`)) ENGINE=InnoDB AUTO_INCREMENT=7;";
+        let d = importar(sql, "x").unwrap().diagrama;
+        let t = &d.tabelas[0];
+        assert_eq!(t.indices.len(), 1);
+        assert_eq!(
+            (t.indices[0].nome.as_str(), t.indices[0].colunas.clone()),
+            ("k1", vec!["a".to_string()])
+        );
+        let id = t.coluna("id").unwrap();
+        assert_eq!(
+            (id.identidade.as_str(), id.seq_atual),
+            ("BY DEFAULT", Some(6))
+        );
+        let my = crate::modulos::banco::ddl::gerar(&d, crate::modulos::banco::ddl::Dialeto::Mysql);
+        assert!(
+            my.contains("AUTO_INCREMENT = 7") && my.contains("CREATE INDEX k1 ON t (a);"),
+            "{my}"
+        );
+    }
 }
-// #endregion

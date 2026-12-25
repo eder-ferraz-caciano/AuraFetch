@@ -135,6 +135,18 @@ fn diagrama_pg() -> Diagrama {
         ..Default::default()
     };
     edicao::aplicar(&mut d, None, "lote", "id serial pk\nnome varchar(80) unique # O nome do 'lote'\nsituacao text default 'em aberto'").unwrap();
+    // Os DEFAULT da r8: || vira CONCAT, now()::text em texto, a barra literal do Postgres
+    edicao::aplicar(
+        &mut d,
+        None,
+        "textos",
+        r"id int pk
+c1 text default 'x' || 'y'
+c2 text default now()::text
+c3 text default upper('\x')
+c4 varchar(10) default 'a\b'",
+    )
+    .unwrap();
     edicao::aplicar(
         &mut d,
         None,
@@ -222,6 +234,24 @@ fn ddl_roda_no_mysql_e_o_catalogo_le_de_volta() {
             &[],
         )
         .expect("animal");
+    escrita
+        .execute("INSERT INTO textos (id) VALUES (1)", &[])
+        .expect("textos");
+    assert_eq!(
+        texto(&escrita, "SELECT c1 FROM textos"),
+        "xy",
+        "|| virou CONCAT"
+    );
+    assert!(
+        texto(&escrita, "SELECT c2 FROM textos").starts_with("20"),
+        "now()::text em TEXT"
+    );
+    assert_eq!(
+        texto(&escrita, "SELECT c3 FROM textos"),
+        r"\X",
+        "a barra do Postgres ficou"
+    );
+    assert_eq!(texto(&escrita, "SELECT c4 FROM textos"), r"a\b");
     // A identidade começa no START; a calculada inteira corta as casas (5 DIV 2 = 2)
     assert_eq!(
         texto(&escrita, "SELECT CAST(id AS CHAR) FROM animal"),
@@ -276,7 +306,7 @@ fn ddl_roda_no_mysql_e_o_catalogo_le_de_volta() {
     let lido = catalogo::ler(&db, TipoBanco::Mysql, DESCARTAVEL).expect("ler o catálogo");
     let mut nomes: Vec<&str> = lido.tabelas.iter().map(|t| t.nome.as_str()).collect();
     nomes.sort();
-    assert_eq!(nomes, ["animal", "codigo", "lote"]);
+    assert_eq!(nomes, ["animal", "codigo", "lote", "textos"]);
     let animal = lido
         .tabela(
             &lido

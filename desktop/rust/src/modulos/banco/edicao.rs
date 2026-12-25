@@ -203,6 +203,18 @@ fn aplicar_em(
     if colunas.is_empty() {
         return Err("A tabela precisa de pelo menos um campo.".into());
     }
+    // Primeiro o que nunca vale (`;`, comentário, `$$`): a mensagem é essa, e não outra regra
+    for (c, n) in colunas.iter().zip(&linhas_dos_campos) {
+        for (oque, texto) in [
+            ("o default", &c.padrao),
+            ("a expressão calculada", &c.gerada),
+        ] {
+            if !texto.trim().is_empty() {
+                super::seguro::pedacos_validos(texto)
+                    .map_err(|e| format!("Linha {n} ({}): {oque} foi recusado: {e}.", c.nome))?;
+            }
+        }
+    }
     conferir_combinacoes(&colunas)?;
     // Depois das combinações: um default que lê outro campo tem a mensagem dele, não "não é número"
     let nomes: Vec<String> = colunas.iter().map(|c| c.nome.clone()).collect();
@@ -221,8 +233,22 @@ fn aplicar_em(
         ..Default::default()
     };
     let id_novo = nova.id();
-    if id_antigo != Some(id_novo.as_str()) && diagrama.tabela(&id_novo).is_some() {
-        return Err(format!("Já existe a tabela {id_novo}."));
+    // A mesma tabela no banco: sem schema é a do public (no Postgres), e o nome sem aspas não
+    // diferencia maiúsculas; senão o DDL sai com dois CREATE TABLE
+    let schema_de = |s: &str| {
+        if s.is_empty() {
+            "public".to_string()
+        } else {
+            s.to_lowercase()
+        }
+    };
+    let repetida = diagrama.tabelas.iter().find(|t| {
+        Some(t.id().as_str()) != id_antigo
+            && schema_de(&t.schema) == schema_de(&nova.schema)
+            && t.nome.eq_ignore_ascii_case(&nova.nome)
+    });
+    if let Some(t) = repetida {
+        return Err(format!("Já existe a tabela {}.", t.id()));
     }
 
     // Mantém posição, visão e o lugar na lista; renomeia as ligações que apontavam para ela
@@ -734,6 +760,39 @@ fn conferir_padrao(tipo: &str, padrao: &str) -> Result<(), String> {
             "o default {padrao} não é um número, e o campo é {tipo}."
         ));
     }
+    // Inteiro fora da faixa do tipo: o banco recusaria o DEFAULT
+    let faixa: Option<(i128, i128)> = match base {
+        "smallint" | "int2" | "smallserial" | "serial2" => {
+            Some((i16::MIN as i128, i16::MAX as i128))
+        }
+        "integer" | "int" | "int4" | "serial" | "serial4" | "mediumint" => {
+            Some((i32::MIN as i128, i32::MAX as i128))
+        }
+        "bigint" | "int8" | "bigserial" | "serial8" => Some((i64::MIN as i128, i64::MAX as i128)),
+        _ => None,
+    };
+    if let Some((min, max)) = faixa {
+        let n = literal.trim();
+        if n.trim_start_matches('-')
+            .chars()
+            .all(|c| c.is_ascii_digit())
+            && !n.is_empty()
+            && n.parse::<i128>().map_or(true, |v| v < min || v > max)
+        {
+            return Err(format!(
+                "o default {padrao} não cabe num {tipo} (vai de {min} a {max})."
+            ));
+        }
+    }
+    // Número sem aspas num boolean: o Postgres recusa (`'1'` entre aspas vale)
+    if matches!(base, "boolean" | "bool")
+        && !padrao.starts_with('\'')
+        && padrao.parse::<f64>().is_ok()
+    {
+        return Err(format!(
+            "o default {padrao} é um número sem aspas, que um boolean não aceita (use true ou false)."
+        ));
+    }
     if matches!(base, "boolean" | "bool")
         && ![
             "true", "false", "t", "f", "yes", "no", "on", "off", "1", "0", "y", "n",
@@ -919,6 +978,20 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
         t.nome.eq_ignore_ascii_case(&base)
             || format!("{}.{}", t.schema, t.nome).eq_ignore_ascii_case(&base)
     });
+    // Entre aspas: só um tipo que o diagrama tem (com o nome exato); um nome qualquer entre
+    // aspas quebrava o DDL
+    if base.starts_with('"') && !base.contains('.') {
+        let nome = base.trim_matches('"').replace("\"\"", "\"");
+        if !diagrama
+            .tipos
+            .iter()
+            .any(|t| t.nome.eq_ignore_ascii_case(&nome))
+        {
+            return Err(format!(
+                "o tipo {tipo} não existe neste diagrama (entre aspas, só um enum ou domínio do diagrama)."
+            ));
+        }
+    }
     let com_schema = base.contains('.') || base.starts_with('"');
     let enum_mysql = matches!(base.as_str(), "enum" | "set");
     // Com schema: o schema tem que existir no diagrama (ou ser um dos do sistema)
@@ -1388,6 +1461,58 @@ mod testes {
             texto.starts_with("situação tipo_animal"),
             "sem aspas: {texto}"
         );
+    }
+
+    #[test]
+    fn sem_conexao_recusa_o_que_o_banco_recusaria() {
+        let mut d = Diagrama::default();
+        for (linha, pedaco) in [
+            ("b boolean default 1", "número sem aspas"),
+            ("a int default 99999999999999999999999", "não cabe"),
+            ("a smallint default 40000", "não cabe"),
+            ("a text default $a$x$a$", "$$"),
+            ("a text default 'x' /* a /* b */", "comentários"),
+            (
+                "a \"tipo_animal\"\"; drop table x\"",
+                "não existe neste diagrama",
+            ),
+        ] {
+            let e = aplicar(&mut d, None, "t", linha).unwrap_err();
+            assert!(e.contains(pedaco), "{linha}: {e}");
+        }
+        aplicar(
+            &mut d,
+            None,
+            "t",
+            "b boolean default '1'\na bigint default 9223372036854775807",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn tabela_nova_com_nome_de_outra_e_recusada() {
+        let mut d = Diagrama::default();
+        d.tabelas.push(Tabela {
+            schema: "public".into(),
+            nome: "animal".into(),
+            colunas: vec![Coluna {
+                nome: "id".into(),
+                tipo: "int".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        for nome in ["animal", "public.animal", "Animal"] {
+            let e = aplicar(&mut d, None, nome, "id serial pk").unwrap_err();
+            assert!(
+                e.contains("Já existe a tabela public.animal"),
+                "{nome}: {e}"
+            );
+        }
+        // Em outro schema pode, e editar a própria também
+        aplicar(&mut d, None, "vendas.animal", "id serial pk").unwrap();
+        aplicar(&mut d, Some("public.animal"), "public.animal", "id int pk").unwrap();
+        assert_eq!(d.tabelas.len(), 2);
     }
 
     #[test]

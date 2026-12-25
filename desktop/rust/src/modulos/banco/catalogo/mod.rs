@@ -91,6 +91,17 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
             .unwrap_or_default(),
     };
     let mut diagrama = montar(&linhas);
+    // O pg_get_expr quebra o CASE em linhas; no diagrama (e no editor, um campo por linha) a
+    // expressão fica numa linha só
+    for t in &mut diagrama.tabelas {
+        for c in &mut t.colunas {
+            c.padrao = uma_linha(&c.padrao);
+            c.gerada = uma_linha(&c.gerada);
+        }
+        for r in &mut t.regras {
+            r.expressao = uma_linha(&r.expressao);
+        }
+    }
     if tipo == TipoBanco::Mysql {
         for t in &mut diagrama.tabelas {
             for c in &mut t.colunas {
@@ -105,6 +116,37 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
     diagrama.nome = nome.to_string();
     diagrama.origem = tipo.chave().into();
     Ok(diagrama)
+}
+
+// Junta as quebras de linha (e o recuo depois delas) fora de aspas num espaço só
+fn uma_linha(texto: &str) -> String {
+    let mut saida = String::with_capacity(texto.len());
+    let mut aspas: Option<char> = None;
+    let mut espaco = false;
+    for c in texto.chars() {
+        match aspas {
+            Some(a) => {
+                saida.push(c);
+                if c == a {
+                    aspas = None;
+                }
+            }
+            None if c == '\n' || c == '\r' || (espaco && c.is_whitespace()) => {
+                if !espaco {
+                    saida.push(' ');
+                }
+                espaco = true;
+            }
+            None => {
+                if c == '\'' || c == '"' {
+                    aspas = Some(c);
+                }
+                espaco = false;
+                saida.push(c);
+            }
+        }
+    }
+    saida.trim().to_string()
 }
 
 // Roda uma consulta e devolve as linhas em texto

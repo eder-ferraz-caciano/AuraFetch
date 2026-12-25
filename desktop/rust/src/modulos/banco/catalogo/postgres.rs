@@ -76,7 +76,7 @@ pub const CONSULTAS: Consultas = Consultas {
          CASE WHEN ix.indisunique THEN 'YES' ELSE 'NO' END AS unico, pg_get_indexdef(ix.indexrelid) AS definicao, \
          COALESCE((SELECT string_agg(a.attname, E'\\n' ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) \
          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum WHERE k.attnum > 0), '') AS colunas, \
-         CASE WHEN 0 = ANY (ix.indkey::int2[]) OR ix.indpred IS NOT NULL THEN 'YES' ELSE 'NO' END AS expressao \
+         CASE WHEN 0 = ANY (ix.indkey::int2[]) OR ix.indpred IS NOT NULL OR ix.indnkeyatts < ix.indnatts OR i.reloptions IS NOT NULL THEN 'YES' ELSE 'NO' END AS expressao \
          FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class c ON c.oid = ix.indrelid \
          JOIN pg_namespace n ON n.oid = c.relnamespace \
          WHERE NOT ix.indisprimary AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \

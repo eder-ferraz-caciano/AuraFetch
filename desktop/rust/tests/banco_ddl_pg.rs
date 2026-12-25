@@ -252,6 +252,19 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
         .execute("INSERT INTO public.animal (peso) VALUES (1), (2)", &[])
         .expect("inserir animais");
 
+    // 1b. O que só vem do catálogo (QA r8): calculadas com funções IMMUTABLE do PG, CASE, ~ e ^,
+    // índice com INCLUDE e WITH, e uma view
+    for c in [
+        r"CREATE TABLE public.ge (id int PRIMARY KEY, x text, a int, n numeric, e_fun text GENERATED ALWAYS AS (initcap(x)) STORED, e_bs text GENERATED ALWAYS AS (replace(x, '\', '/')) STORED, e_til int GENERATED ALWAYS AS (~ a) STORED, e_pow numeric GENERATED ALWAYS AS (n ^ 2) STORED, e_case text GENERATED ALWAYS AS (CASE WHEN a > 0 THEN 'p' ELSE 'n' END) STORED)",
+        "CREATE INDEX ge_inc ON public.ge (a) INCLUDE (x) WITH (fillfactor = 70)",
+        "CREATE UNIQUE INDEX ge_uinc ON public.ge (lower(x)) INCLUDE (a) WHERE (a > 0)",
+        "CREATE VIEW public.vw_ge AS SELECT id FROM public.ge",
+    ] {
+        escrita
+            .execute(c, &[])
+            .unwrap_or_else(|e| panic!("{e}\n{c}"));
+    }
+
     // 2. O app lê de volta (só leitura) o mesmo desenho: tabelas, schemas, FKs, defaults
     let conexao = conexao_app(&a);
     let db = conexao.conectar(&a.senha).expect("conectar só leitura");
@@ -270,7 +283,13 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     ids.sort();
     assert_eq!(
         ids,
-        ["cadastro.lote", "public.Tabela Com Espaço", "public.animal"]
+        [
+            "cadastro.lote",
+            "public.Tabela Com Espaço",
+            "public.animal",
+            "public.ge",
+            "public.vw_ge"
+        ]
     );
     let schemas: std::collections::BTreeSet<_> =
         lido.tabelas.iter().map(|t| t.schema.as_str()).collect();
@@ -376,6 +395,51 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     assert!(
         sql_lido.contains("GENERATED ALWAYS AS IDENTITY (START WITH 100 INCREMENT BY 5)"),
         "{sql_lido}"
+    );
+    // Nada rebaixado em silêncio: o único aviso é o da view
+    assert!(
+        !sql_lido.contains("recusad") && !sql_lido.contains("não gerado"),
+        "{sql_lido}"
+    );
+    assert!(
+        sql_lido.contains("public.vw_ge: é uma view e não entra no DDL"),
+        "{sql_lido}"
+    );
+    // O catálogo do segundo banco é o mesmo do primeiro (calculadas e índices)
+    let conexao2 = Conexao {
+        banco: format!("{DESCARTAVEL}_2"),
+        ..conexao_app(&a)
+    };
+    let relido = catalogo::ler(
+        &conexao2.conectar(&a.senha).expect("ler o segundo"),
+        TipoBanco::Postgres,
+        "2",
+    )
+    .expect("catálogo 2");
+    let (ge1, ge2) = (
+        lido.tabela("public.ge").unwrap(),
+        relido.tabela("public.ge").unwrap(),
+    );
+    for c in ["e_fun", "e_bs", "e_til", "e_pow", "e_case"] {
+        let (g1, g2) = (
+            &ge1.coluna(c).unwrap().gerada,
+            &ge2.coluna(c).unwrap().gerada,
+        );
+        assert!(!g1.is_empty() && g1 == g2, "{c}: {g1} / {g2}");
+    }
+    let defs = |t: &aura_fetch::modulos::banco::modelo::Tabela| {
+        t.indices
+            .iter()
+            .map(|i| (i.nome.clone(), i.definicao.clone(), i.colunas.clone()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(defs(ge1), defs(ge2));
+    assert!(
+        ge2.indices
+            .iter()
+            .any(|i| i.definicao.contains("INCLUDE (x)") && i.definicao.contains("fillfactor")),
+        "{:?}",
+        ge2.indices
     );
     let segundo = conectar_escrita(&a, &format!("{DESCARTAVEL}_2"));
     let novo = texto(

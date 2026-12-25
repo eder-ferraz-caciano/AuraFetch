@@ -76,6 +76,62 @@ const FUNCOES: &[&str] = &[
     "json_build_array",
     "to_jsonb",
     "regexp_like",
+    // As IMMUTABLE padrão do Postgres que aparecem em colunas calculadas lidas do catálogo
+    "initcap",
+    "replace",
+    "substr",
+    "left",
+    "right",
+    "lpad",
+    "rpad",
+    "translate",
+    "split_part",
+    "regexp_replace",
+    "reverse",
+    "repeat",
+    "strpos",
+    "sqrt",
+    "cbrt",
+    "power",
+    "pow",
+    "mod",
+    "sign",
+    "exp",
+    "ln",
+    "log",
+    "log10",
+    "div",
+    "octet_length",
+    "bit_length",
+    "ascii",
+    "chr",
+    "to_hex",
+    "sha256",
+    "concat_ws",
+    "format",
+    "make_date",
+    "num_nonnulls",
+    "num_nulls",
+    "jsonb_extract_path_text",
+    "json_extract_path_text",
+    "array_to_string",
+    "string_to_array",
+    "array_position",
+    "array_append",
+    "array_cat",
+    "array_prepend",
+    "width_bucket",
+    "gcd",
+    "lcm",
+    "scale",
+    "trim_scale",
+    "starts_with",
+    "unaccent",
+    "date_part",
+    "isfinite",
+    "radians",
+    "degrees",
+    "pi",
 ];
 // #endregion
 
@@ -104,7 +160,13 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
     let dia = dialeto(d);
     let fichas = Tokenizer::new(dia.as_ref(), texto)
         .tokenize()
-        .map_err(|e| format!("não é SQL válido ({})", e.message))?;
+        .map_err(|e| {
+            if e.message.contains("comment") {
+                "comentários (-- ou /* */) não valem aqui".to_string()
+            } else {
+                format!("não é SQL válido ({})", e.message)
+            }
+        })?;
     for f in &fichas {
         let ok = match f {
             Token::Whitespace(Whitespace::Space | Whitespace::Newline | Whitespace::Tab) => true,
@@ -127,6 +189,12 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
             | Token::Mul
             | Token::Div
             | Token::Mod => true,
+            Token::Caret
+            | Token::Ampersand
+            | Token::Pipe
+            | Token::Sharp
+            | Token::ShiftLeft
+            | Token::ShiftRight => true,
             Token::Tilde
             | Token::TildeAsterisk
             | Token::ExclamationMarkTilde
@@ -164,7 +232,9 @@ pub fn expressao(texto: &str, d: Dialeto, uso: Uso) -> Result<String, String> {
     if texto.is_empty() {
         return Err("expressão vazia".into());
     }
-    let fichas = fichas(texto, d)?;
+    // No MySQL a barra é lida como escape pelo tokenizador do próprio MySQL, e a reescrita
+    // dobra a barra de volta (ver `conferir`)
+    let fichas = fichas_com(texto, d, true)?;
     let dia = dialeto(d);
     let mut parser = Parser::new(dia.as_ref()).with_tokens(fichas);
     let mut expr = parser
@@ -198,6 +268,16 @@ fn requotar(i: &mut Ident, d: Dialeto) {
 fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
     let logica = !matches!(uso, Uso::Padrao);
     match e {
+        // O texto no MySQL sai com a barra dobrada (lá ela escapa; o Display não dobra)
+        Expr::Value(v)
+            if d == Dialeto::Mysql
+                && matches!(&v.value, Value::SingleQuotedString(t) if t.contains('\\')) =>
+        {
+            if let Value::SingleQuotedString(t) = &mut v.value {
+                *t = t.replace('\\', "\\\\");
+            }
+            Ok(())
+        }
         Expr::Value(v) => match &v.value {
             Value::Number(..)
             | Value::SingleQuotedString(_)
@@ -213,7 +293,9 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
         }
         Expr::Nested(x) => conferir(x, d, uso),
         Expr::UnaryOp { op, expr } => match op {
-            UnaryOperator::Minus | UnaryOperator::Plus => conferir(expr, d, uso),
+            UnaryOperator::Minus | UnaryOperator::Plus | UnaryOperator::BitwiseNot => {
+                conferir(expr, d, uso)
+            }
             UnaryOperator::Not if logica => conferir(expr, d, uso),
             _ => Err(format!("o operador {op} não vale aqui")),
         },
@@ -227,6 +309,12 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                     | BinaryOperator::Modulo
                     | BinaryOperator::StringConcat
                     | BinaryOperator::MyIntegerDivide
+                    | BinaryOperator::PGExp
+                    | BinaryOperator::BitwiseAnd
+                    | BinaryOperator::BitwiseOr
+                    | BinaryOperator::PGBitwiseXor
+                    | BinaryOperator::PGBitwiseShiftLeft
+                    | BinaryOperator::PGBitwiseShiftRight
             );
             let comparacao = matches!(
                 op,
@@ -373,6 +461,64 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
             conferir(left, d, uso)?;
             conferir(right, d, uso)
         }
+        // CASE, SUBSTRING, TRIM, EXTRACT, POSITION, CEIL/FLOOR e IS DISTINCT FROM: cada parte
+        // conferida
+        Expr::Case {
+            operand,
+            conditions,
+            else_result,
+            ..
+        } => {
+            if let Some(o) = operand {
+                conferir(o, d, uso)?;
+            }
+            for w in conditions.iter_mut() {
+                conferir(&mut w.condition, d, uso)?;
+                conferir(&mut w.result, d, uso)?;
+            }
+            if let Some(e) = else_result {
+                conferir(e, d, uso)?;
+            }
+            Ok(())
+        }
+        Expr::Substring {
+            expr,
+            substring_from,
+            substring_for,
+            ..
+        } => {
+            conferir(expr, d, uso)?;
+            for x in [substring_from, substring_for].into_iter().flatten() {
+                conferir(x, d, uso)?;
+            }
+            Ok(())
+        }
+        Expr::Trim {
+            expr,
+            trim_what,
+            trim_characters,
+            ..
+        } => {
+            conferir(expr, d, uso)?;
+            if let Some(w) = trim_what {
+                conferir(w, d, uso)?;
+            }
+            for x in trim_characters.iter_mut().flatten() {
+                conferir(x, d, uso)?;
+            }
+            Ok(())
+        }
+        Expr::Extract { expr, .. } | Expr::Ceil { expr, .. } | Expr::Floor { expr, .. } => {
+            conferir(expr, d, uso)
+        }
+        Expr::Position { expr, r#in } => {
+            conferir(expr, d, uso)?;
+            conferir(r#in, d, uso)
+        }
+        Expr::IsDistinctFrom(a, b) | Expr::IsNotDistinctFrom(a, b) if logica => {
+            conferir(a, d, uso)?;
+            conferir(b, d, uso)
+        }
         Expr::Subquery(_) | Expr::Exists { .. } | Expr::In { .. } => {
             Err("subconsulta (SELECT) não vale aqui".into())
         }
@@ -418,6 +564,20 @@ fn campo(i: &mut Ident, d: Dialeto, uso: Uso) -> Result<(), String> {
     }
 }
 
+/// Só a conferência dos pedaços (`;`, comentário, `$$`, símbolos): para a
+/// mensagem certa antes das outras regras do editor.
+pub fn pedacos_validos(texto: &str) -> Result<(), String> {
+    // Pelo Postgres: o MySQL leria `$a$` como nome (lá o $ vale em nome)
+    fichas_com(texto, Dialeto::Postgres, true).map(|_| ())
+}
+
+/// Se a expressão concatena com `||` (fora de texto).
+pub fn tem_concatenacao(texto: &str) -> bool {
+    Tokenizer::new(&PostgreSqlDialect {}, texto)
+        .tokenize()
+        .is_ok_and(|f| f.contains(&Token::StringConcat))
+}
+
 /// Se a expressão divide (o `/` fora de texto).
 pub fn tem_divisao(texto: &str) -> bool {
     Tokenizer::new(&PostgreSqlDialect {}, texto)
@@ -454,6 +614,18 @@ pub fn regras_dominio(texto: &str, d: Dialeto) -> Result<Vec<String>, String> {
 /// Confere um tipo (`varchar(80)`, `numeric(10,2)`, `timestamp with time zone`, `text[]`,
 /// `public.tipo_animal`, `ENUM('a','b')`): só pedaços de tipo, e um tipo inteiro só. Devolve o
 /// texto como veio (ele já é exatamente um tipo).
+/// O tipo e o COLLATE separados (`varchar(10) COLLATE "C"` → `varchar(10)`, `"C"`).
+pub fn separar_collate(texto: &str) -> (String, Option<String>) {
+    let minusculo = texto.to_lowercase();
+    match minusculo.rfind(" collate ") {
+        Some(i) => (
+            texto[..i].trim().to_string(),
+            Some(texto[i + 9..].trim().to_string()),
+        ),
+        None => (texto.trim().to_string(), None),
+    }
+}
+
 pub fn tipo(texto: &str, d: Dialeto) -> Result<String, String> {
     let texto = texto.trim();
     if texto.is_empty() {
@@ -483,7 +655,16 @@ pub fn tipo(texto: &str, d: Dialeto) -> Result<String, String> {
     // o `serial`): tenta o do destino e o genérico
     let tentar = |dia: &dyn Dialect| -> bool {
         let mut p = Parser::new(dia).with_tokens(fichas.clone());
-        p.parse_data_type().is_ok() && p.peek_token().token == Token::EOF
+        if p.parse_data_type().is_err() {
+            return false;
+        }
+        // `COLLATE "C"` (ou `pg_catalog."default"`) depois do tipo: um nome e mais nada
+        if p.parse_keyword(sqlparser::keywords::Keyword::COLLATE)
+            && p.parse_object_name(false).map_or(true, |n| n.0.len() > 2)
+        {
+            return false;
+        }
+        p.peek_token().token == Token::EOF
     };
     if tentar(dialeto(d).as_ref()) || tentar(&sqlparser::dialect::GenericDialect {}) {
         Ok(texto.to_string())
@@ -617,6 +798,150 @@ pub fn comentario(texto: &str) -> String {
 }
 // #endregion
 
+// #region Índice
+/// Um `CREATE INDEX` lido do banco ou do `.sql`, reconstruído pela árvore: o nome é o do
+/// diagrama, a tabela é FORÇOSAMENTE a dona (`destino`, já escrita para o dialeto), as
+/// expressões e o WHERE passam pela mesma conferência das outras expressões (lista de funções,
+/// sem subconsulta, só campos da tabela) e o INCLUDE e o WITH (fillfactor...) ficam.
+pub fn indice(
+    definicao: &str,
+    dono: (&str, &str),
+    destino: &str,
+    nome: &str,
+    campos: &[String],
+    d: Dialeto,
+) -> Result<String, String> {
+    use sqlparser::ast::{IndexType, ObjectName};
+    let dia = dialeto(d);
+    let texto = definicao.trim().trim_end_matches(';');
+    let fichas = Tokenizer::new(dia.as_ref(), texto)
+        .tokenize()
+        .map_err(|e| format!("não é SQL válido ({})", e.message))?;
+    if fichas.iter().any(|f| {
+        matches!(
+            f,
+            Token::SemiColon
+                | Token::DollarQuotedString(_)
+                | Token::Whitespace(
+                    Whitespace::SingleLineComment { .. } | Whitespace::MultiLineComment(_)
+                )
+        )
+    }) {
+        return Err("tem ; comentário ou $$".into());
+    }
+    let comandos = Parser::parse_sql(dia.as_ref(), texto)
+        .map_err(|e| format!("não é um CREATE INDEX ({e})"))?;
+    let [Statement::CreateIndex(ci)] = comandos.as_slice() else {
+        return Err("não é exatamente um CREATE INDEX".into());
+    };
+    let mut ci = ci.clone();
+    // A tabela do índice tem de ser a dona (o schema pode faltar, ou ser o public)
+    let partes: Vec<(String, bool)> = ci
+        .table_name
+        .0
+        .iter()
+        .map(|p| match p {
+            ObjectNamePart::Identifier(i) => Ok((i.value.clone(), i.quote_style.is_some())),
+            _ => Err("nome de tabela estranho".to_string()),
+        })
+        .collect::<Result<_, _>>()?;
+    let igual = |(v, citado): &(String, bool), alvo: &str| {
+        if *citado {
+            v == alvo
+        } else {
+            v.eq_ignore_ascii_case(alvo)
+        }
+    };
+    let dona = match partes.as_slice() {
+        [t] => igual(t, dono.1),
+        [s, t] => {
+            igual(t, dono.1) && (igual(s, dono.0) || (dono.0.is_empty() && igual(s, "public")))
+        }
+        _ => false,
+    };
+    if !dona {
+        return Err(format!(
+            "o índice é de outra tabela ({}), não de {}",
+            ci.table_name, dono.1
+        ));
+    }
+    if !ci.index_options.is_empty() || !ci.alter_options.is_empty() {
+        return Err("opções de índice fora das conhecidas".into());
+    }
+    if matches!(ci.using, Some(IndexType::Custom(_))) {
+        return Err("método de índice desconhecido".into());
+    }
+    let uso = Uso::Campos(campos);
+    for c in ci.columns.iter_mut() {
+        conferir(&mut c.column.expr, d, uso)?;
+        if c.column.with_fill.is_some() {
+            return Err("WITH FILL não vale aqui".into());
+        }
+        if let Some(classe) = &c.operator_class {
+            if classe.0.len() > 2
+                || classe
+                    .0
+                    .iter()
+                    .any(|p| !matches!(p, ObjectNamePart::Identifier(_)))
+            {
+                return Err("classe de operador estranha".into());
+            }
+        }
+    }
+    if ci.columns.is_empty() {
+        return Err("índice sem campos".into());
+    }
+    for i in ci.include.iter_mut() {
+        campo(i, d, uso)?;
+    }
+    if let Some(p) = ci.predicate.as_mut() {
+        conferir(p, d, uso)?;
+    }
+    // WITH: só parâmetro = número ou on/off dos conhecidos
+    const PARAMETROS: &[&str] = &[
+        "fillfactor",
+        "fastupdate",
+        "deduplicate_items",
+        "pages_per_range",
+        "buffering",
+        "gin_pending_list_limit",
+        "autosummarize",
+    ];
+    for w in &ci.with {
+        let ok = match w {
+            Expr::BinaryOp {
+                left,
+                op: BinaryOperator::Eq,
+                right,
+            } => {
+                matches!(left.as_ref(), Expr::Identifier(i) if PARAMETROS.contains(&i.value.to_lowercase().as_str()))
+                    && matches!(right.as_ref(), Expr::Value(v) if matches!(v.value, Value::Number(..) | Value::Boolean(_) | Value::SingleQuotedString(_)))
+                    || matches!(right.as_ref(), Expr::Identifier(i) if ["on", "off", "true", "false", "auto"].contains(&i.value.to_lowercase().as_str()))
+            }
+            _ => false,
+        };
+        if !ok {
+            return Err(format!("opção WITH {w} não vale aqui"));
+        }
+    }
+    ci.concurrently = false;
+    ci.if_not_exists = false;
+    let mut p = Parser::new(dia.as_ref())
+        .try_with_sql(destino)
+        .map_err(|e| e.to_string())?;
+    ci.table_name = p.parse_object_name(false).map_err(|e| e.to_string())?;
+    let mut n = Parser::new(dia.as_ref())
+        .try_with_sql(nome)
+        .map_err(|e| e.to_string())?;
+    ci.name = Some(n.parse_object_name(false).map_err(|e| e.to_string())?)
+        .filter(|o: &ObjectName| o.0.len() == 1);
+    if ci.name.is_none() {
+        return Err("nome do índice estranho".into());
+    }
+    Ok(format!("{};", Statement::CreateIndex(ci)))
+}
+// #endregion
+
 // #region Testes
 #[cfg(test)]
 mod testes {
@@ -695,7 +1020,55 @@ mod testes {
     }
 
     #[test]
+    fn calculadas_do_catalogo_do_postgres() {
+        let campos = ["x".to_string(), "a".to_string(), "n".to_string()];
+        for e in [
+            "initcap(x)",
+            "replace(x, '\\', '/')",
+            "(~ a)",
+            "(n ^ 2)",
+            "CASE WHEN (a > 0) THEN 'p' ELSE 'n' END",
+            "substring(x from 1 for 2)",
+            "upper(btrim(x))",
+            "(a & 3) | 1",
+        ] {
+            assert!(
+                expressao(e, Dialeto::Postgres, Uso::Campos(&campos)).is_ok(),
+                "{e}: {:?}",
+                expressao(e, Dialeto::Postgres, Uso::Campos(&campos))
+            );
+        }
+        assert!(
+            expressao(
+                "CASE WHEN (select 1) = 1 THEN 1 END",
+                Dialeto::Postgres,
+                Uso::Campos(&campos)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn barra_no_mysql_sai_escapada() {
+        assert_eq!(
+            expressao(r"upper('\\x')", Dialeto::Mysql, Uso::Padrao).unwrap(),
+            r"upper('\\x')"
+        );
+        assert_eq!(
+            expressao(r"'\''", Dialeto::Mysql, Uso::Padrao).unwrap(),
+            "''''"
+        );
+        assert!(expressao(r"'a\'", Dialeto::Mysql, Uso::Padrao).is_err());
+    }
+
+    #[test]
     fn tipos() {
+        assert!(tipo("character varying(10) collate \"C\"", Dialeto::Postgres).is_ok());
+        assert!(tipo("text collate \"C\"; drop table x", Dialeto::Postgres).is_err());
+        assert_eq!(
+            separar_collate("varchar(10) COLLATE \"C\""),
+            ("varchar(10)".to_string(), Some("\"C\"".to_string()))
+        );
         assert!(
             tipo("ENUM('a\\\\', 'b''c')", Dialeto::Mysql).is_ok(),
             "a barra escapada do enum no MySQL"

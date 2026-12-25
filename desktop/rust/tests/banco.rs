@@ -165,7 +165,8 @@ fn le_postgres_pela_tela() {
         ("id serial pk\nquando date default 'ontem'", "quando"),
         ("id serial pk\nu uuid default 'xyz'", "u"),
         (
-            "id serial pk\nativo boolean default 1",
+            // (o `boolean default 1` agora é recusado antes, sem servidor)
+            "id serial pk\nd date default 1",
             // A recusa da categoria é local: a mensagem não diz que foi o servidor
             "não aceita esse default",
         ),
