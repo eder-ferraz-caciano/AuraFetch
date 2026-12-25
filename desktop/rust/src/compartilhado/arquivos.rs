@@ -36,7 +36,8 @@ pub fn ler_pasta(texto: &str) -> Result<std::path::PathBuf, String> {
             let motivo = match e.kind() {
                 std::io::ErrorKind::NotFound => "a pasta não existe".to_string(),
                 std::io::ErrorKind::PermissionDenied => "sem permissão".to_string(),
-                _ => e.to_string(),
+                // Nada em inglês ("File name too long", "unexpected NUL byte")
+                _ => crate::compartilhado::arquivo::erro(&e),
             };
             Err(format!(
                 "Não abri {}: {motivo}.",
@@ -183,6 +184,22 @@ pub fn pasta_de(relativo: &str) -> &str {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // Caminho longo demais ou com NUL: o erro sai em português, nunca em inglês
+    #[test]
+    fn erros_de_caminho_em_portugues() {
+        let longo = format!("/tmp/{}", "a".repeat(5000));
+        let erro = ler_pasta(&longo).unwrap_err();
+        assert!(
+            !erro.contains("too long") && erro.contains("longo demais"),
+            "{erro}"
+        );
+        let erro = ler_pasta("/tmp/a\0b").unwrap_err();
+        assert!(
+            !erro.contains("NUL byte") && erro.contains("caractere inválido"),
+            "{erro}"
+        );
+    }
 
     #[test]
     fn le_caminho_digitado() {

@@ -275,7 +275,15 @@ impl FrmDiagram {
         if let Some(varredura) = self.data.varredura.as_ref() {
             let vistos = varredura.vistos();
             self.lblPasta
-                .set_text(ui, format!("{} {} arquivos…", self.data.acao, vistos));
+                // "examinados": inclui os que ficam de fora (binários, ignorados)
+                .set_text(
+                    ui,
+                    format!(
+                        "{}… {} examinados",
+                        self.data.acao,
+                        crate::compartilhado::texto::plural(vistos, "arquivo", "arquivos")
+                    ),
+                );
         }
     }
 

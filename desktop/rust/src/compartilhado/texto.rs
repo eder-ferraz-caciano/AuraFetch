@@ -1,5 +1,20 @@
 //! Pequenos ajustes de texto usados em várias telas.
 
+// #region Números
+// Separador de milhar brasileiro: 1103628 → "1.103.628"
+pub fn milhar(n: usize) -> String {
+    let digitos = n.to_string();
+    let mut saida = String::new();
+    for (i, c) in digitos.chars().enumerate() {
+        if i > 0 && (digitos.len() - i) % 3 == 0 {
+            saida.push('.');
+        }
+        saida.push(c);
+    }
+    saida
+}
+// #endregion
+
 // #region Plural
 // "1 linha", "2 linhas", "0 linhas"
 pub fn plural(n: usize, singular: &str, plural: &str) -> String {
@@ -74,6 +89,14 @@ pub fn largura_normal(texto: &str) -> String {
 // #region Testes
 #[cfg(test)]
 mod testes {
+    // O separador de milhar
+    #[test]
+    fn separa_milhar() {
+        assert_eq!(super::milhar(0), "0");
+        assert_eq!(super::milhar(950), "950");
+        assert_eq!(super::milhar(1_103_628), "1.103.628");
+    }
+
     use super::*;
 
     #[test]

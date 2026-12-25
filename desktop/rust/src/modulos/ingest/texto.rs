@@ -76,7 +76,10 @@ pub fn gerar_com(raiz: &Path, controle: &Varredura) -> Result<Ingest, String> {
     }
     let arvore = arvore(&nome, arquivos.iter().map(|a| a.relativo.as_str()));
     let tokens = contar_tokens(&arvore) + contar_tokens(&corpo);
-    let mut texto = format!("Projeto: {nome}\nArquivos incluídos: {incluidos}\nTokens: {tokens}\n");
+    let mut texto = format!(
+        "Projeto: {nome}\nArquivos incluídos: {incluidos}\nTokens: {}\n",
+        crate::compartilhado::texto::milhar(tokens)
+    );
     if !omitidos.is_empty() {
         texto.push_str(&format!(
             "Só na árvore (travas, grandes ou ilegíveis): {}\n",

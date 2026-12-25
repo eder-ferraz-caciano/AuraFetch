@@ -160,7 +160,12 @@ impl FrmIngest {
             return Ok(());
         };
         std::fs::write(destino, &ingest.texto)
-            .map_err(|e| format!("Não foi possível gravar {destino}: {e}"))?;
+            .map_err(|e| {
+                format!(
+                    "Não foi possível gravar {destino}: {}",
+                    crate::compartilhado::arquivo::erro_gravacao(&e, &destino)
+                )
+            })?;
         self.lblSituacao
             .set_text(ui, format!("Texto salvo em {destino}"));
         Ok(())
@@ -185,7 +190,12 @@ impl FrmIngest {
             return Ok(());
         };
         std::fs::write(destino, &self.data.resumo)
-            .map_err(|e| format!("Não foi possível gravar {destino}: {e}"))?;
+            .map_err(|e| {
+                format!(
+                    "Não foi possível gravar {destino}: {}",
+                    crate::compartilhado::arquivo::erro_gravacao(&e, &destino)
+                )
+            })?;
         self.lblSituacao
             .set_text(ui, format!("RESUMO.md salvo em {destino}"));
         Ok(())
@@ -270,7 +280,15 @@ impl FrmIngest {
         if let Some(varredura) = self.data.varredura.as_ref() {
             let vistos = varredura.vistos();
             self.lblSituacao
-                .set_text(ui, format!("{} {} arquivos…", self.data.acao, vistos));
+                // "examinados": inclui os que ficam de fora (binários, ignorados)
+                .set_text(
+                    ui,
+                    format!(
+                        "{}… {} examinados",
+                        self.data.acao,
+                        crate::compartilhado::texto::plural(vistos, "arquivo", "arquivos")
+                    ),
+                );
         }
     }
 

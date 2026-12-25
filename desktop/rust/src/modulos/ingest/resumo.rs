@@ -76,8 +76,9 @@ pub fn gerar_resumo(
     let arquivos = incluidos.as_slice();
     let mut texto = format!("# {nome} — resumo do projeto\n\n");
     texto.push_str(&format!(
-        "{} de texto no Ingest, cerca de {tokens} tokens no total.\n",
-        crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos")
+        "{} de texto no Ingest, cerca de {} tokens no total.\n",
+        crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos"),
+        crate::compartilhado::texto::milhar(tokens)
     ));
     if !omitidos.is_empty() {
         texto.push_str(&format!(

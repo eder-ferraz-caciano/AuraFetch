@@ -23,6 +23,8 @@ pub fn erro(e: &std::io::Error) -> String {
             "a operação foi interrompida; tente de novo".into()
         }
         ErrorKind::OutOfMemory => "faltou memória".into(),
+        // "file name contained an unexpected NUL byte" e afins
+        ErrorKind::InvalidInput => "o caminho tem um caractere inválido".into(),
         // Nada em inglês: o resto diz o código do sistema
         _ => match e.raw_os_error() {
             Some(40) => "há um laço de links no caminho".into(),
