@@ -46,6 +46,29 @@ pub struct Data {
     geracao: u64,
     /// O vigia da posição do player (o "✔ Ao vivo" só aparece com o vídeo andando).
     vigia: vigia::Vigia,
+    /// A ação que vale no diagnóstico: o resultado de uma ação antiga não escreve por cima.
+    vez: Vez,
+    /// O Ver ao vivo está conectando (o botão já é Parar e cancela).
+    conectando: bool,
+    /// A seta que começou o movimento (só ela, ao soltar, manda parar).
+    seta_apertada: Option<ComponentId>,
+}
+
+/// O contador das ações do usuário, compartilhado com as threads: cada ação pega um número
+/// novo, e o resultado em segundo plano só escreve se o número dele ainda é o atual.
+#[derive(Clone, Default)]
+pub struct Vez(std::sync::Arc<std::sync::atomic::AtomicU64>);
+
+impl Vez {
+    // Uma ação nova: as anteriores deixam de valer
+    pub fn nova(&self) -> u64 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    // A ação `numero` ainda é a última?
+    pub fn atual(&self, numero: u64) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == numero
+    }
 }
 
 const CHAVE_SALVAS: &str = "salvas";
@@ -123,6 +146,7 @@ impl FrmRtsp {
         self.btnTestar.set_enabled(ui, false);
         let memo = self.memDiagnostico;
         let botao = self.btnTestar;
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         let mascarado = endereco.legivel();
         ui.background(
             self.form.id(),
@@ -151,6 +175,10 @@ impl FrmRtsp {
             },
             move |ui, (resultado, onvif, curto)| {
                 botao.set_enabled(ui, true);
+                // Outra ação depois deste Testar: o resultado dele não escreve por cima
+                if !vez.atual(minha) {
+                    return;
+                }
                 let respondeu = onvif.as_ref().is_some_and(|(r, _)| *r);
                 let mut texto = match resultado {
                     Ok(diagnostico) => {
@@ -190,7 +218,7 @@ impl FrmRtsp {
 
     // Abre ou fecha o vídeo ao vivo
     pub fn btnAoVivo_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
-        if self.data.ao_vivo {
+        if self.data.ao_vivo || self.data.conectando {
             self.parar_video(ui);
             self.memDiagnostico.set_text(ui, "Vídeo parado.");
             return Ok(());
@@ -205,7 +233,10 @@ impl FrmRtsp {
         let endereco = endereco.clone();
         self.memDiagnostico
             .set_text(ui, format!("Conectando a {mascarado}…"));
-        self.btnAoVivo.set_enabled(ui, false);
+        // Conectando, o botão já é Parar: cancelar não espera a sonda
+        self.data.conectando = true;
+        self.btnAoVivo.set_text(ui, "Parar");
+        self.data.vez.nova();
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         ui.background(
@@ -227,11 +258,11 @@ impl FrmRtsp {
             },
             move |ui, resultado| {
                 ui.with_form::<FrmRtsp>(dono, move |form, ui| {
-                    form.btnAoVivo.set_enabled(ui, true);
                     // Parado (ou outro Ver ao vivo) antes do resultado: este não abre nada
                     if form.data.geracao != geracao {
                         return;
                     }
+                    form.data.conectando = false;
                     match resultado {
                         Ok((url, ponte)) => {
                             let caminho = if ponte.is_some() {
@@ -245,6 +276,7 @@ impl FrmRtsp {
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
+                            form.btnAoVivo.set_text(ui, "Ver ao vivo");
                             form.memDiagnostico
                                 .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
                             form.mostrar_video(ui, false);
@@ -531,11 +563,15 @@ impl FrmRtsp {
         let dono = self.form.id();
         memo.set_text(ui, "Procurando a foto pelo HTTP…");
         sender.set_enabled(ui, false);
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         ui.background(
             dono,
             move || http::capturar_foto(&endereco, porta),
             move |ui, (resultado, log)| {
                 sender.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match resultado {
                     Ok((caminho, bytes)) => {
                         imagem.set_image_bytes(ui, &bytes);
@@ -565,11 +601,15 @@ impl FrmRtsp {
         let dono = self.form.id();
         memo.set_text(ui, "Procurando o MJPEG pelo HTTP…");
         sender.set_enabled(ui, false);
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         ui.background(
             dono,
             move || http::achar_mjpeg(&endereco, porta),
             move |ui, (resultado, log)| {
                 sender.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match resultado {
                     Ok(url) => {
                         ui.with_form::<FrmRtsp>(dono, move |form, ui| form.tocar(ui, &url));
@@ -673,6 +713,7 @@ impl FrmRtsp {
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
         let dono = self.form.id();
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         memo.set_text(
             ui,
             format!(
@@ -685,6 +726,9 @@ impl FrmRtsp {
             move || onvif::descobrir_porta(&host),
             move |ui, (porta, log)| {
                 botao.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match porta {
                     Some(p) => {
                         edit.set_text(ui, p.to_string());
@@ -722,9 +766,19 @@ impl FrmRtsp {
         sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
+        // Só a seta à vista, habilitada e com o botão esquerdo move a câmera
+        if _value.button != PointerButton::Primary
+            || !sender.enabled(ui)
+            || !self.grdPtz.visible(ui)
+            || !self.grdPtz.enabled(ui)
+        {
+            return Ok(());
+        }
         let Some((x, y)) = self.direcao(sender) else {
             return Ok(());
         };
+        self.data.seta_apertada = Some(sender.id());
+        self.data.vez.nova();
         let velocidade = self.trkVelocidade.value(ui);
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || {
@@ -752,6 +806,10 @@ impl FrmRtsp {
         _sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
+        // Soltar sem ter apertado uma seta (o ponteiro chegou já apertado): nada a parar
+        if self.data.seta_apertada.take() != Some(_sender.id()) {
+            return Ok(());
+        }
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -766,6 +824,10 @@ impl FrmRtsp {
 
     // O trabalho do btnPtzParar_click (o erro volta para o diagnóstico)
     fn btnPtzParar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
+        if !self.grdPtz.visible(ui) || !self.grdPtz.enabled(ui) {
+            return Ok(());
+        }
+        self.data.seta_apertada = None;
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -898,6 +960,8 @@ impl FrmRtsp {
         self.vidCamera.set_file(ui, "");
         self.data.ponte = None;
         self.data.ao_vivo = false;
+        self.data.conectando = false;
+        self.data.vez.nova();
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");
         self.mostrar_video(ui, false);
