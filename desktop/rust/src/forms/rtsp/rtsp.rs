@@ -873,6 +873,11 @@ impl FrmRtsp {
         self.mostrar_video(ui, true);
         self.imgFoto.set_visible(ui, false);
         self.vidCamera.set_visible(ui, true);
+        // B2: a URL vai no texto do pipeline do GStreamer (aylis-media); com GST_DEBUG
+        // ligado, o log dele mostraria a senha. A ponte (Yoosee) não leva senha nenhuma
+        if let Some(aviso) = aviso_gst_debug(url, std::env::var_os("GST_DEBUG").is_some()) {
+            eprintln!("aurafetch[aviso] {aviso}");
+        }
         self.vidCamera.set_file(ui, url);
         self.vidCamera.play(ui);
         self.data.ao_vivo = true;
@@ -961,6 +966,17 @@ fn vazio(texto: &str) -> &str {
 }
 // #endregion
 
+// Aviso quando o log do GStreamer (GST_DEBUG) pode mostrar a senha que vai na URL
+fn aviso_gst_debug(url: &str, gst_debug: bool) -> Option<&'static str> {
+    let com_senha = url
+        .split_once("://")
+        .and_then(|(_, resto)| resto.split('/').next())
+        .is_some_and(|autoridade| autoridade.contains('@'));
+    (gst_debug && com_senha).then_some(
+        "GST_DEBUG está ligado: o log do GStreamer mostra a URL da câmera com a senha.",
+    )
+}
+
 // O nome da seta para o diagnóstico do PTZ
 fn nome_da_direcao(x: f64, y: f64) -> &'static str {
     // Sinal com o zero (o f64::signum(0.0) dá 1)
@@ -997,6 +1013,14 @@ fn medidas_estreitas(largura: f64) -> (f64, f64) {
 
 #[cfg(test)]
 mod testes {
+    // Só avisa com GST_DEBUG ligado e senha na URL (a ponte não tem senha)
+    #[test]
+    fn aviso_de_senha_no_gst_debug() {
+        assert!(super::aviso_gst_debug("rtsp://admin:x@10.0.0.1/a", true).is_some());
+        assert!(super::aviso_gst_debug("rtsp://admin:x@10.0.0.1/a", false).is_none());
+        assert!(super::aviso_gst_debug("rtsp://127.0.0.1:5000/af-1/onvif1", true).is_none());
+    }
+
     // Cada seta tem o nome certo (o zero não conta como positivo)
     #[test]
     fn nomes_das_setas() {
