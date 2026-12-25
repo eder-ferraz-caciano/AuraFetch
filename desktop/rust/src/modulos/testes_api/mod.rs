@@ -30,6 +30,7 @@ pub mod exibicao;
 pub mod historico;
 pub mod importacao;
 pub mod linha_de_comando;
+pub mod mascara;
 pub mod relatorio;
 pub mod snapshot;
 pub mod suite;

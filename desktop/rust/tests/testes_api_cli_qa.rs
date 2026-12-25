@@ -95,7 +95,12 @@ fn ctrl_c_roda_a_limpeza_e_o_segundo_sai_na_hora() {
 
     let um = dir.join("um.yaml");
     std::fs::write(&um, suite("/limpa")).unwrap();
-    let (saida, _) = rodar(&um, 1);
+    let (saida, depois_do_sinal) = rodar(&um, 1);
+    // O pedido em voo é abortado (não espera os 3 s do /lento); a limpeza roda
+    assert!(
+        depois_do_sinal < Duration::from_millis(1500),
+        "{depois_do_sinal:?}"
+    );
     let texto = String::from_utf8_lossy(&saida.stdout);
     let erro = String::from_utf8_lossy(&saida.stderr);
     assert_eq!(saida.status.code(), Some(130), "{texto}{erro}");
@@ -159,6 +164,25 @@ fn baixos_da_linha_de_comando() {
     assert_eq!(r.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&r.stderr).contains("Comando desconhecido: \"importar\""));
 
+    // QA r2: `segredo --apagar` existe; sem nome é uso errado (2); um nome que não existe dá 1
+    let r = comando(&dir)
+        .args(["segredo", "--apagar"])
+        .output()
+        .unwrap();
+    assert_eq!(r.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&r.stderr).contains("segredo --apagar NOME"));
+    let nome = format!("af-teste-inexistente-{}", std::process::id());
+    let r = comando(&dir)
+        .args(["segredo", "--apagar", &nome])
+        .output()
+        .unwrap();
+    assert_eq!(
+        r.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&r.stderr)
+    );
+
     let arquivo = dir.join("s.yaml");
     std::fs::write(
         &arquivo,
@@ -211,6 +235,119 @@ fn baixos_da_linha_de_comando() {
     assert!(xml.contains("failures=\"1\" errors=\"2\""), "{xml}");
     assert_eq!(xml.matches("<error message=").count(), 2, "{xml}");
     assert_eq!(xml.matches("<failure message=").count(), 1, "{xml}");
+    std::fs::remove_dir_all(&dir).ok();
+}
+// #endregion
+
+// #region Segredos codificados
+// QA r2 (C1): o eco devolve o segredo em URL, base64 ("u:segredo"), JSON com \u e JSON dentro de
+// string; nada disso sobra no terminal, JUnit, HTML ou histórico
+#[test]
+fn segredo_codificado_nao_vaza() {
+    use base64::Engine;
+    let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for conexao in ouvinte.incoming().flatten() {
+            std::thread::spawn(move || {
+                let mut leitor = BufReader::new(conexao.try_clone().unwrap());
+                let mut primeira = String::new();
+                leitor.read_line(&mut primeira).ok();
+                let mut tamanho = 0;
+                let mut auth = String::new();
+                loop {
+                    let mut l = String::new();
+                    if leitor.read_line(&mut l).unwrap_or(0) == 0 || l == "\r\n" {
+                        break;
+                    }
+                    let (k, v) = l.split_once(':').unwrap_or((&l, ""));
+                    match k.to_ascii_lowercase().as_str() {
+                        "content-length" => tamanho = v.trim().parse().unwrap_or(0),
+                        "authorization" => auth = v.trim().to_string(),
+                        _ => {}
+                    }
+                }
+                let mut corpo = vec![0; tamanho];
+                std::io::Read::read_exact(&mut leitor, &mut corpo).ok();
+                let corpo = String::from_utf8_lossy(&corpo).to_string();
+                let caminho = primeira.split_whitespace().nth(1).unwrap_or("").to_string();
+                // Como o json.dumps do Python (ensure_ascii): tudo fora do ASCII vira \uXXXX
+                let resposta: String = serde_json::json!({
+                    "caminho": caminho,
+                    "auth": auth,
+                    "b64": base64::engine::general_purpose::STANDARD.encode(format!("u:{corpo}")),
+                    "url": url::form_urlencoded::byte_serialize(corpo.as_bytes()).collect::<String>(),
+                    "dentro": serde_json::to_string(&serde_json::json!({"v": corpo})).unwrap(),
+                    "puro": corpo,
+                })
+                .to_string()
+                .chars()
+                .map(|c| if c.is_ascii() { c.to_string() } else { format!("\\u{:04x}", c as u32) })
+                .collect();
+                let mut c = conexao;
+                write!(c, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resposta}", resposta.len()).ok();
+            });
+        }
+    });
+    let dir = pasta("codificado");
+    let segredo = "pw\"\\/é";
+    std::fs::write(
+        dir.join("s.yaml"),
+        format!(
+            "nome: Eco\nambientes:\n  dev: {{ base: \"http://127.0.0.1:{porta}\", segredo: \"env:AF_QA_ESP\", curto: \"env:AF_QA_CURTO\" }}\ncasos:\n  - nome: Eco\n    pedido:\n      metodo: POST\n      url: \"{{{{base}}}}/e\"\n      query: {{ q: \"{{{{segredo}}}}\" }}\n      headers: {{ Authorization: \"Basic {{{{curto}}}}\" }}\n      corpo: \"{{{{segredo}}}}\"\n    espera:\n      corpo_contem: \"nunca-{{{{segredo}}}}\"\n"
+        ),
+    )
+    .unwrap();
+    let (junit, html) = (dir.join("r.xml"), dir.join("r.html"));
+    let r = comando(&dir)
+        .args([
+            "testar",
+            dir.join("s.yaml").to_str().unwrap(),
+            "-a",
+            "dev",
+            "--sem-cores",
+        ])
+        .args([
+            "--junit",
+            junit.to_str().unwrap(),
+            "--html",
+            html.to_str().unwrap(),
+        ])
+        .env("AF_QA_ESP", segredo)
+        .env("AF_QA_CURTO", "zq")
+        .output()
+        .unwrap();
+    let terminal = String::from_utf8_lossy(&r.stdout).to_string();
+    assert_eq!(r.status.code(), Some(1), "{terminal}");
+    assert!(
+        terminal.contains("curto demais") || terminal.contains("só 2 caractere"),
+        "{terminal}"
+    );
+    let mut artefatos = vec![
+        ("terminal", terminal),
+        ("junit", std::fs::read_to_string(&junit).unwrap()),
+        ("html", std::fs::read_to_string(&html).unwrap()),
+    ];
+    for h in dir.join("dados/testes-api/historico").read_dir().unwrap() {
+        artefatos.push((
+            "histórico",
+            std::fs::read_to_string(h.unwrap().path()).unwrap(),
+        ));
+    }
+    let b64 = base64::engine::general_purpose::STANDARD.encode(format!("u:{segredo}"));
+    let proibidos = [
+        segredo.to_string(),
+        "pw%22".into(),
+        "pw\\\"".into(),
+        "u00e9".into(),
+        b64.trim_end_matches('=').to_string(),
+        "Basic zq".into(),
+    ];
+    for (onde, texto) in &artefatos {
+        for p in &proibidos {
+            assert!(!texto.contains(p.as_str()), "{p} vazou no {onde}:\n{texto}");
+        }
+    }
     std::fs::remove_dir_all(&dir).ok();
 }
 // #endregion

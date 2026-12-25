@@ -276,8 +276,36 @@ fn vigiar_ctrl_c(_interromper: std::sync::Arc<std::sync::atomic::AtomicBool>) {}
 
 // `aura_fetch segredo NOME`: guarda no chaveiro o valor lido da entrada padrão
 pub fn segredo(args: &[String]) -> i32 {
+    const USO: &str =
+        "Uso: echo -n valor | aura_fetch segredo NOME\n     aura_fetch segredo --apagar NOME";
+    // `--apagar NOME` (ou `NOME --apagar`): tira o segredo do chaveiro
+    if args.iter().any(|a| a == "--apagar") {
+        let nomes: Vec<&String> = args.iter().filter(|a| *a != "--apagar").collect();
+        let [nome] = nomes.as_slice() else {
+            eprintln!("{USO}");
+            return 2;
+        };
+        if nome.starts_with('-') || nome.trim().is_empty() {
+            eprintln!("{USO}");
+            return 2;
+        }
+        return match variaveis::apagar_segredo(nome) {
+            Ok(true) => {
+                println!("Apagado do chaveiro: \"{nome}\".");
+                0
+            }
+            Ok(false) => {
+                eprintln!("Não há segredo \"{nome}\" no chaveiro: nada foi apagado.");
+                1
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        };
+    }
     let Some(nome) = args.first().filter(|n| !n.starts_with('-')) else {
-        eprintln!("Uso: echo -n valor | aura_fetch segredo NOME");
+        eprintln!("{USO}");
         return 2;
     };
     let mut valor = String::new();

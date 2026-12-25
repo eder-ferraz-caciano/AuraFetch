@@ -468,7 +468,88 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
             trocados.push(format!("?{nome}"));
         }
     }
+    // A query escrita na própria URL (?api_key=…&access_token=…)
+    if let Some((base, query)) = caso.pedido.url.clone().split_once('?') {
+        let (query, fragmento) = match query.split_once('#') {
+            Some((q, f)) => (q, format!("#{f}")),
+            None => (query, String::new()),
+        };
+        let nova = trocar_pares(query, &variavel, "?", &mut trocados);
+        caso.pedido.url = format!("{base}?{nova}{fragmento}");
+    }
+    // O corpo: JSON em qualquer nível, JSON dentro de texto ou form-urlencoded
+    if let Some(corpo) = caso.pedido.corpo.as_mut() {
+        match corpo {
+            Value::String(texto) => {
+                if let Ok(mut v) = serde_json::from_str::<Value>(texto)
+                    && (v.is_object() || v.is_array())
+                {
+                    trocar_no_json(&mut v, "", &variavel, &mut trocados);
+                    *texto = serde_json::to_string(&v).unwrap_or_default();
+                } else if texto.contains('=') && !texto.contains(char::is_whitespace) {
+                    *texto = trocar_pares(texto, &variavel, "corpo.", &mut trocados);
+                }
+            }
+            outro => trocar_no_json(outro, "", &variavel, &mut trocados),
+        }
+    }
     trocados
+}
+
+// Pares chave=valor (query ou form): os de nome secreto viram {{variavel}}
+fn trocar_pares(
+    texto: &str,
+    variavel: &dyn Fn(&str) -> String,
+    prefixo: &str,
+    trocados: &mut Vec<String>,
+) -> String {
+    texto
+        .split('&')
+        .map(|par| match par.split_once('=') {
+            Some((k, v))
+                if super::variaveis::nome_secreto(k) && !v.is_empty() && !v.contains("{{") =>
+            {
+                trocados.push(format!("{prefixo}{k}"));
+                format!("{k}={}", variavel(k))
+            }
+            _ => par.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+// Os valores de chaves secretas no JSON (qualquer nível) viram {{variavel}}
+fn trocar_no_json(
+    v: &mut Value,
+    caminho: &str,
+    variavel: &dyn Fn(&str) -> String,
+    trocados: &mut Vec<String>,
+) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m.iter_mut() {
+                let aqui = if caminho.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{caminho}.{k}")
+                };
+                let literal = matches!(x, Value::String(t) if !t.is_empty() && !t.contains("{{"))
+                    || x.is_number();
+                if super::variaveis::nome_secreto(k) && literal {
+                    *x = Value::String(variavel(k));
+                    trocados.push(format!("corpo.{aqui}"));
+                } else {
+                    trocar_no_json(x, &aqui, variavel, trocados);
+                }
+            }
+        }
+        Value::Array(l) => {
+            for (i, x) in l.iter_mut().enumerate() {
+                trocar_no_json(x, &format!("{caminho}[{i}]"), variavel, trocados);
+            }
+        }
+        _ => {}
+    }
 }
 // #endregion
 
@@ -572,6 +653,59 @@ components:
             "{yaml}"
         );
         assert!(yaml.contains("application/json"), "{yaml}");
+        // QA r2 (A1): query na própria URL e o corpo (JSON em qualquer nível e form)
+        let mut caso = de_resposta(
+            Pedido {
+                metodo: "POST".into(),
+                url: "http://h/v?api_key=QAKEY-111&access_token=QATOK-222&pagina=2".into(),
+                corpo: Some(
+                    json!({"usuario": "ana", "senha": "QASENHA-666", "password": "QAPW-777",
+                    "conta": {"client_secret": "QACS-888", "itens": [{"token": "QATK-999"}]}}),
+                ),
+                ..Default::default()
+            },
+            "B",
+            200,
+            10,
+            b"{}",
+        );
+        let trocados = proteger_segredos(&mut caso);
+        let yaml2 = caso_em_yaml(&caso).unwrap();
+        for segredo in [
+            "QAKEY-111",
+            "QATOK-222",
+            "QASENHA-666",
+            "QAPW-777",
+            "QACS-888",
+            "QATK-999",
+        ] {
+            assert!(!yaml2.contains(segredo), "{segredo}: {yaml2}");
+        }
+        assert!(
+            yaml2.contains("pagina=2") && yaml2.contains("usuario: ana"),
+            "{yaml2}"
+        );
+        assert_eq!(trocados.len(), 6, "{trocados:?}");
+        let mut form = de_resposta(
+            Pedido {
+                url: "http://h/t".into(),
+                corpo: Some(json!(
+                    "grant_type=password&client_secret=CS-1&password=PW-2"
+                )),
+                ..Default::default()
+            },
+            "C",
+            200,
+            10,
+            b"{}",
+        );
+        proteger_segredos(&mut form);
+        let yaml3 = caso_em_yaml(&form).unwrap();
+        assert!(
+            !yaml3.contains("CS-1") && !yaml3.contains("PW-2"),
+            "{yaml3}"
+        );
+        assert!(yaml3.contains("grant_type=password"), "{yaml3}");
         // E o YAML volta a ser uma suíte válida
         let suite = format!("casos:\n{yaml}");
         super::super::suite::ler_texto(&suite, "v.yaml").unwrap();

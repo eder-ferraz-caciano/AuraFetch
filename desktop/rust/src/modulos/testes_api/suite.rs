@@ -165,7 +165,12 @@ pub fn ler_texto(texto: &str, origem: &str) -> Result<Suite, String> {
             .location()
             .map(|l| format!("linha {}, coluna {}: ", l.line(), l.column()))
             .unwrap_or_default();
-        format!("{origem}: {local}{}", traduzir_erro_yaml(&e.to_string()))
+        let mut texto = traduzir_erro_yaml(&e.to_string());
+        // A posição já vai na frente; o serde_yaml repete a mesma no fim
+        if let Some(l) = e.location() {
+            texto = texto.replace(&format!(" na linha {} coluna {}", l.line(), l.column()), "");
+        }
+        format!("{origem}: {local}{texto}")
     })?;
     validar(&suite).map_err(|(erro, trecho)| {
         // A linha onde o trecho aparece no arquivo (o primeiro lugar)
@@ -515,6 +520,9 @@ casos:
         // Mensagens do YAML em português e com linha
         let e = erro("casos:\n  - nome: A\n    pedido: { url: http://x, prazo_ms: -5 }\n");
         assert!(!e.contains("u64") && e.contains("linha"), "{e}");
+        // A posição aparece uma vez só (QA r2)
+        let e = erro("casos:\n  - nome: A\n    pedido: { url: http://x, stauts: 1 }\n");
+        assert_eq!(e.matches("linha 3").count(), 1, "{e}");
         let e = erro("casos:\n\t- nome: A\n");
         assert!(e.contains("linha 2") && e.contains("TAB"), "{e}");
     }

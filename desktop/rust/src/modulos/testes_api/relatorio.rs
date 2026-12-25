@@ -19,6 +19,9 @@ pub fn texto(e: &Execucao, cores: bool) -> String {
         if let Some(erro) = &suite.erro {
             let _ = writeln!(s, "  {vermelho}✗ a suíte não rodou: {erro}{fim}");
         }
+        for aviso in &suite.avisos {
+            let _ = writeln!(s, "  {amarelo}⚠ {aviso}{fim}");
+        }
         for c in &suite.casos {
             let fase = match c.fase.as_str() {
                 "antes" => "[antes] ",

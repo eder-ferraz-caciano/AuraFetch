@@ -98,6 +98,9 @@ pub struct ResultadoSuite {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub erro: Option<String>,
     pub duracao_ms: u128,
+    /// Avisos que não reprovam (segredo curto demais para mascarar no texto livre…).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub avisos: Vec<String>,
 }
 
 /// Uma execução completa (o que vai para o histórico e os relatórios).
@@ -275,6 +278,11 @@ fn rodar_suite(
     if !preparo_ok && opcoes.parar_na_falha {
         parou.store(true, Ordering::Relaxed);
     }
+    for tamanho in vars.curtos() {
+        r.avisos.push(format!(
+            "um segredo tem só {tamanho} caractere(s): ele é mascarado no Authorization e nos campos com nome de segredo, mas não no texto livre (use um segredo maior)"
+        ));
+    }
     // Um segredo descoberto depois (token extraído adiante) também some dos casos anteriores
     for c in &mut r.casos {
         limpar_segredos(c, &vars);
@@ -334,6 +342,8 @@ pub fn limpar_segredos(r: &mut ResultadoCaso, vars: &Variaveis) {
         }
     };
     for v in &mut r.verificacoes {
+        v.esperado = super::mascara::mascarar_campos_json(&v.esperado);
+        v.obtido = super::mascara::mascarar_campos_json(&v.obtido);
         m(&mut v.descricao);
         m(&mut v.esperado);
         m(&mut v.obtido);
@@ -343,11 +353,13 @@ pub fn limpar_segredos(r: &mut ResultadoCaso, vars: &Variaveis) {
         m(e);
     }
     m(&mut r.pedido.url);
+    r.pedido.corpo = super::mascara::mascarar_campos_json(&r.pedido.corpo);
     m(&mut r.pedido.corpo);
     for (_, v) in &mut r.pedido.headers {
         m(v);
     }
     if let Some(resp) = &mut r.resposta {
+        resp.corpo = super::mascara::mascarar_campos_json(&resp.corpo);
         m(&mut resp.corpo);
         for (_, v) in &mut resp.headers {
             m(v);
@@ -397,7 +409,7 @@ fn rodar_caso_cru(
         corpo: vars.mascarar(&String::from_utf8_lossy(&pedido.corpo)),
     };
     let prazo = Duration::from_millis(caso.pedido.prazo_ms.unwrap_or(30_000).clamp(100, 600_000));
-    let resposta = match envio::enviar_cancelavel(&pedido, prazo, &ctx.opcoes.cancelar) {
+    let resposta = match enviar(&pedido, prazo, fase, ctx.opcoes) {
         Ok(x) => x,
         Err(e) => {
             r.erro = Some(vars.mascarar(&e));
@@ -414,6 +426,42 @@ fn rodar_caso_cru(
     r.passou = r.verificacoes.iter().all(|v| v.passou);
     r.duracao_ms = inicio.elapsed().as_millis();
     r
+}
+
+// Envia o pedido; no preparo e nos casos o Ctrl+C (interromper) aborta o pedido em voo, na
+// limpeza não (ela precisa terminar); o Cancelar da tela aborta sempre
+fn enviar(
+    pedido: &montagem::Pedido,
+    prazo: Duration,
+    fase: &str,
+    o: &Opcoes,
+) -> Result<Resposta, String> {
+    if fase == "depois" {
+        return envio::enviar_cancelavel(pedido, prazo, &o.cancelar);
+    }
+    // O pedido corre numa thread própria; no Ctrl+C o caso desiste dele na hora (a thread
+    // termina sozinha no prazo, e o processo sai logo depois da limpeza)
+    if parando(o) {
+        return Err(envio::CANCELADO.into());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    let p = pedido.clone();
+    let cancelar = o.cancelar.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(envio::enviar_cancelavel(&p, prazo, &cancelar));
+    });
+    loop {
+        match rx.recv_timeout(Duration::from_millis(25)) {
+            Ok(r) => return r,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                return Err("O envio parou sem resposta.".into());
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if parando(o) => {
+                return Err(envio::CANCELADO.into());
+            }
+            Err(_) => {}
+        }
+    }
 }
 
 // O snapshot do caso (precisa do arquivo da suíte para saber a pasta)
@@ -514,11 +562,20 @@ fn espera_com_variaveis(caso: &Caso, vars: &Variaveis) -> super::suite::Espera {
 // Authorization/Cookie/chaves vão mascarados por inteiro no relatório
 fn mascarar_header(nome: &str, valor: &str, vars: &Variaveis) -> String {
     let n = nome.to_ascii_lowercase();
-    if n == "authorization" || n == "cookie" || n.contains("api-key") || n.contains("token") {
-        match valor.split_once(' ') {
-            Some((tipo, _)) if tipo.len() < 12 => format!("{tipo} •••"),
+    // Authorization (qualquer esquema), cookies e headers com nome de segredo: o valor some
+    // inteiro, mesmo curto; do Authorization fica só o esquema ("Basic •••")
+    if n == "authorization" || n == "proxy-authorization" {
+        match valor.trim().split_once(' ') {
+            Some((tipo, _))
+                if tipo.len() < 16
+                    && tipo.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+            {
+                format!("{tipo} •••")
+            }
             _ => "•••".into(),
         }
+    } else if n == "cookie" || n == "set-cookie" || super::variaveis::nome_secreto(&n) {
+        "•••".into()
     } else {
         vars.mascarar(valor)
     }

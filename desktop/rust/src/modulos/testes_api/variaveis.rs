@@ -26,6 +26,8 @@ pub fn do_ambiente(
 ) -> Result<Variaveis, String> {
     let mut v = Variaveis::default();
     let mut brutas = suite.variaveis.clone();
+    // Suíte sem ambientes ignora o ambiente escolhido (igual na tela e na linha de comando)
+    let ambiente = ambiente.filter(|_| !suite.ambientes.is_empty());
     if let Some(nome) = ambiente {
         let doambiente = suite.ambientes.get(nome).ok_or_else(|| {
             let lista: Vec<&str> = suite.ambientes.keys().map(String::as_str).collect();
@@ -101,6 +103,15 @@ pub fn guardar_segredo(nome: &str, valor: &str) -> Result<(), String> {
         .and_then(|e| e.set_password(valor))
         .map_err(|e| format!("Chaveiro do sistema: {e}"))
 }
+
+// Apaga um segredo do chaveiro; Ok(false) se ele não existia
+pub fn apagar_segredo(nome: &str) -> Result<bool, String> {
+    match keyring::Entry::new(SERVICO_CHAVEIRO, nome).and_then(|e| e.delete_credential()) {
+        Ok(()) => Ok(true),
+        Err(keyring::Error::NoEntry) => Ok(false),
+        Err(e) => Err(format!("Chaveiro do sistema: {e}")),
+    }
+}
 // #endregion
 
 // #region Substituição
@@ -173,21 +184,16 @@ impl Variaveis {
 
     // O texto com os segredos trocados por ••• (relatórios, histórico, tela)
     pub fn mascarar(&self, texto: &str) -> String {
-        let mut t = texto.to_string();
-        for s in self.segredos.iter().filter(|s| s.len() >= 3) {
-            t = t.replace(s.as_str(), "•••");
-            // Dentro de JSON (aspas e barras escapadas) e na URL (percent-encoding)
-            let json = serde_json::to_string(s).unwrap_or_default();
-            let json = json.trim_matches('"');
-            if json != s && json.len() >= 3 {
-                t = t.replace(json, "•••");
-            }
-            let url: String = url::form_urlencoded::byte_serialize(s.as_bytes()).collect();
-            if url != *s && url.len() >= 3 {
-                t = t.replace(&url, "•••");
-            }
-        }
-        t
+        super::mascara::mascarar_texto(texto, &self.segredos)
+    }
+
+    // Os segredos curtos demais para procurar no texto livre (o relatório avisa)
+    pub fn curtos(&self) -> Vec<usize> {
+        self.segredos
+            .iter()
+            .filter(|s| !s.is_empty() && s.len() < super::mascara::MINIMO)
+            .map(String::len)
+            .collect()
     }
 }
 
@@ -234,6 +240,18 @@ fn dinamica(nome: &str) -> Option<String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // QA r2: suíte sem ambientes roda com qualquer ambiente escolhido (tela = CLI)
+    #[test]
+    fn sem_ambientes_ignora_a_escolha() {
+        let s = super::super::suite::ler_texto(
+            "variaveis: { base: http://a }\ncasos: [ { nome: A, pedido: { url: \"{{base}}\" } } ]",
+            "s",
+        )
+        .unwrap();
+        let v = do_ambiente(&s, Some("dev"), &|_| Ok(None)).unwrap();
+        assert_eq!(v.valores["base"], "http://a");
+    }
 
     // Ambiente vence a suíte; chaveiro e env resolvem; faltando é erro claro
     #[test]
