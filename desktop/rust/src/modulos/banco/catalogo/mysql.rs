@@ -5,7 +5,15 @@ use super::Consultas;
 // #region Consultas
 pub const CONSULTAS: Consultas = Consultas {
     tabelas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS nome, TABLE_TYPE AS tipo, \
-              COALESCE(TABLE_COMMENT, '') AS comentario \
+              COALESCE(TABLE_COMMENT, '') AS comentario, \
+              COALESCE((SELECT CONCAT('PARTITION BY ', MAX(p.PARTITION_METHOD), ' (', MAX(p.PARTITION_EXPRESSION), ')', \
+              CASE WHEN MAX(p.PARTITION_METHOD) LIKE '%RANGE%' OR MAX(p.PARTITION_METHOD) LIKE '%LIST%' THEN CONCAT(' (', \
+              GROUP_CONCAT(CONCAT('PARTITION `', REPLACE(p.PARTITION_NAME, '`', '``'), '` VALUES ', \
+              CASE WHEN p.PARTITION_METHOD LIKE '%RANGE%' THEN CONCAT('LESS THAN (', p.PARTITION_DESCRIPTION, ')') \
+              ELSE CONCAT('IN (', p.PARTITION_DESCRIPTION, ')') END) ORDER BY p.PARTITION_ORDINAL_POSITION SEPARATOR ', '), ')') \
+              ELSE CONCAT(' PARTITIONS ', COUNT(*)) END) \
+              FROM information_schema.PARTITIONS p WHERE p.TABLE_SCHEMA = TABLES.TABLE_SCHEMA AND p.TABLE_NAME = TABLES.TABLE_NAME \
+              AND p.PARTITION_NAME IS NOT NULL HAVING COUNT(*) > 0), '') AS particao \
               FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
     // O default literal volta entre aspas, com a barra quadruplicada: o `normalizar` tira um
     // nível (o escape do information_schema) e o leitor do MySQL tira outro
@@ -25,6 +33,7 @@ pub const CONSULTAS: Consultas = Consultas {
               CASE WHEN EXTRA LIKE '%auto_increment%' THEN (SELECT CAST(t.AUTO_INCREMENT - 1 AS CHAR) FROM information_schema.TABLES t \
               WHERE t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME) ELSE '' END AS seq_atual, \
               CASE WHEN EXTRA LIKE '%on update %' THEN TRIM(SUBSTRING(EXTRA, LOCATE('on update ', EXTRA) + 10)) ELSE '' END AS ao_atualizar, \
+              CASE WHEN EXTRA LIKE '%INVISIBLE%' THEN 'YES' ELSE 'NO' END AS invisivel, \
               COALESCE(COLUMN_COMMENT, '') AS comentario, ORDINAL_POSITION AS ordem \
               FROM information_schema.COLUMNS c WHERE TABLE_SCHEMA = DATABASE()",
     chaves: "SELECT k.TABLE_SCHEMA AS esquema, k.TABLE_NAME AS tabela, k.COLUMN_NAME AS coluna, \
@@ -57,11 +66,12 @@ pub const CONSULTAS: Consultas = Consultas {
     indices: Some(
         "SELECT s.TABLE_SCHEMA AS esquema, s.TABLE_NAME AS tabela, s.INDEX_NAME AS nome, \
          CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'YES' ELSE 'NO' END AS unico, \
-         CASE WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') OR MAX(s.SUB_PART) IS NOT NULL OR SUM(s.EXPRESSION IS NOT NULL) > 0 THEN \
+         CASE WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') OR MAX(s.SUB_PART) IS NOT NULL OR SUM(s.EXPRESSION IS NOT NULL) > 0 OR SUM(s.COLLATION = 'D') > 0 THEN \
          CONCAT('CREATE ', CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'UNIQUE ' WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') THEN CONCAT(MAX(s.INDEX_TYPE), ' ') ELSE '' END, \
          'INDEX `', REPLACE(s.INDEX_NAME, '`', '``'), '` ON `', REPLACE(s.TABLE_NAME, '`', '``'), '` (', \
          GROUP_CONCAT(CASE WHEN s.EXPRESSION IS NOT NULL THEN CONCAT('(', s.EXPRESSION, ')') \
-         ELSE CONCAT('`', REPLACE(s.COLUMN_NAME, '`', '``'), '`', COALESCE(CONCAT('(', s.SUB_PART, ')'), '')) END ORDER BY s.SEQ_IN_INDEX SEPARATOR ', '), ')') \
+         ELSE CONCAT('`', REPLACE(s.COLUMN_NAME, '`', '``'), '`', CASE WHEN s.INDEX_TYPE = 'SPATIAL' THEN '' ELSE COALESCE(CONCAT('(', s.SUB_PART, ')'), '') END) END, \
+         CASE WHEN s.COLLATION = 'D' THEN ' DESC' ELSE '' END ORDER BY s.SEQ_IN_INDEX SEPARATOR ', '), ')') \
          ELSE '' END AS definicao, \
          COALESCE(GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX SEPARATOR '\\n'), '') AS colunas, \
          CASE WHEN SUM(s.COLUMN_NAME IS NULL) > 0 THEN 'YES' ELSE 'NO' END AS expressao \
@@ -71,6 +81,32 @@ pub const CONSULTAS: Consultas = Consultas {
          AND t.TABLE_NAME = s.TABLE_NAME AND t.CONSTRAINT_NAME = s.INDEX_NAME) \
          GROUP BY s.TABLE_SCHEMA, s.TABLE_NAME, s.INDEX_NAME",
     ),
+    // O inventário: cada parte à parte (o MariaDB não tem o SRS_ID; a que falhar fica avisada)
+    inventario: &[
+        "SELECT CONCAT('restrição ', CASE CONSTRAINT_TYPE WHEN 'PRIMARY KEY' THEN 'p' WHEN 'UNIQUE' THEN 'u' \
+         WHEN 'FOREIGN KEY' THEN 'f' WHEN 'CHECK' THEN 'c' ELSE CONSTRAINT_TYPE END) AS tipo, TABLE_SCHEMA AS esquema, \
+         CONSTRAINT_NAME AS nome, TABLE_NAME AS tabela, '' AS detalhe \
+         FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() \
+         UNION ALL \
+         SELECT DISTINCT 'índice', s.TABLE_SCHEMA, s.INDEX_NAME, s.TABLE_NAME, '' FROM information_schema.STATISTICS s \
+         WHERE s.TABLE_SCHEMA = DATABASE() AND s.INDEX_NAME <> 'PRIMARY' \
+         AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS t WHERE t.CONSTRAINT_SCHEMA = s.TABLE_SCHEMA \
+         AND t.TABLE_NAME = s.TABLE_NAME AND t.CONSTRAINT_NAME = s.INDEX_NAME) \
+         UNION ALL \
+         SELECT CASE TABLE_TYPE WHEN 'VIEW' THEN 'view' ELSE 'tabela' END, TABLE_SCHEMA, TABLE_NAME, '', \
+         CASE WHEN CREATE_OPTIONS LIKE '%partitioned%' THEN 'particionada' ELSE '' END \
+         FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() \
+         UNION ALL \
+         SELECT 'gatilho', TRIGGER_SCHEMA, TRIGGER_NAME, EVENT_OBJECT_TABLE, '' FROM information_schema.TRIGGERS \
+         WHERE TRIGGER_SCHEMA = DATABASE() \
+         UNION ALL \
+         SELECT CASE ROUTINE_TYPE WHEN 'PROCEDURE' THEN 'procedimento' ELSE 'função' END, ROUTINE_SCHEMA, ROUTINE_NAME, '', '' \
+         FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() \
+         UNION ALL \
+         SELECT 'evento', EVENT_SCHEMA, EVENT_NAME, '', '' FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()",
+        "SELECT 'srid' AS tipo, TABLE_SCHEMA AS esquema, COLUMN_NAME AS nome, TABLE_NAME AS tabela, CAST(SRS_ID AS CHAR) AS detalhe \
+         FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND SRS_ID IS NOT NULL",
+    ],
 };
 // #endregion
 

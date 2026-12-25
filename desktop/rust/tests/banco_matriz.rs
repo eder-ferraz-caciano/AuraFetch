@@ -67,6 +67,63 @@ CREATE INDEX ix_coll ON fazenda (t COLLATE "C");
 CREATE INDEX ix_inc ON animal (area) INCLUDE (preco) WITH (fillfactor = 70);
 CREATE TABLE outro.o1 (id integer PRIMARY KEY, f integer REFERENCES fazenda (id));
 CREATE VIEW vw AS SELECT id FROM fazenda;
+-- r10: o src.sql da QA (tipo composto, sequência compartilhada, FKs adiáveis, partições...)
+CREATE SCHEMA s2;
+CREATE SCHEMA "Vendas Ç";
+CREATE TYPE endereco AS (rua text, num int);
+CREATE TYPE st AS ENUM ('novo', 'it''s', 'a"b', 'c\d', 'ação 🚀');
+CREATE SEQUENCE seq_comp START 1000;
+CREATE SEQUENCE sq_propria START 50 INCREMENT 5;
+CREATE TABLE cliente (
+  id int PRIMARY KEY DEFAULT nextval('seq_comp'),
+  nome varchar(60) COLLATE "C" NOT NULL,
+  ender endereco,
+  tags text[],
+  matriz int[][],
+  estado st DEFAULT 'novo',
+  criado timestamptz DEFAULT now()
+);
+COMMENT ON TABLE cliente IS 'Clientes — ação 🚀 ''aspas''';
+COMMENT ON COLUMN cliente.nome IS 'Nome é obrigatório; ✓';
+CREATE TABLE fornecedor (id int PRIMARY KEY DEFAULT nextval('seq_comp'), nome text);
+CREATE TABLE "order" (
+  id int PRIMARY KEY DEFAULT nextval('sq_propria'),
+  "user" int,
+  "group" text DEFAULT 'x;y',
+  cliente_id int DEFAULT 0,
+  forn_id int,
+  doc jsonb,
+  h text,
+  b int
+);
+INSERT INTO cliente (id, nome) VALUES (0, 'padrão');
+ALTER TABLE "order" ADD CONSTRAINT fk_cli FOREIGN KEY (cliente_id) REFERENCES cliente (id) ON DELETE SET DEFAULT ON UPDATE CASCADE;
+ALTER TABLE "order" ADD CONSTRAINT fk_forn FOREIGN KEY (forn_id) REFERENCES fornecedor (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED;
+CREATE TABLE s2.par (a int, b int, PRIMARY KEY (a, b));
+CREATE TABLE s2.filho (id serial PRIMARY KEY, a int, b int,
+  CONSTRAINT fk_mf FOREIGN KEY (a, b) REFERENCES s2.par (a, b) MATCH FULL ON DELETE SET NULL (b) DEFERRABLE);
+CREATE INDEX ix_brin ON "order" USING brin (id) WITH (pages_per_range = 16);
+CREATE INDEX ix_hash ON "order" USING hash (h);
+CREATE INDEX ix_gin2 ON "order" USING gin (doc jsonb_path_ops);
+CREATE UNIQUE INDEX ix_nnd2 ON "order" (b) NULLS NOT DISTINCT;
+CREATE INDEX ix_coll2 ON cliente (nome COLLATE "POSIX" DESC NULLS LAST);
+CREATE TABLE med (id bigint GENERATED ALWAYS AS IDENTITY, dt date NOT NULL, v numeric(8,3), PRIMARY KEY (id, dt)) PARTITION BY RANGE (dt);
+CREATE TABLE med_2025 PARTITION OF med FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
+CREATE TABLE med_2026 PARTITION OF med FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');
+CREATE UNLOGGED TABLE ul (id int PRIMARY KEY, t text);
+CREATE TABLE "Vendas Ç"."Item Ñ" (id int PRIMARY KEY, "Descrição" text CHECK (length("Descrição") < 100), q smallint DEFAULT -1 CHECK (q <> 0));
+COMMENT ON COLUMN "Vendas Ç"."Item Ñ"."Descrição" IS 'emoji 😀 e acento é';
+CREATE TABLE ex (id int, r int4range, CONSTRAINT ex_r_excl EXCLUDE USING gist (r WITH &&));
+CREATE TABLE chk (a int);
+ALTER TABLE chk ADD CONSTRAINT ck_nv CHECK (a > 0) NOT VALID;
+CREATE TABLE gen (a int, b int GENERATED ALWAYS AS (a * 2) STORED);
+CREATE TABLE gen2 (a int, b int, c int GENERATED ALWAYS AS (a + b) STORED, d int GENERATED ALWAYS AS (a + 1) STORED);
+CREATE TABLE uq2 (a int, b int, CONSTRAINT uq_ab UNIQUE (a, b));
+-- O que o diagrama não modela (o inventário tem de avisar): função, gatilho, tipo range
+CREATE FUNCTION f_tudo() RETURNS int LANGUAGE sql AS 'SELECT 1';
+CREATE FUNCTION tgf_tudo() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END';
+CREATE TRIGGER tg_tudo BEFORE INSERT ON cliente FOR EACH ROW EXECUTE FUNCTION tgf_tudo();
+CREATE TYPE faixa_tudo AS RANGE (subtype = int4);
 "#;
 
 /// O banco-fonte do MySQL.
@@ -102,6 +159,42 @@ CREATE TABLE animal (
 ) AUTO_INCREMENT=7;
 CREATE TABLE nv (id int NOT NULL PRIMARY KEY, a text);
 CREATE VIEW vw AS SELECT id FROM fazenda;
+CREATE TABLE `select` (
+  id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `key` varchar(40) COLLATE utf8mb4_bin NOT NULL COMMENT 'chave 🔑 única; ação',
+  tipo enum('a','b''c','d\\e') DEFAULT 'a',
+  flags set('x','y','z') DEFAULT 'x,y',
+  atualizado timestamp DEFAULT current_timestamp ON UPDATE current_timestamp,
+  dia date DEFAULT (curdate()),
+  cod binary(16) DEFAULT (uuid_to_bin(uuid())),
+  preco decimal(10,2) unsigned DEFAULT 0.00,
+  nome varchar(80),
+  nome_up varchar(80) GENERATED ALWAYS AS (upper(nome)) VIRTUAL,
+  total decimal(12,2) GENERATED ALWAYS AS (preco * 2) STORED,
+  oculto int INVISIBLE,
+  UNIQUE KEY uq_key (`key`),
+  KEY ix_pref2 (nome(10)),
+  KEY ix_desc (preco DESC),
+  KEY ix_func ((lower(nome))),
+  FULLTEXT KEY ft_nome (nome),
+  CONSTRAINT ck_preco CHECK (preco < 100000)
+) AUTO_INCREMENT=500 COMMENT='Tabela reservada — teste 😀';
+CREATE TABLE pai (id int PRIMARY KEY, nome varchar(20));
+CREATE TABLE filho (
+  id bigint PRIMARY KEY AUTO_INCREMENT,
+  pai_id int,
+  pai2 int,
+  CONSTRAINT fk_p FOREIGN KEY (pai_id) REFERENCES pai (id) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT fk_p2 FOREIGN KEY (pai2) REFERENCES pai (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+CREATE TABLE part (id int NOT NULL, dt date NOT NULL, PRIMARY KEY (id, dt))
+  PARTITION BY RANGE (year(dt)) (PARTITION p25 VALUES LESS THAN (2026), PARTITION p26 VALUES LESS THAN (2027));
+CREATE TABLE geo (id int PRIMARY KEY, p point NOT NULL SRID 0, SPATIAL INDEX sp (p));
+CREATE TABLE js (id int PRIMARY KEY, d json, n int GENERATED ALWAYS AS (json_extract(d, '$.n')) VIRTUAL);
+CREATE TABLE uq2 (a int, b int, CONSTRAINT uq_ab UNIQUE (a, b));
+-- O que o diagrama não modela (o inventário tem de avisar): gatilho e procedimento
+CREATE TRIGGER tg_tudo BEFORE INSERT ON pai FOR EACH ROW SET NEW.nome = upper(NEW.nome);
+CREATE PROCEDURE pr_tudo() SELECT 1;
 "#;
 // #endregion
 
@@ -233,7 +326,15 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         m.insert(
             format!("tabela {tk}"),
             if exato {
-                format!("comentário={:?} view={}", t.comentario, t.view)
+                format!(
+                    "comentário={:?} view={} unlogged={} partição={:?} de={:?} limites={:?}",
+                    t.comentario,
+                    t.view,
+                    t.unlogged,
+                    t.particao,
+                    t.particao_de.rsplit('.').next().unwrap_or(""),
+                    t.limites
+                )
             } else {
                 format!("view={}", t.view)
             },
@@ -244,7 +345,7 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         for c in &t.colunas {
             let v = if exato {
                 format!(
-                    "tipo={:?} nulo={} pk={} único={} default={:?} calculada={:?} virtual={} identidade={:?} início={:?} passo={:?} comentário={:?}",
+                    "tipo={:?} nulo={} pk={} único={} default={:?} calculada={:?} virtual={} identidade={:?} início={:?} passo={:?} comentário={:?} invisível={} srid={:?}",
                     c.tipo,
                     c.nulo,
                     c.pk,
@@ -255,7 +356,9 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
                     c.identidade,
                     c.seq_inicio,
                     c.seq_passo,
-                    c.comentario
+                    c.comentario,
+                    c.invisivel,
+                    c.srid
                 )
             } else {
                 format!(
@@ -271,8 +374,8 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         for i in &t.indices {
             let v = if exato {
                 format!(
-                    "único={} colunas={:?} definição={:?}",
-                    i.unico, i.colunas, i.definicao
+                    "único={} colunas={:?} definição={:?} restrição={}",
+                    i.unico, i.colunas, i.definicao, i.restricao
                 )
             } else {
                 format!("único={}", i.unico)
@@ -283,7 +386,17 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             m.insert(
                 format!("check {tk}.{}", r.nome.to_lowercase()),
                 if exato {
-                    r.expressao.clone()
+                    format!("{} não validada={}", r.expressao, r.nao_validada)
+                } else {
+                    String::new()
+                },
+            );
+        }
+        for x in &t.exclusoes {
+            m.insert(
+                format!("exclude {tk}.{}", x.nome.to_lowercase()),
+                if exato {
+                    x.expressao.clone()
                 } else {
                     String::new()
                 },
@@ -300,10 +413,23 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         };
         m.insert(
             format!("fk {de}.{}", l.nome.to_lowercase()),
-            format!(
-                "{:?} -> {para} {:?} excluir={:?} atualizar={:?}",
-                l.de_colunas, l.para_colunas, l.ao_excluir, l.ao_atualizar
-            ),
+            if exato {
+                format!(
+                    "{:?} -> {para} {:?} excluir={:?} atualizar={:?} adiável={:?} full={} só={:?}",
+                    l.de_colunas,
+                    l.para_colunas,
+                    l.ao_excluir,
+                    l.ao_atualizar,
+                    l.adiavel,
+                    l.completa,
+                    l.so_campos
+                )
+            } else {
+                format!(
+                    "{:?} -> {para} {:?} excluir={:?} atualizar={:?}",
+                    l.de_colunas, l.para_colunas, l.ao_excluir, l.ao_atualizar
+                )
+            },
         );
     }
     if exato {
@@ -311,8 +437,15 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             m.insert(
                 format!("tipo {}.{}", t.schema, t.nome),
                 format!(
-                    "{} {:?} base={:?} regra={:?}",
-                    t.tipo, t.valores, t.base, t.regra
+                    "{} {:?} base={:?} regra={:?} campos={:?}",
+                    t.tipo,
+                    t.valores,
+                    t.base,
+                    t.regra,
+                    t.campos
+                        .iter()
+                        .map(|c| format!("{} {}", c.nome, c.tipo))
+                        .collect::<Vec<_>>()
                 ),
             );
         }
@@ -607,6 +740,22 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
         "a fonte {nome_origem} não montou: {recusados:#?}"
     );
     let lido = catalogo::ler(&db, origem.tipo, &banco_fonte).expect("ler a fonte");
+    // A garantia genérica: o que o diagrama não modela (função, gatilho, tipo range,
+    // procedimento) aparece no topo do DDL, de qualquer caminho que leia o banco
+    let topo = avisos(&ddl::gerar(&lido, dialeto));
+    let nao_modelados: &[&str] = if origem.tipo == TipoBanco::Postgres {
+        &["f_tudo", "tgf_tudo", "tg_tudo", "faixa_tudo"]
+    } else {
+        &["tg_tudo", "pr_tudo"]
+    };
+    for n in nao_modelados {
+        r.linhas += 1;
+        if !topo.contains(n) {
+            r.divergencias.push(format!(
+                "{nome_origem} pelo catálogo: {n} não é modelado e o topo do DDL não avisa"
+            ));
+        }
+    }
     for (caminho, diagrama) in caminhos(&lido, fonte_sql) {
         let diagrama = match diagrama {
             Ok(d) => d,

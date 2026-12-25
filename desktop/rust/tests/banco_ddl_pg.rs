@@ -208,6 +208,7 @@ fn diagrama_dificil() -> Diagrama {
     animal.regras.push(Regra {
         nome: "animal_peso_check".into(),
         expressao: "(peso >= (0)::numeric)".into(),
+        ..Default::default()
     });
     animal.indices.push(Indice {
         nome: "animal_lote_idx".into(),

@@ -109,6 +109,14 @@ pub fn aplicar(
     nome: &str,
     texto: &str,
 ) -> Result<String, String> {
+    // A partição (PARTITION OF) tem os campos da mãe: sem campos e sem mudança, fica como está
+    if let Some(t) = id_antigo.and_then(|id| diagrama.tabela(id))
+        && !t.particao_de.is_empty()
+        && texto.trim().is_empty()
+        && nome_para_texto(diagrama, &t.id()) == nome
+    {
+        return Ok(t.id());
+    }
     let mut copia = diagrama.clone();
     let id = aplicar_em(&mut copia, id_antigo, nome, texto)?;
     *diagrama = copia;
@@ -211,6 +219,8 @@ fn aplicar_em(
             // O ON UPDATE do MySQL não tem como ser escrito no editor: fica com o mesmo tipo
             if velha.tipo.trim().eq_ignore_ascii_case(coluna.tipo.trim()) {
                 coluna.ao_atualizar = velha.ao_atualizar.clone();
+                coluna.invisivel = velha.invisivel;
+                coluna.srid = velha.srid.clone();
             }
         }
         colunas.push(coluna);
@@ -286,6 +296,11 @@ fn aplicar_em(
                 view: t.view,
                 regras: t.regras.clone(),
                 indices,
+                unlogged: t.unlogged,
+                particao: t.particao.clone(),
+                particao_de: t.particao_de.clone(),
+                limites: t.limites.clone(),
+                exclusoes: t.exclusoes.clone(),
                 ..nova
             }
         }
@@ -327,6 +342,44 @@ fn aplicar_em(
         .iter()
         .map(|(_, alvo)| resolver_alvo(diagrama, alvo, &id_novo))
         .collect::<Result<_, _>>()?;
+    // A FK só vale para um campo que é PK (sozinho) ou único, e com tipo compatível
+    for ((campo, _), (alvo_t, alvo_c)) in refs.iter().zip(&alvos) {
+        let Some(t) = diagrama.tabela(alvo_t) else {
+            continue;
+        };
+        let Some(destino) = t.coluna(alvo_c) else {
+            continue;
+        };
+        let pks: Vec<&str> = t
+            .colunas
+            .iter()
+            .filter(|c| c.pk)
+            .map(|c| c.nome.as_str())
+            .collect();
+        let unico = destino.unico
+            || pks == [alvo_c.as_str()]
+            || t.indices.iter().any(|i| {
+                i.unico
+                    && i.colunas == [alvo_c.clone()]
+                    && (i.restricao
+                        || i.definicao.is_empty()
+                        || super::seguro::indice_simples(&i.definicao))
+            });
+        if !unico {
+            return Err(format!(
+                "{campo} -> {}.{alvo_c}: o campo de destino não é chave primária nem único, e o banco recusa a FK.",
+                t.nome
+            ));
+        }
+        if let Some(origem) = tabela.coluna(campo)
+            && !tipos_compativeis(&origem.tipo, &destino.tipo, diagrama)
+        {
+            return Err(format!(
+                "{campo} ({}) -> {}.{alvo_c} ({}): os tipos não combinam, e o banco recusa a FK.",
+                origem.tipo, t.nome, destino.tipo
+            ));
+        }
+    }
     for antiga in &saidas_antigas {
         let para = if Some(antiga.para.as_str()) == id_antigo {
             id_novo.clone()
@@ -1013,6 +1066,53 @@ const TIPOS: &[&str] = &[
     "number",
 ];
 
+// Se dois tipos podem ser ligados por FK (a mesma família: inteiros, textos, numéricos, datas;
+// o tipo do usuário só com ele mesmo)
+fn tipos_compativeis(a: &str, b: &str, diagrama: &Diagrama) -> bool {
+    let familia = |t: &str| -> String {
+        let (t, _) = super::seguro::separar_collate(t);
+        let t = t.trim().to_lowercase();
+        let t = t
+            .trim_end_matches(" auto_increment")
+            .replace(" unsigned", "")
+            .replace(" zerofill", "");
+        let raiz = t.split('(').next().unwrap_or("").trim().to_string();
+        if t.ends_with(']') {
+            return format!("array {raiz}");
+        }
+        match raiz.as_str() {
+            "smallint" | "integer" | "int" | "bigint" | "int2" | "int4" | "int8" | "serial"
+            | "bigserial" | "smallserial" | "serial4" | "serial8" | "serial2" | "tinyint"
+            | "mediumint" => "inteiro".into(),
+            "text" | "varchar" | "character varying" | "char" | "character" | "bpchar"
+            | "citext" | "nvarchar" | "nchar" | "tinytext" | "mediumtext" | "longtext"
+            | "string" => "texto".into(),
+            "numeric" | "decimal" | "real" | "double precision" | "float" | "double" | "float4"
+            | "float8" | "money" => "numero".into(),
+            "date" => "data".into(),
+            r if r.starts_with("timestamp") || r == "datetime" => "datahora".into(),
+            r => {
+                let nome = r
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or(r)
+                    .trim_matches('"')
+                    .to_string();
+                if diagrama
+                    .tipos
+                    .iter()
+                    .any(|u| u.nome.eq_ignore_ascii_case(&nome))
+                {
+                    format!("usuario {nome}")
+                } else {
+                    r.to_string()
+                }
+            }
+        }
+    };
+    familia(a) == familia(b)
+}
+
 // O tipo (sem tamanho, colchetes nem as palavras de continuação) é conhecido
 fn tipo_conhecido(base: &str) -> bool {
     TIPOS.contains(&base.trim())
@@ -1024,6 +1124,21 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
     let tipo = tipo.trim();
     if tipo.is_empty() || era.is_some_and(|e| e.trim().eq_ignore_ascii_case(tipo)) {
         return Ok(());
+    }
+    // `varchar(20) COLLATE "C"`: o COLLATE fica; o tipo é conferido sem ele
+    let (sem_collate, collate) = super::seguro::separar_collate(tipo);
+    if let Some(c) = collate {
+        let nome = c.trim_matches('"');
+        if nome.is_empty()
+            || !nome
+                .chars()
+                .all(|k| k.is_ascii_alphanumeric() || "_-.@".contains(k))
+        {
+            return Err(format!(
+                "o COLLATE {c} não é um nome de collation (letras, números, _ - . @)."
+            ));
+        }
+        return conferir_tipo(&sem_collate, diagrama, None);
     }
     let minusculo = tipo.to_lowercase();
     let sem_array = minusculo.trim_end_matches("[]").trim();

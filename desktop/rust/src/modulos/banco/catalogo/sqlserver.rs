@@ -39,5 +39,6 @@ pub const CONSULTAS: Consultas = Consultas {
     tipos: None,
     regras: None,
     indices: None,
+    inventario: &[],
 };
 // #endregion

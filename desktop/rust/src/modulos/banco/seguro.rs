@@ -784,12 +784,540 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
     } else {
         texto
     };
+    // O que o parser não lê e o DDL gera: o `SET NULL (b)` da FK (só nomes dentro) sai para a
+    // leitura; o `PARTITION BY` do MySQL é conferido à parte, pela regra dele
+    let sem_extras;
+    let texto = match sem_clausulas_extras(&fichas, d)? {
+        Some(t) => {
+            sem_extras = t;
+            sem_extras.as_str()
+        }
+        None => texto,
+    };
     let comandos = Parser::parse_sql(dia.as_ref(), texto).map_err(|e| e.to_string())?;
     match comandos.as_slice() {
         [s] if comando_permitido(s, texto) => Ok(()),
         [_] => Err("comando fora dos que o DDL gera".into()),
         v => Err(format!("{} comandos onde devia haver um", v.len())),
     }
+}
+
+// O comando sem o `(campos)` do `ON DELETE SET NULL (b)` e sem o `PARTITION BY` do MySQL (que
+// passa pelo [`particao_mysql`]); None quando não tem nenhum dos dois
+fn sem_clausulas_extras(fichas: &[Token], d: Dialeto) -> Result<Option<String>, String> {
+    let sig: Vec<usize> = (0..fichas.len())
+        .filter(|&i| !matches!(fichas[i], Token::Whitespace(_)))
+        .collect();
+    let palavra = |k: usize, p: &str| {
+        sig.get(k)
+            .is_some_and(|&i| matches!(&fichas[i], Token::Word(w) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case(p)))
+    };
+    let mut cortar: Vec<(usize, usize)> = Vec::new();
+    let mut profundidade = 0i32;
+    for k in 0..sig.len() {
+        match fichas[sig[k]] {
+            Token::LParen => profundidade += 1,
+            Token::RParen => profundidade -= 1,
+            _ => {}
+        }
+        // ON DELETE SET NULL|DEFAULT ( nome, nome )
+        if palavra(k, "ON")
+            && palavra(k + 1, "DELETE")
+            && palavra(k + 2, "SET")
+            && (palavra(k + 3, "NULL") || palavra(k + 3, "DEFAULT"))
+            && sig.get(k + 4).is_some_and(|&i| fichas[i] == Token::LParen)
+        {
+            let mut j = k + 5;
+            let mut nomes = 0;
+            loop {
+                match sig.get(j).map(|&i| &fichas[i]) {
+                    Some(Token::Word(_)) => nomes += 1,
+                    Some(Token::Comma) => {}
+                    Some(Token::RParen) if nomes > 0 => break,
+                    _ => return Err("ON DELETE SET (...) só com nomes de campo".into()),
+                }
+                j += 1;
+            }
+            cortar.push((sig[k + 4], sig[j] + 1));
+        }
+        if d == Dialeto::Mysql
+            && profundidade == 0
+            && palavra(k, "PARTITION")
+            && palavra(k + 1, "BY")
+        {
+            let resto: String = fichas[sig[k]..].iter().map(|f| f.to_string()).collect();
+            particao_mysql(
+                resto.trim_end_matches(|c: char| c == ';' || c.is_whitespace()),
+                None,
+            )?;
+            cortar.push((sig[k], fichas.len()));
+            break;
+        }
+    }
+    if cortar.is_empty() {
+        return Ok(None);
+    }
+    let mut saida = String::new();
+    let mut i = 0;
+    for (a, b) in cortar {
+        saida.extend(fichas[i..a].iter().map(|f| f.to_string()));
+        i = b;
+    }
+    saida.extend(fichas[i..].iter().map(|f| f.to_string()));
+    Ok(Some(saida))
+}
+
+/// As funções que o MySQL aceita no particionamento.
+const FUNCOES_PARTICAO: &[&str] = &[
+    "year",
+    "to_days",
+    "to_seconds",
+    "unix_timestamp",
+    "month",
+    "dayofmonth",
+    "dayofweek",
+    "dayofyear",
+    "weekday",
+    "quarter",
+    "hour",
+    "minute",
+    "second",
+    "microsecond",
+    "abs",
+    "ceiling",
+    "floor",
+    "mod",
+    "datediff",
+    "extract",
+    "yearweek",
+    "day",
+];
+
+/// O `PARTITION BY` do MySQL, conferido e reescrito: `RANGE|LIST [COLUMNS] (expr)` com as
+/// partições (`VALUES LESS THAN (...)`, `VALUES IN (...)`), ou `HASH (expr)` / `KEY (campos)`
+/// com `PARTITIONS n`. Nas expressões só campos (os da tabela, quando dados), números e as
+/// funções de partição; nos valores só literais e MAXVALUE.
+pub fn particao_mysql(texto: &str, campos: Option<&[String]>) -> Result<String, String> {
+    let fichas: Vec<Token> = Tokenizer::new(&MySqlDialect {}, texto)
+        .tokenize()
+        .map_err(|e| e.message)?
+        .into_iter()
+        .filter(|f| !matches!(f, Token::Whitespace(_)))
+        .collect();
+    let mut p = 0usize;
+    let erro = |o_que: &str| Err::<String, String>(format!("particionamento: {o_que}"));
+    let eh = |p: usize, s: &str| matches!(fichas.get(p), Some(Token::Word(w)) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case(s));
+    let nome = |f: Option<&Token>| match f {
+        Some(Token::Word(w)) => Some(w.value.clone()),
+        _ => None,
+    };
+    if !(eh(0, "PARTITION") && eh(1, "BY")) {
+        return erro("tem de começar com PARTITION BY");
+    }
+    p += 2;
+    let mut saida = String::from("PARTITION BY ");
+    if eh(p, "LINEAR") {
+        saida.push_str("LINEAR ");
+        p += 1;
+    }
+    // A expressão entre parênteses (os campos e as funções de partição)
+    let expressao = |p: &mut usize| -> Result<String, String> {
+        if fichas.get(*p) != Some(&Token::LParen) {
+            return Err("falta o ( da expressão".into());
+        }
+        let mut prof = 0;
+        let mut out = String::new();
+        loop {
+            let f = fichas.get(*p).ok_or("expressão sem fim")?;
+            match f {
+                Token::LParen => prof += 1,
+                Token::RParen => prof -= 1,
+                Token::Word(w) => {
+                    let funcao = fichas.get(*p + 1) == Some(&Token::LParen);
+                    let v = w.value.to_lowercase();
+                    if funcao {
+                        if w.quote_style.is_some() || !FUNCOES_PARTICAO.contains(&v.as_str()) {
+                            return Err(format!(
+                                "a função {} não vale no particionamento",
+                                w.value
+                            ));
+                        }
+                    } else if let Some(c) = campos {
+                        if !c.iter().any(|k| k.eq_ignore_ascii_case(&w.value))
+                            && !matches!(v.as_str(), "year" | "month" | "day" | "from")
+                        {
+                            return Err(format!("{} não é campo da tabela", w.value));
+                        }
+                    }
+                }
+                Token::Number(..)
+                | Token::Comma
+                | Token::Plus
+                | Token::Minus
+                | Token::Mul
+                | Token::Div
+                | Token::Mod => {}
+                outro => return Err(format!("{outro} não vale na expressão")),
+            }
+            out.push_str(&match f {
+                Token::Word(w) if w.quote_style.is_some() => {
+                    format!("`{}`", w.value.replace('`', "``"))
+                }
+                Token::Comma => ", ".into(),
+                outro => outro.to_string(),
+            });
+            *p += 1;
+            if prof == 0 {
+                return Ok(out);
+            }
+        }
+    };
+    // Os valores de uma partição: literais, MAXVALUE e NULL
+    let valores = |p: &mut usize| -> Result<String, String> {
+        if fichas.get(*p) != Some(&Token::LParen) {
+            return Err("falta o ( dos valores".into());
+        }
+        *p += 1;
+        let mut out = Vec::new();
+        let mut sinal = "";
+        loop {
+            match fichas.get(*p) {
+                Some(Token::Minus) => sinal = "-",
+                Some(Token::Number(n, _)) => {
+                    out.push(format!("{sinal}{n}"));
+                    sinal = "";
+                }
+                Some(Token::SingleQuotedString(t)) => {
+                    out.push(format!("'{}'", t.replace('\\', "\\\\").replace('\'', "''")))
+                }
+                Some(Token::Word(w))
+                    if w.quote_style.is_none()
+                        && (w.value.eq_ignore_ascii_case("MAXVALUE")
+                            || w.value.eq_ignore_ascii_case("NULL")) =>
+                {
+                    out.push(w.value.to_uppercase())
+                }
+                Some(Token::Comma) => {}
+                Some(Token::RParen) => {
+                    *p += 1;
+                    return Ok(format!("({})", out.join(", ")));
+                }
+                Some(outro) => return Err(format!("{outro} não vale nos valores da partição")),
+                None => return Err("valores sem fim".into()),
+            }
+            *p += 1;
+        }
+    };
+    if eh(p, "RANGE") || eh(p, "LIST") {
+        let range = eh(p, "RANGE");
+        saida.push_str(if range { "RANGE " } else { "LIST " });
+        p += 1;
+        if eh(p, "COLUMNS") {
+            saida.push_str("COLUMNS ");
+            p += 1;
+        }
+        saida.push_str(&expressao(&mut p)?);
+        if fichas.get(p) != Some(&Token::LParen) {
+            return erro("faltam as partições");
+        }
+        p += 1;
+        let mut partes = Vec::new();
+        loop {
+            if !eh(p, "PARTITION") {
+                return erro("esperava PARTITION");
+            }
+            let n = nome(fichas.get(p + 1)).ok_or("partição sem nome")?;
+            p += 2;
+            if !eh(p, "VALUES") {
+                return erro("esperava VALUES");
+            }
+            p += 1;
+            let limite = if range {
+                if !(eh(p, "LESS") && eh(p + 1, "THAN")) {
+                    return erro("esperava LESS THAN");
+                }
+                p += 2;
+                if eh(p, "MAXVALUE") {
+                    p += 1;
+                    "LESS THAN MAXVALUE".to_string()
+                } else {
+                    format!("LESS THAN {}", valores(&mut p)?)
+                }
+            } else {
+                if !eh(p, "IN") {
+                    return erro("esperava IN");
+                }
+                p += 1;
+                format!("IN {}", valores(&mut p)?)
+            };
+            partes.push(format!(
+                "PARTITION `{}` VALUES {limite}",
+                n.replace('`', "``")
+            ));
+            match fichas.get(p) {
+                Some(Token::Comma) => p += 1,
+                Some(Token::RParen) => {
+                    p += 1;
+                    break;
+                }
+                _ => return erro("esperava , ou )"),
+            }
+        }
+        saida.push_str(&format!(" ({})", partes.join(", ")));
+    } else if eh(p, "HASH") || eh(p, "KEY") {
+        let hash = eh(p, "HASH");
+        saida.push_str(if hash { "HASH " } else { "KEY " });
+        p += 1;
+        saida.push_str(&expressao(&mut p)?);
+        if eh(p, "PARTITIONS") {
+            match fichas.get(p + 1) {
+                Some(Token::Number(n, _)) if n.chars().all(|c| c.is_ascii_digit()) => {
+                    saida.push_str(&format!(" PARTITIONS {n}"))
+                }
+                _ => return erro("PARTITIONS sem número"),
+            }
+            p += 2;
+        }
+    } else {
+        return erro("só RANGE, LIST, HASH ou KEY");
+    }
+    if p != fichas.len() {
+        return erro("sobrou texto depois das partições");
+    }
+    Ok(saida)
+}
+
+/// A chave de partição do Postgres (`RANGE (dt)`, `LIST (a, b)`, `HASH ((lower(x)))`),
+/// conferida: só campos da tabela ou expressões imutáveis.
+pub fn chave_particao(texto: &str, campos: &[String]) -> Result<String, String> {
+    let t = texto.trim();
+    let (metodo, _) = t
+        .split_once(|c: char| c == ' ' || c == '(')
+        .ok_or("chave de partição sem método")?;
+    let metodo = metodo.to_uppercase();
+    if !matches!(metodo.as_str(), "RANGE" | "LIST" | "HASH") {
+        return Err(format!("método de partição {metodo} desconhecido"));
+    }
+    let resto = t[metodo.len()..].trim();
+    let dentro = resto
+        .strip_prefix('(')
+        .and_then(|r| r.strip_suffix(')'))
+        .ok_or("a chave de partição tem de vir entre parênteses")?;
+    let mut itens = Vec::new();
+    for item in dividir_virgulas(dentro) {
+        let item = item.trim();
+        if item.starts_with('(') {
+            let e = expressao(item, Dialeto::Postgres, Uso::Campos(campos))?;
+            imutavel_pg(&e)?;
+            itens.push(format!("({e})"));
+        } else {
+            let e = expressao(item, Dialeto::Postgres, Uso::Campos(campos))?;
+            if !campos
+                .iter()
+                .any(|c| super::ddl::ident(c, Dialeto::Postgres) == e)
+            {
+                return Err(format!("{item} não é campo da tabela"));
+            }
+            itens.push(e);
+        }
+    }
+    if itens.is_empty() {
+        return Err("chave de partição vazia".into());
+    }
+    Ok(format!("{metodo} ({})", itens.join(", ")))
+}
+
+/// Os limites de uma partição do Postgres (`FOR VALUES FROM ('2025-01-01') TO (...)`, `IN
+/// (...)`, `WITH (MODULUS 4, REMAINDER 0)` ou `DEFAULT`), só com literais.
+pub fn limites_particao(texto: &str) -> Result<String, String> {
+    let fichas = Tokenizer::new(&PostgreSqlDialect {}, texto)
+        .tokenize()
+        .map_err(|e| e.message)?;
+    let mut saida = String::new();
+    for f in &fichas {
+        match f {
+            Token::Whitespace(_) => saida.push(' '),
+            Token::Word(w)
+                if w.quote_style.is_none()
+                    && [
+                        "FOR",
+                        "VALUES",
+                        "FROM",
+                        "TO",
+                        "IN",
+                        "WITH",
+                        "MODULUS",
+                        "REMAINDER",
+                        "MINVALUE",
+                        "MAXVALUE",
+                        "DEFAULT",
+                        "TRUE",
+                        "FALSE",
+                        "NULL",
+                    ]
+                    .iter()
+                    .any(|p| w.value.eq_ignore_ascii_case(p)) =>
+            {
+                saida.push_str(&w.value.to_uppercase())
+            }
+            Token::SingleQuotedString(t) => saida.push_str(&format!("'{}'", t.replace('\'', "''"))),
+            Token::Number(n, _) => saida.push_str(n),
+            Token::LParen | Token::RParen | Token::Comma | Token::Minus => {
+                saida.push_str(&f.to_string())
+            }
+            outro => return Err(format!("{outro} não vale nos limites da partição")),
+        }
+    }
+    let saida = saida.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !(saida.starts_with("FOR VALUES") || saida == "DEFAULT") {
+        return Err("limites de partição têm de começar com FOR VALUES (ou ser DEFAULT)".into());
+    }
+    Ok(saida)
+}
+
+/// A restrição EXCLUDE do Postgres (`EXCLUDE USING gist (r WITH &&)`), conferida: método
+/// conhecido, campos da tabela (ou expressões imutáveis), operadores só de símbolos e o
+/// WHERE opcional também conferido.
+pub fn exclusao(texto: &str, campos: &[String]) -> Result<String, String> {
+    let t = texto.trim();
+    let sem = t
+        .get(..7)
+        .filter(|p| p.eq_ignore_ascii_case("EXCLUDE"))
+        .map(|_| t[7..].trim())
+        .ok_or("tem de começar com EXCLUDE")?;
+    let (metodo, resto) = match sem.get(..5) {
+        Some(p) if p.eq_ignore_ascii_case("USING") => {
+            let r = sem[5..].trim();
+            let fim = r
+                .find(|c: char| c == '(' || c.is_whitespace())
+                .ok_or("EXCLUDE sem elementos")?;
+            (r[..fim].to_lowercase(), r[fim..].trim())
+        }
+        _ => ("btree".to_string(), sem),
+    };
+    if !matches!(
+        metodo.as_str(),
+        "gist" | "btree" | "hash" | "spgist" | "gin" | "brin"
+    ) {
+        return Err(format!("método {metodo} desconhecido"));
+    }
+    // Os elementos: até o parêntese que fecha o primeiro
+    let mut prof = 0;
+    let mut fim = None;
+    let mut aspas = None;
+    for (i, c) in resto.char_indices() {
+        match aspas {
+            Some(a) if c == a => aspas = None,
+            Some(_) => {}
+            None => match c {
+                '\'' | '"' => aspas = Some(c),
+                '(' => prof += 1,
+                ')' => {
+                    prof -= 1;
+                    if prof == 0 {
+                        fim = Some(i);
+                        break;
+                    }
+                }
+                _ => {}
+            },
+        }
+    }
+    let fim = fim.ok_or("EXCLUDE sem o ) dos elementos")?;
+    if !resto.starts_with('(') {
+        return Err("EXCLUDE sem os elementos entre parênteses".into());
+    }
+    let elementos = &resto[1..fim];
+    let depois = resto[fim + 1..].trim();
+    let mut saida = Vec::new();
+    for elemento in dividir_virgulas(elementos) {
+        let e = elemento.trim();
+        let pos = e
+            .to_uppercase()
+            .rfind(" WITH ")
+            .ok_or("cada elemento do EXCLUDE precisa de WITH operador")?;
+        let (alvo, op) = (e[..pos].trim(), e[pos + 6..].trim());
+        if op.is_empty() || !op.chars().all(|c| "&|<>=!@#~-+*/%^?".contains(c)) {
+            return Err(format!("o operador {op} não vale (só símbolos)"));
+        }
+        let alvo = if alvo.starts_with('(') {
+            let x = expressao(alvo, Dialeto::Postgres, Uso::Campos(campos))?;
+            imutavel_pg(&x)?;
+            format!("({x})")
+        } else {
+            // campo [opclass]
+            let mut p = alvo.rsplitn(2, ' ');
+            let ultimo = p.next().unwrap_or("");
+            let (campo, classe) = match p.next() {
+                Some(c)
+                    if ultimo
+                        .chars()
+                        .all(|k| k.is_ascii_alphanumeric() || k == '_') =>
+                {
+                    (c.trim(), Some(ultimo))
+                }
+                _ => (alvo, None),
+            };
+            let x = expressao(campo, Dialeto::Postgres, Uso::Campos(campos))?;
+            if !campos
+                .iter()
+                .any(|c| super::ddl::ident(c, Dialeto::Postgres) == x)
+            {
+                return Err(format!("{campo} não é campo da tabela"));
+            }
+            match classe {
+                Some(k) => format!("{x} {k}"),
+                None => x,
+            }
+        };
+        saida.push(format!("{alvo} WITH {op}"));
+    }
+    if saida.is_empty() {
+        return Err("EXCLUDE sem elementos".into());
+    }
+    let mut def = format!("EXCLUDE USING {metodo} ({})", saida.join(", "));
+    if !depois.is_empty() {
+        let w = depois
+            .get(..5)
+            .filter(|p| p.eq_ignore_ascii_case("WHERE"))
+            .map(|_| depois[5..].trim())
+            .ok_or("depois dos elementos só WHERE")?;
+        let x = expressao(w, Dialeto::Postgres, Uso::Campos(campos))?;
+        imutavel_pg(&x)?;
+        def.push_str(&format!(" WHERE ({x})"));
+    }
+    Ok(def)
+}
+
+// Divide nas vírgulas de fora de parênteses e aspas
+fn dividir_virgulas(texto: &str) -> Vec<String> {
+    let mut partes = vec![String::new()];
+    let mut prof = 0;
+    let mut aspas: Option<char> = None;
+    for c in texto.chars() {
+        match aspas {
+            Some(a) => {
+                if c == a {
+                    aspas = None;
+                }
+            }
+            None => match c {
+                '\'' | '"' => aspas = Some(c),
+                '(' => prof += 1,
+                ')' => prof -= 1,
+                ',' if prof == 0 => {
+                    partes.push(String::new());
+                    continue;
+                }
+                _ => {}
+            },
+        }
+        partes.last_mut().unwrap().push(c);
+    }
+    partes
+        .into_iter()
+        .filter(|p| !p.trim().is_empty())
+        .collect()
 }
 
 /// Divide o script nos comandos (nos `;` de fora de aspas e comentários), cada um com o seu

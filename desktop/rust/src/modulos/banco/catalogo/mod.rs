@@ -35,6 +35,9 @@ pub struct Consultas {
     pub tipos: Option<&'static str>,
     pub regras: Option<&'static str>,
     pub indices: Option<&'static str>,
+    /// O inventário (tipo, esquema, nome, tabela, detalhe): tudo o que existe no banco, para o
+    /// [`conferir_inventario`] dizer o que o diagrama não representa. Cada parte é uma consulta.
+    pub inventario: &'static [&'static str],
 }
 
 /// As linhas já lidas, em texto (o [`montar`] não depende do banco).
@@ -47,6 +50,7 @@ pub struct Linhas {
     pub tipos: Vec<BTreeMap<String, String>>,
     pub regras: Vec<BTreeMap<String, String>>,
     pub indices: Vec<BTreeMap<String, String>>,
+    pub inventario: Vec<BTreeMap<String, String>>,
 }
 // #endregion
 
@@ -89,8 +93,22 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
             .map(|sql| consultar(db, sql, "os índices"))
             .transpose()?
             .unwrap_or_default(),
+        inventario: Vec::new(),
     };
+    let mut linhas = linhas;
+    let mut sem_inventario = Vec::new();
+    for sql in c.inventario {
+        match consultar(db, sql, "o inventário") {
+            Ok(l) => linhas.inventario.extend(l),
+            Err(e) => sem_inventario.push(e),
+        }
+    }
     let mut diagrama = montar(&linhas);
+    for e in sem_inventario {
+        diagrama.avisos.push(format!(
+            "{e} (a conferência do que o diagrama não guarda ficou incompleta)"
+        ));
+    }
     // O pg_get_expr quebra o CASE em linhas; no diagrama (e no editor, um campo por linha) a
     // expressão fica numa linha só
     for t in &mut diagrama.tabelas {
@@ -199,6 +217,10 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             nome: campo(l, "nome"),
             comentario: campo(l, "comentario"),
             view: campo(l, "tipo").to_uppercase().contains("VIEW"),
+            unlogged: campo(l, "unlogged") == "YES",
+            particao: campo(l, "particao"),
+            particao_de: campo(l, "particao_de"),
+            limites: campo(l, "limites"),
             ..Default::default()
         })
         .collect();
@@ -211,11 +233,26 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
         .map(|(i, t)| (t.id(), i))
         .collect();
 
-    // Campos na ordem do banco
+    // Campos na ordem do banco (um campo só uma vez, mesmo que a consulta repita a linha)
+    let mut avisos = Vec::new();
     let mut colunas: Vec<&BTreeMap<String, String>> = linhas.colunas.iter().collect();
     colunas.sort_by_key(|l| campo(l, "ordem").parse::<i64>().unwrap_or(0));
     for l in colunas {
         if let Some(&i) = indice.get(&id(&campo(l, "esquema"), &campo(l, "tabela"))) {
+            if tabelas[i]
+                .colunas
+                .iter()
+                .any(|c| c.nome == campo(l, "nome"))
+            {
+                continue;
+            }
+            if campo(l, "seq_leitura") == "NO" {
+                avisos.push(format!(
+                    "{}.{}: sem permissão de SELECT na sequência, a posição dela não foi lida (o DDL não continua dos ids que já existem)",
+                    tabelas[i].nome,
+                    campo(l, "nome")
+                ));
+            }
             tabelas[i].colunas.push(Coluna {
                 nome: campo(l, "nome"),
                 tipo: campo(l, "tipo"),
@@ -229,6 +266,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 seq_passo: campo(l, "seq_passo").parse().ok(),
                 seq_atual: campo(l, "seq_atual").parse().ok(),
                 ao_atualizar: campo(l, "ao_atualizar"),
+                invisivel: campo(l, "invisivel") == "YES",
                 ..Default::default()
             });
         }
@@ -246,10 +284,30 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             .or_default()
             .push(l);
     }
-    for ((tabela, _), membros) in por_restricao {
+    for ((tabela, restricao), membros) in por_restricao {
         let Some(&i) = indice.get(&tabela) else {
             continue;
         };
+        // Único de vários campos, ou com nome que não é o padrão (`t_c_key` no Postgres, o
+        // nome do campo no MySQL): fica como restrição com nome
+        let unico = !campo(membros[0], "tipo")
+            .to_uppercase()
+            .starts_with("PRIMARY");
+        let coluna0 = campo(membros[0], "coluna");
+        let padrao =
+            restricao == format!("{}_{}_key", tabelas[i].nome, coluna0) || restricao == coluna0;
+        if unico && (membros.len() > 1 || !padrao) {
+            let mut membros = membros.clone();
+            membros.sort_by_key(|l| campo(l, "posicao").parse::<i64>().unwrap_or(0));
+            tabelas[i].indices.push(Indice {
+                nome: restricao.clone(),
+                colunas: membros.iter().map(|l| campo(l, "coluna")).collect(),
+                unico: true,
+                restricao: true,
+                ..Default::default()
+            });
+            continue;
+        }
         for l in &membros {
             let nome = campo(l, "coluna");
             if let Some(c) = tabelas[i].colunas.iter_mut().find(|c| c.nome == nome) {
@@ -302,6 +360,9 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             inferida: false,
             ao_excluir: acao(&campo(membros[0], "ao_excluir")),
             ao_atualizar: acao(&campo(membros[0], "ao_atualizar")),
+            adiavel: adiavel(&campo(membros[0], "definicao")),
+            completa: campo(membros[0], "definicao").contains("MATCH FULL"),
+            so_campos: so_campos(&campo(membros[0], "definicao")),
         });
     }
 
@@ -309,9 +370,18 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
     for l in &linhas.regras {
         if let Some(&i) = indice.get(&id(&campo(l, "esquema"), &campo(l, "tabela"))) {
             let definicao = campo(l, "definicao");
+            if campo(l, "tipo") == "x" {
+                tabelas[i].exclusoes.push(Regra {
+                    nome: campo(l, "nome"),
+                    expressao: definicao,
+                    ..Default::default()
+                });
+                continue;
+            }
             tabelas[i].regras.push(Regra {
                 nome: campo(l, "nome"),
                 expressao: expressao_do_check(&definicao),
+                nao_validada: campo(l, "nao_validada") == "YES",
             });
         }
     }
@@ -327,6 +397,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 },
                 unico: campo(l, "unico").eq_ignore_ascii_case("YES"),
                 definicao: campo(l, "definicao"),
+                ..Default::default()
             });
         }
     }
@@ -347,18 +418,209 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             base: campo(l, "base"),
             regra: campo(l, "regra"),
             nao_nulo: campo(l, "nao_nulo").eq_ignore_ascii_case("YES"),
+            campos: if campo(l, "tipo") == "composto" {
+                campo(l, "valores")
+                    .lines()
+                    .filter_map(campo_composto)
+                    .collect()
+            } else {
+                Vec::new()
+            },
         })
         .collect();
+    for t in &mut tipos {
+        if t.tipo == "composto" {
+            t.valores.clear();
+        }
+    }
     tipos.sort_by(|a, b| {
         (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str()))
     });
-    Diagrama {
+    let mut d = Diagrama {
         versao: Diagrama::VERSAO,
         tabelas,
         ligacoes,
         tipos,
+        avisos,
         ..Default::default()
+    };
+    // O SRID (MySQL 8) vem do inventário
+    for l in linhas
+        .inventario
+        .iter()
+        .filter(|l| campo(l, "tipo") == "srid")
+    {
+        if let Some(t) = d
+            .tabelas
+            .iter_mut()
+            .find(|t| t.schema == campo(l, "esquema") && t.nome == campo(l, "tabela"))
+            && let Some(c) = t.colunas.iter_mut().find(|c| c.nome == campo(l, "nome"))
+        {
+            c.srid = campo(l, "detalhe");
+        }
     }
+    let faltas = conferir_inventario(&d, &linhas.inventario);
+    d.avisos.extend(faltas);
+    d
+}
+
+// Um campo do tipo composto: `nome tipo` (o nome como o quote_ident devolve)
+fn campo_composto(linha: &str) -> Option<Coluna> {
+    let linha = linha.trim();
+    let (nome, tipo) = if let Some(resto) = linha.strip_prefix('"') {
+        let mut nome = String::new();
+        let mut chars = resto.char_indices().peekable();
+        let mut fim = None;
+        while let Some((i, c)) = chars.next() {
+            if c == '"' {
+                if chars.peek().map(|p| p.1) == Some('"') {
+                    nome.push('"');
+                    chars.next();
+                } else {
+                    fim = Some(i + 1);
+                    break;
+                }
+            } else {
+                nome.push(c);
+            }
+        }
+        (nome, resto[fim?..].trim().to_string())
+    } else {
+        let (n, t) = linha.split_once(' ')?;
+        (n.to_string(), t.trim().to_string())
+    };
+    (!nome.is_empty() && !tipo.is_empty()).then(|| Coluna {
+        nome,
+        tipo,
+        nulo: true,
+        ..Default::default()
+    })
+}
+
+// A FK adiável, pelo texto do pg_get_constraintdef
+fn adiavel(definicao: &str) -> String {
+    if definicao.contains("INITIALLY DEFERRED") {
+        "DEFERRABLE INITIALLY DEFERRED".into()
+    } else if definicao.contains(" DEFERRABLE") && !definicao.contains("NOT DEFERRABLE") {
+        "DEFERRABLE".into()
+    } else {
+        String::new()
+    }
+}
+
+// `ON DELETE SET NULL (b)`: os campos entre parênteses
+fn so_campos(definicao: &str) -> Vec<String> {
+    for acao in ["ON DELETE SET NULL (", "ON DELETE SET DEFAULT ("] {
+        if let Some(i) = definicao.find(acao) {
+            let resto = &definicao[i + acao.len()..];
+            if let Some(f) = resto.find(')') {
+                return resto[..f]
+                    .split(',')
+                    .map(|c| c.trim().trim_matches('"').replace("\"\"", "\""))
+                    .filter(|c| !c.is_empty())
+                    .collect();
+            }
+        }
+    }
+    Vec::new()
+}
+
+/// O que o inventário do banco tem e o diagrama não representa: um aviso por tipo de objeto,
+/// com os nomes (o que ninguém previu também aparece: o tipo vem do catálogo).
+pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]) -> Vec<String> {
+    let campo = |l: &BTreeMap<String, String>, k: &str| l.get(k).cloned().unwrap_or_default();
+    let tabela = |esquema: &str, nome: &str| {
+        d.tabelas
+            .iter()
+            .find(|t| t.nome == nome && (t.schema == esquema || esquema.is_empty()))
+    };
+    let mut faltas: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for l in inventario {
+        let (tipo, esquema, nome, dono, detalhe) = (
+            campo(l, "tipo"),
+            campo(l, "esquema"),
+            campo(l, "nome"),
+            campo(l, "tabela"),
+            campo(l, "detalhe"),
+        );
+        let qualificado = if dono.is_empty() {
+            nome.clone()
+        } else {
+            format!("{dono}.{nome}")
+        };
+        let da_tabela = || tabela(&esquema, &dono);
+        let falta: Option<String> = match tipo.as_str() {
+            "srid" | "tipo multirange" => None,
+            "tabela" => match tabela(&esquema, &nome) {
+                None => Some("tabelas que não foram lidas".into()),
+                Some(t) if detalhe == "particionada" && t.particao.is_empty() => {
+                    Some("particionamentos que não foram lidos".into())
+                }
+                Some(t) if detalhe == "partição" && t.particao_de.is_empty() => {
+                    Some("partições que não foram lidas".into())
+                }
+                Some(t) if detalhe == "unlogged" && !t.unlogged => {
+                    Some("UNLOGGED que não foi lido".into())
+                }
+                _ => None,
+            },
+            "view" | "view materializada" => tabela(&esquema, &nome)
+                .is_none()
+                .then(|| format!("{tipo}s que não foram lidas")),
+            "tabela externa" => {
+                Some("tabelas externas (FOREIGN TABLE), que saem como tabela comum".into())
+            }
+            "sequência" => {
+                let usada = d.tabelas.iter().any(|t| {
+                    (t.nome == dono) || t.colunas.iter().any(|c| c.padrao.contains(&nome))
+                });
+                (!usada).then(|| "sequências que nenhum campo usa (não vão no DDL)".into())
+            }
+            "tipo composto" | "enum" | "domínio" => (!d
+                .tipos
+                .iter()
+                .any(|t| t.nome == nome && (t.schema == esquema || t.schema.is_empty())))
+            .then(|| format!("{tipo}s que não foram lidos")),
+            "índice" => (!da_tabela().is_some_and(|t| t.indices.iter().any(|i| i.nome == nome)))
+                .then(|| "índices que não foram lidos".into()),
+            "restrição p" => (!da_tabela().is_some_and(|t| t.colunas.iter().any(|c| c.pk)))
+                .then(|| "chaves primárias que não foram lidas".into()),
+            "restrição u" => (!da_tabela().is_some_and(|t| {
+                t.indices.iter().any(|i| i.nome == nome)
+                    || t.colunas.iter().any(|c| {
+                        c.unico && (nome == c.nome || nome == format!("{}_{}_key", t.nome, c.nome))
+                    })
+            }))
+            .then(|| "restrições UNIQUE que não foram lidas".into()),
+            "restrição f" => (!d.ligacoes.iter().any(|g| !g.inferida && g.nome == nome))
+                .then(|| "FKs que não foram lidas".into())
+                .or_else(|| {
+                    (detalhe == "not valid").then(|| "FKs NOT VALID (saem validadas)".into())
+                }),
+            "restrição c" => {
+                match da_tabela().and_then(|t| t.regras.iter().find(|r| r.nome == nome)) {
+                    None => Some("CHECKs que não foram lidas".into()),
+                    _ => None,
+                }
+            }
+            "restrição x" => (!da_tabela()
+                .is_some_and(|t| t.exclusoes.iter().any(|r| r.nome == nome)))
+            .then(|| "restrições EXCLUDE que não foram lidas".into()),
+            "restrição n" => None,
+            outro => Some(format!("{outro}: o diagrama não guarda (não vão no DDL)")),
+        };
+        if let Some(f) = falta {
+            faltas.entry(f).or_default().push(qualificado);
+        }
+    }
+    faltas
+        .into_iter()
+        .map(|(o_que, mut nomes)| {
+            nomes.sort();
+            nomes.dedup();
+            format!("{o_que}: {}", nomes.join(", "))
+        })
+        .collect()
 }
 
 // A ação da FK no formato do DDL ("" para NO ACTION)
@@ -471,7 +733,7 @@ mod testes {
                     ("tabela", "item"),
                     ("coluna", "sku"),
                     ("tipo", "UNIQUE"),
-                    ("restricao", "u1"),
+                    ("restricao", "item_sku_key"),
                 ]),
             ],
             fks: vec![

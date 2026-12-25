@@ -19,6 +19,9 @@ pub struct Diagrama {
     /// Os tipos criados pelo usuário (enum e domínio), que o DDL cria antes das tabelas.
     pub tipos: Vec<TipoUsuario>,
     pub opcoes: Opcoes,
+    /// O que a leitura (catálogo ou .sql) achou e o diagrama não guarda: vai para o topo do DDL.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub avisos: Vec<String>,
 }
 
 /// Um tipo do usuário: enum (com os valores) ou domínio (um tipo base com regra).
@@ -37,6 +40,9 @@ pub struct TipoUsuario {
     pub regra: String,
     /// O domínio não aceita nulo.
     pub nao_nulo: bool,
+    /// Tipo composto (`CREATE TYPE x AS (...)`): os campos, cada um com nome e tipo.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub campos: Vec<Coluna>,
 }
 
 /// Uma regra `CHECK` da tabela.
@@ -46,6 +52,9 @@ pub struct Regra {
     pub nome: String,
     /// A expressão, sem o `CHECK` em volta (`valor >= 0`).
     pub expressao: String,
+    /// Criada com `NOT VALID` (os dados antigos não foram conferidos).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub nao_validada: bool,
 }
 
 /// Um índice que não é PK nem UNIQUE de restrição.
@@ -58,6 +67,10 @@ pub struct Indice {
     pub unico: bool,
     /// O comando original do banco (`CREATE INDEX ... USING gin (...)`), para o mesmo dialeto.
     pub definicao: String,
+    /// É uma restrição `UNIQUE` com nome (de vários campos, ou com nome que não é o padrão):
+    /// sai como `CONSTRAINT nome UNIQUE (...)` no CREATE TABLE.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub restricao: bool,
 }
 
 /// Uma tabela (ou view) e a posição do card dela.
@@ -78,6 +91,22 @@ pub struct Tabela {
     /// As regras `CHECK` da tabela.
     pub regras: Vec<Regra>,
     pub indices: Vec<Indice>,
+    /// Postgres: `UNLOGGED` (sem WAL).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unlogged: bool,
+    /// Tabela particionada: a chave (`RANGE (dt)` no Postgres; no MySQL a cláusula inteira,
+    /// `PARTITION BY RANGE (year(dt)) (PARTITION p25 VALUES LESS THAN (2026), ...)`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub particao: String,
+    /// Postgres: esta tabela é uma partição de outra (o id da mãe) e os limites
+    /// (`FOR VALUES FROM (...) TO (...)`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub particao_de: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub limites: String,
+    /// Postgres: as restrições EXCLUDE (a definição inteira, `EXCLUDE USING gist (...)`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exclusoes: Vec<Regra>,
 }
 
 /// Um campo da tabela.
@@ -105,6 +134,12 @@ pub struct Coluna {
     /// MySQL: `ON UPDATE CURRENT_TIMESTAMP` (o valor do ON UPDATE; vazio quando não tem).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub ao_atualizar: String,
+    /// MySQL: o campo é `INVISIBLE` (fora do `SELECT *`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub invisivel: bool,
+    /// MySQL: o `SRID` do campo espacial.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub srid: String,
 }
 
 /// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).
@@ -122,6 +157,15 @@ pub struct Ligacao {
     /// "RESTRICT" ou "" (NO ACTION, o padrão).
     pub ao_excluir: String,
     pub ao_atualizar: String,
+    /// Postgres: "DEFERRABLE" ou "DEFERRABLE INITIALLY DEFERRED" (vazio: imediata).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub adiavel: String,
+    /// `MATCH FULL`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub completa: bool,
+    /// Postgres 15+: `ON DELETE SET NULL (b)` / `SET DEFAULT (b)`: só esses campos.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub so_campos: Vec<String>,
 }
 
 /// As opções da visão, salvas com o diagrama.

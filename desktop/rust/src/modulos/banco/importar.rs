@@ -27,6 +27,26 @@ enum Pedaco {
 // #endregion
 
 // #region Importação
+thread_local! {
+    // O que a importação leu e o diagrama não guardou (vai para os avisos do diagrama)
+    static AVISOS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+// Guarda um aviso da importação
+fn avisar(texto: String) {
+    AVISOS.with(|a| a.borrow_mut().push(texto));
+}
+
+// O começo de um comando, para o aviso (as primeiras palavras)
+fn resumo(comando: &[Pedaco]) -> String {
+    let texto = juntar(comando);
+    let palavras: Vec<&str> = texto.split_whitespace().take(7).collect();
+    let mut r = palavras.join(" ");
+    if r.chars().count() > 80 {
+        r = r.chars().take(80).collect::<String>() + "…";
+    }
+    r
+}
 // O dialeto do script pelos sinais dele: crase, ENGINE= e AUTO_INCREMENT são do MySQL; `::`,
 // CREATE TYPE/DOMAIN/SCHEMA e serial, do Postgres ("" quando não dá para saber)
 fn dialeto_do_script(sql: &str) -> &'static str {
@@ -64,6 +84,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         ..Default::default()
     };
     let mut pulados = 0;
+    AVISOS.with(|a| a.borrow_mut().clear());
+    let mut fora: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let mut sequencias: Vec<(String, Option<i64>, Option<i64>)> = Vec::new();
     for comando in pedacos
         .split(|p| *p == Pedaco::Simbolo(';'))
@@ -71,14 +93,23 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     {
         let palavras: Vec<String> = comando.iter().take(4).filter_map(palavra).collect();
         let inicio: Vec<&str> = palavras.iter().map(String::as_str).collect();
+        let antes = pulados;
         match inicio.as_slice() {
             ["CREATE", "TABLE", ..]
             | ["CREATE", "TEMPORARY", "TABLE", ..]
+            | ["CREATE", "TEMP", "TABLE", ..]
             | ["CREATE", "UNLOGGED", "TABLE", ..] => {
                 criar_tabela(comando, &mut diagrama)?;
             }
-            ["ALTER", "TABLE", ..] => alterar_tabela(comando, &mut diagrama),
-            ["CREATE", "INDEX", ..] | ["CREATE", "UNIQUE", "INDEX", ..] => {
+            ["ALTER", "TABLE", ..] => {
+                if !alterar_tabela(comando, &mut diagrama) {
+                    pulados += 1;
+                }
+            }
+            ["CREATE", "INDEX", ..]
+            | ["CREATE", "UNIQUE", "INDEX", ..]
+            | ["CREATE", "FULLTEXT", "INDEX", ..]
+            | ["CREATE", "SPATIAL", "INDEX", ..] => {
                 if !criar_indice(comando, &mut diagrama) {
                     pulados += 1;
                 }
@@ -89,6 +120,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 }
             }
             ["COMMENT", "ON", ..] => comentario(comando, &mut diagrama),
+            // O schema sai das tabelas e tipos que estão nele
+            ["CREATE", "SCHEMA", ..] => {}
             // A view entra como view (o DDL avisa que não a cria), em vez de sumir
             ["CREATE", "VIEW", ..]
             | ["CREATE", "OR", "REPLACE", "VIEW"]
@@ -134,12 +167,48 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             }
             _ => pulados += 1,
         }
+        if pulados > antes {
+            let chave = if matches!(
+                inicio.first(),
+                Some(&("SET" | "USE" | "BEGIN" | "COMMIT" | "START" | "SELECT"))
+            ) {
+                "comandos de sessão e consultas (SET, USE, BEGIN, SELECT...)".to_string()
+            } else {
+                format!(
+                    "comandos {} do .sql que o diagrama não guarda",
+                    inicio.iter().take(2).copied().collect::<Vec<_>>().join(" ")
+                )
+            };
+            fora.entry(chave).or_default().push(resumo(comando));
+        }
+    }
+    for (chave, lista) in fora {
+        let n = lista.len();
+        let mut mostra: Vec<String> = lista.into_iter().take(5).collect();
+        if n > 5 {
+            mostra.push(format!("e mais {}", n - 5));
+        }
+        avisar(format!("{chave} ({n}): {}", mostra.join("; ")));
     }
     if diagrama.tabelas.is_empty() {
         return Err("o arquivo não tem nenhum CREATE TABLE.".into());
     }
     resolver_referencias(&mut diagrama);
     for (nome, inicio, passo) in &sequencias {
+        let usada = diagrama
+            .tabelas
+            .iter()
+            .flat_map(|t| t.colunas.iter())
+            .any(|c| {
+                c.padrao
+                    .to_lowercase()
+                    .starts_with(&format!("nextval('{}'", nome.to_lowercase()))
+            });
+        if !usada {
+            avisar(format!(
+                "sequência {nome}: nenhum campo a usa e ela não vai no DDL"
+            ));
+        }
         for c in diagrama
             .tabelas
             .iter_mut()
@@ -165,6 +234,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             }
         }
     }
+    diagrama.avisos = AVISOS.with(|a| std::mem::take(&mut *a.borrow_mut()));
     Ok(Importado { diagrama, pulados })
 }
 
@@ -181,15 +251,46 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
     }
     let (schema, nome, depois) =
         nome_qualificado(resto).ok_or("CREATE TABLE sem o nome da tabela")?;
+    let modificadores: Vec<String> = comando[1..posicao - 1].iter().filter_map(palavra).collect();
+    // Postgres: CREATE TABLE p PARTITION OF mae FOR VALUES ... (sem campos: são os da mãe)
+    if depois.first().and_then(palavra).as_deref() == Some("PARTITION")
+        && depois.get(1).and_then(palavra).as_deref() == Some("OF")
+        && let Some((ms, mn, limites)) = nome_qualificado(&depois[2..])
+    {
+        let tabela = Tabela {
+            schema,
+            nome,
+            particao_de: id(&ms, &mn),
+            limites: juntar(limites),
+            unlogged: modificadores.iter().any(|m| m == "UNLOGGED"),
+            ..Default::default()
+        };
+        diagrama.tabelas.retain(|t| t.id() != tabela.id());
+        diagrama.tabelas.push(tabela);
+        return Ok(());
+    }
     let Some(Pedaco::Grupo(corpo)) = depois.first() else {
-        // CREATE TABLE ... AS SELECT: sem campos para mostrar
+        avisar(format!(
+            "{}: CREATE TABLE sem campos (como AS SELECT) não entra no diagrama",
+            id(&schema, &nome)
+        ));
         return Ok(());
     };
     let mut tabela = Tabela {
         schema,
         nome,
+        unlogged: modificadores.iter().any(|m| m == "UNLOGGED"),
         ..Default::default()
     };
+    if modificadores
+        .iter()
+        .any(|m| m == "TEMPORARY" || m == "TEMP")
+    {
+        avisar(format!(
+            "{}: era TEMPORARY e no DDL sai como tabela comum",
+            tabela.nome
+        ));
+    }
     let mut ligacoes = Vec::new();
     for definicao in corpo
         .split(|p| *p == Pedaco::Simbolo(','))
@@ -235,10 +336,105 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
             c.seq_atual = Some(n - 1);
         }
     }
+    opcoes_da_tabela(&depois[1..], &mut tabela);
     diagrama.tabelas.retain(|t| t.id() != tabela.id());
     diagrama.tabelas.push(tabela);
     diagrama.ligacoes.extend(ligacoes);
     Ok(())
+}
+
+// O que vem depois dos parênteses do CREATE TABLE: o particionamento fica guardado, o
+// COMMENT e o AUTO_INCREMENT já foram lidos, ENGINE=InnoDB é o padrão; o resto vira aviso
+fn opcoes_da_tabela(depois: &[Pedaco], tabela: &mut Tabela) {
+    let mut i = 0;
+    let mut outras = Vec::new();
+    while i < depois.len() {
+        let w = palavra(&depois[i]);
+        let valor = |i: usize| {
+            let j = if depois.get(i + 1) == Some(&Pedaco::Simbolo('=')) {
+                i + 2
+            } else {
+                i + 1
+            };
+            (j, depois.get(j).cloned())
+        };
+        match w.as_deref() {
+            Some("PARTITION") if depois.get(i + 1).and_then(palavra).as_deref() == Some("BY") => {
+                let resto = &depois[i..];
+                // Postgres: PARTITION BY RANGE (dt) — a chave; MySQL: a cláusula inteira
+                let com_particoes = resto
+                    .iter()
+                    .filter(|p| matches!(p, Pedaco::Grupo(_)))
+                    .count()
+                    > 1
+                    || resto
+                        .iter()
+                        .any(|p| palavra(p).as_deref() == Some("PARTITIONS"));
+                tabela.particao = if com_particoes {
+                    juntar(resto)
+                } else {
+                    juntar(&resto[2..])
+                };
+                return finalizar_opcoes(outras, tabela);
+            }
+            Some("COMMENT") | Some("AUTO_INCREMENT") => {
+                i = valor(i).0 + 1;
+                continue;
+            }
+            Some("ENGINE") => {
+                let (j, v) = valor(i);
+                if !v.as_ref().and_then(palavra).is_some_and(|e| e == "INNODB") {
+                    outras.push(format!(
+                        "ENGINE={}",
+                        v.as_ref().map(texto_de).unwrap_or_default()
+                    ));
+                }
+                i = j + 1;
+                continue;
+            }
+            Some("DEFAULT") => {
+                i += 1;
+                continue;
+            }
+            Some("CHARSET") | Some("COLLATE") => {
+                let (j, v) = valor(i);
+                outras.push(format!(
+                    "{}={}",
+                    w.unwrap_or_default(),
+                    v.as_ref().map(texto_de).unwrap_or_default()
+                ));
+                i = j + 1;
+                continue;
+            }
+            Some("CHARACTER") if depois.get(i + 1).and_then(palavra).as_deref() == Some("SET") => {
+                let (j, v) = valor(i + 1);
+                outras.push(format!(
+                    "CHARACTER SET={}",
+                    v.as_ref().map(texto_de).unwrap_or_default()
+                ));
+                i = j + 1;
+                continue;
+            }
+            _ if depois[i] == Pedaco::Simbolo(',') => {}
+            _ => {
+                outras.push(juntar(&depois[i..]));
+                break;
+            }
+        }
+        i += 1;
+    }
+    finalizar_opcoes(outras, tabela);
+}
+
+// O aviso das opções da tabela que não foram guardadas
+fn finalizar_opcoes(outras: Vec<String>, tabela: &Tabela) {
+    if !outras.is_empty() {
+        avisar(format!(
+            "{}: opções da tabela que o diagrama não guarda (não vão no DDL): {}",
+            tabela.nome,
+            outras.join(", ")
+        ));
+    }
 }
 
 // Uma linha dentro do CREATE TABLE: restrição da tabela ou campo
@@ -265,13 +461,41 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
         }
         "UNIQUE" => {
             let nomes = colunas_do_grupo(def);
-            if let [unica] = nomes.as_slice()
+            // MySQL: UNIQUE KEY nome (campos)
+            let nome_mysql = def
+                .iter()
+                .skip(1)
+                .take_while(|p| !matches!(p, Pedaco::Grupo(_)))
+                .filter(|p| !matches!(palavra(p).as_deref(), Some("KEY" | "INDEX")))
+                .map(texto_de)
+                .find(|n| !n.is_empty());
+            let nome = if nome_restricao.is_empty() {
+                nome_mysql.unwrap_or_default()
+            } else {
+                nome_restricao
+            };
+            let padrao = nome.is_empty()
+                || nomes.len() == 1
+                    && (nome == format!("{}_{}_key", tabela.nome, nomes[0]) || nome == nomes[0]);
+            if let ([unica], true) = (nomes.as_slice(), padrao)
                 && let Some(c) = tabela
                     .colunas
                     .iter_mut()
                     .find(|c| c.nome.eq_ignore_ascii_case(unica))
             {
                 c.unico = true;
+            } else if !nomes.is_empty() {
+                tabela.indices.push(Indice {
+                    nome: if nome.is_empty() {
+                        format!("{}_{}_key", tabela.nome, nomes.join("_"))
+                    } else {
+                        nome
+                    },
+                    colunas: nomes,
+                    unico: true,
+                    restricao: true,
+                    ..Default::default()
+                });
             }
         }
         "FOREIGN" => {
@@ -289,6 +513,7 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                 tabela.regras.push(Regra {
                     nome,
                     expressao: juntar(g),
+                    ..Default::default()
                 });
             }
         }
@@ -313,7 +538,10 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
             else {
                 return;
             };
-            let especial = !tipo.is_empty() || g.iter().any(|p| matches!(p, Pedaco::Grupo(_)));
+            let especial = !tipo.is_empty()
+                || g.iter().any(|p| {
+                    matches!(p, Pedaco::Grupo(_)) || palavra(p).as_deref() == Some("DESC")
+                });
             let colunas: Vec<String> = g
                 .split(|p| *p == Pedaco::Simbolo(','))
                 .filter_map(|p| match p.first() {
@@ -342,10 +570,27 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                 nome,
                 colunas: if expressao { Vec::new() } else { colunas },
                 unico: false,
+                ..Default::default()
             });
         }
-        "EXCLUDE" | "PERIOD" => {}
-        _ if !nome_restricao.is_empty() => {}
+        "EXCLUDE" => {
+            tabela.exclusoes.push(Regra {
+                nome: if nome_restricao.is_empty() {
+                    format!("{}_excl{}", tabela.nome, tabela.exclusoes.len() + 1)
+                } else {
+                    nome_restricao
+                },
+                expressao: juntar(def),
+                ..Default::default()
+            });
+        }
+        _ if !nome_restricao.is_empty() || chave == "PERIOD" => {
+            avisar(format!(
+                "{}: restrição que o diagrama não guarda: {}",
+                tabela.nome,
+                resumo(def)
+            ));
+        }
         _ => campo(def, tabela, ligacoes),
     }
 }
@@ -489,11 +734,23 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                     tabela.regras.push(Regra {
                         nome: format!("{}_{}_check", tabela.nome, nome),
                         expressao: juntar(g),
+                        ..Default::default()
                     });
                     i += 1;
                 }
             }
+            Some("NULL") | Some("KEY") => {}
+            Some("CONSTRAINT") => i += 1,
+            Some("INVISIBLE") => coluna.invisivel = true,
+            Some("VISIBLE") => {}
+            Some("SRID") => {
+                if let Some(Pedaco::Palavra(n)) = def.get(i + 1) {
+                    coluna.srid = n.clone();
+                    i += 1;
+                }
+            }
             Some("REFERENCES") => {
+                let fim = def.len();
                 if let Some((schema, alvo, depois)) = nome_qualificado(&def[i + 1..]) {
                     let para_colunas = match depois.first() {
                         Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
@@ -509,18 +766,38 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                         inferida: false,
                         ao_excluir,
                         ao_atualizar,
+                        ..atributos_fk(depois)
                     });
                 }
+                i = fim;
+                continue;
             }
-            _ => {}
+            Some(outra) => {
+                let resto = juntar(&def[i..]);
+                avisar(format!(
+                    "{}.{}: opção do campo que o diagrama não guarda: {}",
+                    tabela.nome,
+                    nome,
+                    if outra == "CHARACTER" {
+                        resto
+                    } else {
+                        outra.to_string()
+                    }
+                ));
+                if outra == "CHARACTER" {
+                    break;
+                }
+            }
+            None => {}
         }
         i += 1;
     }
     tabela.colunas.push(coluna);
 }
 
-// ALTER TABLE t ADD [CONSTRAINT n] FOREIGN KEY (...) REFERENCES r (...)
-fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) {
+// ALTER TABLE t ADD [CONSTRAINT n] FOREIGN KEY (...) REFERENCES r (...) | PRIMARY KEY | CHECK
+// [NOT VALID] | UNIQUE | EXCLUDE (false quando não guardou)
+fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
     let mut resto = &comando[2..];
     while resto
         .first()
@@ -530,14 +807,14 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) {
         resto = &resto[1..];
     }
     let Some((schema, nome, depois)) = nome_qualificado(resto) else {
-        return;
+        return false;
     };
     let origem = id(&schema, &nome);
     let Some(add) = depois
         .iter()
         .position(|p| palavra(p).as_deref() == Some("ADD"))
     else {
-        return;
+        return false;
     };
     let def = &depois[add + 1..];
     let (nome_restricao, def) =
@@ -546,11 +823,46 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) {
         } else {
             (String::new(), def)
         };
+    let nao_validada = def.windows(2).any(|w| {
+        palavra(&w[0]).as_deref() == Some("NOT") && palavra(&w[1]).as_deref() == Some("VALID")
+    });
+    let def_sem = if nao_validada {
+        &def[..def.len() - 2]
+    } else {
+        def
+    };
     match def.first().and_then(palavra).as_deref() {
         Some("FOREIGN") => {
-            if let Some(l) = chave_estrangeira(def, &origem, nome_restricao) {
+            if nao_validada {
+                avisar(format!(
+                    "{nome}: a FK {nome_restricao} era NOT VALID e sai validada"
+                ));
+            }
+            if let Some(l) = chave_estrangeira(def_sem, &origem, nome_restricao) {
                 diagrama.ligacoes.push(l);
             }
+        }
+        Some("CHECK" | "UNIQUE" | "EXCLUDE") => {
+            let Some(t) = diagrama.tabela_mut(&origem).or_else(|| None) else {
+                avisar(format!(
+                    "{}: restrição para uma tabela que não está no .sql",
+                    resumo(comando)
+                ));
+                return true;
+            };
+            let antes = (t.regras.len(), t.indices.len(), t.exclusoes.len());
+            let mut ligacoes = Vec::new();
+            let mut com_nome = Vec::new();
+            if !nome_restricao.is_empty() {
+                com_nome.push(Pedaco::Palavra("CONSTRAINT".into()));
+                com_nome.push(Pedaco::Citado(nome_restricao));
+            }
+            com_nome.extend_from_slice(def_sem);
+            definicao_da_tabela(&com_nome, t, &mut ligacoes);
+            if nao_validada && t.regras.len() > antes.0 {
+                t.regras.last_mut().unwrap().nao_validada = true;
+            }
+            let _ = antes;
         }
         Some("PRIMARY") => {
             let nomes = colunas_do_grupo(def);
@@ -565,8 +877,14 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) {
                 }
             }
         }
-        _ => {}
+        _ => {
+            avisar(format!(
+                "{}: ALTER TABLE que o diagrama não guarda",
+                resumo(comando)
+            ));
+        }
     }
+    true
 }
 
 // COMMENT ON TABLE t IS '...' / COMMENT ON COLUMN t.c IS '...'
@@ -602,7 +920,13 @@ fn definir_comentario(
         t.nome.eq_ignore_ascii_case(tabela)
             && (schema.is_empty() || t.schema.eq_ignore_ascii_case(schema))
     });
-    if let Some(t) = alvo {
+    let Some(t) = alvo else {
+        avisar(format!(
+            "comentário de {tabela}: a tabela não está no .sql (ficou de fora)"
+        ));
+        return;
+    };
+    {
         match coluna {
             None => t.comentario = texto.to_string(),
             Some(c) => {
@@ -612,6 +936,10 @@ fn definir_comentario(
                     .find(|x| x.nome.eq_ignore_ascii_case(c))
                 {
                     col.comentario = texto.to_string();
+                } else {
+                    avisar(format!(
+                        "comentário de {tabela}.{c}: o campo não está no .sql (ficou de fora)"
+                    ));
                 }
             }
         }
@@ -641,7 +969,39 @@ fn chave_estrangeira(def: &[Pedaco], origem: &str, nome: String) -> Option<Ligac
         inferida: false,
         ao_excluir,
         ao_atualizar,
+        ..atributos_fk(depois)
     })
+}
+
+// MATCH FULL, DEFERRABLE [INITIALLY DEFERRED] e o `SET NULL (b)` depois do REFERENCES
+fn atributos_fk(depois: &[Pedaco]) -> Ligacao {
+    let palavras: Vec<String> = depois
+        .iter()
+        .map(|p| palavra(p).unwrap_or_default())
+        .collect();
+    let tem = |a: &str, b: &str| palavras.windows(2).any(|w| w[0] == a && w[1] == b);
+    let mut so_campos = Vec::new();
+    for (i, w) in palavras.iter().enumerate() {
+        if w == "SET"
+            && i >= 2
+            && palavras[i - 1] == "DELETE"
+            && let Some(Pedaco::Grupo(g)) = depois.get(i + 2)
+        {
+            so_campos = nomes_do_grupo(g);
+        }
+    }
+    Ligacao {
+        completa: tem("MATCH", "FULL"),
+        adiavel: if tem("INITIALLY", "DEFERRED") {
+            "DEFERRABLE INITIALLY DEFERRED".into()
+        } else if palavras.iter().any(|w| w == "DEFERRABLE") && !tem("NOT", "DEFERRABLE") {
+            "DEFERRABLE".into()
+        } else {
+            String::new()
+        },
+        so_campos,
+        ..Default::default()
+    }
 }
 
 // `ON DELETE CASCADE ON UPDATE SET NULL` depois do REFERENCES ("" quando NO ACTION)
@@ -720,18 +1080,23 @@ fn criar_indice(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
         Vec::new()
     };
     let alvo = id(&schema, &tabela);
-    let Some(t) = diagrama
-        .tabelas
-        .iter_mut()
-        .find(|t| t.id() == alvo || (schema.is_empty() && t.nome == tabela))
-    else {
-        return false;
+    let Some(t) = diagrama.tabelas.iter_mut().find(|t| {
+        t.id() == alvo
+            || ((schema.is_empty() || schema == "public")
+                && t.nome == tabela
+                && t.schema.is_empty())
+    }) else {
+        avisar(format!(
+            "{nome}: o índice é de {alvo}, que não está no .sql (ficou de fora)"
+        ));
+        return true;
     };
     t.indices.push(Indice {
         nome,
         colunas,
         unico,
         definicao: juntar(comando),
+        ..Default::default()
     });
     true
 }
@@ -777,6 +1142,24 @@ fn criar_tipo(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
                 palavra(&w[0]).as_deref() == Some("NOT")
                     && palavra(&w[1]).as_deref() == Some("NULL")
             }),
+            ..Default::default()
+        }
+    } else if let Some(Pedaco::Grupo(g)) = depois.first() {
+        // CREATE TYPE nome AS (campo tipo, ...): o composto
+        TipoUsuario {
+            schema,
+            nome,
+            tipo: "composto".into(),
+            campos: g
+                .split(|p| *p == Pedaco::Simbolo(','))
+                .filter(|p| !p.is_empty())
+                .map(|p| Coluna {
+                    nome: texto_de(&p[0]),
+                    tipo: juntar(&p[1..]),
+                    nulo: true,
+                    ..Default::default()
+                })
+                .collect(),
             ..Default::default()
         }
     } else {
@@ -1160,7 +1543,7 @@ mod testes {
             (d.ligacoes[0].de.as_str(), d.ligacoes[0].para.as_str()),
             ("vendas.pedido", "public.cliente")
         );
-        assert_eq!(r.pulados, 2);
+        assert_eq!(r.pulados, 1);
     }
 
     #[test]

@@ -195,6 +195,7 @@ c4 varchar(10) default 'a\b'",
     animal.regras.push(Regra {
         nome: "animal_qtd_check".into(),
         expressao: "(qtd >= 0)".into(),
+        ..Default::default()
     });
     animal.comentario = "Os animais \\ do lote".into();
     d.ligacoes = vec![Ligacao {
