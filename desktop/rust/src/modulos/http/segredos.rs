@@ -126,6 +126,27 @@ fn campos(auth: &mut Auth) -> Vec<(&'static str, &mut String)> {
     lista
 }
 
+// Tira os segredos que o tipo da auth não usa (o token de um Bearer que virou "Nenhuma" não
+// fica gravado nem conta para o export)
+fn sem_campos_de_outro_tipo(auth: &mut Auth) {
+    let tipo = auth.tipo.as_str();
+    if tipo != "bearer" {
+        auth.token = None;
+    }
+    if tipo != "basic" {
+        auth.password = None;
+    }
+    if tipo != "apikey" {
+        auth.api_key_value = None;
+    }
+    if tipo != "oauth2"
+        && let Some(o) = auth.oauth2_config.as_mut()
+    {
+        o.client_secret.clear();
+        o.access_token.clear();
+    }
+}
+
 // Um valor que é só uma variável ({{token}}) não é segredo: fica no arquivo
 fn so_variavel(valor: &str) -> bool {
     let v = valor.trim();
@@ -156,6 +177,7 @@ pub fn para_gravar(banco: &Banco) -> (Banco, Option<String>) {
     let mut gravados = GRAVADOS.lock().unwrap_or_else(|e| e.into_inner());
     let anteriores = gravados.get_or_insert_with(HashMap::new);
     cada_auth(&mut copia.collection, &mut |base, auth| {
+        sem_campos_de_outro_tipo(auth);
         for (nome, valor) in campos(auth) {
             if valor.is_empty() || valor == MARCA || so_variavel(valor) {
                 continue;
@@ -214,6 +236,7 @@ pub fn contar(banco: &Banco) -> usize {
     let mut copia = banco.clone();
     let mut n = 0;
     cada_auth(&mut copia.collection, &mut |_, auth| {
+        sem_campos_de_outro_tipo(auth);
         n += campos(auth)
             .into_iter()
             .filter(|(_, v)| !v.is_empty() && !so_variavel(v))
@@ -333,5 +356,25 @@ mod testes {
             .as_ref()
             .unwrap();
         assert_eq!(r.auth.token.as_deref(), Some(""));
+    }
+    // N4: Bearer que virou "Nenhuma" não grava a marca nem conta como segredo do export
+    #[test]
+    fn auth_nenhuma_nao_grava_token_antigo() {
+        usar_cofre(Box::new(Memoria::default()));
+        let mut b = banco();
+        let pasta = &mut b.collection[0];
+        pasta.folder_config.as_mut().unwrap().auth.tipo = "none".into();
+        let r = pasta.children.as_mut().unwrap()[0]
+            .request
+            .as_mut()
+            .unwrap();
+        r.auth.tipo = "none".into();
+        let (gravado, _) = para_gravar(&b);
+        let json = serde_json::to_string(&gravado).unwrap();
+        assert!(!json.contains(MARCA), "{json}");
+        assert!(!json.contains("tok-secreto") && !json.contains("cs-secreto"));
+        assert_eq!(contar(&b), 0);
+        // O mesmo token com o tipo Bearer continua sendo segredo
+        assert_eq!(contar(&banco()), 3);
     }
 }

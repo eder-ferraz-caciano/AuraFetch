@@ -43,11 +43,7 @@ impl FrmHttp {
             .workspace_atual()
             .map(|w| (w.id.clone(), w.name.clone(), contar(w)));
         let id = workspace.as_ref().map(|w| w.0.clone());
-        let segredos = if com_segredos {
-            0
-        } else {
-            crate::modulos::http::segredos::contar(&self.data.banco)
-        };
+        let segredos = crate::modulos::http::segredos::contar(&self.data.banco);
         let resultado = intercambio::exportar(&self.data.banco, id.as_deref(), com_segredos)
             .and_then(|texto| {
             crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
@@ -63,17 +59,19 @@ impl FrmHttp {
                     ),
                     None => "a coleção inteira".to_string(),
                 };
+                let quantos =
+                    crate::compartilhado::texto::plural(segredos, "senha/token", "senhas/tokens");
                 let fora = match segredos {
-                    0 if com_segredos => " (com senhas e tokens)".to_string(),
                     0 => String::new(),
-                    n => format!(
-                        " ({} de fora)",
-                        crate::compartilhado::texto::plural(n, "senha/token", "senhas/tokens")
-                    ),
+                    _ if com_segredos => format!(" (com {quantos})"),
+                    _ => format!(" ({quantos} de fora)"),
                 };
                 self.aviso_colecao(ui, &format!("✔ Exportado {oque}{fora} em {destino}"));
                 crate::compartilhado::avisos::sucesso(ui, &format!("Exportado {oque}"), &destino);
-                if segredos > 0 {
+                if com_segredos {
+                    // N4: a barra some e a confirmação diz que saiu com os segredos
+                    self.fechar_confirmacao(ui);
+                } else if segredos > 0 {
                     self.confirmar(
                         ui,
                         Acao::ExportarComSegredos(destino.clone()),
