@@ -29,7 +29,8 @@ pub fn inferir(diagrama: &Diagrama) -> Vec<Ligacao> {
                 de_colunas: vec![coluna.nome.clone()],
                 para: alvo.id(),
                 para_colunas: vec![campo_alvo],
-                inferida: true, ..Default::default()
+                inferida: true,
+                ..Default::default()
             });
         }
     }
@@ -70,7 +71,12 @@ fn plurais(nome: &str) -> Vec<String> {
     if let Some(r) = nome.strip_suffix("ão") {
         lista.push(format!("{r}ões"));
         lista.push(format!("{r}ães"));
-    } else if let Some(r) = nome.strip_suffix("al").or(nome.strip_suffix("el")).or(nome.strip_suffix("ol")).or(nome.strip_suffix("ul")) {
+    } else if let Some(r) = nome
+        .strip_suffix("al")
+        .or(nome.strip_suffix("el"))
+        .or(nome.strip_suffix("ol"))
+        .or(nome.strip_suffix("ul"))
+    {
         let vogal = &nome[r.len()..r.len() + 1];
         lista.push(format!("{r}{vogal}is"));
     } else if let Some(r) = nome.strip_suffix('m') {
@@ -122,7 +128,12 @@ fn ja_tem_fk(diagrama: &Diagrama, tabela: &Tabela, campo: &str) -> bool {
 }
 
 // A tabela que o campo indica, preferindo o mesmo schema (nunca a própria tabela)
-fn tabela_alvo<'a>(diagrama: &'a Diagrama, origem: &Tabela, base: &str, plural: bool) -> Option<&'a Tabela> {
+fn tabela_alvo<'a>(
+    diagrama: &'a Diagrama,
+    origem: &Tabela,
+    base: &str,
+    plural: bool,
+) -> Option<&'a Tabela> {
     let nomes = formas(base, plural);
     let candidatas: Vec<&Tabela> = diagrama
         .tabelas
@@ -139,7 +150,12 @@ fn tabela_alvo<'a>(diagrama: &'a Diagrama, origem: &Tabela, base: &str, plural: 
 
 // O campo referenciado: a PK de um campo só, ou o campo `id`
 fn chave_do_alvo(alvo: &Tabela) -> Option<String> {
-    let pks: Vec<&str> = alvo.colunas.iter().filter(|c| c.pk).map(|c| c.nome.as_str()).collect();
+    let pks: Vec<&str> = alvo
+        .colunas
+        .iter()
+        .filter(|c| c.pk)
+        .map(|c| c.nome.as_str())
+        .collect();
     match pks.as_slice() {
         [uma] => Some((*uma).to_string()),
         [] => alvo.coluna("id").map(|c| c.nome.clone()),
@@ -156,23 +172,50 @@ mod testes {
 
     // Tabela com uma PK `id` e os campos dados
     fn tabela(schema: &str, nome: &str, campos: &[&str]) -> Tabela {
-        let mut colunas = vec![Coluna { nome: "id".into(), tipo: "integer".into(), pk: true, ..Default::default() }];
-        colunas.extend(campos.iter().map(|c| Coluna { nome: (*c).into(), tipo: "integer".into(), nulo: true, ..Default::default() }));
-        Tabela { schema: schema.into(), nome: nome.into(), colunas, ..Default::default() }
+        let mut colunas = vec![Coluna {
+            nome: "id".into(),
+            tipo: "integer".into(),
+            pk: true,
+            ..Default::default()
+        }];
+        colunas.extend(campos.iter().map(|c| Coluna {
+            nome: (*c).into(),
+            tipo: "integer".into(),
+            nulo: true,
+            ..Default::default()
+        }));
+        Tabela {
+            schema: schema.into(),
+            nome: nome.into(),
+            colunas,
+            ..Default::default()
+        }
     }
 
     // Diagrama com as tabelas e as opções padrão
     fn diagrama(tabelas: Vec<Tabela>) -> Diagrama {
-        Diagrama { tabelas, ..Default::default() }
+        Diagrama {
+            tabelas,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn sufixo_e_prefixo() {
-        assert_eq!(base_do_campo("cliente_id", "_id").as_deref(), Some("cliente"));
-        assert_eq!(base_do_campo("ID_Cliente", "_id").as_deref(), Some("cliente"));
+        assert_eq!(
+            base_do_campo("cliente_id", "_id").as_deref(),
+            Some("cliente")
+        );
+        assert_eq!(
+            base_do_campo("ID_Cliente", "_id").as_deref(),
+            Some("cliente")
+        );
         assert_eq!(base_do_campo("id", "_id"), None);
         assert_eq!(base_do_campo("nome", "_id"), None);
-        assert_eq!(base_do_campo("cliente_cod", "_cod").as_deref(), Some("cliente"));
+        assert_eq!(
+            base_do_campo("cliente_cod", "_cod").as_deref(),
+            Some("cliente")
+        );
     }
 
     #[test]
@@ -189,25 +232,45 @@ mod testes {
 
     #[test]
     fn infere_com_plural() {
-        let d = diagrama(vec![tabela("public", "animais", &["lote_id"]), tabela("public", "lotes", &[])]);
+        let d = diagrama(vec![
+            tabela("public", "animais", &["lote_id"]),
+            tabela("public", "lotes", &[]),
+        ]);
         let l = inferir(&d);
         assert_eq!(l.len(), 1);
-        assert_eq!((l[0].de.as_str(), l[0].para.as_str()), ("public.animais", "public.lotes"));
+        assert_eq!(
+            (l[0].de.as_str(), l[0].para.as_str()),
+            ("public.animais", "public.lotes")
+        );
         assert_eq!(l[0].para_colunas, vec!["id".to_string()]);
         assert!(l[0].inferida);
     }
 
     #[test]
     fn sem_plural_nao_acha_lotes() {
-        let mut d = diagrama(vec![tabela("public", "animais", &["lote_id"]), tabela("public", "lotes", &[])]);
-        d.opcoes = Opcoes { plural: false, ..Opcoes::default() };
+        let mut d = diagrama(vec![
+            tabela("public", "animais", &["lote_id"]),
+            tabela("public", "lotes", &[]),
+        ]);
+        d.opcoes = Opcoes {
+            plural: false,
+            ..Opcoes::default()
+        };
         assert!(inferir(&d).is_empty());
     }
 
     #[test]
     fn nao_repete_fk_real_nem_aponta_para_si() {
-        let mut d = diagrama(vec![tabela("public", "pedido", &["cliente_id", "pedido_id"]), tabela("public", "cliente", &[])]);
-        d.ligacoes.push(Ligacao { de: "public.pedido".into(), de_colunas: vec!["cliente_id".into()], para: "public.cliente".into(), ..Default::default() });
+        let mut d = diagrama(vec![
+            tabela("public", "pedido", &["cliente_id", "pedido_id"]),
+            tabela("public", "cliente", &[]),
+        ]);
+        d.ligacoes.push(Ligacao {
+            de: "public.pedido".into(),
+            de_colunas: vec!["cliente_id".into()],
+            para: "public.cliente".into(),
+            ..Default::default()
+        });
         assert!(inferir(&d).is_empty());
     }
 

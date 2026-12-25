@@ -16,6 +16,8 @@ path = "src/main.rs"
 # De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
 [dependencies]
+# O DDL só sai de expressões e tipos lidos por um parser de SQL (nunca o texto cru)
+sqlparser = "0.64"
 aylis = { version = "0.26.0", default-features = false, features = ["db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "mcp", "media", "providers", "ui", "vector"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
@@ -66,7 +68,6 @@ qa = []
 
 # Só nos testes: confere que o DDL gerado é SQL válido em cada dialeto (não há MySQL local).
 [dev-dependencies]
-sqlparser = "0.64"
 
 # Embute forms, temas e assets no executável (e o ícone no .exe do Windows).
 [build-dependencies]

@@ -35,7 +35,17 @@ pub fn extrair(diagrama: &Diagrama) -> Visao {
         cards: diagrama
             .tabelas
             .iter()
-            .map(|t| (t.id(), Card { x: t.x, y: t.y, oculta: t.oculta, compacta: t.compacta }))
+            .map(|t| {
+                (
+                    t.id(),
+                    Card {
+                        x: t.x,
+                        y: t.y,
+                        oculta: t.oculta,
+                        compacta: t.compacta,
+                    },
+                )
+            })
             .collect(),
     }
 }
@@ -72,12 +82,40 @@ mod testes {
 
     #[test]
     fn ida_e_volta_com_tabela_nova() {
-        let mut d = Diagrama { tabelas: vec![Tabela { nome: "a".into(), x: 10.0, y: 20.0, oculta: true, ..Default::default() }], ..Default::default() };
+        let mut d = Diagrama {
+            tabelas: vec![Tabela {
+                nome: "a".into(),
+                x: 10.0,
+                y: 20.0,
+                oculta: true,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
         d.opcoes.plural = false;
         let v = extrair(&d);
-        let mut relido = Diagrama { tabelas: vec![Tabela { nome: "a".into(), ..Default::default() }, Tabela { nome: "b".into(), ..Default::default() }], ..Default::default() };
+        let mut relido = Diagrama {
+            tabelas: vec![
+                Tabela {
+                    nome: "a".into(),
+                    ..Default::default()
+                },
+                Tabela {
+                    nome: "b".into(),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
         assert_eq!(aplicar(&mut relido, &v), 1);
-        assert_eq!((relido.tabelas[0].x, relido.tabelas[0].y, relido.tabelas[0].oculta), (10.0, 20.0, true));
+        assert_eq!(
+            (
+                relido.tabelas[0].x,
+                relido.tabelas[0].y,
+                relido.tabelas[0].oculta
+            ),
+            (10.0, 20.0, true)
+        );
         assert!(!relido.opcoes.plural);
     }
 }

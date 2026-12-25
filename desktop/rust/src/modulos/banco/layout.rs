@@ -48,7 +48,10 @@ impl Caixa {
 }
 
 // Os campos visíveis do card: todos, ou só PK e FKs quando compacto
-pub fn colunas_visiveis<'a>(tabela: &'a Tabela, ligacoes: &[Ligacao]) -> Vec<&'a crate::modulos::banco::modelo::Coluna> {
+pub fn colunas_visiveis<'a>(
+    tabela: &'a Tabela,
+    ligacoes: &[Ligacao],
+) -> Vec<&'a crate::modulos::banco::modelo::Coluna> {
     if !tabela.compacta {
         return tabela.colunas.iter().collect();
     }
@@ -56,7 +59,11 @@ pub fn colunas_visiveis<'a>(tabela: &'a Tabela, ligacoes: &[Ligacao]) -> Vec<&'a
     tabela
         .colunas
         .iter()
-        .filter(|c| c.pk || ligacoes.iter().any(|l| l.de == id && l.de_colunas.contains(&c.nome)))
+        .filter(|c| {
+            c.pk || ligacoes
+                .iter()
+                .any(|l| l.de == id && l.de_colunas.contains(&c.nome))
+        })
         .collect()
 }
 
@@ -75,13 +82,27 @@ pub fn largura(tabela: &Tabela, titulo: &str) -> f32 {
 // A caixa do card na posição salva
 pub fn caixa(tabela: &Tabela, ligacoes: &[Ligacao], titulo: &str) -> Caixa {
     let linhas = colunas_visiveis(tabela, ligacoes).len().max(1) as f32;
-    let escondidos = if tabela.compacta && colunas_visiveis(tabela, ligacoes).len() < tabela.colunas.len() { LINHA } else { 0.0 };
-    Caixa { x: tabela.x, y: tabela.y, largura: largura(tabela, titulo), altura: TITULO + linhas * LINHA + RODAPE + escondidos }
+    let escondidos =
+        if tabela.compacta && colunas_visiveis(tabela, ligacoes).len() < tabela.colunas.len() {
+            LINHA
+        } else {
+            0.0
+        };
+    Caixa {
+        x: tabela.x,
+        y: tabela.y,
+        largura: largura(tabela, titulo),
+        altura: TITULO + linhas * LINHA + RODAPE + escondidos,
+    }
 }
 
 // O título do card (com o schema quando a opção pede)
 pub fn titulo(tabela: &Tabela, mostrar_schema: bool) -> String {
-    if mostrar_schema && !tabela.schema.is_empty() { tabela.id() } else { tabela.nome.clone() }
+    if mostrar_schema && !tabela.schema.is_empty() {
+        tabela.id()
+    } else {
+        tabela.nome.clone()
+    }
 }
 
 // A altura do meio da linha do campo no card (para a ponta da ligação)
@@ -98,7 +119,12 @@ pub fn y_do_campo(tabela: &Tabela, ligacoes: &[Ligacao], campo: &str) -> Option<
 pub fn organizar(diagrama: &mut Diagrama) {
     let ligacoes = diagrama.todas_ligacoes();
     let mostrar_schema = diagrama.opcoes.mostrar_schema;
-    let visiveis: Vec<String> = diagrama.tabelas.iter().filter(|t| !t.oculta).map(|t| t.id()).collect();
+    let visiveis: Vec<String> = diagrama
+        .tabelas
+        .iter()
+        .filter(|t| !t.oculta)
+        .map(|t| t.id())
+        .collect();
     let ligadas: Vec<&Ligacao> = ligacoes
         .iter()
         .filter(|l| l.de != l.para && visiveis.contains(&l.de) && visiveis.contains(&l.para))
@@ -135,7 +161,9 @@ pub fn organizar(diagrama: &mut Diagrama) {
     for (_, ids) in camadas {
         let mut atual: (Vec<String>, f32, f32) = (Vec::new(), 0.0, 0.0);
         for id in ids {
-            let Some(t) = diagrama.tabela(&id) else { continue };
+            let Some(t) = diagrama.tabela(&id) else {
+                continue;
+            };
             let c = caixa(t, &ligacoes, &titulo(t, mostrar_schema));
             if !atual.0.is_empty() && atual.2 + c.altura > ALTURA_COLUNA {
                 pilhas.push(std::mem::take(&mut atual));
@@ -162,7 +190,9 @@ pub fn organizar(diagrama: &mut Diagrama) {
         }
         let mut y = y0;
         for id in ids {
-            let Some(t) = diagrama.tabela_mut(&id) else { continue };
+            let Some(t) = diagrama.tabela_mut(&id) else {
+                continue;
+            };
             let c = caixa(t, &ligacoes, &titulo(t, mostrar_schema));
             t.x = x;
             t.y = y;
@@ -186,7 +216,9 @@ pub fn organizar(diagrama: &mut Diagrama) {
                 y += maior_linha + ESPACO_Y;
                 maior_linha = 0.0;
             }
-            let Some(t) = diagrama.tabela_mut(id) else { continue };
+            let Some(t) = diagrama.tabela_mut(id) else {
+                continue;
+            };
             let c = caixa(t, &ligacoes, &titulo(t, mostrar_schema));
             t.x = x;
             t.y = y;
@@ -206,13 +238,29 @@ pub fn limites(diagrama: &Diagrama) -> Caixa {
         .map(|t| caixa(t, &ligacoes, &titulo(t, diagrama.opcoes.mostrar_schema)))
         .collect();
     if caixas.is_empty() {
-        return Caixa { x: 0.0, y: 0.0, largura: 400.0, altura: 300.0 };
+        return Caixa {
+            x: 0.0,
+            y: 0.0,
+            largura: 400.0,
+            altura: 300.0,
+        };
     }
     let x0 = caixas.iter().map(|c| c.x).fold(f32::MAX, f32::min);
     let y0 = caixas.iter().map(|c| c.y).fold(f32::MAX, f32::min);
-    let x1 = caixas.iter().map(|c| c.x + c.largura).fold(f32::MIN, f32::max);
-    let y1 = caixas.iter().map(|c| c.y + c.altura).fold(f32::MIN, f32::max);
-    Caixa { x: x0, y: y0, largura: x1 - x0, altura: y1 - y0 }
+    let x1 = caixas
+        .iter()
+        .map(|c| c.x + c.largura)
+        .fold(f32::MIN, f32::max);
+    let y1 = caixas
+        .iter()
+        .map(|c| c.y + c.altura)
+        .fold(f32::MIN, f32::max);
+    Caixa {
+        x: x0,
+        y: y0,
+        largura: x1 - x0,
+        altura: y1 - y0,
+    }
 }
 // #endregion
 
@@ -224,15 +272,33 @@ mod testes {
 
     // Tabela com `id` e os campos
     fn tabela(nome: &str, campos: &[&str]) -> Tabela {
-        let mut colunas = vec![Coluna { nome: "id".into(), tipo: "integer".into(), pk: true, ..Default::default() }];
-        colunas.extend(campos.iter().map(|c| Coluna { nome: (*c).into(), tipo: "integer".into(), ..Default::default() }));
-        Tabela { nome: nome.into(), colunas, ..Default::default() }
+        let mut colunas = vec![Coluna {
+            nome: "id".into(),
+            tipo: "integer".into(),
+            pk: true,
+            ..Default::default()
+        }];
+        colunas.extend(campos.iter().map(|c| Coluna {
+            nome: (*c).into(),
+            tipo: "integer".into(),
+            ..Default::default()
+        }));
+        Tabela {
+            nome: nome.into(),
+            colunas,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn referenciada_fica_a_esquerda_e_sem_sobrepor() {
         let mut d = Diagrama {
-            tabelas: vec![tabela("animal", &["lote_id", "nome"]), tabela("lote", &["fazenda_id"]), tabela("fazenda", &[]), tabela("log", &[])],
+            tabelas: vec![
+                tabela("animal", &["lote_id", "nome"]),
+                tabela("lote", &["fazenda_id"]),
+                tabela("fazenda", &[]),
+                tabela("log", &[]),
+            ],
             ..Default::default()
         };
         organizar(&mut d);
@@ -243,7 +309,10 @@ mod testes {
         let caixas: Vec<Caixa> = d.tabelas.iter().map(|t| caixa(t, &l, &t.nome)).collect();
         for (i, a) in caixas.iter().enumerate() {
             for b in &caixas[i + 1..] {
-                let separadas = a.x + a.largura <= b.x || b.x + b.largura <= a.x || a.y + a.altura <= b.y || b.y + b.altura <= a.y;
+                let separadas = a.x + a.largura <= b.x
+                    || b.x + b.largura <= a.x
+                    || a.y + a.altura <= b.y
+                    || b.y + b.altura <= a.y;
                 assert!(separadas, "cards sobrepostos: {a:?} {b:?}");
             }
         }
@@ -251,7 +320,10 @@ mod testes {
 
     #[test]
     fn ciclo_nao_trava() {
-        let mut d = Diagrama { tabelas: vec![tabela("a", &["b_id"]), tabela("b", &["a_id"])], ..Default::default() };
+        let mut d = Diagrama {
+            tabelas: vec![tabela("a", &["b_id"]), tabela("b", &["a_id"])],
+            ..Default::default()
+        };
         organizar(&mut d);
         assert!(limites(&d).largura > 0.0);
     }
@@ -260,7 +332,11 @@ mod testes {
     fn compacta_mostra_so_chaves() {
         let mut t = tabela("animal", &["lote_id", "nome", "peso"]);
         t.compacta = true;
-        let l = vec![Ligacao { de: "animal".into(), de_colunas: vec!["lote_id".into()], ..Default::default() }];
+        let l = vec![Ligacao {
+            de: "animal".into(),
+            de_colunas: vec!["lote_id".into()],
+            ..Default::default()
+        }];
         assert_eq!(colunas_visiveis(&t, &l).len(), 2);
     }
 }

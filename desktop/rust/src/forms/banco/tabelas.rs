@@ -59,7 +59,7 @@ impl FrmBanco {
             let marca = if t.oculta { "○" } else if t.compacta { "◐" } else { "●" };
             // O nome que se repete (em schemas diferentes) vai com o schema na frente
             let repetido = d.tabelas.iter().filter(|o| o.nome.eq_ignore_ascii_case(&t.nome)).count() > 1;
-            let nome = if mostrar_schema || repetido { if t.schema.is_empty() { format!("(sem schema).{}", t.nome) } else { t.id() } } else { t.nome.clone() };
+            let nome = if mostrar_schema || repetido { if t.schema.is_empty() { nome_sem_schema(&d, &t.nome) } else { t.id() } } else { t.nome.clone() };
             let tipo = if t.view { " · view" } else { "" };
             rotulos.push(format!("{marca}  {nome}  ({}){tipo}", t.colunas.len()));
             ids.push(t.id());
@@ -152,3 +152,9 @@ fn alternar(d: &mut Diagrama, id: &str, mudanca: impl FnOnce(&mut Tabela)) {
     }
 }
 // #endregion
+
+// O nome de uma tabela sem schema quando outra tem o mesmo nome: no Postgres (e no .sql sem
+// banco definido) ela está no public; nos outros, o nome sozinho
+fn nome_sem_schema(d: &crate::modulos::banco::modelo::Diagrama, nome: &str) -> String {
+    if matches!(d.origem.as_str(), "mysql" | "sqlserver" | "sqlite") { nome.to_string() } else { format!("public.{nome}") }
+}

@@ -9,11 +9,13 @@ mod sqlserver;
 
 use std::collections::BTreeMap;
 
-use aylis::db::{Db, DbRow};
 use aylis::core::providers::DbValue;
+use aylis::db::{Db, DbRow};
 
 use crate::modulos::banco::conexao::TipoBanco;
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario};
+use crate::modulos::banco::modelo::{
+    Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario,
+};
 
 // #region Tipos
 /// As consultas de um banco, todas com as colunas em minúsculas:
@@ -67,9 +69,21 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
         colunas: consultar(db, c.colunas, "os campos")?,
         chaves: consultar(db, c.chaves, "as chaves")?,
         fks: consultar(db, c.fks, "as chaves estrangeiras")?,
-        tipos: c.tipos.map(|sql| consultar(db, sql, "os tipos")).transpose()?.unwrap_or_default(),
-        regras: c.regras.map(|sql| consultar(db, sql, "as regras (CHECK)")).transpose()?.unwrap_or_default(),
-        indices: c.indices.map(|sql| consultar(db, sql, "os índices")).transpose()?.unwrap_or_default(),
+        tipos: c
+            .tipos
+            .map(|sql| consultar(db, sql, "os tipos"))
+            .transpose()?
+            .unwrap_or_default(),
+        regras: c
+            .regras
+            .map(|sql| consultar(db, sql, "as regras (CHECK)"))
+            .transpose()?
+            .unwrap_or_default(),
+        indices: c
+            .indices
+            .map(|sql| consultar(db, sql, "os índices"))
+            .transpose()?
+            .unwrap_or_default(),
     };
     let mut diagrama = montar(&linhas);
     diagrama.nome = nome.to_string();
@@ -111,7 +125,13 @@ fn valor_em_texto(valor: &DbValue) -> String {
 // Junta as linhas do catálogo no diagrama (tabelas, campos, PK, únicos e FKs)
 pub fn montar(linhas: &Linhas) -> Diagrama {
     let campo = |l: &BTreeMap<String, String>, k: &str| l.get(k).cloned().unwrap_or_default();
-    let id = |esquema: &str, nome: &str| if esquema.is_empty() { nome.to_string() } else { format!("{esquema}.{nome}") };
+    let id = |esquema: &str, nome: &str| {
+        if esquema.is_empty() {
+            nome.to_string()
+        } else {
+            format!("{esquema}.{nome}")
+        }
+    };
 
     let mut tabelas: Vec<Tabela> = linhas
         .tabelas
@@ -124,8 +144,14 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             ..Default::default()
         })
         .collect();
-    tabelas.sort_by(|a, b| (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str())));
-    let indice: BTreeMap<String, usize> = tabelas.iter().enumerate().map(|(i, t)| (t.id(), i)).collect();
+    tabelas.sort_by(|a, b| {
+        (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str()))
+    });
+    let indice: BTreeMap<String, usize> = tabelas
+        .iter()
+        .enumerate()
+        .map(|(i, t)| (t.id(), i))
+        .collect();
 
     // Campos na ordem do banco
     let mut colunas: Vec<&BTreeMap<String, String>> = linhas.colunas.iter().collect();
@@ -150,15 +176,21 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
     }
 
     // PK e únicos (único só vale num campo sozinho na restrição)
-    let mut por_restricao: BTreeMap<(String, String), Vec<&BTreeMap<String, String>>> = BTreeMap::new();
+    let mut por_restricao: BTreeMap<(String, String), Vec<&BTreeMap<String, String>>> =
+        BTreeMap::new();
     for l in &linhas.chaves {
         por_restricao
-            .entry((id(&campo(l, "esquema"), &campo(l, "tabela")), campo(l, "restricao")))
+            .entry((
+                id(&campo(l, "esquema"), &campo(l, "tabela")),
+                campo(l, "restricao"),
+            ))
             .or_default()
             .push(l);
     }
     for ((tabela, _), membros) in por_restricao {
-        let Some(&i) = indice.get(&tabela) else { continue };
+        let Some(&i) = indice.get(&tabela) else {
+            continue;
+        };
         for l in &membros {
             let nome = campo(l, "coluna");
             if let Some(c) = tabelas[i].colunas.iter_mut().find(|c| c.nome == nome) {
@@ -175,18 +207,33 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
     // FKs: agrupadas pelo nome (FK de vários campos), na ordem das posições
     let mut fks: BTreeMap<(String, String), Vec<&BTreeMap<String, String>>> = BTreeMap::new();
     for l in &linhas.fks {
-        fks.entry((id(&campo(l, "esquema"), &campo(l, "tabela")), campo(l, "nome"))).or_default().push(l);
+        fks.entry((
+            id(&campo(l, "esquema"), &campo(l, "tabela")),
+            campo(l, "nome"),
+        ))
+        .or_default()
+        .push(l);
     }
     let mut ligacoes = Vec::new();
     for ((de, nome), mut membros) in fks {
         membros.sort_by_key(|l| campo(l, "posicao").parse::<i64>().unwrap_or(0));
-        let para = id(&campo(membros[0], "ref_esquema"), &campo(membros[0], "ref_tabela"));
-        let mut para_colunas: Vec<String> = membros.iter().map(|l| campo(l, "ref_coluna")).collect();
+        let para = id(
+            &campo(membros[0], "ref_esquema"),
+            &campo(membros[0], "ref_tabela"),
+        );
+        let mut para_colunas: Vec<String> =
+            membros.iter().map(|l| campo(l, "ref_coluna")).collect();
         // SQLite: FK sem o campo referenciado aponta para a PK
         if para_colunas.iter().all(|c| c.is_empty())
-            && let Some(&i) = indice.get(&para) {
-                para_colunas = tabelas[i].colunas.iter().filter(|c| c.pk).map(|c| c.nome.clone()).collect();
-            }
+            && let Some(&i) = indice.get(&para)
+        {
+            para_colunas = tabelas[i]
+                .colunas
+                .iter()
+                .filter(|c| c.pk)
+                .map(|c| c.nome.clone())
+                .collect();
+        }
         ligacoes.push(Ligacao {
             nome,
             de,
@@ -203,7 +250,10 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
     for l in &linhas.regras {
         if let Some(&i) = indice.get(&id(&campo(l, "esquema"), &campo(l, "tabela"))) {
             let definicao = campo(l, "definicao");
-            tabelas[i].regras.push(Regra { nome: campo(l, "nome"), expressao: expressao_do_check(&definicao) });
+            tabelas[i].regras.push(Regra {
+                nome: campo(l, "nome"),
+                expressao: expressao_do_check(&definicao),
+            });
         }
     }
     for l in &linhas.indices {
@@ -211,7 +261,11 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             let expressao = campo(l, "expressao").eq_ignore_ascii_case("YES");
             tabelas[i].indices.push(Indice {
                 nome: campo(l, "nome"),
-                colunas: if expressao { Vec::new() } else { campo(l, "colunas").lines().map(str::to_string).collect() },
+                colunas: if expressao {
+                    Vec::new()
+                } else {
+                    campo(l, "colunas").lines().map(str::to_string).collect()
+                },
                 unico: campo(l, "unico").eq_ignore_ascii_case("YES"),
                 definicao: campo(l, "definicao"),
             });
@@ -236,8 +290,16 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             nao_nulo: campo(l, "nao_nulo").eq_ignore_ascii_case("YES"),
         })
         .collect();
-    tipos.sort_by(|a, b| (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str())));
-    Diagrama { versao: Diagrama::VERSAO, tabelas, ligacoes, tipos, ..Default::default() }
+    tipos.sort_by(|a, b| {
+        (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str()))
+    });
+    Diagrama {
+        versao: Diagrama::VERSAO,
+        tabelas,
+        ligacoes,
+        tipos,
+        ..Default::default()
+    }
 }
 
 // A ação da FK no formato do DDL ("" para NO ACTION)
@@ -251,7 +313,11 @@ fn expressao_do_check(definicao: &str) -> String {
     let d = definicao.trim();
     let d = d.strip_prefix("CHECK").map(str::trim).unwrap_or(d);
     let d = d.strip_suffix("NOT VALID").map(str::trim).unwrap_or(d);
-    d.strip_prefix('(').and_then(|r| r.strip_suffix(')')).map(str::trim).unwrap_or(d).to_string()
+    d.strip_prefix('(')
+        .and_then(|r| r.strip_suffix(')'))
+        .map(str::trim)
+        .unwrap_or(d)
+        .to_string()
 }
 // #endregion
 
@@ -262,40 +328,135 @@ mod testes {
 
     // Uma linha a partir de pares
     fn l(pares: &[(&str, &str)]) -> BTreeMap<String, String> {
-        pares.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect()
+        pares
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect()
     }
 
     #[test]
     fn monta_tabelas_pk_unico_e_fk_composta() {
         let linhas = Linhas {
             tabelas: vec![
-                l(&[("esquema", "public"), ("nome", "pedido"), ("tipo", "BASE TABLE")]),
-                l(&[("esquema", "public"), ("nome", "item"), ("tipo", "BASE TABLE")]),
+                l(&[
+                    ("esquema", "public"),
+                    ("nome", "pedido"),
+                    ("tipo", "BASE TABLE"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("nome", "item"),
+                    ("tipo", "BASE TABLE"),
+                ]),
                 l(&[("esquema", "public"), ("nome", "resumo"), ("tipo", "VIEW")]),
             ],
             colunas: vec![
-                l(&[("esquema", "public"), ("tabela", "pedido"), ("nome", "numero"), ("tipo", "int"), ("nulo", "NO"), ("ordem", "2")]),
-                l(&[("esquema", "public"), ("tabela", "pedido"), ("nome", "loja"), ("tipo", "int"), ("nulo", "NO"), ("ordem", "1")]),
-                l(&[("esquema", "public"), ("tabela", "item"), ("nome", "loja"), ("tipo", "int"), ("nulo", "YES"), ("ordem", "1")]),
-                l(&[("esquema", "public"), ("tabela", "item"), ("nome", "numero"), ("tipo", "int"), ("nulo", "YES"), ("ordem", "2")]),
-                l(&[("esquema", "public"), ("tabela", "item"), ("nome", "sku"), ("tipo", "text"), ("nulo", "NO"), ("ordem", "3")]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "pedido"),
+                    ("nome", "numero"),
+                    ("tipo", "int"),
+                    ("nulo", "NO"),
+                    ("ordem", "2"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "pedido"),
+                    ("nome", "loja"),
+                    ("tipo", "int"),
+                    ("nulo", "NO"),
+                    ("ordem", "1"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("nome", "loja"),
+                    ("tipo", "int"),
+                    ("nulo", "YES"),
+                    ("ordem", "1"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("nome", "numero"),
+                    ("tipo", "int"),
+                    ("nulo", "YES"),
+                    ("ordem", "2"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("nome", "sku"),
+                    ("tipo", "text"),
+                    ("nulo", "NO"),
+                    ("ordem", "3"),
+                ]),
             ],
             chaves: vec![
-                l(&[("esquema", "public"), ("tabela", "pedido"), ("coluna", "loja"), ("tipo", "PRIMARY KEY"), ("restricao", "pk")]),
-                l(&[("esquema", "public"), ("tabela", "pedido"), ("coluna", "numero"), ("tipo", "PRIMARY KEY"), ("restricao", "pk")]),
-                l(&[("esquema", "public"), ("tabela", "item"), ("coluna", "sku"), ("tipo", "UNIQUE"), ("restricao", "u1")]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "pedido"),
+                    ("coluna", "loja"),
+                    ("tipo", "PRIMARY KEY"),
+                    ("restricao", "pk"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "pedido"),
+                    ("coluna", "numero"),
+                    ("tipo", "PRIMARY KEY"),
+                    ("restricao", "pk"),
+                ]),
+                l(&[
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("coluna", "sku"),
+                    ("tipo", "UNIQUE"),
+                    ("restricao", "u1"),
+                ]),
             ],
             fks: vec![
-                l(&[("nome", "fk"), ("esquema", "public"), ("tabela", "item"), ("coluna", "numero"), ("ref_esquema", "public"), ("ref_tabela", "pedido"), ("ref_coluna", "numero"), ("posicao", "2")]),
-                l(&[("nome", "fk"), ("esquema", "public"), ("tabela", "item"), ("coluna", "loja"), ("ref_esquema", "public"), ("ref_tabela", "pedido"), ("ref_coluna", "loja"), ("posicao", "1")]),
+                l(&[
+                    ("nome", "fk"),
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("coluna", "numero"),
+                    ("ref_esquema", "public"),
+                    ("ref_tabela", "pedido"),
+                    ("ref_coluna", "numero"),
+                    ("posicao", "2"),
+                ]),
+                l(&[
+                    ("nome", "fk"),
+                    ("esquema", "public"),
+                    ("tabela", "item"),
+                    ("coluna", "loja"),
+                    ("ref_esquema", "public"),
+                    ("ref_tabela", "pedido"),
+                    ("ref_coluna", "loja"),
+                    ("posicao", "1"),
+                ]),
             ],
             ..Default::default()
         };
         let d = montar(&linhas);
         let pedido = d.tabela("public.pedido").unwrap();
-        assert_eq!(pedido.colunas.iter().map(|c| c.nome.as_str()).collect::<Vec<_>>(), ["loja", "numero"]);
+        assert_eq!(
+            pedido
+                .colunas
+                .iter()
+                .map(|c| c.nome.as_str())
+                .collect::<Vec<_>>(),
+            ["loja", "numero"]
+        );
         assert!(pedido.colunas.iter().all(|c| c.pk));
-        assert!(d.tabela("public.item").unwrap().coluna("sku").unwrap().unico);
+        assert!(
+            d.tabela("public.item")
+                .unwrap()
+                .coluna("sku")
+                .unwrap()
+                .unico
+        );
         assert!(d.tabela("public.resumo").unwrap().view);
         assert_eq!(d.ligacoes.len(), 1);
         assert_eq!(d.ligacoes[0].de_colunas, ["loja", "numero"]);
@@ -306,9 +467,23 @@ mod testes {
     fn fk_sqlite_sem_campo_vai_para_a_pk() {
         let linhas = Linhas {
             tabelas: vec![l(&[("nome", "a")]), l(&[("nome", "b")])],
-            colunas: vec![l(&[("tabela", "a"), ("nome", "id")]), l(&[("tabela", "b"), ("nome", "a_id")])],
-            chaves: vec![l(&[("tabela", "a"), ("coluna", "id"), ("tipo", "PRIMARY KEY"), ("restricao", "pk")])],
-            fks: vec![l(&[("nome", "f"), ("tabela", "b"), ("coluna", "a_id"), ("ref_tabela", "a"), ("ref_coluna", "")])],
+            colunas: vec![
+                l(&[("tabela", "a"), ("nome", "id")]),
+                l(&[("tabela", "b"), ("nome", "a_id")]),
+            ],
+            chaves: vec![l(&[
+                ("tabela", "a"),
+                ("coluna", "id"),
+                ("tipo", "PRIMARY KEY"),
+                ("restricao", "pk"),
+            ])],
+            fks: vec![l(&[
+                ("nome", "f"),
+                ("tabela", "b"),
+                ("coluna", "a_id"),
+                ("ref_tabela", "a"),
+                ("ref_coluna", ""),
+            ])],
             ..Default::default()
         };
         assert_eq!(montar(&linhas).ligacoes[0].para_colunas, ["id"]);

@@ -14,7 +14,14 @@ fn abrir() -> Headless {
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1440.0, 900.0);
     h.settle();
-    h.press_with(KeyEvent { key: Key::Char('0'), modifiers: Modifiers { ctrl: true, ..Default::default() }, ..Default::default() });
+    h.press_with(KeyEvent {
+        key: Key::Char('0'),
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
     h.settle();
     h.advance(0.3);
     let _ = h.render_rgba();
@@ -25,7 +32,10 @@ fn abrir() -> Headless {
 // O diagrama mostrado
 fn diagrama(h: &Headless) -> aura_fetch::modulos::banco::modelo::Diagrama {
     let canvas = h.ui.find("dgrDiagrama").expect("o DiagramaEr foi criado");
-    h.ui.get::<DiagramaEr>(canvas).expect("DiagramaEr").diagrama().clone()
+    h.ui.get::<DiagramaEr>(canvas)
+        .expect("DiagramaEr")
+        .diagrama()
+        .clone()
 }
 
 // Grava o print quando pedido
@@ -46,23 +56,34 @@ fn abre_vazia_e_desenha_do_zero() {
 
     assert!(h.ui.click(f.btnNovo.id()));
     h.settle();
-    assert!(f.estVazio.visible(&h.ui), "diagrama novo sem tabelas: estado vazio");
+    assert!(
+        f.estVazio.visible(&h.ui),
+        "diagrama novo sem tabelas: estado vazio"
+    );
     f.edtNomeTabela.set_text(&mut h.ui, "lotes");
-    f.memColunas.set_text(&mut h.ui, "id serial pk\nnome varchar(80) # O nome do lote");
+    f.memColunas
+        .set_text(&mut h.ui, "id serial pk\nnome varchar(80) # O nome do lote");
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
     assert!(f.pnlDesenho.visible(&h.ui) && !f.estVazio.visible(&h.ui));
     assert!(h.ui.click(f.btnNovaTabela.id()));
     h.settle();
     f.edtNomeTabela.set_text(&mut h.ui, "animais");
-    f.memColunas.set_text(&mut h.ui, "id serial pk\nbrinco text unique\nlote_id integer null\nmae_id integer null -> animais.id");
+    f.memColunas.set_text(
+        &mut h.ui,
+        "id serial pk\nbrinco text unique\nlote_id integer null\nmae_id integer null -> animais.id",
+    );
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
 
     let d = diagrama(&h);
     assert_eq!(d.tabelas.len(), 2);
     assert_eq!(d.ligacoes.len(), 1, "a FK escrita (mae_id)");
-    assert_eq!(d.todas_ligacoes().len(), 2, "mais a inferida lote_id → lotes");
+    assert_eq!(
+        d.todas_ligacoes().len(),
+        2,
+        "mais a inferida lote_id → lotes"
+    );
     // Erro de edição fica no status e não muda nada
     f.memColunas.set_text(&mut h.ui, "x int -> nenhuma");
     assert!(h.ui.click(f.btnAplicar.id()));
@@ -97,7 +118,8 @@ fn le_postgres_pela_tela() {
     assert!(h.ui.click(f.btnLer.id()));
     for _ in 0..200 {
         h.settle();
-        if f.lblConexao.text(&h.ui).starts_with('✓') || f.lblConexao.text(&h.ui).starts_with('⚠') {
+        if f.lblConexao.text(&h.ui).starts_with('✓') || f.lblConexao.text(&h.ui).starts_with('⚠')
+        {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -117,7 +139,11 @@ fn le_postgres_pela_tela() {
     f.edtBusca.set_focus(&mut h.ui);
     h.press(Key::Enter);
     h.settle();
-    assert!(f.lblStatus.text(&h.ui).contains("animais"), "{}", f.lblStatus.text(&h.ui));
+    assert!(
+        f.lblStatus.text(&h.ui).contains("animais"),
+        "{}",
+        f.lblStatus.text(&h.ui)
+    );
     print(&mut h, "banco-manejo-selecao");
 
     // Só as tabelas de um prefixo
@@ -138,8 +164,15 @@ fn le_postgres_pela_tela() {
     for (campos, recusa) in [
         ("id serial pk\nquando date default 'ontem'", "quando"),
         ("id serial pk\nu uuid default 'xyz'", "u"),
-        ("id serial pk\nativo boolean default 1", "o Postgres recusaria"),
-        ("id serial pk\nx public.tipo_que_nao_existe", "tipo_que_nao_existe"),
+        (
+            "id serial pk\nativo boolean default 1",
+            // A recusa da categoria é local: a mensagem não diz que foi o servidor
+            "não aceita esse default",
+        ),
+        (
+            "id serial pk\nx public.tipo_que_nao_existe",
+            "tipo_que_nao_existe",
+        ),
     ] {
         assert!(h.ui.click(f.btnNovaTabela.id()));
         h.settle();
@@ -148,13 +181,21 @@ fn le_postgres_pela_tela() {
         assert!(h.ui.click(f.btnAplicar.id()));
         h.settle();
         let status = f.lblStatus.text(&h.ui);
-        assert!(status.contains("o servidor recusou") && status.contains(recusa), "{campos}: {status}");
+        assert!(
+            (status.contains("o servidor recusou") || status.contains("não aceita esse default"))
+                && status.contains(recusa),
+            "{campos}: {status}"
+        );
         assert_eq!(diagrama(&h).tabelas.len(), antes, "não entrou: {campos}");
     }
     f.memColunas.set_text(&mut h.ui, "id serial pk\nquando date default '2024-01-31'\nu uuid null\nativo boolean default true\nn numeric(10,2) default 1");
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
-    assert!(f.lblStatus.text(&h.ui).contains("criada"), "{}", f.lblStatus.text(&h.ui));
+    assert!(
+        f.lblStatus.text(&h.ui).contains("criada"),
+        "{}",
+        f.lblStatus.text(&h.ui)
+    );
     assert_eq!(diagrama(&h).tabelas.len(), antes + 1);
 }
 // #endregion
@@ -180,18 +221,33 @@ fn duplo_clique_abre_o_editor_e_volta_para_a_aba_de_antes() {
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
     let itens = f.lstTabelas.items(&h.ui);
-    assert!(itens.iter().any(|i| i.contains("cad.lotes")) && itens.iter().any(|i| i.contains("(sem schema).lotes")), "{itens:?}");
+    assert!(
+        itens.iter().any(|i| i.contains("cad.lotes"))
+            && itens.iter().any(|i| i.contains("public.lotes")),
+        "{itens:?}"
+    );
 
     // Da aba Tabelas: o duplo clique leva ao editor; o Esc no texto dos campos volta
     f.tabLateral.set_tab_index(&mut h.ui, 1);
     h.settle();
-    h.ui.fire(canvas, "on_open", &aylis::prelude::EventArgs::Text(id.clone()));
+    h.ui.fire(
+        canvas,
+        "on_open",
+        &aylis::prelude::EventArgs::Text(id.clone()),
+    );
     h.settle();
     assert_eq!(f.tabLateral.tab_index(&h.ui), 2, "abriu o editor");
     f.memColunas.set_focus(&mut h.ui);
-    h.press_with(KeyEvent { key: Key::Escape, ..Default::default() });
+    h.press_with(KeyEvent {
+        key: Key::Escape,
+        ..Default::default()
+    });
     h.settle();
-    assert_eq!(f.tabLateral.tab_index(&h.ui), 1, "o Esc voltou para Tabelas");
+    assert_eq!(
+        f.tabLateral.tab_index(&h.ui),
+        1,
+        "o Esc voltou para Tabelas"
+    );
 
     // Da aba Conexão: o botão Voltar retorna para ela
     f.tabLateral.set_tab_index(&mut h.ui, 0);
@@ -201,5 +257,9 @@ fn duplo_clique_abre_o_editor_e_volta_para_a_aba_de_antes() {
     assert_eq!(f.tabLateral.tab_index(&h.ui), 2);
     assert!(h.ui.click(f.btnVoltarAba.id()));
     h.settle();
-    assert_eq!(f.tabLateral.tab_index(&h.ui), 0, "o Voltar voltou para Conexão");
+    assert_eq!(
+        f.tabLateral.tab_index(&h.ui),
+        0,
+        "o Voltar voltou para Conexão"
+    );
 }

@@ -137,7 +137,12 @@ pub struct Opcoes {
 
 impl Default for Opcoes {
     fn default() -> Self {
-        Opcoes { mostrar_inferidas: true, plural: true, sufixo: "_id".into(), mostrar_schema: false }
+        Opcoes {
+            mostrar_inferidas: true,
+            plural: true,
+            sufixo: "_id".into(),
+            mostrar_schema: false,
+        }
     }
 }
 
@@ -180,15 +185,32 @@ impl Diagrama {
     // A cardinalidade de uma ligação, pelos campos da FK
     pub fn cardinalidade(&self, ligacao: &Ligacao) -> Cardinalidade {
         let Some(tabela) = self.tabela(&ligacao.de) else {
-            return Cardinalidade { um_para_um: false, opcional: false };
+            return Cardinalidade {
+                um_para_um: false,
+                opcional: false,
+            };
         };
-        let colunas: Vec<&Coluna> = ligacao.de_colunas.iter().filter_map(|n| tabela.coluna(n)).collect();
-        let pks: Vec<&str> = tabela.colunas.iter().filter(|c| c.pk).map(|c| c.nome.as_str()).collect();
+        let colunas: Vec<&Coluna> = ligacao
+            .de_colunas
+            .iter()
+            .filter_map(|n| tabela.coluna(n))
+            .collect();
+        let pks: Vec<&str> = tabela
+            .colunas
+            .iter()
+            .filter(|c| c.pk)
+            .map(|c| c.nome.as_str())
+            .collect();
         let fk_e_pk = !pks.is_empty()
             && pks.len() == ligacao.de_colunas.len()
-            && pks.iter().all(|p| ligacao.de_colunas.iter().any(|c| c == p));
+            && pks
+                .iter()
+                .all(|p| ligacao.de_colunas.iter().any(|c| c == p));
         let unica = colunas.len() == 1 && colunas[0].unico;
-        Cardinalidade { um_para_um: fk_e_pk || unica, opcional: colunas.iter().any(|c| c.nulo) }
+        Cardinalidade {
+            um_para_um: fk_e_pk || unica,
+            opcional: colunas.iter().any(|c| c.nulo),
+        }
     }
 
     // Os schemas presentes, em ordem
@@ -211,12 +233,18 @@ impl Diagrama {
 impl Tabela {
     // O identificador da tabela no diagrama: `schema.nome` (ou só o nome sem schema)
     pub fn id(&self) -> String {
-        if self.schema.is_empty() { self.nome.clone() } else { format!("{}.{}", self.schema, self.nome) }
+        if self.schema.is_empty() {
+            self.nome.clone()
+        } else {
+            format!("{}.{}", self.schema, self.nome)
+        }
     }
 
     // O campo pelo nome (sem diferenciar maiúsculas)
     pub fn coluna(&self, nome: &str) -> Option<&Coluna> {
-        self.colunas.iter().find(|c| c.nome.eq_ignore_ascii_case(nome))
+        self.colunas
+            .iter()
+            .find(|c| c.nome.eq_ignore_ascii_case(nome))
     }
 }
 // #endregion
@@ -226,15 +254,20 @@ impl Tabela {
 pub fn para_json(diagrama: &Diagrama) -> Result<String, String> {
     let mut copia = diagrama.clone();
     copia.versao = Diagrama::VERSAO;
-    serde_json::to_string_pretty(&copia).map_err(|e| format!("não foi possível gravar o diagrama: {e}"))
+    serde_json::to_string_pretty(&copia)
+        .map_err(|e| format!("não foi possível gravar o diagrama: {e}"))
 }
 
 // Lê um diagrama salvo (recusa versão mais nova que a deste programa)
 pub fn de_json(texto: &str) -> Result<Diagrama, String> {
-    let diagrama: Diagrama =
-        serde_json::from_str(texto).map_err(|e| format!("o arquivo não é um diagrama do AuraFetch: {e}"))?;
+    let diagrama: Diagrama = serde_json::from_str(texto)
+        .map_err(|e| format!("o arquivo não é um diagrama do AuraFetch: {e}"))?;
     if diagrama.versao > Diagrama::VERSAO {
-        return Err(format!("o diagrama é da versão {} do formato; este programa lê até a {}.", diagrama.versao, Diagrama::VERSAO));
+        return Err(format!(
+            "o diagrama é da versão {} do formato; este programa lê até a {}.",
+            diagrama.versao,
+            Diagrama::VERSAO
+        ));
     }
     Ok(diagrama)
 }
@@ -252,7 +285,13 @@ mod testes {
             nome: nome.into(),
             colunas: campos
                 .iter()
-                .map(|(n, nulo, pk)| Coluna { nome: (*n).into(), tipo: "integer".into(), nulo: *nulo, pk: *pk, ..Default::default() })
+                .map(|(n, nulo, pk)| Coluna {
+                    nome: (*n).into(),
+                    tipo: "integer".into(),
+                    nulo: *nulo,
+                    pk: *pk,
+                    ..Default::default()
+                })
                 .collect(),
             ..Default::default()
         }
@@ -260,7 +299,11 @@ mod testes {
 
     #[test]
     fn json_ida_e_volta() {
-        let d = Diagrama { nome: "x".into(), tabelas: vec![tabela("a", &[("id", false, true)])], ..Default::default() };
+        let d = Diagrama {
+            nome: "x".into(),
+            tabelas: vec![tabela("a", &[("id", false, true)])],
+            ..Default::default()
+        };
         let volta = de_json(&para_json(&d).unwrap()).unwrap();
         assert_eq!(volta.tabelas, d.tabelas);
         assert_eq!(volta.versao, Diagrama::VERSAO);
@@ -275,12 +318,36 @@ mod testes {
     #[test]
     fn cardinalidade_pela_fk() {
         let mut d = Diagrama::default();
-        d.tabelas.push(tabela("pedido", &[("id", false, true), ("cliente_id", true, false)]));
-        d.tabelas.push(tabela("perfil", &[("usuario_id", false, true)]));
-        let opcional = Ligacao { de: "public.pedido".into(), de_colunas: vec!["cliente_id".into()], ..Default::default() };
-        assert_eq!(d.cardinalidade(&opcional), Cardinalidade { um_para_um: false, opcional: true });
-        let um = Ligacao { de: "public.perfil".into(), de_colunas: vec!["usuario_id".into()], ..Default::default() };
-        assert_eq!(d.cardinalidade(&um), Cardinalidade { um_para_um: true, opcional: false });
+        d.tabelas.push(tabela(
+            "pedido",
+            &[("id", false, true), ("cliente_id", true, false)],
+        ));
+        d.tabelas
+            .push(tabela("perfil", &[("usuario_id", false, true)]));
+        let opcional = Ligacao {
+            de: "public.pedido".into(),
+            de_colunas: vec!["cliente_id".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            d.cardinalidade(&opcional),
+            Cardinalidade {
+                um_para_um: false,
+                opcional: true
+            }
+        );
+        let um = Ligacao {
+            de: "public.perfil".into(),
+            de_colunas: vec!["usuario_id".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            d.cardinalidade(&um),
+            Cardinalidade {
+                um_para_um: true,
+                opcional: false
+            }
+        );
     }
 }
 // #endregion

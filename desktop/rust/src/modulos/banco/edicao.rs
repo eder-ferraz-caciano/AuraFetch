@@ -8,7 +8,9 @@ use crate::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
 // Os campos da tabela no formato do editor (com as FKs reais da tabela). Tipos e defaults
 // saem como estão no banco: o `aplicar` lê de volta exatamente o mesmo.
 pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
-    let Some(t) = diagrama.tabela(id) else { return String::new() };
+    let Some(t) = diagrama.tabela(id) else {
+        return String::new();
+    };
     let mut linhas = Vec::new();
     for c in &t.colunas {
         let mut partes = vec![identificador(&c.nome)];
@@ -35,7 +37,11 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
             }
         }
         if !c.identidade.is_empty() {
-            partes.push(if c.identidade == "BY DEFAULT" { "identity".into() } else { "identity always".into() });
+            partes.push(if c.identidade == "BY DEFAULT" {
+                "identity".into()
+            } else {
+                "identity always".into()
+            });
             if let Some(n) = c.seq_inicio.filter(|&n| n != 1) {
                 partes.push(format!("start {n}"));
             }
@@ -43,9 +49,20 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
                 partes.push(format!("increment {n}"));
             }
         }
-        if let Some(l) = diagrama.ligacoes.iter().find(|l| l.de == id && l.de_colunas.len() == 1 && l.de_colunas[0] == c.nome) {
-            let alvo = diagrama.tabela(&l.para).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| l.para.clone());
-            let campo = l.para_colunas.first().cloned().unwrap_or_else(|| "id".into());
+        if let Some(l) = diagrama
+            .ligacoes
+            .iter()
+            .find(|l| l.de == id && l.de_colunas.len() == 1 && l.de_colunas[0] == c.nome)
+        {
+            let alvo = diagrama
+                .tabela(&l.para)
+                .map(|t| nome_qualificado(&t.schema, &t.nome))
+                .unwrap_or_else(|| l.para.clone());
+            let campo = l
+                .para_colunas
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "id".into());
             partes.push(format!("-> {alvo}.{}", identificador(&campo)));
         }
         if !c.comentario.is_empty() {
@@ -58,12 +75,19 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
 
 // O nome da tabela para o campo do editor (entre aspas o que não for identificador simples)
 pub fn nome_para_texto(diagrama: &Diagrama, id: &str) -> String {
-    diagrama.tabela(id).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| id.to_string())
+    diagrama
+        .tabela(id)
+        .map(|t| nome_qualificado(&t.schema, &t.nome))
+        .unwrap_or_else(|| id.to_string())
 }
 
 // `schema.nome`, cada parte com aspas quando precisa
 fn nome_qualificado(schema: &str, nome: &str) -> String {
-    if schema.is_empty() { identificador(nome) } else { format!("{}.{}", identificador(schema), identificador(nome)) }
+    if schema.is_empty() {
+        identificador(nome)
+    } else {
+        format!("{}.{}", identificador(schema), identificador(nome))
+    }
 }
 
 // O identificador como se escreve no editor: simples ou entre aspas duplas
@@ -79,7 +103,12 @@ pub fn identificador(nome: &str) -> String {
 // #region Aplicar
 // Grava a tabela editada (nova, renomeada ou alterada) e devolve o id dela; com erro, o
 // diagrama fica como estava
-pub fn aplicar(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, texto: &str) -> Result<String, String> {
+pub fn aplicar(
+    diagrama: &mut Diagrama,
+    id_antigo: Option<&str>,
+    nome: &str,
+    texto: &str,
+) -> Result<String, String> {
     let mut copia = diagrama.clone();
     let id = aplicar_em(&mut copia, id_antigo, nome, texto)?;
     *diagrama = copia;
@@ -87,17 +116,32 @@ pub fn aplicar(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, tex
 }
 
 // A edição sobre o diagrama (a cópia do `aplicar`)
-fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, texto: &str) -> Result<String, String> {
+fn aplicar_em(
+    diagrama: &mut Diagrama,
+    id_antigo: Option<&str>,
+    nome: &str,
+    texto: &str,
+) -> Result<String, String> {
     let nome = nome.trim();
     if nome.is_empty() {
         return Err("Dê um nome à tabela.".into());
     }
-    let invalido = || format!("\"{nome}\" não é um nome de tabela válido (letras, números e _, ou entre aspas duplas).");
+    let invalido = || {
+        format!(
+            "\"{nome}\" não é um nome de tabela válido (letras, números e _, ou entre aspas duplas)."
+        )
+    };
     let partes = separar_qualificado(nome).ok_or_else(invalido)?;
     let antiga = id_antigo.and_then(|i| diagrama.tabela(i)).cloned();
     let (schema, tabela_nome) = match partes.as_slice() {
         [s, t] => (s.clone(), t.clone()),
-        [t] => (antiga.as_ref().map(|t| t.schema.clone()).unwrap_or_default(), t.clone()),
+        [t] => (
+            antiga
+                .as_ref()
+                .map(|t| t.schema.clone())
+                .unwrap_or_default(),
+            t.clone(),
+        ),
         _ => return Err(invalido()),
     };
     if tabela_nome.is_empty() {
@@ -114,21 +158,38 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         let (mut coluna, alvo) = ler_linha(linha).map_err(|e| format!("Linha {}: {e}", n + 1))?;
         // O tipo tem que existir: conhecido, do diagrama (enum/domínio), com schema, ou o
         // mesmo que o campo já tinha (lido do banco)
-        let era = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).map(|c| c.tipo.clone());
-        conferir_tipo(&coluna.tipo, diagrama, era.as_deref()).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
+        let era = antiga
+            .as_ref()
+            .and_then(|t| t.coluna(&coluna.nome))
+            .map(|c| c.tipo.clone());
+        conferir_tipo(&coluna.tipo, diagrama, era.as_deref())
+            .map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
         linhas_dos_campos.push(n + 1);
         if colunas.iter().any(|c: &Coluna| c.nome == coluna.nome) {
-            return Err(format!("Linha {}: o campo \"{}\" está repetido.", n + 1, coluna.nome));
+            return Err(format!(
+                "Linha {}: o campo \"{}\" está repetido.",
+                n + 1,
+                coluna.nome
+            ));
         }
         // Sem tipo: o campo que já era sem tipo (SQLite) continua assim; o novo vira text
-        if coluna.tipo.is_empty() && !antiga.as_ref().and_then(|t| t.colunas.iter().find(|c| c.nome == coluna.nome)).is_some_and(|c| c.tipo.is_empty()) {
+        if coluna.tipo.is_empty()
+            && !antiga
+                .as_ref()
+                .and_then(|t| t.colunas.iter().find(|c| c.nome == coluna.nome))
+                .is_some_and(|c| c.tipo.is_empty())
+        {
             coluna.tipo = "text".into();
         }
         if let Some(alvo) = alvo {
             refs.push((coluna.nome.clone(), alvo));
         }
         // A identidade que continua: guarda o último valor lido do banco (e o 1 implícito)
-        if let Some(velha) = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).filter(|v| !v.identidade.is_empty() && !coluna.identidade.is_empty()) {
+        if let Some(velha) = antiga
+            .as_ref()
+            .and_then(|t| t.coluna(&coluna.nome))
+            .filter(|v| !v.identidade.is_empty() && !coluna.identidade.is_empty())
+        {
             coluna.seq_atual = velha.seq_atual;
             if coluna.seq_inicio.is_none() && velha.seq_inicio == Some(1) {
                 coluna.seq_inicio = velha.seq_inicio;
@@ -144,10 +205,21 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
     }
     conferir_combinacoes(&colunas)?;
     // Depois das combinações: um default que lê outro campo tem a mensagem dele, não "não é número"
+    let nomes: Vec<String> = colunas.iter().map(|c| c.nome.clone()).collect();
+    let sequencias = sequencias_conhecidas(diagrama);
     for (c, n) in colunas.iter().zip(&linhas_dos_campos) {
         conferir_padrao(&c.tipo, &c.padrao).map_err(|e| format!("Linha {n} ({}): {e}", c.nome))?;
+        // O mesmo leitor do DDL: um tipo, uma expressão, nada de ; comentário ou subconsulta
+        let velha = antiga.as_ref().and_then(|t| t.coluna(&c.nome));
+        conferir_seguro(c, velha, &nomes, &sequencias)
+            .map_err(|e| format!("Linha {n} ({}): {e}", c.nome))?;
     }
-    let nova = Tabela { schema, nome: tabela_nome, colunas, ..Default::default() };
+    let nova = Tabela {
+        schema,
+        nome: tabela_nome,
+        colunas,
+        ..Default::default()
+    };
     let id_novo = nova.id();
     if id_antigo != Some(id_novo.as_str()) && diagrama.tabela(&id_novo).is_some() {
         return Err(format!("Já existe a tabela {id_novo}."));
@@ -158,16 +230,44 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         Some(t) => {
             // CHECK e índices continuam (o índice some se perdeu algum campo dele)
             let existe = |c: &String| nova.colunas.iter().any(|k| &k.nome == c);
-            let indices = t.indices.iter().filter(|i| i.colunas.iter().all(existe)).cloned().collect();
-            Tabela { x: t.x, y: t.y, oculta: t.oculta, compacta: t.compacta, comentario: t.comentario.clone(), view: t.view, regras: t.regras.clone(), indices, ..nova }
+            let indices = t
+                .indices
+                .iter()
+                .filter(|i| i.colunas.iter().all(existe))
+                .cloned()
+                .collect();
+            Tabela {
+                x: t.x,
+                y: t.y,
+                oculta: t.oculta,
+                compacta: t.compacta,
+                comentario: t.comentario.clone(),
+                view: t.view,
+                regras: t.regras.clone(),
+                indices,
+                ..nova
+            }
         }
         None => {
             let l = crate::modulos::banco::layout::limites(diagrama);
-            let x = if diagrama.tabelas.is_empty() { 40.0 } else { l.x + l.largura + 80.0 };
+            let x = if diagrama.tabelas.is_empty() {
+                40.0
+            } else {
+                l.x + l.largura + 80.0
+            };
             Tabela { x, y: 40.0, ..nova }
         }
     };
-    let saidas_antigas: Vec<Ligacao> = id_antigo.map(|a| diagrama.ligacoes.iter().filter(|l| l.de == a).cloned().collect()).unwrap_or_default();
+    let saidas_antigas: Vec<Ligacao> = id_antigo
+        .map(|a| {
+            diagrama
+                .ligacoes
+                .iter()
+                .filter(|l| l.de == a)
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default();
     match id_antigo.and_then(|a| diagrama.tabelas.iter().position(|t| t.id() == a)) {
         Some(i) => diagrama.tabelas[i] = nova,
         None => diagrama.tabelas.push(nova),
@@ -182,19 +282,42 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
     let tabela = diagrama.tabela(&id_novo).cloned().unwrap_or_default();
     let mut saidas = Vec::new();
     let mut texto_usado = vec![false; refs.len()];
-    let alvos: Vec<(String, String)> = refs.iter().map(|(_, alvo)| resolver_alvo(diagrama, alvo, &id_novo)).collect::<Result<_, _>>()?;
+    let alvos: Vec<(String, String)> = refs
+        .iter()
+        .map(|(_, alvo)| resolver_alvo(diagrama, alvo, &id_novo))
+        .collect::<Result<_, _>>()?;
     for antiga in &saidas_antigas {
-        let para = if Some(antiga.para.as_str()) == id_antigo { id_novo.clone() } else { antiga.para.clone() };
+        let para = if Some(antiga.para.as_str()) == id_antigo {
+            id_novo.clone()
+        } else {
+            antiga.para.clone()
+        };
         if antiga.de_colunas.len() > 1 {
-            if antiga.de_colunas.iter().all(|c| tabela.colunas.iter().any(|k| &k.nome == c)) {
-                saidas.push(Ligacao { de: id_novo.clone(), para, ..antiga.clone() });
+            if antiga
+                .de_colunas
+                .iter()
+                .all(|c| tabela.colunas.iter().any(|k| &k.nome == c))
+            {
+                saidas.push(Ligacao {
+                    de: id_novo.clone(),
+                    para,
+                    ..antiga.clone()
+                });
             }
             continue;
         }
-        let achada = refs.iter().zip(&alvos).position(|((campo, _), (t, c))| antiga.de_colunas.first() == Some(campo) && *t == para && antiga.para_colunas.first() == Some(c));
+        let achada = refs.iter().zip(&alvos).position(|((campo, _), (t, c))| {
+            antiga.de_colunas.first() == Some(campo)
+                && *t == para
+                && antiga.para_colunas.first() == Some(c)
+        });
         if let Some(i) = achada.filter(|i| !texto_usado[*i]) {
             texto_usado[i] = true;
-            saidas.push(Ligacao { de: id_novo.clone(), para, ..antiga.clone() });
+            saidas.push(Ligacao {
+                de: id_novo.clone(),
+                para,
+                ..antiga.clone()
+            });
         }
     }
     for (i, ((campo, _), (tabela_alvo, campo_alvo))) in refs.into_iter().zip(alvos).enumerate() {
@@ -207,10 +330,13 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
             de_colunas: vec![campo],
             para: tabela_alvo,
             para_colunas: vec![campo_alvo],
-            inferida: false, ..Default::default()
+            inferida: false,
+            ..Default::default()
         });
     }
-    let primeira = id_antigo.and_then(|a| diagrama.ligacoes.iter().position(|l| l.de == a)).unwrap_or(diagrama.ligacoes.len());
+    let primeira = id_antigo
+        .and_then(|a| diagrama.ligacoes.iter().position(|l| l.de == a))
+        .unwrap_or(diagrama.ligacoes.len());
     if let Some(antigo) = id_antigo {
         diagrama.ligacoes.retain(|l| l.de != antigo);
     }
@@ -220,7 +346,15 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
 }
 
 // As palavras do editor (um campo com um desses nomes vai entre aspas)
-const PALAVRAS: [&str; 7] = ["pk", "null", "unique", "default", "->", "generated", "identity"];
+const PALAVRAS: [&str; 7] = [
+    "pk",
+    "null",
+    "unique",
+    "default",
+    "->",
+    "generated",
+    "identity",
+];
 
 // Uma linha: o campo e, se houver, o alvo da FK (`tabela.campo`)
 fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
@@ -230,16 +364,29 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido: use letras (com acento), números e _, sem começar com número; para espaço ou símbolos, ponha entre aspas duplas."))?;
     // O PostgreSQL corta nomes em 63 bytes (e o MySQL recusa acima de 64)
     if nome.len() > 63 {
-        return Err(format!("o nome do campo tem {} caracteres; o limite do banco é 63.", nome.chars().count()));
+        return Err(format!(
+            "o nome do campo tem {} caracteres; o limite do banco é 63.",
+            nome.chars().count()
+        ));
     }
-    let eh_palavra = |p: &String| PALAVRAS.contains(&p.to_lowercase().as_str()) || p.starts_with("->") || p.to_lowercase().starts_with("generated(");
+    let eh_palavra = |p: &String| {
+        PALAVRAS.contains(&p.to_lowercase().as_str())
+            || p.starts_with("->")
+            || p.to_lowercase().starts_with("generated(")
+    };
     // O tipo vai até a primeira palavra do editor (aceita `timestamp with time zone`)
     let mut tipo = Vec::new();
     while let Some(p) = partes.next_if(|p| !eh_palavra(p)) {
         tipo.push(p);
     }
     validar_tipo(&nome, &tipo)?;
-    let mut coluna = Coluna { nome, tipo: tipo.join(" "), nulo: false, comentario, ..Default::default() };
+    let mut coluna = Coluna {
+        nome,
+        tipo: tipo.join(" "),
+        nulo: false,
+        comentario,
+        ..Default::default()
+    };
     let mut alvo = None;
     while let Some(p) = partes.next() {
         match p.to_lowercase().as_str() {
@@ -254,20 +401,45 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
                 coluna.padrao = valor.join(" ");
             }
             "generated" => {
-                let expr = partes.next().filter(|e| e.starts_with('(') && e.ends_with(')')).ok_or("generated pede a expressão entre parênteses: generated (preco * qtd)")?;
+                let expr = partes
+                    .next()
+                    .filter(|e| e.starts_with('(') && e.ends_with(')'))
+                    .ok_or(
+                        "generated pede a expressão entre parênteses: generated (preco * qtd)",
+                    )?;
                 coluna.gerada = expr[1..expr.len() - 1].trim().to_string();
                 if coluna.gerada.is_empty() {
                     return Err("generated () está vazio: escreva a expressão, como generated (preco * qtd).".into());
                 }
-                coluna.gerada_virtual = partes.next_if(|w| w.eq_ignore_ascii_case("virtual")).is_some();
+                coluna.gerada_virtual = partes
+                    .next_if(|w| w.eq_ignore_ascii_case("virtual"))
+                    .is_some();
                 let _ = partes.next_if(|w| w.eq_ignore_ascii_case("stored"));
             }
-            _ if p.to_lowercase().starts_with("generated(") && p.ends_with(')') => coluna.gerada = p[10..p.len() - 1].trim().to_string(),
+            _ if p.to_lowercase().starts_with("generated(") && p.ends_with(')') => {
+                coluna.gerada = p[10..p.len() - 1].trim().to_string()
+            }
             "identity" => {
-                coluna.identidade = if partes.next_if(|w| w.eq_ignore_ascii_case("always")).is_some() { "ALWAYS".into() } else { "BY DEFAULT".into() };
+                coluna.identidade = if partes
+                    .next_if(|w| w.eq_ignore_ascii_case("always"))
+                    .is_some()
+                {
+                    "ALWAYS".into()
+                } else {
+                    "BY DEFAULT".into()
+                };
                 // start N / increment N, em qualquer ordem
-                while let Some(opcao) = partes.next_if(|w| w.eq_ignore_ascii_case("start") || w.eq_ignore_ascii_case("increment")) {
-                    let valor = partes.next().and_then(|v| v.parse::<i64>().ok()).ok_or_else(|| format!("{opcao} pede um número inteiro: identity start 100 increment 1"))?;
+                while let Some(opcao) = partes.next_if(|w| {
+                    w.eq_ignore_ascii_case("start") || w.eq_ignore_ascii_case("increment")
+                }) {
+                    let valor = partes
+                        .next()
+                        .and_then(|v| v.parse::<i64>().ok())
+                        .ok_or_else(|| {
+                            format!(
+                                "{opcao} pede um número inteiro: identity start 100 increment 1"
+                            )
+                        })?;
                     if opcao.eq_ignore_ascii_case("start") {
                         coluna.seq_inicio = Some(valor);
                     } else if valor == 0 {
@@ -279,7 +451,11 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
             }
             "->" => alvo = Some(partes.next().ok_or("-> sem a tabela de destino")?),
             _ if p.starts_with("->") => alvo = Some(p[2..].to_string()),
-            _ => return Err(format!("não entendi \"{p}\" (use pk, null, unique, default, generated (expr), identity ou ->)")),
+            _ => {
+                return Err(format!(
+                    "não entendi \"{p}\" (use pk, null, unique, default, generated (expr), identity ou ->)"
+                ));
+            }
         }
     }
     if coluna.pk {
@@ -291,29 +467,62 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
 /// As palavras que continuam um tipo (`character varying`, `timestamp with time zone`,
 /// `int unsigned`, `interval day to second`).
 const CONTINUA_TIPO: [&str; 17] = [
-    "varying", "precision", "with", "without", "time", "zone", "unsigned", "signed", "zerofill", "auto_increment", "to", "year", "month", "day", "hour",
-    "minute", "second",
+    "varying",
+    "precision",
+    "with",
+    "without",
+    "time",
+    "zone",
+    "unsigned",
+    "signed",
+    "zerofill",
+    "auto_increment",
+    "to",
+    "year",
+    "month",
+    "day",
+    "hour",
+    "minute",
+    "second",
 ];
 
 // O tipo: uma palavra (com parênteses, colchetes e schema) e, depois, só as palavras que
 // continuam um tipo. `nome com espaço int` cai aqui: o nome com espaço precisa de aspas
 fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
-    let Some(primeiro) = tipo.first() else { return Ok(()) };
+    let Some(primeiro) = tipo.first() else {
+        return Ok(());
+    };
     let base = |t: &str| t.split(['(', '[']).next().unwrap_or("").to_string();
     let palavra_ok = |t: &str| {
         let b = base(t);
-        !b.is_empty() && (b.starts_with('"') || b.split('.').all(|p| !p.is_empty() && (valido(p) || p.starts_with('"'))))
+        !b.is_empty()
+            && (b.starts_with('"')
+                || b.split('.')
+                    .all(|p| !p.is_empty() && (valido(p) || p.starts_with('"'))))
     };
-    let sobra = tipo[1..].iter().find(|t| !CONTINUA_TIPO.contains(&base(t).to_lowercase().as_str()));
+    let sobra = tipo[1..]
+        .iter()
+        .find(|t| !CONTINUA_TIPO.contains(&base(t).to_lowercase().as_str()));
     if !palavra_ok(primeiro) || sobra.is_some() {
         let tudo = tipo.join(" ");
         if tudo.contains(';') {
-            return Err("o ; não vale numa linha de campo (um campo por linha: nome tipo ...).".into());
+            return Err(
+                "o ; não vale numa linha de campo (um campo por linha: nome tipo ...).".into(),
+            );
         }
         // A sugestão de aspas só quando faz sentido: palavras simples e um tipo conhecido no fim
         let ultimo = &tipo[tipo.len() - 1];
-        let faz_sentido = tipo.len() > 1 && tipo[..tipo.len() - 1].iter().all(|p| valido(p)) && tipo_conhecido(&base(ultimo).to_lowercase());
-        let sugestao = if faz_sentido { format!(" Se o nome tem espaço, use aspas: \"{nome} {}\" {ultimo}.", tipo[..tipo.len() - 1].join(" ")) } else { String::new() };
+        let faz_sentido = tipo.len() > 1
+            && tipo[..tipo.len() - 1].iter().all(|p| valido(p))
+            && tipo_conhecido(&base(ultimo).to_lowercase());
+        let sugestao = if faz_sentido {
+            format!(
+                " Se o nome tem espaço, use aspas: \"{nome} {}\" {ultimo}.",
+                tipo[..tipo.len() - 1].join(" ")
+            )
+        } else {
+            String::new()
+        };
         return Err(format!("\"{tudo}\" não é um tipo válido.{sugestao}"));
     }
     Ok(())
@@ -325,20 +534,43 @@ fn conferir_combinacoes(colunas: &[Coluna]) -> Result<(), String> {
     let nomes: Vec<String> = colunas.iter().map(|c| c.nome.to_lowercase()).collect();
     for c in colunas {
         let base = c.tipo.trim().to_lowercase();
-        if !c.identidade.is_empty() && !["smallint", "int", "integer", "bigint", "int2", "int4", "int8"].contains(&base.as_str()) {
-            return Err(format!("{}: identity só vale em smallint, integer ou bigint (o tipo é {}).", c.nome, c.tipo));
+        if !c.identidade.is_empty()
+            && ![
+                "smallint", "int", "integer", "bigint", "int2", "int4", "int8",
+            ]
+            .contains(&base.as_str())
+        {
+            return Err(format!(
+                "{}: identity só vale em smallint, integer ou bigint (o tipo é {}).",
+                c.nome, c.tipo
+            ));
         }
         if !c.identidade.is_empty() && !c.gerada.is_empty() {
-            return Err(format!("{}: um campo não pode ser identity e generated ao mesmo tempo.", c.nome));
+            return Err(format!(
+                "{}: um campo não pode ser identity e generated ao mesmo tempo.",
+                c.nome
+            ));
         }
         if !c.padrao.trim().is_empty() && !c.gerada.is_empty() {
-            return Err(format!("{}: campo generated não tem default (o valor vem da expressão).", c.nome));
+            return Err(format!(
+                "{}: campo generated não tem default (o valor vem da expressão).",
+                c.nome
+            ));
         }
         if !c.padrao.trim().is_empty() && !c.identidade.is_empty() {
-            return Err(format!("{}: campo identity não tem default (o valor vem da sequência).", c.nome));
+            return Err(format!(
+                "{}: campo identity não tem default (o valor vem da sequência).",
+                c.nome
+            ));
         }
-        if let Some(outro) = palavras_fora_de_aspas(&c.padrao).into_iter().find(|p| nomes.contains(&p.to_lowercase())) {
-            return Err(format!("{}: o default usa o campo {outro}, e o default não pode ler outros campos (para isso, use generated (expr)).", c.nome));
+        if let Some(outro) = palavras_fora_de_aspas(&c.padrao)
+            .into_iter()
+            .find(|p| nomes.contains(&p.to_lowercase()))
+        {
+            return Err(format!(
+                "{}: o default usa o campo {outro}, e o default não pode ler outros campos (para isso, use generated (expr)).",
+                c.nome
+            ));
         }
     }
     Ok(())
@@ -361,11 +593,20 @@ fn palavras_fora_de_aspas(expr: &str) -> Vec<String> {
         }
         if c.is_alphanumeric() || c == '_' {
             atual.push(c);
-            let fim = chars.get(i + 1).is_none_or(|n| !(n.is_alphanumeric() || *n == '_'));
+            let fim = chars
+                .get(i + 1)
+                .is_none_or(|n| !(n.is_alphanumeric() || *n == '_'));
             if fim {
                 let funcao = chars[i + 1..].iter().find(|x| !x.is_whitespace()) == Some(&'(');
-                let depois_de_cast = i + 1 >= atual.len() + 2 && chars[i + 1 - atual.len() - 2..i + 1 - atual.len()].iter().collect::<String>() == "::";
-                if !funcao && !depois_de_cast && !atual.chars().next().is_some_and(|x| x.is_ascii_digit()) {
+                let depois_de_cast = i + 1 >= atual.len() + 2
+                    && chars[i + 1 - atual.len() - 2..i + 1 - atual.len()]
+                        .iter()
+                        .collect::<String>()
+                        == "::";
+                if !funcao
+                    && !depois_de_cast
+                    && !atual.chars().next().is_some_and(|x| x.is_ascii_digit())
+                {
                     saida.push(std::mem::take(&mut atual));
                 }
                 atual.clear();
@@ -379,6 +620,76 @@ fn palavras_fora_de_aspas(expr: &str) -> Vec<String> {
 
 // O default combina com o tipo: número para os numéricos, verdadeiro/falso para o boolean
 // (expressões, funções e casts passam: quem confere é o banco)
+// O tipo, o default e a calculada lidos como o DDL vai ler (vale o que passa num dos dois
+// bancos); o nextval só de uma sequência que o diagrama conhece
+fn conferir_seguro(
+    c: &Coluna,
+    velha: Option<&Coluna>,
+    nomes: &[String],
+    sequencias: &std::collections::BTreeSet<String>,
+) -> Result<(), String> {
+    use super::ddl::Dialeto::{Mysql, Postgres};
+    use super::seguro::{self, Uso};
+    let tipo = c.tipo.trim();
+    if !tipo.is_empty() && velha.is_none_or(|v| v.tipo.trim() != tipo) {
+        seguro::tipo(tipo, Postgres).or_else(|e| seguro::tipo(tipo, Mysql).map_err(|_| e))?;
+    }
+    let padrao = c.padrao.trim();
+    if !padrao.is_empty() && velha.is_none_or(|v| v.padrao.trim() != padrao) {
+        seguro::expressao(padrao, Postgres, Uso::Padrao)
+            .or_else(|e| seguro::expressao(padrao, Mysql, Uso::Padrao).map_err(|_| e))
+            .map_err(|e| format!("o default foi recusado: {e}."))?;
+        if let Some(seq) = nextval_de(padrao) {
+            if !sequencias.contains(&seq) {
+                return Err(format!(
+                    "a sequência {seq} não existe no diagrama: use serial ou identity para numerar sozinho."
+                ));
+            }
+        }
+    }
+    let gerada = c.gerada.trim();
+    if !gerada.is_empty() && velha.is_none_or(|v| v.gerada.trim() != gerada) {
+        seguro::expressao(gerada, Postgres, Uso::Campos(nomes))
+            .or_else(|e| seguro::expressao(gerada, Mysql, Uso::Campos(nomes)).map_err(|_| e))
+            .map_err(|e| format!("a expressão calculada foi recusada: {e}."))?;
+    }
+    Ok(())
+}
+
+// O nome da sequência de um `nextval('x'::regclass)` (sem o schema public), em minúsculas
+fn nextval_de(padrao: &str) -> Option<String> {
+    let minusculo = padrao.to_lowercase();
+    let resto = &minusculo[minusculo.find("nextval(")? + 8..];
+    let resto = resto.trim_start().strip_prefix('\'')?;
+    let nome = &resto[..resto.find('\'')?];
+    Some(
+        nome.trim_matches('"')
+            .trim_start_matches("public.")
+            .to_string(),
+    )
+}
+
+/// As sequências que o diagrama conhece: as dos `nextval` já lidos e as dos serial/identity
+/// (`tabela_campo_seq`), com e sem schema.
+pub fn sequencias_conhecidas(diagrama: &Diagrama) -> std::collections::BTreeSet<String> {
+    let mut s = std::collections::BTreeSet::new();
+    for t in &diagrama.tabelas {
+        for c in &t.colunas {
+            if let Some(seq) = nextval_de(&c.padrao) {
+                s.insert(seq);
+            }
+            if c.tipo.to_lowercase().contains("serial") || !c.identidade.is_empty() {
+                let nome = format!("{}_{}_seq", t.nome, c.nome).to_lowercase();
+                if !t.schema.is_empty() && t.schema != "public" {
+                    s.insert(format!("{}.{nome}", t.schema.to_lowercase()));
+                }
+                s.insert(nome);
+            }
+        }
+    }
+    s
+}
+
 fn conferir_padrao(tipo: &str, padrao: &str) -> Result<(), String> {
     let padrao = padrao.trim();
     if padrao.is_empty() || padrao.eq_ignore_ascii_case("null") || padrao.contains(['(', ':']) {
@@ -389,26 +700,153 @@ fn conferir_padrao(tipo: &str, padrao: &str) -> Result<(), String> {
         return Ok(());
     }
     let base = t.split('(').next().unwrap_or("").trim();
-    let literal = padrao.strip_prefix('\'').and_then(|p| p.strip_suffix('\'')).unwrap_or(padrao);
-    let numerico = ["smallint", "integer", "int", "bigint", "int2", "int4", "int8", "tinyint", "mediumint", "numeric", "decimal", "real", "float", "float4", "float8", "double", "double precision", "money"].contains(&base) || base.contains("serial");
-    if numerico && literal.trim().parse::<f64>().is_err() && !["nan", "infinity", "-infinity"].contains(&literal.trim().to_lowercase().as_str()) {
-        return Err(format!("o default {padrao} não é um número, e o campo é {tipo}."));
+    let literal = padrao
+        .strip_prefix('\'')
+        .and_then(|p| p.strip_suffix('\''))
+        .unwrap_or(padrao);
+    let numerico = [
+        "smallint",
+        "integer",
+        "int",
+        "bigint",
+        "int2",
+        "int4",
+        "int8",
+        "tinyint",
+        "mediumint",
+        "numeric",
+        "decimal",
+        "real",
+        "float",
+        "float4",
+        "float8",
+        "double",
+        "double precision",
+        "money",
+    ]
+    .contains(&base)
+        || base.contains("serial");
+    if numerico
+        && literal.trim().parse::<f64>().is_err()
+        && !["nan", "infinity", "-infinity"].contains(&literal.trim().to_lowercase().as_str())
+    {
+        return Err(format!(
+            "o default {padrao} não é um número, e o campo é {tipo}."
+        ));
     }
-    if matches!(base, "boolean" | "bool") && !["true", "false", "t", "f", "yes", "no", "on", "off", "1", "0", "y", "n"].contains(&literal.trim().to_lowercase().as_str()) {
-        return Err(format!("o default {padrao} não é verdadeiro/falso (use true ou false), e o campo é boolean."));
+    if matches!(base, "boolean" | "bool")
+        && ![
+            "true", "false", "t", "f", "yes", "no", "on", "off", "1", "0", "y", "n",
+        ]
+        .contains(&literal.trim().to_lowercase().as_str())
+    {
+        return Err(format!(
+            "o default {padrao} não é verdadeiro/falso (use true ou false), e o campo é boolean."
+        ));
     }
     Ok(())
 }
 
 /// Os tipos que o editor reconhece (PostgreSQL, MySQL, SQL Server e SQLite), em minúsculas.
 const TIPOS: &[&str] = &[
-    "smallint", "integer", "int", "bigint", "int2", "int4", "int8", "tinyint", "mediumint", "serial", "serial2", "serial4", "serial8", "smallserial", "bigserial",
-    "numeric", "decimal", "real", "float", "float4", "float8", "double", "double precision", "money", "smallmoney", "bit", "bit varying", "varbit", "boolean",
-    "bool", "char", "character", "nchar", "varchar", "character varying", "nvarchar", "text", "tinytext", "mediumtext", "longtext", "ntext", "citext", "name",
-    "bytea", "blob", "tinyblob", "mediumblob", "longblob", "binary", "varbinary", "image", "date", "time", "timetz", "timestamp", "timestamptz", "datetime",
-    "datetime2", "smalldatetime", "datetimeoffset", "year", "interval", "uuid", "uniqueidentifier", "json", "jsonb", "xml", "inet", "cidr", "macaddr",
-    "macaddr8", "point", "line", "lseg", "box", "path", "polygon", "circle", "tsvector", "tsquery", "oid", "regclass", "int4range", "int8range", "numrange",
-    "tsrange", "tstzrange", "daterange", "geometry", "geography", "hstore", "ltree", "enum", "set", "sql_variant", "rowversion", "hierarchyid", "number",
+    "smallint",
+    "integer",
+    "int",
+    "bigint",
+    "int2",
+    "int4",
+    "int8",
+    "tinyint",
+    "mediumint",
+    "serial",
+    "serial2",
+    "serial4",
+    "serial8",
+    "smallserial",
+    "bigserial",
+    "numeric",
+    "decimal",
+    "real",
+    "float",
+    "float4",
+    "float8",
+    "double",
+    "double precision",
+    "money",
+    "smallmoney",
+    "bit",
+    "bit varying",
+    "varbit",
+    "boolean",
+    "bool",
+    "char",
+    "character",
+    "nchar",
+    "varchar",
+    "character varying",
+    "nvarchar",
+    "text",
+    "tinytext",
+    "mediumtext",
+    "longtext",
+    "ntext",
+    "citext",
+    "name",
+    "bytea",
+    "blob",
+    "tinyblob",
+    "mediumblob",
+    "longblob",
+    "binary",
+    "varbinary",
+    "image",
+    "date",
+    "time",
+    "timetz",
+    "timestamp",
+    "timestamptz",
+    "datetime",
+    "datetime2",
+    "smalldatetime",
+    "datetimeoffset",
+    "year",
+    "interval",
+    "uuid",
+    "uniqueidentifier",
+    "json",
+    "jsonb",
+    "xml",
+    "inet",
+    "cidr",
+    "macaddr",
+    "macaddr8",
+    "point",
+    "line",
+    "lseg",
+    "box",
+    "path",
+    "polygon",
+    "circle",
+    "tsvector",
+    "tsquery",
+    "oid",
+    "regclass",
+    "int4range",
+    "int8range",
+    "numrange",
+    "tsrange",
+    "tstzrange",
+    "daterange",
+    "geometry",
+    "geography",
+    "hstore",
+    "ltree",
+    "enum",
+    "set",
+    "sql_variant",
+    "rowversion",
+    "hierarchyid",
+    "number",
 ];
 
 // O tipo (sem tamanho, colchetes nem as palavras de continuação) é conhecido
@@ -427,36 +865,88 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
     let sem_array = minusculo.trim_end_matches("[]").trim();
     let (cabeca, args) = match sem_array.find('(') {
         Some(i) => {
-            let fim = sem_array[i..].find(')').map(|f| i + f).unwrap_or(sem_array.len());
-            (format!("{} {}", sem_array[..i].trim(), sem_array.get(fim + 1..).unwrap_or("").trim()).trim().to_string(), Some(sem_array[i + 1..fim].to_string()))
+            let fim = sem_array[i..]
+                .find(')')
+                .map(|f| i + f)
+                .unwrap_or(sem_array.len());
+            (
+                format!(
+                    "{} {}",
+                    sem_array[..i].trim(),
+                    sem_array.get(fim + 1..).unwrap_or("").trim()
+                )
+                .trim()
+                .to_string(),
+                Some(sem_array[i + 1..fim].to_string()),
+            )
         }
         None => (sem_array.to_string(), None),
     };
     // `varchar(10)(5)`: um par de parênteses só
-    if sem_array.find(')').is_some_and(|f| sem_array[f + 1..].contains('(')) {
-        return Err(format!("\"{tipo}\" tem parênteses a mais: o tamanho vai num par só, como varchar(10) ou numeric(10,2)."));
+    if sem_array
+        .find(')')
+        .is_some_and(|f| sem_array[f + 1..].contains('('))
+    {
+        return Err(format!(
+            "\"{tipo}\" tem parênteses a mais: o tamanho vai num par só, como varchar(10) ou numeric(10,2)."
+        ));
     }
     // As palavras de continuação depois dos parênteses (`timestamp(3) with time zone`)
     let base: String = cabeca
         .split_whitespace()
-        .filter(|p| !["unsigned", "signed", "zerofill", "with", "without", "time", "zone", "auto_increment"].contains(p) || cabeca.starts_with(p))
+        .filter(|p| {
+            ![
+                "unsigned",
+                "signed",
+                "zerofill",
+                "with",
+                "without",
+                "time",
+                "zone",
+                "auto_increment",
+            ]
+            .contains(p)
+                || cabeca.starts_with(p)
+        })
         .collect::<Vec<_>>()
         .join(" ");
-    let base = if base.starts_with("time") { base.split_whitespace().next().unwrap_or("").to_string() } else { base };
-    let do_diagrama = diagrama.tipos.iter().any(|t| t.nome.eq_ignore_ascii_case(&base) || format!("{}.{}", t.schema, t.nome).eq_ignore_ascii_case(&base));
+    let base = if base.starts_with("time") {
+        base.split_whitespace().next().unwrap_or("").to_string()
+    } else {
+        base
+    };
+    let do_diagrama = diagrama.tipos.iter().any(|t| {
+        t.nome.eq_ignore_ascii_case(&base)
+            || format!("{}.{}", t.schema, t.nome).eq_ignore_ascii_case(&base)
+    });
     let com_schema = base.contains('.') || base.starts_with('"');
     let enum_mysql = matches!(base.as_str(), "enum" | "set");
     // Com schema: o schema tem que existir no diagrama (ou ser um dos do sistema)
     if com_schema && !do_diagrama && !base.starts_with('"') {
-        let schema = base.rsplit_once('.').map(|(s, _)| s.trim_matches('"')).unwrap_or("");
-        let conhecidos = diagrama.tabelas.iter().map(|t| t.schema.as_str()).chain(diagrama.tipos.iter().map(|t| t.schema.as_str()));
-        let existe = ["public", "pg_catalog", "dbo"].contains(&schema) || conhecidos.into_iter().any(|s| s.eq_ignore_ascii_case(schema));
+        let schema = base
+            .rsplit_once('.')
+            .map(|(s, _)| s.trim_matches('"'))
+            .unwrap_or("");
+        let conhecidos = diagrama
+            .tabelas
+            .iter()
+            .map(|t| t.schema.as_str())
+            .chain(diagrama.tipos.iter().map(|t| t.schema.as_str()));
+        let existe = ["public", "pg_catalog", "dbo"].contains(&schema)
+            || conhecidos
+                .into_iter()
+                .any(|s| s.eq_ignore_ascii_case(schema));
         if !existe {
-            return Err(format!("o schema \"{schema}\" de \"{tipo}\" não existe neste diagrama (use public.{} ou um schema das tabelas).", base.rsplit('.').next().unwrap_or("")));
+            return Err(format!(
+                "o schema \"{schema}\" de \"{tipo}\" não existe neste diagrama (use public.{} ou um schema das tabelas).",
+                base.rsplit('.').next().unwrap_or("")
+            ));
         }
     }
     if !(tipo_conhecido(&base) || do_diagrama || com_schema) {
-        return Err(format!("o tipo \"{tipo}\" não é reconhecido. Use um tipo do banco (integer, varchar(80), text, numeric(10,2), timestamp…); se é um enum ou domínio, escreva com o schema (public.{base})."));
+        return Err(format!(
+            "o tipo \"{tipo}\" não é reconhecido. Use um tipo do banco (integer, varchar(80), text, numeric(10,2), timestamp…); se é um enum ou domínio, escreva com o schema (public.{base})."
+        ));
     }
     if let (Some(args), false) = (args, enum_mysql || do_diagrama || com_schema) {
         let numeros: Vec<&str> = args.split(',').map(str::trim).collect();
@@ -465,22 +955,39 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
             return Ok(());
         }
         if valores.iter().any(Option::is_none) {
-            return Err(format!("o tamanho em \"{tipo}\" tem que ser um número inteiro."));
+            return Err(format!(
+                "o tamanho em \"{tipo}\" tem que ser um número inteiro."
+            ));
         }
         let v: Vec<i64> = valores.into_iter().flatten().collect();
         let escala_ok = |v: &[i64]| v.len() < 2 || (v[1] >= 0 && v[1] <= v[0]);
-        let minimo = if matches!(base.as_str(), "time" | "timestamp" | "timetz" | "timestamptz" | "datetime" | "datetime2" | "interval") { 0 } else { 1 };
+        let minimo = if matches!(
+            base.as_str(),
+            "time" | "timestamp" | "timetz" | "timestamptz" | "datetime" | "datetime2" | "interval"
+        ) {
+            0
+        } else {
+            1
+        };
         if v.first().is_some_and(|n| *n < minimo) {
-            return Err(format!("o tamanho em \"{tipo}\" tem que ser pelo menos {minimo}."));
+            return Err(format!(
+                "o tamanho em \"{tipo}\" tem que ser pelo menos {minimo}."
+            ));
         }
         if !escala_ok(&v) {
-            return Err(format!("em \"{tipo}\", as casas decimais vão de 0 até a precisão."));
+            return Err(format!(
+                "em \"{tipo}\", as casas decimais vão de 0 até a precisão."
+            ));
         }
         // Os limites do PostgreSQL
         let maximo: Option<(i64, &str)> = match base.as_str() {
             "numeric" | "decimal" => Some((1000, "a precisão vai até 1000")),
-            "varchar" | "character varying" | "char" | "character" | "nchar" | "nvarchar" => Some((10_485_760, "o tamanho vai até 10485760")),
-            "time" | "timestamp" | "timetz" | "timestamptz" | "interval" => Some((6, "a precisão de tempo vai até 6")),
+            "varchar" | "character varying" | "char" | "character" | "nchar" | "nvarchar" => {
+                Some((10_485_760, "o tamanho vai até 10485760"))
+            }
+            "time" | "timestamp" | "timetz" | "timestamptz" | "interval" => {
+                Some((6, "a precisão de tempo vai até 6"))
+            }
             "bit" | "bit varying" | "varbit" => Some((83_886_080, "o tamanho vai até 83886080")),
             _ => None,
         };
@@ -575,8 +1082,13 @@ pub fn separar_qualificado(texto: &str) -> Option<Vec<String>> {
 }
 
 // `tabela.campo`, `schema.tabela.campo` ou só `tabela` (vai para a PK dela)
-fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(String, String), String> {
-    let partes = separar_qualificado(alvo).ok_or_else(|| format!("\"{alvo}\" não é um destino válido (tabela.campo)."))?;
+fn resolver_alvo(
+    diagrama: &Diagrama,
+    alvo: &str,
+    propria: &str,
+) -> Result<(String, String), String> {
+    let partes = separar_qualificado(alvo)
+        .ok_or_else(|| format!("\"{alvo}\" não é um destino válido (tabela.campo)."))?;
     let candidatos: Vec<(String, Option<String>)> = match partes.as_slice() {
         [t] => vec![(t.clone(), None)],
         [a, b] => vec![(format!("{a}.{b}"), None), (a.clone(), Some(b.clone()))],
@@ -588,12 +1100,25 @@ fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(Stri
             .tabelas
             .iter()
             .find(|t| t.id() == tabela)
-            .or_else(|| diagrama.tabelas.iter().find(|t| t.nome == tabela && t.id() != propria))
+            .or_else(|| {
+                diagrama
+                    .tabelas
+                    .iter()
+                    .find(|t| t.nome == tabela && t.id() != propria)
+            })
             .or_else(|| diagrama.tabelas.iter().find(|t| t.nome == tabela));
         if let Some(t) = achada {
             let campo = match campo {
-                Some(c) => t.coluna(&c).map(|c| c.nome.clone()).ok_or(format!("a tabela {} não tem o campo {c}.", t.id()))?,
-                None => t.colunas.iter().find(|c| c.pk).map(|c| c.nome.clone()).unwrap_or_else(|| "id".into()),
+                Some(c) => t
+                    .coluna(&c)
+                    .map(|c| c.nome.clone())
+                    .ok_or(format!("a tabela {} não tem o campo {c}.", t.id()))?,
+                None => t
+                    .colunas
+                    .iter()
+                    .find(|c| c.pk)
+                    .map(|c| c.nome.clone())
+                    .unwrap_or_else(|| "id".into()),
             };
             return Ok((t.id(), campo));
         }
@@ -604,7 +1129,9 @@ fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(Stri
         [s, t, _] => format!("{s}.{t}"),
         _ => alvo.to_string(),
     };
-    Err(format!("a tabela de destino \"{tabela}\" não existe no diagrama."))
+    Err(format!(
+        "a tabela de destino \"{tabela}\" não existe no diagrama."
+    ))
 }
 
 // Nome sem aspas: letras (com acento), números, _, $ e emoji; sem espaço nem o que o
@@ -612,7 +1139,9 @@ fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(Stri
 fn valido(nome: &str) -> bool {
     !nome.is_empty()
         && !nome.starts_with(|c: char| c.is_ascii_digit())
-        && nome.chars().all(|c| !c.is_whitespace() && !c.is_control() && !"\"'(),.#;[]-`=<>+*/".contains(c))
+        && nome
+            .chars()
+            .all(|c| !c.is_whitespace() && !c.is_control() && !"\"'(),.#;[]-`=<>+*/".contains(c))
 }
 // #endregion
 
@@ -624,11 +1153,26 @@ mod testes {
     #[test]
     fn cria_edita_e_renomeia() {
         let mut d = Diagrama::default();
-        aplicar(&mut d, None, "public.lote", "id serial pk\nnome varchar(80) unique # O nome").unwrap();
-        let id = aplicar(&mut d, None, "animal", "id serial pk\nlote_id integer null -> lote\npeso numeric(8,2) default 0").unwrap();
+        aplicar(
+            &mut d,
+            None,
+            "public.lote",
+            "id serial pk\nnome varchar(80) unique # O nome",
+        )
+        .unwrap();
+        let id = aplicar(
+            &mut d,
+            None,
+            "animal",
+            "id serial pk\nlote_id integer null -> lote\npeso numeric(8,2) default 0",
+        )
+        .unwrap();
         assert_eq!(id, "animal");
         let l = &d.ligacoes[0];
-        assert_eq!((l.para.as_str(), l.para_colunas[0].as_str()), ("public.lote", "id"));
+        assert_eq!(
+            (l.para.as_str(), l.para_colunas[0].as_str()),
+            ("public.lote", "id")
+        );
         let lote = d.tabela("public.lote").unwrap();
         assert_eq!(lote.coluna("nome").unwrap().comentario, "O nome");
         assert!(d.tabela("animal").unwrap().coluna("lote_id").unwrap().nulo);
@@ -639,7 +1183,10 @@ mod testes {
         assert_eq!(d.ligacoes[0].para, "public.lotes");
         // O texto volta igual
         let texto = para_texto(&d, "animal");
-        assert!(texto.contains("lote_id integer null -> public.lotes.id"), "{texto}");
+        assert!(
+            texto.contains("lote_id integer null -> public.lotes.id"),
+            "{texto}"
+        );
         assert!(texto.contains("peso numeric(8,2) default 0"));
     }
 
@@ -649,42 +1196,132 @@ mod testes {
         assert!(aplicar(&mut d, None, "", "id int").is_err());
         assert!(aplicar(&mut d, None, "a b", "id int").is_err());
         assert!(aplicar(&mut d, None, "a", "").is_err());
-        assert!(aplicar(&mut d, None, "a", "id int\nid int").unwrap_err().contains("repetido"));
-        assert!(aplicar(&mut d, None, "a", "x int -> nada").unwrap_err().contains("não existe"));
-        assert!(aplicar(&mut d, None, "a", "x int pk chave").unwrap_err().contains("Linha 1"));
+        assert!(
+            aplicar(&mut d, None, "a", "id int\nid int")
+                .unwrap_err()
+                .contains("repetido")
+        );
+        assert!(
+            aplicar(&mut d, None, "a", "x int -> nada")
+                .unwrap_err()
+                .contains("não existe")
+        );
+        assert!(
+            aplicar(&mut d, None, "a", "x int pk chave")
+                .unwrap_err()
+                .contains("Linha 1")
+        );
         aplicar(&mut d, None, "a", "id int pk").unwrap();
-        assert!(aplicar(&mut d, None, "a", "id int").unwrap_err().contains("Já existe"));
+        assert!(
+            aplicar(&mut d, None, "a", "id int")
+                .unwrap_err()
+                .contains("Já existe")
+        );
         let e = aplicar(&mut d, None, "b", "x int -> naoexiste.id").unwrap_err();
         assert!(e.contains("\"naoexiste\" não existe"), "{e}");
-        assert!(aplicar(&mut d, None, "c", "x text default 'sem fim").unwrap_err().contains("aspas"));
+        assert!(
+            aplicar(&mut d, None, "c", "x text default 'sem fim")
+                .unwrap_err()
+                .contains("aspas")
+        );
     }
 
     // Um diagrama como o lido do banco: tipos com _ e espaço, defaults com espaço, nomes
     // com espaço e acento, FK composta e FK com nome do banco
     fn lido_do_banco() -> Diagrama {
-        let col = |nome: &str, tipo: &str| Coluna { nome: nome.into(), tipo: tipo.into(), nulo: true, ..Default::default() };
-        let mut animal = Tabela { schema: "public".into(), nome: "animal".into(), comentario: "Os animais".into(), x: 300.0, y: 20.0, ..Default::default() };
+        let col = |nome: &str, tipo: &str| Coluna {
+            nome: nome.into(),
+            tipo: tipo.into(),
+            nulo: true,
+            ..Default::default()
+        };
+        let mut animal = Tabela {
+            schema: "public".into(),
+            nome: "animal".into(),
+            comentario: "Os animais".into(),
+            x: 300.0,
+            y: 20.0,
+            ..Default::default()
+        };
         animal.colunas = vec![
-            Coluna { pk: true, nulo: false, padrao: "nextval('animal_id_seq'::regclass)".into(), ..col("id", "integer") },
+            Coluna {
+                pk: true,
+                nulo: false,
+                padrao: "nextval('animal_id_seq'::regclass)".into(),
+                ..col("id", "integer")
+            },
             col("sit", "tipo_animal"),
-            Coluna { padrao: "'em aberto'::text".into(), ..col("obs", "text") },
-            Coluna { padrao: "'a b'::character varying".into(), ..col("rotulo", "character varying(40)") },
-            Coluna { padrao: "now()".into(), nulo: false, ..col("em", "timestamp with time zone") },
-            Coluna { comentario: "Com # no meio".into(), ..col("coluna ção", "") },
+            Coluna {
+                padrao: "'em aberto'::text".into(),
+                ..col("obs", "text")
+            },
+            Coluna {
+                padrao: "'a b'::character varying".into(),
+                ..col("rotulo", "character varying(40)")
+            },
+            Coluna {
+                padrao: "now()".into(),
+                nulo: false,
+                ..col("em", "timestamp with time zone")
+            },
+            Coluna {
+                comentario: "Com # no meio".into(),
+                ..col("coluna ção", "")
+            },
             col("🐄 emoji", "TEXT"),
             col("pk", "int"),
             col("lote_id", "integer"),
             col("par_a", "int"),
             col("par_b", "int"),
-            Coluna { unico: true, ..col("Brinco", "numeric(10, 2)") },
+            Coluna {
+                unico: true,
+                ..col("Brinco", "numeric(10, 2)")
+            },
         ];
-        let lote = Tabela { schema: "public".into(), nome: "lote".into(), colunas: vec![Coluna { pk: true, nulo: false, ..col("id", "integer") }], ..Default::default() };
-        let estranha = Tabela { schema: "dados".into(), nome: "Tabela Com Espaço".into(), colunas: vec![Coluna { pk: true, nulo: false, ..col("a", "int") }, col("b", "int")], ..Default::default() };
+        let lote = Tabela {
+            schema: "public".into(),
+            nome: "lote".into(),
+            colunas: vec![Coluna {
+                pk: true,
+                nulo: false,
+                ..col("id", "integer")
+            }],
+            ..Default::default()
+        };
+        let estranha = Tabela {
+            schema: "dados".into(),
+            nome: "Tabela Com Espaço".into(),
+            colunas: vec![
+                Coluna {
+                    pk: true,
+                    nulo: false,
+                    ..col("a", "int")
+                },
+                col("b", "int"),
+            ],
+            ..Default::default()
+        };
         Diagrama {
             tabelas: vec![lote, animal, estranha],
             ligacoes: vec![
-                Ligacao { nome: "animal_lote_fkey".into(), de: "public.animal".into(), de_colunas: vec!["lote_id".into()], para: "public.lote".into(), para_colunas: vec!["id".into()], inferida: false, ..Default::default() },
-                Ligacao { nome: "par_fk".into(), de: "public.animal".into(), de_colunas: vec!["par_a".into(), "par_b".into()], para: "dados.Tabela Com Espaço".into(), para_colunas: vec!["a".into(), "b".into()], inferida: false, ..Default::default() },
+                Ligacao {
+                    nome: "animal_lote_fkey".into(),
+                    de: "public.animal".into(),
+                    de_colunas: vec!["lote_id".into()],
+                    para: "public.lote".into(),
+                    para_colunas: vec!["id".into()],
+                    inferida: false,
+                    ..Default::default()
+                },
+                Ligacao {
+                    nome: "par_fk".into(),
+                    de: "public.animal".into(),
+                    de_colunas: vec!["par_a".into(), "par_b".into()],
+                    para: "dados.Tabela Com Espaço".into(),
+                    para_colunas: vec!["a".into(), "b".into()],
+                    inferida: false,
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         }
@@ -698,31 +1335,91 @@ mod testes {
             let id = t.id();
             let nome = nome_para_texto(&d, &id);
             let texto = para_texto(&d, &id);
-            assert_eq!(aplicar(&mut d, Some(&id), &nome, &texto).unwrap(), id, "{nome}\n{texto}");
+            assert_eq!(
+                aplicar(&mut d, Some(&id), &nome, &texto).unwrap(),
+                id,
+                "{nome}\n{texto}"
+            );
             assert_eq!(d, original, "Aplicar sem mudança alterou {id}:\n{texto}");
         }
         let texto = para_texto(&original, "public.animal");
         assert!(texto.contains("sit tipo_animal null"), "{texto}");
         assert!(texto.contains("default 'em aberto'::text"), "{texto}");
-        assert!(texto.contains("\"coluna ção\" null # Com # no meio"), "{texto}");
+        assert!(
+            texto.contains("\"coluna ção\" null # Com # no meio"),
+            "{texto}"
+        );
         assert!(texto.contains("\"pk\" int null"), "{texto}");
-        assert_eq!(nome_para_texto(&original, "dados.Tabela Com Espaço"), "dados.\"Tabela Com Espaço\"");
+        assert_eq!(
+            nome_para_texto(&original, "dados.Tabela Com Espaço"),
+            "dados.\"Tabela Com Espaço\""
+        );
     }
 
     #[test]
     fn tipo_invalido_e_nome_com_acento() {
-        let mut d = Diagrama { tipos: vec![crate::modulos::banco::modelo::TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["boi".into()], ..Default::default() }], ..Default::default() };
+        let mut d = Diagrama {
+            tipos: vec![crate::modulos::banco::modelo::TipoUsuario {
+                schema: "public".into(),
+                nome: "tipo_animal".into(),
+                tipo: "enum".into(),
+                valores: vec!["boi".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
         let e = aplicar(&mut d, None, "t", "nome com espaço int").unwrap_err();
-        assert!(e.contains("não é um tipo válido") && e.contains("\"nome com espaço\" int"), "{e}");
+        assert!(
+            e.contains("não é um tipo válido") && e.contains("\"nome com espaço\" int"),
+            "{e}"
+        );
         assert!(aplicar(&mut d, None, "t", "x varchar(10) lixo").is_err());
         // Acento e emoji sem aspas; tipos de várias palavras continuam valendo
         let id = aplicar(&mut d, None, "situação", "situação tipo_animal\n🐄 text\nem timestamp(3) without time zone\nn int unsigned\nv character varying(30)[]").unwrap();
         assert_eq!(id, "situação");
         let t = d.tabela("situação").unwrap();
         assert!(t.coluna("situação").is_some() && t.coluna("🐄").is_some());
-        assert_eq!(t.coluna("em").unwrap().tipo, "timestamp(3) without time zone");
+        assert_eq!(
+            t.coluna("em").unwrap().tipo,
+            "timestamp(3) without time zone"
+        );
         let texto = para_texto(&d, "situação");
-        assert!(texto.starts_with("situação tipo_animal"), "sem aspas: {texto}");
+        assert!(
+            texto.starts_with("situação tipo_animal"),
+            "sem aspas: {texto}"
+        );
+    }
+
+    #[test]
+    fn editor_recusa_injecao_no_default_calculada_e_tipo() {
+        let mut d = Diagrama::default();
+        for linha in [
+            "a text default 'a'); DROP TABLE x;--",
+            "a text default 'a'; select pg_sleep(5)",
+            "a int default (select max(id) from t)",
+            "a text default $$x$$",
+            "a int\nb int generated (a)) stored; drop table x; --",
+            "a int\nb int generated (a + (select 1))",
+            "a int default 1 /* x */",
+            "a text); drop table x; --",
+            "a int default pg_sleep(5)",
+            "a int default nextval('seq_inexistente')",
+            "a int\nb int generated (c + 1)",
+        ] {
+            assert!(
+                aplicar(&mut d, None, "t", linha).is_err(),
+                "aceitou: {linha}"
+            );
+        }
+        // nextval de uma sequência que o diagrama conhece passa
+        aplicar(&mut d, None, "u", "id serial pk").unwrap();
+        aplicar(
+            &mut d,
+            None,
+            "v",
+            "x int default nextval('u_id_seq'::regclass)",
+        )
+        .unwrap();
     }
 
     #[test]
@@ -731,9 +1428,15 @@ mod testes {
         for (linha, pedaco) in [
             ("a text identity", "identity só vale em smallint"),
             ("a int identity default 1", "identity não tem default"),
-            ("a int default 2 generated (b + 1)\nb int", "generated não tem default"),
+            (
+                "a int default 2 generated (b + 1)\nb int",
+                "generated não tem default",
+            ),
             ("a int generated ()", "está vazio"),
-            ("a int identity generated (b)\nb int", "identity e generated"),
+            (
+                "a int identity generated (b)\nb int",
+                "identity e generated",
+            ),
             ("a int\nb int default a + 1", "o default usa o campo a"),
             ("a int identity increment 0", "increment 0"),
             ("a int identity start x", "número inteiro"),
@@ -745,11 +1448,18 @@ mod testes {
         aplicar(&mut d, None, "t", "a int\nb text default 'a'\nc timestamp default now()\nd int default 0::int\ne bigint identity always start 10 increment 2\nf int generated (a * 2) virtual").unwrap();
         let t = d.tabela("t").unwrap();
         let e = t.coluna("e").unwrap();
-        assert_eq!((e.identidade.as_str(), e.seq_inicio, e.seq_passo), ("ALWAYS", Some(10), Some(2)));
+        assert_eq!(
+            (e.identidade.as_str(), e.seq_inicio, e.seq_passo),
+            ("ALWAYS", Some(10), Some(2))
+        );
         assert!(t.coluna("f").unwrap().gerada_virtual);
         // E volta igual pelo texto do editor
         let texto = para_texto(&d, "t");
-        assert!(texto.contains("e bigint identity always start 10 increment 2") && texto.contains("f int generated (a * 2) virtual"), "{texto}");
+        assert!(
+            texto.contains("e bigint identity always start 10 increment 2")
+                && texto.contains("f int generated (a * 2) virtual"),
+            "{texto}"
+        );
         let antes = d.clone();
         aplicar(&mut d, Some("t"), "t", &texto).unwrap();
         assert_eq!(d, antes);
@@ -780,21 +1490,43 @@ mod testes {
         }
         // Sem sugestão de aspas sem sentido; o ; tem mensagem própria
         let e = aplicar(&mut d, None, "t", "x14 int; drop table t1").unwrap_err();
-        assert!(e.contains("o ; não vale") && !e.contains("use aspas"), "{e}");
+        assert!(
+            e.contains("o ; não vale") && !e.contains("use aspas"),
+            "{e}"
+        );
         // A mensagem do nome não fala mais de acento
         let e = aplicar(&mut d, None, "t", "1abc int").unwrap_err();
-        assert!(!e.contains("espaço ou acento") && e.contains("sem começar com número"), "{e}");
+        assert!(
+            !e.contains("espaço ou acento") && e.contains("sem começar com número"),
+            "{e}"
+        );
         // Válidos: tamanhos, precisão de tempo, varchar(max), com schema, array e o tipo que o campo já tinha
-        aplicar(&mut d, None, "t0", "n1 int default '5'\nn2 numeric default -1.5\nn3 boolean default 'true'\nn4 int default nextval('s')\nn5 numeric(1000)\nn6 varchar(10485760)").unwrap();
+        aplicar(&mut d, None, "t0", "n1 int default '5'\nn2 numeric default -1.5\nn3 boolean default 'true'\nn4 int default 7\nn5 numeric(1000)\nn6 varchar(10485760)").unwrap();
         aplicar(&mut d, None, "t", "a varchar(1)\nb numeric(10,2)\nc timestamp(0)\nd nvarchar(max)\ne public.meu_tipo\nf int[]\ng double precision\nh bit varying(8)").unwrap();
         d.tabela_mut("t").unwrap().colunas[0].tipo = "tipo_estranho_do_banco".into();
-        aplicar(&mut d, Some("t"), "t", "a tipo_estranho_do_banco").expect("o tipo lido do banco continua valendo");
+        aplicar(&mut d, Some("t"), "t", "a tipo_estranho_do_banco")
+            .expect("o tipo lido do banco continua valendo");
     }
 
     #[test]
     fn aceita_default_com_espaco_e_nomes_entre_aspas() {
-        let mut d = Diagrama { tipos: vec![crate::modulos::banco::modelo::TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["boi".into()], ..Default::default() }], ..Default::default() };
-        let id = aplicar(&mut d, None, "\"Minha Tabela\"", "id serial pk\nobs text default 'em aberto'\nsit tipo_animal\n\"ção é\" text").unwrap();
+        let mut d = Diagrama {
+            tipos: vec![crate::modulos::banco::modelo::TipoUsuario {
+                schema: "public".into(),
+                nome: "tipo_animal".into(),
+                tipo: "enum".into(),
+                valores: vec!["boi".into()],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let id = aplicar(
+            &mut d,
+            None,
+            "\"Minha Tabela\"",
+            "id serial pk\nobs text default 'em aberto'\nsit tipo_animal\n\"ção é\" text",
+        )
+        .unwrap();
         assert_eq!(id, "Minha Tabela");
         let t = d.tabela(&id).unwrap();
         assert_eq!(t.coluna("obs").unwrap().padrao, "'em aberto'");

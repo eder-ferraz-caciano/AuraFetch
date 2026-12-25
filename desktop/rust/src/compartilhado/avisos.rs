@@ -26,13 +26,20 @@ pub fn erro(ui: &mut Ui, titulo: &str, texto: &str) {
 }
 
 // Os últimos avisos (para a ferramenta qa_avisos do MCP de QA, que não lê o ToastStack)
-static RECENTES: std::sync::Mutex<Vec<(String, String, &'static str, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+static RECENTES: std::sync::Mutex<Vec<(String, String, &'static str, std::time::Instant)>> =
+    std::sync::Mutex::new(Vec::new());
 
 // Os avisos recentes, o mais novo primeiro: (título, texto, tipo, segundos atrás)
 pub fn recentes(limite: usize) -> Vec<(String, String, &'static str, f64)> {
     RECENTES
         .lock()
-        .map(|l| l.iter().rev().take(limite).map(|(t, x, k, quando)| (t.clone(), x.clone(), *k, quando.elapsed().as_secs_f64())).collect())
+        .map(|l| {
+            l.iter()
+                .rev()
+                .take(limite)
+                .map(|(t, x, k, quando)| (t.clone(), x.clone(), *k, quando.elapsed().as_secs_f64()))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -44,7 +51,12 @@ fn mostrar(ui: &mut Ui, titulo: &str, texto: &str, tipo: ToastKind, prazo_ms: i6
             ToastKind::Error => "erro",
             _ => "aviso",
         };
-        l.push((titulo.to_string(), texto.to_string(), nome, std::time::Instant::now()));
+        l.push((
+            titulo.to_string(),
+            texto.to_string(),
+            nome,
+            std::time::Instant::now(),
+        ));
         let excesso = l.len().saturating_sub(50);
         l.drain(..excesso);
     }

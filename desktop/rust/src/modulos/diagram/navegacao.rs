@@ -42,7 +42,10 @@ pub struct Historico<T> {
 
 impl<T> Default for Historico<T> {
     fn default() -> Self {
-        Self { itens: Vec::new(), atual: 0 }
+        Self {
+            itens: Vec::new(),
+            atual: 0,
+        }
     }
 }
 
@@ -85,7 +88,10 @@ impl<T> Historico<T> {
 
     // Pula para um lugar já visitado para trás (a trilha): o mais recente com esse lugar
     pub fn voltar_para(&mut self, local: &Local) -> bool {
-        match self.itens[..self.atual].iter().rposition(|(l, _)| l == local) {
+        match self.itens[..self.atual]
+            .iter()
+            .rposition(|(l, _)| l == local)
+        {
             Some(i) => {
                 self.atual = i;
                 true

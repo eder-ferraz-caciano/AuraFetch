@@ -18,9 +18,17 @@ enum Arrasto {
     #[default]
     Nenhum,
     /// Um card: a tabela, onde ela estava e onde o ponteiro apertou (no diagrama).
-    Card { id: String, origem: (f32, f32), aperto: (f32, f32), moveu: bool },
+    Card {
+        id: String,
+        origem: (f32, f32),
+        aperto: (f32, f32),
+        moveu: bool,
+    },
     /// A vista: onde o ponteiro apertou (na tela) e o deslocamento de antes.
-    Vista { aperto: (f32, f32), desloc: (f32, f32) },
+    Vista {
+        aperto: (f32, f32),
+        desloc: (f32, f32),
+    },
     /// O minimapa: o ponteiro move a vista.
     Minimapa,
 }
@@ -46,7 +54,9 @@ pub struct DiagramaEr {
 impl Default for DiagramaEr {
     fn default() -> Self {
         let mut base = ControlBase::new(600.0, 400.0);
-        base.set_can_focus(true).set_captures_wheel(true).set_clip_children(true);
+        base.set_can_focus(true)
+            .set_captures_wheel(true)
+            .set_clip_children(true);
         Self {
             base,
             minimapa: true,
@@ -77,7 +87,11 @@ impl DiagramaEr {
     // Troca o diagrama (mantém o zoom; a tela chama `enquadrar` quando quer)
     pub fn definir(&mut self, diagrama: Diagrama) {
         self.diagrama = diagrama;
-        if self.selecionada.as_ref().is_some_and(|s| self.diagrama.tabela(s).is_none()) {
+        if self
+            .selecionada
+            .as_ref()
+            .is_some_and(|s| self.diagrama.tabela(s).is_none())
+        {
             self.selecionada = None;
         }
         self.recalcular();
@@ -98,16 +112,27 @@ impl DiagramaEr {
     pub fn selecionar(&mut self, id: Option<String>, centralizar: bool) {
         self.selecionada = id;
         if centralizar
-            && let Some(t) = self.selecionada.as_ref().and_then(|s| self.diagrama.tabela(s)) {
-                let c = layout::caixa(t, &self.ligacoes, &layout::titulo(t, self.diagrama.opcoes.mostrar_schema));
-                let (cx, cy) = c.centro();
-                // Longe demais para ler: aproxima até o card ficar legível
-                if self.zoom < 0.7 {
-                    self.zoom = 0.85;
-                }
-                let b = self.base.bounds();
-                self.desloc = (b.width / 2.0 - cx * self.zoom, b.height / 2.0 - cy * self.zoom);
+            && let Some(t) = self
+                .selecionada
+                .as_ref()
+                .and_then(|s| self.diagrama.tabela(s))
+        {
+            let c = layout::caixa(
+                t,
+                &self.ligacoes,
+                &layout::titulo(t, self.diagrama.opcoes.mostrar_schema),
+            );
+            let (cx, cy) = c.centro();
+            // Longe demais para ler: aproxima até o card ficar legível
+            if self.zoom < 0.7 {
+                self.zoom = 0.85;
             }
+            let b = self.base.bounds();
+            self.desloc = (
+                b.width / 2.0 - cx * self.zoom,
+                b.height / 2.0 - cy * self.zoom,
+            );
+        }
     }
 
     // O texto de busca (realça os cards cujo nome ou campo contém o texto)
@@ -120,7 +145,12 @@ impl DiagramaEr {
         if self.busca.is_empty() {
             return Vec::new();
         }
-        self.diagrama.tabelas.iter().filter(|t| !t.oculta && self.casa(t)).map(|t| t.id()).collect()
+        self.diagrama
+            .tabelas
+            .iter()
+            .filter(|t| !t.oculta && self.casa(t))
+            .map(|t| t.id())
+            .collect()
     }
 
     // Enquadra todas as tabelas visíveis na área
@@ -131,7 +161,8 @@ impl DiagramaEr {
             return;
         }
         let margem = 40.0;
-        let zoom = ((b.width - margem * 2.0) / limites.largura).min((b.height - margem * 2.0) / limites.altura);
+        let zoom = ((b.width - margem * 2.0) / limites.largura)
+            .min((b.height - margem * 2.0) / limites.altura);
         self.zoom = zoom.clamp(Self::ZOOM_MIN, 1.2);
         self.desloc = (
             (b.width - limites.largura * self.zoom) / 2.0 - limites.x * self.zoom,
@@ -161,7 +192,10 @@ impl DiagramaEr {
 
     // Do ponto na tela para o diagrama
     fn no_diagrama(&self, x: f32, y: f32) -> (f32, f32) {
-        ((x - self.desloc.0) / self.zoom, (y - self.desloc.1) / self.zoom)
+        (
+            (x - self.desloc.0) / self.zoom,
+            (y - self.desloc.1) / self.zoom,
+        )
     }
 
     // Zoom mantendo o ponto da tela parado
@@ -173,26 +207,44 @@ impl DiagramaEr {
 
     // A caixa de uma tabela
     fn caixa_de(&self, t: &crate::modulos::banco::modelo::Tabela) -> Caixa {
-        layout::caixa(t, &self.ligacoes, &layout::titulo(t, self.diagrama.opcoes.mostrar_schema))
+        layout::caixa(
+            t,
+            &self.ligacoes,
+            &layout::titulo(t, self.diagrama.opcoes.mostrar_schema),
+        )
     }
 
     // A tabela no ponto do diagrama (a de cima, a última desenhada)
     fn tabela_em(&self, x: f32, y: f32) -> Option<String> {
-        self.diagrama.tabelas.iter().rev().filter(|t| !t.oculta).find(|t| self.caixa_de(t).contains_pt(x, y)).map(|t| t.id())
+        self.diagrama
+            .tabelas
+            .iter()
+            .rev()
+            .filter(|t| !t.oculta)
+            .find(|t| self.caixa_de(t).contains_pt(x, y))
+            .map(|t| t.id())
     }
 
     // A tabela casa com a busca (nome ou algum campo)
     fn casa(&self, t: &crate::modulos::banco::modelo::Tabela) -> bool {
-        t.nome.to_lowercase().contains(&self.busca) || t.colunas.iter().any(|c| c.nome.to_lowercase().contains(&self.busca))
+        t.nome.to_lowercase().contains(&self.busca)
+            || t.colunas
+                .iter()
+                .any(|c| c.nome.to_lowercase().contains(&self.busca))
     }
 
     // Move a vista para o ponto do minimapa
     fn ir_para_minimapa(&mut self, x: f32, y: f32) {
-        let Some((area, limites, escala)) = *self.area_minimapa.borrow() else { return };
+        let Some((area, limites, escala)) = *self.area_minimapa.borrow() else {
+            return;
+        };
         let dx = limites.x + (x - area.x) / escala;
         let dy = limites.y + (y - area.y) / escala;
         let b = self.base.bounds();
-        self.desloc = (b.width / 2.0 - dx * self.zoom, b.height / 2.0 - dy * self.zoom);
+        self.desloc = (
+            b.width / 2.0 - dx * self.zoom,
+            b.height / 2.0 - dy * self.zoom,
+        );
     }
 }
 
@@ -214,7 +266,10 @@ fn hex(texto: &str) -> Color {
 
 // A cor com outra opacidade
 fn com_alfa(cor: Color, alfa: f32) -> Color {
-    Color { a: (cor.a as f32 * alfa).round() as u8, ..cor }
+    Color {
+        a: (cor.a as f32 * alfa).round() as u8,
+        ..cor
+    }
 }
 // #endregion
 
@@ -273,7 +328,12 @@ impl Component for DiagramaEr {
         canvas.scale(self.zoom, self.zoom);
         let (vx0, vy0) = self.no_diagrama(0.0, 0.0);
         let (vx1, vy1) = self.no_diagrama(r.width, r.height);
-        let visivel = |c: &Caixa| c.x + c.largura >= vx0 - 40.0 && c.x <= vx1 + 40.0 && c.y + c.altura >= vy0 - 40.0 && c.y <= vy1 + 40.0;
+        let visivel = |c: &Caixa| {
+            c.x + c.largura >= vx0 - 40.0
+                && c.x <= vx1 + 40.0
+                && c.y + c.altura >= vy0 - 40.0
+                && c.y <= vy1 + 40.0
+        };
         let destaque = self.selecionada.as_deref();
         let relacionadas = cena::relacionadas(&self.ligacoes, destaque);
         let encontrados = self.encontrados();
@@ -281,21 +341,38 @@ impl Component for DiagramaEr {
 
         // Ligações
         for l in &self.ligacoes {
-            let Some(rota) = cena::rota(&self.diagrama, l, &self.ligacoes) else { continue };
+            let Some(rota) = cena::rota(&self.diagrama, l, &self.ligacoes) else {
+                continue;
+            };
             let realce = destaque.is_some_and(|d| l.de == d || l.para == d);
-            let base = if l.inferida { hex(cena::cor::INFERIDA) } else { apagado };
-            let cor = if realce { primaria } else if destaque.is_some() { com_alfa(base, 0.22) } else { base };
+            let base = if l.inferida {
+                hex(cena::cor::INFERIDA)
+            } else {
+                apagado
+            };
+            let cor = if realce {
+                primaria
+            } else if destaque.is_some() {
+                com_alfa(base, 0.22)
+            } else {
+                base
+            };
             let mut traco = Stroke::new(cor, if realce { 2.2 } else { 1.3 } / self.zoom.max(0.6));
             if l.inferida {
                 traco.dash = Some(vec![6.0, 4.0]);
             }
             let ((c1x, c1y), (c2x, c2y)) = rota.controles();
             let mut caminho = Path::new();
-            caminho.move_to(rota.inicio.0, rota.inicio.1).cubic_to(c1x, c1y, c2x, c2y, rota.fim.0, rota.fim.1);
+            caminho
+                .move_to(rota.inicio.0, rota.inicio.1)
+                .cubic_to(c1x, c1y, c2x, c2y, rota.fim.0, rota.fim.1);
             canvas.stroke_path(&caminho, &traco);
             let card = self.diagrama.cardinalidade(l);
             let simples = Stroke::new(cor, 1.3 / self.zoom.max(0.6));
-            for (ponto, lado, muitos, zero) in [(rota.inicio, rota.lado_inicio, !card.um_para_um, false), (rota.fim, rota.lado_fim, false, card.opcional)] {
+            for (ponto, lado, muitos, zero) in [
+                (rota.inicio, rota.lado_inicio, !card.um_para_um, false),
+                (rota.fim, rota.lado_fim, false, card.opcional),
+            ] {
                 let (tracos, circulo) = cena::marcador(ponto, lado, muitos, zero);
                 for ((x1, y1), (x2, y2)) in tracos {
                     canvas.draw_line(PointF::new(x1, y1), PointF::new(x2, y2), &simples);
@@ -324,14 +401,38 @@ impl Component for DiagramaEr {
             let opaco = destaque.is_none() || e_destaque || ligada;
             canvas.save_layer(if opaco { 1.0 } else { 0.35 });
             let caixa = RectF::new(c.x, c.y, c.largura, c.altura);
-            canvas.draw_shadow(caixa, 8.0, &Shadow::new(com_alfa(Color::BLACK, 0.12), 10.0, 0.0, 3.0));
+            canvas.draw_shadow(
+                caixa,
+                8.0,
+                &Shadow::new(com_alfa(Color::BLACK, 0.12), 10.0, 0.0, 3.0),
+            );
             canvas.fill_rect(caixa, 8.0, &Brush::Solid(superficie));
-            let cor_borda = if e_destaque { primaria } else if achado { aviso } else if ligada { com_alfa(primaria, 0.6) } else { borda };
-            canvas.stroke_rect(caixa, 8.0, &Stroke::new(cor_borda, if e_destaque || achado { 2.5 } else { 1.0 }));
+            let cor_borda = if e_destaque {
+                primaria
+            } else if achado {
+                aviso
+            } else if ligada {
+                com_alfa(primaria, 0.6)
+            } else {
+                borda
+            };
+            canvas.stroke_rect(
+                caixa,
+                8.0,
+                &Stroke::new(cor_borda, if e_destaque || achado { 2.5 } else { 1.0 }),
+            );
             // Título
             canvas.save();
             canvas.clip_rect(RectF::new(c.x, c.y, c.largura, TITULO));
-            canvas.fill_rect(caixa, 8.0, &Brush::Solid(if t.view { cabecalho.lerp(superficie, 0.3) } else { cabecalho }));
+            canvas.fill_rect(
+                caixa,
+                8.0,
+                &Brush::Solid(if t.view {
+                    cabecalho.lerp(superficie, 0.3)
+                } else {
+                    cabecalho
+                }),
+            );
             canvas.restore();
             if mostra_texto {
                 estilo.font = ctx.font(13.0);
@@ -339,22 +440,50 @@ impl Component for DiagramaEr {
                 estilo.color = superficie;
                 estilo.h_align = TextAlign::Leading;
                 let titulo = layout::titulo(t, self.diagrama.opcoes.mostrar_schema);
-                let rotulo = if t.view { format!("{titulo}  (view)") } else { titulo };
-                canvas.draw_text(&rotulo, RectF::new(c.x + 12.0, c.y, c.largura - 24.0, TITULO), &estilo);
+                let rotulo = if t.view {
+                    format!("{titulo}  (view)")
+                } else {
+                    titulo
+                };
+                canvas.draw_text(
+                    &rotulo,
+                    RectF::new(c.x + 12.0, c.y, c.largura - 24.0, TITULO),
+                    &estilo,
+                );
             }
             // Campos
             let colunas = layout::colunas_visiveis(t, &self.ligacoes);
             for (i, col) in colunas.iter().enumerate() {
                 let y = c.y + TITULO + i as f32 * LINHA;
                 if i % 2 == 1 {
-                    canvas.fill_rect(RectF::new(c.x + 1.0, y, c.largura - 2.0, LINHA), 0.0, &Brush::Solid(com_alfa(borda, 0.25)));
+                    canvas.fill_rect(
+                        RectF::new(c.x + 1.0, y, c.largura - 2.0, LINHA),
+                        0.0,
+                        &Brush::Solid(com_alfa(borda, 0.25)),
+                    );
                 }
                 if !mostra_texto {
-                    let barra = if col.pk { aviso } else { com_alfa(apagado, 0.5) };
-                    canvas.fill_rect(RectF::new(c.x + 10.0, y + 8.0, (col.nome.len() as f32 * 6.0).min(c.largura - 20.0), 6.0), 2.0, &Brush::Solid(barra));
+                    let barra = if col.pk {
+                        aviso
+                    } else {
+                        com_alfa(apagado, 0.5)
+                    };
+                    canvas.fill_rect(
+                        RectF::new(
+                            c.x + 10.0,
+                            y + 8.0,
+                            (col.nome.len() as f32 * 6.0).min(c.largura - 20.0),
+                            6.0,
+                        ),
+                        2.0,
+                        &Brush::Solid(barra),
+                    );
                     continue;
                 }
-                let fk = self.ligacoes.iter().find(|l| l.de == id && l.de_colunas.contains(&col.nome));
+                let fk = self
+                    .ligacoes
+                    .iter()
+                    .find(|l| l.de == id && l.de_colunas.contains(&col.nome));
                 let (sigla, cor_sigla) = match (col.pk, fk) {
                     (true, _) => ("PK", aviso),
                     (false, Some(l)) if l.inferida => ("FK", hex(cena::cor::INFERIDA)),
@@ -370,16 +499,32 @@ impl Component for DiagramaEr {
                     canvas.draw_text(sigla, RectF::new(c.x + 9.0, y, 22.0, LINHA), &estilo);
                 }
                 estilo.font = ctx.font(12.0);
-                estilo.font.weight = if col.pk { FontWeight::SemiBold } else { FontWeight::Normal };
+                estilo.font.weight = if col.pk {
+                    FontWeight::SemiBold
+                } else {
+                    FontWeight::Normal
+                };
                 estilo.color = texto;
                 estilo.h_align = TextAlign::Leading;
-                canvas.draw_text(&col.nome, RectF::new(c.x + 32.0, y, c.largura * 0.55, LINHA), &estilo);
+                canvas.draw_text(
+                    &col.nome,
+                    RectF::new(c.x + 32.0, y, c.largura * 0.55, LINHA),
+                    &estilo,
+                );
                 estilo.font = ctx.font(11.0);
                 estilo.font.weight = FontWeight::Normal;
                 estilo.color = apagado;
                 estilo.h_align = TextAlign::Trailing;
-                let tipo = format!("{}{}", cena::abreviar(&col.tipo, 26), if col.nulo { "?" } else { "" });
-                canvas.draw_text(&tipo, RectF::new(c.x + c.largura * 0.45, y, c.largura * 0.55 - 10.0, LINHA), &estilo);
+                let tipo = format!(
+                    "{}{}",
+                    cena::abreviar(&col.tipo, 26),
+                    if col.nulo { "?" } else { "" }
+                );
+                canvas.draw_text(
+                    &tipo,
+                    RectF::new(c.x + c.largura * 0.45, y, c.largura * 0.55 - 10.0, LINHA),
+                    &estilo,
+                );
             }
             let escondidos = t.colunas.len() - colunas.len();
             if escondidos > 0 && mostra_texto {
@@ -388,7 +533,11 @@ impl Component for DiagramaEr {
                 estilo.font.italic = true;
                 estilo.color = apagado;
                 estilo.h_align = TextAlign::Leading;
-                canvas.draw_text(&format!("+ {escondidos} campo(s) oculto(s)"), RectF::new(c.x + 32.0, y, c.largura - 40.0, LINHA), &estilo);
+                canvas.draw_text(
+                    &format!("+ {escondidos} campo(s) oculto(s)"),
+                    RectF::new(c.x + 32.0, y, c.largura - 40.0, LINHA),
+                    &estilo,
+                );
                 estilo.font.italic = false;
             }
             canvas.restore();
@@ -406,15 +555,30 @@ impl Component for DiagramaEr {
             let (w, h) = (limites.largura * escala, limites.altura * escala);
             let area = RectF::new(r.width - w - 16.0, r.height - h - 16.0, w, h);
             let moldura = RectF::new(area.x - 6.0, area.y - 6.0, w + 12.0, h + 12.0);
-            canvas.draw_shadow(moldura, 6.0, &Shadow::new(com_alfa(Color::BLACK, 0.15), 8.0, 0.0, 2.0));
+            canvas.draw_shadow(
+                moldura,
+                6.0,
+                &Shadow::new(com_alfa(Color::BLACK, 0.15), 8.0, 0.0, 2.0),
+            );
             canvas.fill_rect(moldura, 6.0, &Brush::Solid(superficie));
             canvas.stroke_rect(moldura, 6.0, &Stroke::new(borda, 1.0));
             for t in self.diagrama.tabelas.iter().filter(|t| !t.oculta) {
                 let c = self.caixa_de(t);
                 let id = t.id();
-                let cor = if destaque == Some(id.as_str()) { primaria } else if encontrados.contains(&id) { aviso } else { com_alfa(apagado, 0.55) };
+                let cor = if destaque == Some(id.as_str()) {
+                    primaria
+                } else if encontrados.contains(&id) {
+                    aviso
+                } else {
+                    com_alfa(apagado, 0.55)
+                };
                 canvas.fill_rect(
-                    RectF::new(area.x + (c.x - limites.x) * escala, area.y + (c.y - limites.y) * escala, (c.largura * escala).max(2.0), (c.altura * escala).max(2.0)),
+                    RectF::new(
+                        area.x + (c.x - limites.x) * escala,
+                        area.y + (c.y - limites.y) * escala,
+                        (c.largura * escala).max(2.0),
+                        (c.altura * escala).max(2.0),
+                    ),
                     1.0,
                     &Brush::Solid(cor),
                 );
@@ -434,7 +598,11 @@ impl Component for DiagramaEr {
         }
 
         if ctx.state.focused {
-            canvas.stroke_rect(r, 0.0, &Stroke::new(com_alfa(tema.color("focus_ring"), 0.6), 1.0));
+            canvas.stroke_rect(
+                r,
+                0.0,
+                &Stroke::new(com_alfa(tema.color("focus_ring"), 0.6), 1.0),
+            );
         }
         canvas.restore();
     }
@@ -444,52 +612,74 @@ impl Component for DiagramaEr {
         let (px, py) = (e.position.x, e.position.y);
         let minimapa = *self.area_minimapa.borrow();
         if let Some((area, _, _)) = minimapa
-            && area.inflate(6.0).contains(PointF::new(px, py)) {
-                self.arrasto = Arrasto::Minimapa;
-                self.ir_para_minimapa(px, py);
-                ctx.repaint();
-                return;
-            }
+            && area.inflate(6.0).contains(PointF::new(px, py))
+        {
+            self.arrasto = Arrasto::Minimapa;
+            self.ir_para_minimapa(px, py);
+            ctx.repaint();
+            return;
+        }
         let (x, y) = self.no_diagrama(px, py);
         if e.button == PointerButton::Primary
-            && let Some(id) = self.tabela_em(x, y) {
-                if e.click_count >= 2 {
-                    ctx.fire("on_open", EventArgs::Text(id));
-                    return;
-                }
-                let origem = self.diagrama.tabela(&id).map(|t| (t.x, t.y)).unwrap_or_default();
-                // O card arrastado vai para cima dos outros
-                if let Some(i) = self.diagrama.tabelas.iter().position(|t| t.id() == id) {
-                    let t = self.diagrama.tabelas.remove(i);
-                    self.diagrama.tabelas.push(t);
-                }
-                if self.selecionada.as_deref() != Some(id.as_str()) {
-                    self.selecionada = Some(id.clone());
-                    ctx.fire("on_select", EventArgs::Text(id.clone()));
-                }
-                self.arrasto = Arrasto::Card { id, origem, aperto: (x, y), moveu: false };
-                ctx.repaint();
+            && let Some(id) = self.tabela_em(x, y)
+        {
+            if e.click_count >= 2 {
+                ctx.fire("on_open", EventArgs::Text(id));
                 return;
             }
-        self.arrasto = Arrasto::Vista { aperto: (px, py), desloc: self.desloc };
+            let origem = self
+                .diagrama
+                .tabela(&id)
+                .map(|t| (t.x, t.y))
+                .unwrap_or_default();
+            // O card arrastado vai para cima dos outros
+            if let Some(i) = self.diagrama.tabelas.iter().position(|t| t.id() == id) {
+                let t = self.diagrama.tabelas.remove(i);
+                self.diagrama.tabelas.push(t);
+            }
+            if self.selecionada.as_deref() != Some(id.as_str()) {
+                self.selecionada = Some(id.clone());
+                ctx.fire("on_select", EventArgs::Text(id.clone()));
+            }
+            self.arrasto = Arrasto::Card {
+                id,
+                origem,
+                aperto: (x, y),
+                moveu: false,
+            };
+            ctx.repaint();
+            return;
+        }
+        self.arrasto = Arrasto::Vista {
+            aperto: (px, py),
+            desloc: self.desloc,
+        };
     }
 
     // Move o card ou a vista
     fn pointer_move(&mut self, ctx: &mut EventCtx<'_>, e: &PointerEvent) {
         let (px, py) = (e.position.x, e.position.y);
         match self.arrasto.clone() {
-            Arrasto::Card { id, origem, aperto, .. } => {
+            Arrasto::Card {
+                id, origem, aperto, ..
+            } => {
                 let (x, y) = self.no_diagrama(px, py);
                 // Encaixa na grade de 8 (cards alinhados sem esforço)
                 let nx = ((origem.0 + x - aperto.0) / 8.0).round() * 8.0;
                 let ny = ((origem.1 + y - aperto.1) / 8.0).round() * 8.0;
                 if let Some(t) = self.diagrama.tabela_mut(&id)
-                    && (t.x, t.y) != (nx, ny) {
-                        t.x = nx;
-                        t.y = ny;
-                        self.arrasto = Arrasto::Card { id, origem, aperto, moveu: true };
-                        ctx.repaint();
-                    }
+                    && (t.x, t.y) != (nx, ny)
+                {
+                    t.x = nx;
+                    t.y = ny;
+                    self.arrasto = Arrasto::Card {
+                        id,
+                        origem,
+                        aperto,
+                        moveu: true,
+                    };
+                    ctx.repaint();
+                }
             }
             Arrasto::Vista { aperto, desloc } => {
                 self.desloc = (desloc.0 + px - aperto.0, desloc.1 + py - aperto.1);
@@ -501,7 +691,11 @@ impl Component for DiagramaEr {
             }
             Arrasto::Nenhum => {
                 let (x, y) = self.no_diagrama(px, py);
-                let cursor = if self.tabela_em(x, y).is_some() { CursorShape::Pointer } else { CursorShape::Default };
+                let cursor = if self.tabela_em(x, y).is_some() {
+                    CursorShape::Pointer
+                } else {
+                    CursorShape::Default
+                };
                 self.base.set_cursor(cursor);
             }
         }
@@ -510,9 +704,12 @@ impl Component for DiagramaEr {
     // Solta: card movido avisa a tela (salvar o layout); clique no fundo tira a seleção
     fn pointer_up(&mut self, ctx: &mut EventCtx<'_>, e: &PointerEvent) {
         match std::mem::take(&mut self.arrasto) {
-            Arrasto::Card { id, moveu: true, .. } => ctx.fire("on_moved", EventArgs::Text(id)),
+            Arrasto::Card {
+                id, moveu: true, ..
+            } => ctx.fire("on_moved", EventArgs::Text(id)),
             Arrasto::Vista { aperto, .. } => {
-                let parado = (e.position.x - aperto.0).abs() < 3.0 && (e.position.y - aperto.1).abs() < 3.0;
+                let parado =
+                    (e.position.x - aperto.0).abs() < 3.0 && (e.position.y - aperto.1).abs() < 3.0;
                 if parado && self.selecionada.is_some() {
                     self.selecionada = None;
                     ctx.fire("on_select", EventArgs::Text(String::new()));
@@ -543,7 +740,10 @@ impl Component for DiagramaEr {
         } else {
             let fator = (1.0 + e.delta.y.clamp(-120.0, 120.0) / 400.0).clamp(0.7, 1.4);
             self.zoom_em(fator, (e.position.x, e.position.y));
-            ctx.fire("on_zoom", EventArgs::Value(PropValue::Float(self.zoom as f64)));
+            ctx.fire(
+                "on_zoom",
+                EventArgs::Value(PropValue::Float(self.zoom as f64)),
+            );
         }
         ctx.set_handled();
         ctx.repaint();
@@ -565,7 +765,10 @@ impl Component for DiagramaEr {
             Key::Down => self.desloc.1 -= 60.0,
             _ => return,
         }
-        ctx.fire("on_zoom", EventArgs::Value(PropValue::Float(self.zoom as f64)));
+        ctx.fire(
+            "on_zoom",
+            EventArgs::Value(PropValue::Float(self.zoom as f64)),
+        );
         ctx.set_handled();
         ctx.repaint();
     }

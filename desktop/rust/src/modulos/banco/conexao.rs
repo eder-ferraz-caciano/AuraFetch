@@ -5,8 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use aylis::db::{Db, DbPool};
 use aylis::core::providers::{DatabaseProvider, DbDriver, DbSettings, DbTls};
+use aylis::db::{Db, DbPool};
 use keyring::Entry;
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +41,12 @@ pub struct Conexao {
 // #region Tipo do banco
 impl TipoBanco {
     /// Os tipos na ordem do seletor da tela.
-    pub const TODOS: [TipoBanco; 4] = [TipoBanco::Postgres, TipoBanco::Mysql, TipoBanco::Sqlserver, TipoBanco::Sqlite];
+    pub const TODOS: [TipoBanco; 4] = [
+        TipoBanco::Postgres,
+        TipoBanco::Mysql,
+        TipoBanco::Sqlserver,
+        TipoBanco::Sqlite,
+    ];
 
     // O nome na tela
     pub fn rotulo(self) -> &'static str {
@@ -97,7 +102,14 @@ impl Conexao {
         if self.tipo == TipoBanco::Sqlite {
             return format!("sqlite://{}", self.banco);
         }
-        format!("{}://{}@{}:{}/{}", self.tipo.chave(), self.usuario, self.host, self.porta_efetiva(), self.banco)
+        format!(
+            "{}://{}@{}:{}/{}",
+            self.tipo.chave(),
+            self.usuario,
+            self.host,
+            self.porta_efetiva(),
+            self.banco
+        )
     }
 
     // O nome curto para a lista e o título ("manejo @ 127.0.0.1:5442")
@@ -105,7 +117,14 @@ impl Conexao {
         if self.tipo == TipoBanco::Sqlite {
             return format!("SQLite — {}", self.banco);
         }
-        format!("{} — {}@{}:{}/{}", self.tipo.rotulo(), self.usuario, self.host, self.porta_efetiva(), self.banco)
+        format!(
+            "{} — {}@{}:{}/{}",
+            self.tipo.rotulo(),
+            self.usuario,
+            self.host,
+            self.porta_efetiva(),
+            self.banco
+        )
     }
 
     // Só o que o tipo usa: o SQLite é só o caminho do arquivo (sem host, porta, usuário)
@@ -129,29 +148,58 @@ impl Conexao {
             return erro.to_string();
         }
         let (de, para) = (por.porta.to_string(), self.porta_efetiva().to_string());
-        let host = if self.host.trim().is_empty() { "localhost" } else { self.host.trim() };
-        erro.replace(&format!("{}:{de}", por.host), &format!("{host}:{para}")).replace(&format!("porta {de}"), &format!("porta {para}")).replace(&format!("port {de}"), &format!("port {para}"))
+        let host = if self.host.trim().is_empty() {
+            "localhost"
+        } else {
+            self.host.trim()
+        };
+        erro.replace(&format!("{}:{de}", por.host), &format!("{host}:{para}"))
+            .replace(&format!("porta {de}"), &format!("porta {para}"))
+            .replace(&format!("port {de}"), &format!("port {para}"))
     }
 
     pub fn pelo_rele(&self) -> Option<(crate::modulos::banco::rele::Rele, Conexao)> {
-        let local = DbSettings { host: self.host.trim().to_string(), ..DbSettings::default() }.real_tls() == DbTls::Off;
+        let local = DbSettings {
+            host: self.host.trim().to_string(),
+            ..DbSettings::default()
+        }
+        .real_tls()
+            == DbTls::Off;
         if self.tipo == TipoBanco::Sqlite || !local || self.host.trim().starts_with('/') {
             return None;
         }
-        let host = if self.host.trim().is_empty() || self.host.trim().eq_ignore_ascii_case("localhost") { "127.0.0.1" } else { self.host.trim() };
+        let host =
+            if self.host.trim().is_empty() || self.host.trim().eq_ignore_ascii_case("localhost") {
+                "127.0.0.1"
+            } else {
+                self.host.trim()
+            };
         let rele = crate::modulos::banco::rele::Rele::abrir(host, self.porta_efetiva()).ok()?;
-        let por = Conexao { host: "127.0.0.1".into(), porta: rele.porta, ..self.clone() };
+        let por = Conexao {
+            host: "127.0.0.1".into(),
+            porta: rele.porta,
+            ..self.clone()
+        };
         Some((rele, por))
     }
 
     pub fn porta_efetiva(&self) -> u16 {
-        if self.porta == 0 { self.tipo.porta_padrao() } else { self.porta }
+        if self.porta == 0 {
+            self.tipo.porta_padrao()
+        } else {
+            self.porta
+        }
     }
 
     // Confere os campos antes de conectar
     pub fn validar(&self) -> Result<(), String> {
         if self.banco.trim().is_empty() {
-            return Err(if self.tipo == TipoBanco::Sqlite { "Escolha o arquivo do SQLite." } else { "Informe o nome do banco." }.into());
+            return Err(if self.tipo == TipoBanco::Sqlite {
+                "Escolha o arquivo do SQLite."
+            } else {
+                "Informe o nome do banco."
+            }
+            .into());
         }
         // Só leitura: um arquivo que não existe não é criado (o SQLite criaria um vazio)
         if self.tipo == TipoBanco::Sqlite {
@@ -160,7 +208,10 @@ impl Conexao {
                 return Err(format!("O arquivo {} não existe.", caminho.display()));
             }
             if !caminho.is_file() {
-                return Err(format!("{} não é um arquivo de banco SQLite (é uma pasta?).", caminho.display()));
+                return Err(format!(
+                    "{} não é um arquivo de banco SQLite (é uma pasta?).",
+                    caminho.display()
+                ));
             }
         }
         if self.tipo != TipoBanco::Sqlite {
@@ -193,7 +244,11 @@ impl Conexao {
         let pool = DbPool::new(
             self.tipo.driver()?,
             alvo,
-            aylis::db::DbPoolSettings { name: "diagrama".into(), size: 1, ..Default::default() },
+            aylis::db::DbPoolSettings {
+                name: "diagrama".into(),
+                size: 1,
+                ..Default::default()
+            },
         );
         let db = pool.connect().map_err(|e| traduzir_erro(&e.to_string()))?;
         db.set_quiet(true);
@@ -205,7 +260,12 @@ impl Conexao {
             TipoBanco::Sqlserver => None,
         };
         if let Some(sql) = somente_leitura {
-            db.execute(sql, &[]).map_err(|e| format!("Não foi possível abrir a sessão só leitura: {}.", limpar_erro(&e.to_string())))?;
+            db.execute(sql, &[]).map_err(|e| {
+                format!(
+                    "Não foi possível abrir a sessão só leitura: {}.",
+                    limpar_erro(&e.to_string())
+                )
+            })?;
         }
         Ok(db)
     }
@@ -234,7 +294,10 @@ pub fn encerrar_sessao(conexao: &Conexao, senha: &str, id: i64) -> Result<(), St
         TipoBanco::Sqlite => return Ok(()),
     };
     let controle = conexao.conectar(senha)?;
-    controle.query(&sql, &[]).map(|_| ()).map_err(|e| limpar_erro(&e.to_string()))
+    controle
+        .query(&sql, &[])
+        .map(|_| ())
+        .map_err(|e| limpar_erro(&e.to_string()))
 }
 
 // A porta digitada: vazia é a padrão; fora de 1..65535 é erro
@@ -243,8 +306,16 @@ pub fn encerrar_sessao(conexao: &Conexao, senha: &str, id: i64) -> Result<(), St
 // ficaria preso até o servidor desistir, um minuto depois)
 fn saudacao_mysql(host: &str, porta: u16) -> Result<(), String> {
     use std::net::ToSocketAddrs;
-    let Some(endereco) = (host, porta).to_socket_addrs().ok().and_then(|mut a| a.next()) else { return Ok(()) };
-    let Ok(socket) = std::net::TcpStream::connect_timeout(&endereco, Duration::from_secs(8)) else { return Ok(()) };
+    let Some(endereco) = (host, porta)
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut a| a.next())
+    else {
+        return Ok(());
+    };
+    let Ok(socket) = std::net::TcpStream::connect_timeout(&endereco, Duration::from_secs(8)) else {
+        return Ok(());
+    };
     let _ = socket.set_read_timeout(Some(SAUDACAO));
     let mut byte = [0u8; 1];
     match socket.peek(&mut byte) {
@@ -268,23 +339,38 @@ fn tipo_seguro(tipo: &str) -> bool {
     !t.is_empty()
         && !t.contains("--")
         && !t.contains("/*")
-        && t.chars().all(|c| c.is_alphanumeric() || " _.,()[]\"".contains(c))
-        && !t.split('(').skip(1).any(|depois| depois.split(')').next().is_some_and(|dentro| !dentro.chars().all(|c| c.is_ascii_digit() || c == ',' || c == ' ')))
+        && t.chars()
+            .all(|c| c.is_alphanumeric() || " _.,()[]\"".contains(c))
+        && !t.split('(').skip(1).any(|depois| {
+            depois.split(')').next().is_some_and(|dentro| {
+                !dentro
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == ',' || c == ' ')
+            })
+        })
 }
 
 // O default é um literal (texto entre aspas, número, true/false): o servidor só converte, não
 // roda nada
 fn padrao_literal(padrao: &str) -> bool {
     let p = padrao.trim();
-    let entre_aspas = p.len() >= 2 && p.starts_with('\'') && p.ends_with('\'') && !p[1..p.len() - 1].replace("''", "").contains('\'');
-    entre_aspas || p.parse::<f64>().is_ok() || ["true", "false"].contains(&p.to_lowercase().as_str())
+    let entre_aspas = p.len() >= 2
+        && p.starts_with('\'')
+        && p.ends_with('\'')
+        && !p[1..p.len() - 1].replace("''", "").contains('\'');
+    entre_aspas
+        || p.parse::<f64>().is_ok()
+        || ["true", "false"].contains(&p.to_lowercase().as_str())
 }
 
 /// Confere no próprio Postgres, numa transação READ ONLY com limite de 2 s, se cada tipo existe
 /// e se o default (quando é um literal) cabe no tipo. Só converte valores: nada é gravado e
 /// nenhuma função do usuário roda. Os campos com tipo ou default fora do seguro ficam com as
 /// regras locais.
-pub fn conferir_no_servidor(db: &Db, campos: &[&crate::modulos::banco::modelo::Coluna]) -> Result<(), String> {
+pub fn conferir_no_servidor(
+    db: &Db,
+    campos: &[&crate::modulos::banco::modelo::Coluna],
+) -> Result<(), String> {
     // A sessão é READ ONLY (SET SESSION CHARACTERISTICS na conexão), então a transação também
     let resultado = db.transaction(|db| -> Result<(), Recusa> {
         db.execute("SET LOCAL statement_timeout = 2000", &[]).map_err(|e| Recusa(limpar_erro(&e.to_string())))?;
@@ -295,7 +381,13 @@ pub fn conferir_no_servidor(db: &Db, campos: &[&crate::modulos::banco::modelo::C
                 continue;
             }
             let padrao = c.padrao.trim();
-            let recusa = |erro: String| format!("o servidor recusou o campo {} ({}{}): {erro}", c.nome, c.tipo.trim(), if padrao.is_empty() { String::new() } else { format!(" default {padrao}") });
+            // Só o que o leitor seguro aceita chega ao servidor (o mesmo do DDL)
+            use crate::modulos::banco::{ddl::Dialeto, seguro};
+            if seguro::tipo(&c.tipo, Dialeto::Postgres).is_err() || (!padrao.is_empty() && seguro::expressao(padrao, Dialeto::Postgres, seguro::Uso::Padrao).is_err()) {
+                continue;
+            }
+            let rotulo = format!("{} ({}{})", c.nome, c.tipo.trim(), if padrao.is_empty() { String::new() } else { format!(" default {padrao}") });
+            let recusa = |erro: String| format!("o servidor recusou o campo {rotulo}: {erro}");
             // Entre aspas: a conversão é a mesma do DEFAULT (a função de entrada do tipo)
             let sql = if !padrao.is_empty() && padrao.starts_with('\'') && padrao_literal(padrao) {
                 format!("SELECT CAST({padrao} AS {})", c.tipo.trim())
@@ -312,7 +404,8 @@ pub fn conferir_no_servidor(db: &Db, campos: &[&crate::modulos::banco::modelo::C
                     let cabe = if booleano { matches!(categoria.as_str(), "B" | "S") } else { matches!(categoria.as_str(), "N" | "S") };
                     if !cabe {
                         let explica = if booleano { "true/false só cabe num boolean ou texto" } else { "um número sem aspas só cabe num campo numérico ou de texto" };
-                        return Err(Recusa(recusa(format!("{explica}; o Postgres recusaria esse DEFAULT"))));
+                        // A recusa é daqui (pela categoria do tipo que o catálogo deu), não do servidor
+                        return Err(Recusa(format!("o campo {rotulo} não aceita esse default: {explica} (o Postgres recusaria).")));
                     }
                 }
                 Ok(_) => {}
@@ -343,7 +436,9 @@ pub fn ler_porta(texto: &str) -> Result<u16, String> {
     }
     match texto.parse::<u32>() {
         Ok(p) if (1..=65535).contains(&p) => Ok(p as u16),
-        _ => Err(format!("A porta \"{texto}\" não vale: use um número de 1 a 65535 (ou deixe vazio para a padrão).")),
+        _ => Err(format!(
+            "A porta \"{texto}\" não vale: use um número de 1 a 65535 (ou deixe vazio para a padrão)."
+        )),
     }
 }
 
@@ -358,7 +453,11 @@ pub fn limpar_erro(erro: &str) -> String {
     }
     for envoltorio in ["DriverError {", "DriverError{", "Error {", "Io(", "Db("] {
         if let Some(i) = texto.find(envoltorio) {
-            let dentro = texto[i + envoltorio.len()..].trim().trim_end_matches(['}', ')']).trim().to_string();
+            let dentro = texto[i + envoltorio.len()..]
+                .trim()
+                .trim_end_matches(['}', ')'])
+                .trim()
+                .to_string();
             texto = format!("{}{}", &texto[..i], dentro);
         }
     }
@@ -367,21 +466,62 @@ pub fn limpar_erro(erro: &str) -> String {
             texto.replace_range(i..i + fim + 1, "");
         }
     }
-    texto.replace('`', "").trim().trim_end_matches('.').to_string()
+    texto
+        .replace('`', "")
+        .trim()
+        .trim_end_matches('.')
+        .to_string()
 }
 
 // Os erros conhecidos (SQLite, queda da conexão) em português; None: sem tradução
 pub fn erro_conhecido(erro: &str) -> Option<&'static str> {
     let m = erro.to_lowercase();
     let pares: [(&[&str], &'static str); 6] = [
-        (&["unable to open database file", "(14)"], "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?)"),
-        (&["file is not a database", "(26)"], "o arquivo não é um banco SQLite (ou está corrompido)"),
-        (&["database disk image is malformed", "(11)"], "o arquivo do SQLite está corrompido"),
-        (&["database is locked", "(5)"], "o arquivo do SQLite está travado por outro programa; tente de novo"),
-        (&["bytes remaining on stream", "connection closed", "connection reset", "broken pipe", "unexpected eof", "terminating connection", "server closed the connection"], "a conexão com o servidor caiu no meio da leitura"),
-        (&["timed out", "timeout"], "o servidor demorou demais para responder"),
+        (
+            &["unable to open database file", "(14)"],
+            "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?)",
+        ),
+        (
+            &["file is not a database", "(26)"],
+            "o arquivo não é um banco SQLite (ou está corrompido)",
+        ),
+        (
+            &["database disk image is malformed", "(11)"],
+            "o arquivo do SQLite está corrompido",
+        ),
+        (
+            &["database is locked", "(5)"],
+            "o arquivo do SQLite está travado por outro programa; tente de novo",
+        ),
+        (
+            &[
+                "bytes remaining on stream",
+                "connection closed",
+                "connection reset",
+                "broken pipe",
+                "unexpected eof",
+                "terminating connection",
+                "server closed the connection",
+            ],
+            "a conexão com o servidor caiu no meio da leitura",
+        ),
+        (
+            &["timed out", "timeout"],
+            "o servidor demorou demais para responder",
+        ),
     ];
-    pares.iter().find(|(chaves, _)| chaves.iter().any(|c| if c.starts_with('(') { m.ends_with(c) || m.contains(&format!("{c}.")) || m.contains(&format!("{c} ")) } else { m.contains(c) })).map(|(_, msg)| *msg)
+    pares
+        .iter()
+        .find(|(chaves, _)| {
+            chaves.iter().any(|c| {
+                if c.starts_with('(') {
+                    m.ends_with(c) || m.contains(&format!("{c}.")) || m.contains(&format!("{c} "))
+                } else {
+                    m.contains(c)
+                }
+            })
+        })
+        .map(|(_, msg)| *msg)
 }
 
 // A mensagem do driver em português, sem a senha, começando com maiúscula
@@ -392,7 +532,10 @@ fn traduzir_erro(erro: &str) -> String {
 // A primeira letra em maiúscula
 fn maiuscula(texto: &str) -> String {
     let mut letras = texto.chars();
-    letras.next().map(|c| c.to_uppercase().chain(letras).collect()).unwrap_or_default()
+    letras
+        .next()
+        .map(|c| c.to_uppercase().chain(letras).collect())
+        .unwrap_or_default()
 }
 
 // O texto entre as primeiras aspas duplas (o nome do banco no 3D000)
@@ -405,25 +548,47 @@ fn entre_aspas(texto: &str) -> Option<&str> {
 fn traduzir_erro_cru(erro: &str) -> String {
     let erro = &limpar_erro(erro);
     let m = erro.to_lowercase();
-    if m.contains("3d000") || m.contains("unknown database") || m.contains("cannot open database") || (m.contains("database") && m.contains("does not exist")) {
+    if m.contains("3d000")
+        || m.contains("unknown database")
+        || m.contains("cannot open database")
+        || (m.contains("database") && m.contains("does not exist"))
+    {
         return match entre_aspas(erro).or_else(|| erro.split('\'').nth(1)) {
-            Some(nome) => format!("o banco \"{nome}\" não existe nesse servidor (confira o nome do banco)."),
+            Some(nome) => {
+                format!("o banco \"{nome}\" não existe nesse servidor (confira o nome do banco).")
+            }
             None => "esse banco não existe no servidor (confira o nome do banco).".into(),
         };
     }
-    if m.contains("lookup address") || m.contains("name or service not known") || m.contains("no such host") || m.contains("nodename nor servname") || m.contains("temporary failure in name resolution") {
+    if m.contains("lookup address")
+        || m.contains("name or service not known")
+        || m.contains("no such host")
+        || m.contains("nodename nor servname")
+        || m.contains("temporary failure in name resolution")
+    {
         return "não achei esse servidor pelo nome (confira o endereço e a rede).".into();
     }
     if m.contains("refused") {
-        return "o servidor recusou a conexão nessa porta (ele está no ar? a porta é essa?).".into();
+        return "o servidor recusou a conexão nessa porta (ele está no ar? a porta é essa?)."
+            .into();
     }
-    if m.contains("fill whole buffer") || m.contains("server disconnected") || m.contains("disconnected") || m.contains("packets out of order") || m.contains("invalid packet") {
+    if m.contains("fill whole buffer")
+        || m.contains("server disconnected")
+        || m.contains("disconnected")
+        || m.contains("packets out of order")
+        || m.contains("invalid packet")
+    {
         return "o servidor fechou a conexão antes de responder (a porta é mesmo de um banco desse tipo?).".into();
     }
     if let Some(msg) = erro_conhecido(erro) {
         return format!("{msg}.");
     }
-    if m.contains("password") || m.contains("authentication") || m.contains("login failed") || m.contains("access denied") || m.contains("28p01") {
+    if m.contains("password")
+        || m.contains("authentication")
+        || m.contains("login failed")
+        || m.contains("access denied")
+        || m.contains("28p01")
+    {
         "o banco recusou o usuário ou a senha.".into()
     } else {
         format!("não foi possível conectar. Detalhe do servidor: {erro}.")
@@ -437,7 +602,9 @@ const SERVICO: &str = "AuraFetch Banco";
 
 // Guarda a senha da conexão no chaveiro
 pub fn guardar_senha(conexao: &Conexao, senha: &str) -> Result<(), String> {
-    Entry::new(SERVICO, &conexao.chave()).and_then(|e| e.set_password(senha)).map_err(traduzir_chaveiro)
+    Entry::new(SERVICO, &conexao.chave())
+        .and_then(|e| e.set_password(senha))
+        .map_err(traduzir_chaveiro)
 }
 
 // A senha guardada da conexão, se houver
@@ -477,33 +644,83 @@ mod testes {
 
     #[test]
     fn mensagens_amigaveis() {
-        assert_eq!(traduzir_erro("unable to open database file: /nao/existe.db (14)"), "Não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?).");
-        assert_eq!(traduzir_erro("file is not a database (26)"), "O arquivo não é um banco SQLite (ou está corrompido).");
-        assert!(erro_conhecido("bytes remaining on stream").unwrap().contains("caiu"));
+        assert_eq!(
+            traduzir_erro("unable to open database file: /nao/existe.db (14)"),
+            "Não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?)."
+        );
+        assert_eq!(
+            traduzir_erro("file is not a database (26)"),
+            "O arquivo não é um banco SQLite (ou está corrompido)."
+        );
+        assert!(
+            erro_conhecido("bytes remaining on stream")
+                .unwrap()
+                .contains("caiu")
+        );
         // Os da r3, todos em português e com maiúscula
-        assert_eq!(traduzir_erro(r#"database "nao_existe_db" does not exist (3D000)"#), r#"O banco "nao_existe_db" não existe nesse servidor (confira o nome do banco)."#);
-        assert!(traduzir_erro("failed to lookup address information: Name or service not known").starts_with("Não achei esse servidor"));
-        assert!(traduzir_erro("Could not connect to address 127.0.0.1:3306': Connection refused").starts_with("O servidor recusou a conexão"));
+        assert_eq!(
+            traduzir_erro(r#"database "nao_existe_db" does not exist (3D000)"#),
+            r#"O banco "nao_existe_db" não existe nesse servidor (confira o nome do banco)."#
+        );
+        assert!(
+            traduzir_erro("failed to lookup address information: Name or service not known")
+                .starts_with("Não achei esse servidor")
+        );
+        assert!(
+            traduzir_erro("Could not connect to address 127.0.0.1:3306': Connection refused")
+                .starts_with("O servidor recusou a conexão")
+        );
         assert!(traduzir_erro("An error occurred during the attempt of performing I/O: failed to fill whole buffer").starts_with("O servidor fechou a conexão antes de responder"));
         assert!(traduzir_erro("server disconnected").starts_with("O servidor fechou a conexão"));
         assert!(traduzir_erro("Unknown database 'xyz'").contains(r#""xyz" não existe"#));
-        for e in ["x (3D000)", "Name or service not known", "refused", "fill whole buffer", "algo estranho"] {
+        for e in [
+            "x (3D000)",
+            "Name or service not known",
+            "refused",
+            "fill whole buffer",
+            "algo estranho",
+        ] {
             let t = traduzir_erro(e);
             assert!(t.starts_with(|c: char| c.is_uppercase()), "{t}");
         }
-        let sqlite = Conexao { tipo: TipoBanco::Sqlite, banco: "/nao/existe/novo.db".into(), ..Default::default() };
+        let sqlite = Conexao {
+            tipo: TipoBanco::Sqlite,
+            banco: "/nao/existe/novo.db".into(),
+            ..Default::default()
+        };
         assert!(sqlite.validar().unwrap_err().contains("não existe"));
         assert!(!std::path::Path::new("/nao/existe/novo.db").exists());
-        let pasta = Conexao { tipo: TipoBanco::Sqlite, banco: std::env::temp_dir().to_string_lossy().into_owned(), ..Default::default() };
+        let pasta = Conexao {
+            tipo: TipoBanco::Sqlite,
+            banco: std::env::temp_dir().to_string_lossy().into_owned(),
+            ..Default::default()
+        };
         assert!(pasta.validar().unwrap_err().contains("pasta"));
     }
 
     #[test]
     fn erro_mostra_a_porta_digitada_e_nao_a_do_rele() {
-        let digitada = Conexao { tipo: TipoBanco::Postgres, host: "localhost".into(), porta: 5442, banco: "b".into(), usuario: "u".into(), lembrar_senha: false };
-        let por = Conexao { host: "127.0.0.1".into(), porta: 41234, ..digitada.clone() };
-        let e = digitada.sem_rele("O servidor em 127.0.0.1:41234 não respondeu (porta 41234).", &por);
-        assert_eq!(e, "O servidor em localhost:5442 não respondeu (porta 5442).");
+        let digitada = Conexao {
+            tipo: TipoBanco::Postgres,
+            host: "localhost".into(),
+            porta: 5442,
+            banco: "b".into(),
+            usuario: "u".into(),
+            lembrar_senha: false,
+        };
+        let por = Conexao {
+            host: "127.0.0.1".into(),
+            porta: 41234,
+            ..digitada.clone()
+        };
+        let e = digitada.sem_rele(
+            "O servidor em 127.0.0.1:41234 não respondeu (porta 41234).",
+            &por,
+        );
+        assert_eq!(
+            e,
+            "O servidor em localhost:5442 não respondeu (porta 5442)."
+        );
     }
 
     #[test]
@@ -517,46 +734,104 @@ mod testes {
 
     #[test]
     fn erro_sem_detalhe_interno() {
-        let e = limpar_erro("diagrama: DriverError { Could not connect to address `127.0.0.1:3306': Connection refused (os error 111) }");
-        assert_eq!(e, "Could not connect to address 127.0.0.1:3306': Connection refused");
-        assert_eq!(limpar_erro("diagrama: Connection refused (os error 111)"), "Connection refused");
-        assert_eq!(limpar_erro("terminating connection due to administrator command (57P01) em: SELECT 1"), "terminating connection due to administrator command (57P01)");
+        let e = limpar_erro(
+            "diagrama: DriverError { Could not connect to address `127.0.0.1:3306': Connection refused (os error 111) }",
+        );
+        assert_eq!(
+            e,
+            "Could not connect to address 127.0.0.1:3306': Connection refused"
+        );
+        assert_eq!(
+            limpar_erro("diagrama: Connection refused (os error 111)"),
+            "Connection refused"
+        );
+        assert_eq!(
+            limpar_erro("terminating connection due to administrator command (57P01) em: SELECT 1"),
+            "terminating connection due to administrator command (57P01)"
+        );
         let t = traduzir_erro("diagrama: Connection refused (os error 111)");
         assert!(!t.contains("diagrama:") && !t.contains("os error"), "{t}");
     }
 
     #[test]
     fn sqlite_so_tem_o_caminho() {
-        let c = Conexao { tipo: TipoBanco::Sqlite, host: "127.0.0.1".into(), porta: 5442, banco: "/x/t.db".into(), usuario: "manejo".into(), lembrar_senha: true }.normalizada();
-        assert_eq!(c, Conexao { tipo: TipoBanco::Sqlite, banco: "/x/t.db".into(), ..Default::default() });
+        let c = Conexao {
+            tipo: TipoBanco::Sqlite,
+            host: "127.0.0.1".into(),
+            porta: 5442,
+            banco: "/x/t.db".into(),
+            usuario: "manejo".into(),
+            lembrar_senha: true,
+        }
+        .normalizada();
+        assert_eq!(
+            c,
+            Conexao {
+                tipo: TipoBanco::Sqlite,
+                banco: "/x/t.db".into(),
+                ..Default::default()
+            }
+        );
         assert_eq!(c.chave(), "sqlite:///x/t.db");
-        let pg = Conexao { tipo: TipoBanco::Postgres, host: "h".into(), porta: 1, banco: "b".into(), usuario: "u".into(), lembrar_senha: true };
+        let pg = Conexao {
+            tipo: TipoBanco::Postgres,
+            host: "h".into(),
+            porta: 1,
+            banco: "b".into(),
+            usuario: "u".into(),
+            lembrar_senha: true,
+        };
         assert_eq!(pg.clone().normalizada(), pg);
         assert_eq!(TipoBanco::de_chave("sqlite"), Some(TipoBanco::Sqlite));
     }
 
     #[test]
     fn chave_sem_senha_e_porta_padrao() {
-        let c = Conexao { tipo: TipoBanco::Postgres, host: "127.0.0.1".into(), banco: "manejo".into(), usuario: "app".into(), ..Default::default() };
+        let c = Conexao {
+            tipo: TipoBanco::Postgres,
+            host: "127.0.0.1".into(),
+            banco: "manejo".into(),
+            usuario: "app".into(),
+            ..Default::default()
+        };
         assert_eq!(c.chave(), "postgres://app@127.0.0.1:5432/manejo");
-        assert_eq!(Conexao { porta: 5442, ..c.clone() }.porta_efetiva(), 5442);
+        assert_eq!(
+            Conexao {
+                porta: 5442,
+                ..c.clone()
+            }
+            .porta_efetiva(),
+            5442
+        );
     }
 
     #[test]
     fn valida_campos() {
-        let mut c = Conexao { tipo: TipoBanco::Mysql, host: "-oProxy".into(), banco: "x".into(), usuario: "u".into(), ..Default::default() };
+        let mut c = Conexao {
+            tipo: TipoBanco::Mysql,
+            host: "-oProxy".into(),
+            banco: "x".into(),
+            usuario: "u".into(),
+            ..Default::default()
+        };
         assert!(c.validar().is_err());
         c.host = "db.local".into();
         assert!(c.validar().is_ok());
         c.usuario.clear();
         assert!(c.validar().is_err());
-        let sqlite = Conexao { tipo: TipoBanco::Sqlite, ..Default::default() };
+        let sqlite = Conexao {
+            tipo: TipoBanco::Sqlite,
+            ..Default::default()
+        };
         assert!(sqlite.validar().is_err());
     }
 
     #[test]
     fn erro_sem_senha() {
-        assert_eq!(traduzir_erro("password authentication failed for user x"), "O banco recusou o usuário ou a senha.");
+        assert_eq!(
+            traduzir_erro("password authentication failed for user x"),
+            "O banco recusou o usuário ou a senha."
+        );
     }
 }
 // #endregion

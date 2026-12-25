@@ -20,9 +20,15 @@ pub struct Rele {
 impl Rele {
     // Escuta numa porta local livre e repassa cada conexão para o servidor
     pub fn abrir(host: &str, porta: u16) -> io::Result<Rele> {
-        let destino: SocketAddr = (host.trim_matches(['[', ']']), porta).to_socket_addrs()?.next().ok_or_else(|| io::Error::other("endereço sem IP"))?;
+        let destino: SocketAddr = (host.trim_matches(['[', ']']), porta)
+            .to_socket_addrs()?
+            .next()
+            .ok_or_else(|| io::Error::other("endereço sem IP"))?;
         // Conecta ao servidor já: se ele recusa, o erro verdadeiro sai aqui (e a leitura vai direta)
-        let mut primeiro = Some(TcpStream::connect_timeout(&destino, Duration::from_secs(8))?);
+        let mut primeiro = Some(TcpStream::connect_timeout(
+            &destino,
+            Duration::from_secs(8),
+        )?);
         let ouvinte = TcpListener::bind("127.0.0.1:0")?;
         ouvinte.set_nonblocking(true)?;
         let local = ouvinte.local_addr()?.port();
@@ -44,7 +50,9 @@ impl Rele {
                         };
                         let _ = servidor.set_nodelay(true);
                         let _ = cliente.set_nodelay(true);
-                        if let (Ok(c2), Ok(s2), Ok(mut guarda)) = (cliente.try_clone(), servidor.try_clone(), lista.lock()) {
+                        if let (Ok(c2), Ok(s2), Ok(mut guarda)) =
+                            (cliente.try_clone(), servidor.try_clone(), lista.lock())
+                        {
                             guarda.push(c2);
                             guarda.push(s2);
                         }
@@ -55,12 +63,18 @@ impl Rele {
                             fechar_todos(&lista);
                         }
                     }
-                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => std::thread::sleep(Duration::from_millis(20)),
+                    Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                        std::thread::sleep(Duration::from_millis(20))
+                    }
                     Err(_) => break,
                 }
             }
         });
-        Ok(Rele { porta: local, parar, sockets })
+        Ok(Rele {
+            porta: local,
+            parar,
+            sockets,
+        })
     }
 
     // Fecha o repasse e todos os sockets (o driver recebe o fim da conexão)
@@ -83,7 +97,9 @@ impl Drop for Rele {
 
 // Copia de um lado para o outro numa thread; o fim de um lado fecha o outro
 fn copiar(de: io::Result<TcpStream>, para: io::Result<TcpStream>) {
-    let (Ok(mut de), Ok(mut para)) = (de, para) else { return };
+    let (Ok(mut de), Ok(mut para)) = (de, para) else {
+        return;
+    };
     std::thread::spawn(move || {
         let _ = io::copy(&mut de, &mut para);
         let _ = para.shutdown(Shutdown::Both);
@@ -130,7 +146,9 @@ mod testes {
         assert_eq!(rele.abertos(), 1);
         rele.fechar();
         // O cliente (o driver) recebe o fim na hora, e o servidor também
-        cliente.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        cliente
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
         assert_eq!(cliente.read(&mut b).unwrap_or(0), 0);
         assert_eq!(lado_servidor.join().unwrap(), 0);
         assert_eq!(rele.abertos(), 0);
