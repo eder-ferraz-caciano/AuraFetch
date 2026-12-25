@@ -39,6 +39,8 @@ pub struct Data {
     aviso_rascunho: bool,
     /// "Depois" na pergunta do rascunho órfão: não pergunta de novo até reabrir a pasta.
     orfaos_adiados: bool,
+    /// O texto inteiro do rótulo do editor (o rótulo mostra o que cabe; a dica, tudo).
+    rotulo_editor: String,
     /// Quando Suíte ou Importar criou o último arquivo (o clique duplo não cria dois).
     ultima_criacao: Option<f64>,
     /// Quando o 1º Cancelar foi clicado (um 2º colado nele não pula a limpeza).
@@ -396,6 +398,11 @@ impl FrmTestesApi {
     }
 
     // A cada 2 s: a pasta mudou por fora (outro programa)? Relê a árvore e o buffer
+    // A barra de ações mudou de largura: o rótulo e os botões Rodar usam o espaço novo
+    pub fn pnlAcoesSuite_resize(&mut self, ui: &mut Ui, _sender: crate::generated::FlowLayout) {
+        self.ajustar_rotulos(ui);
+    }
+
     pub fn tmrDisco_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         self.conferir_disco(ui);
     }

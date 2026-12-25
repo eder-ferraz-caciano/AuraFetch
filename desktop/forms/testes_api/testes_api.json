@@ -154,51 +154,59 @@
         ],
         "children": [
           {
-            "class": "Button",
-            "name": "btnSujoCancelar",
-            "text": "Cancelar",
+            "class": "Panel",
+            "name": "pnlSujoBotoes",
             "align": "right",
-            "width": 110,
-            "height": 32,
-            "margins": [
-              6,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnSujoCancelar_click",
-            "style": "ghost"
-          },
-          {
-            "class": "Button",
-            "name": "btnSujoDescartar",
-            "text": "Descartar",
-            "align": "right",
-            "width": 110,
-            "height": 32,
-            "margins": [
-              6,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnSujoDescartar_click",
-            "style": "ghost"
-          },
-          {
-            "class": "Button",
-            "name": "btnSujoSalvar",
-            "text": "Salvar",
-            "align": "right",
-            "width": 110,
-            "height": 32,
-            "margins": [
-              6,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnSujoSalvar_click"
+            "width": 342,
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnSujoSalvar",
+                "text": "Salvar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoSalvar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnSujoDescartar",
+                "text": "Descartar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoDescartar_click",
+                "style": "ghost"
+              },
+              {
+                "class": "Button",
+                "name": "btnSujoCancelar",
+                "text": "Cancelar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoCancelar_click",
+                "style": "ghost"
+              }
+            ]
           },
           {
             "class": "Label",
@@ -480,7 +488,8 @@
                     "text": "",
                     "show_mnemonic": false
                   }
-                ]
+                ],
+                "on_resize": "pnlAcoesSuite_resize"
               },
               {
                 "class": "CodeEditor",

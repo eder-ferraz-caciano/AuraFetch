@@ -479,6 +479,8 @@ impl FrmTestesApi {
         self.btnSujoDescartar.set_text(ui, "Recarregar");
         self.pnlSujo.set_visible(ui, true);
         self.data.pendente = Some(Pendente::Conflito);
+        // Com a barra do conflito aberta, o Salvar espera a resposta (QA r8)
+        self.btnSalvar.set_enabled(ui, false);
     }
 
     // A resposta ao conflito com o disco
@@ -560,12 +562,13 @@ impl FrmTestesApi {
     // Diz se o YAML do editor é uma suíte válida (e onde está o erro)
     pub(super) fn conferir_editor(&mut self, ui: &mut Ui, texto: &str) {
         let nome = self.data.aberta.as_ref().map(|a| suite::nome_do_arquivo(a)).unwrap_or_default();
-        let marca = if self.data.sujo { " · não salvo" } else { "" };
+        // "não salvo" vai na frente: um corte no fim não o esconde (QA r8)
+        let marca = if self.data.sujo { "não salvo · " } else { "" };
         if let Some((arquivo, aviso)) = &self.data.aviso_import
             && self.data.aberta.as_ref() == Some(arquivo)
             && !self.data.sujo
         {
-            self.lblEditor.set_text(ui, aviso.clone());
+            self.rotulo_editor(ui, aviso.clone());
             self.btnSalvar.set_enabled(ui, false);
             return;
         }
@@ -573,27 +576,26 @@ impl FrmTestesApi {
             Ok(s) => {
                 // Só os casos ([antes]/[depois] não contam, como no resumo)
                 let n = s.casos.len();
-                self.lblEditor.set_text(ui, format!("✓ {} · {}{marca}", s.nome.if_empty(&nome), crate::compartilhado::texto::plural(n, "caso", "casos")));
+                self.rotulo_editor(ui, format!("✓ {marca}{} · {}", s.nome.if_empty(&nome), crate::compartilhado::texto::plural(n, "caso", "casos")));
             }
             Err(e) => {
-                // A mensagem inteira na dica; o rótulo leva até 300 (QA r7: campo desconhecido cortado)
-                self.lblEditor.set_hint(ui, e.clone());
-                self.lblEditor.set_text(ui, format!("✗ {}{marca}", crate::compartilhado::texto::encurtar(&e, 300)));
+                // A mensagem inteira na dica; o rótulo leva o que couber (QA r7/r8)
+                self.rotulo_editor(ui, format!("✗ {marca}{e}"));
             }
         }
         if self.data.aviso_rascunho && self.data.sujo {
-            let atual = self.lblEditor.text(ui);
-            self.lblEditor.set_text(ui, format!("↺ Rascunho recuperado (o app fechou sem salvar) · {atual}"));
+            let atual = self.data.rotulo_editor.clone();
+            self.rotulo_editor(ui, format!("↺ Rascunho recuperado (o app fechou sem salvar) · {atual}"));
         }
         // Com uma pergunta da barra aberta, o Salvar espera a resposta
-        let esperando = matches!(self.data.pendente, Some(Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_) | Pendente::Sobrescrever(_)));
+        let esperando = matches!(self.data.pendente, Some(Pendente::Conflito | Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_) | Pendente::Sobrescrever(_)));
         self.btnSalvar.set_enabled(ui, self.data.sujo && !esperando);
     }
 
     // Grava o editor no arquivo da suíte; YAML inválido não grava (devolve se gravou)
     pub(super) fn salvar(&mut self, ui: &mut Ui) -> bool {
         // Com a pergunta do rascunho ou da suíte sumida aberta, o Salvar espera a resposta
-        if matches!(self.data.pendente, Some(Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_))) {
+        if matches!(self.data.pendente, Some(Pendente::Conflito | Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_))) {
             crate::compartilhado::avisos::aviso(ui, "Responda a barra acima primeiro", "a suíte é gravada depois da resposta");
             return false;
         }
@@ -636,6 +638,8 @@ impl FrmTestesApi {
         self.data.sujo = false;
         self.data.texto_salvo = texto.clone();
         rascunho::apagar(&arquivo);
+        // Gravado, o rascunho virou o arquivo: o aviso não volta na próxima edição (QA r8)
+        self.data.aviso_rascunho = false;
         // Relê a pasta inteira: a suíte recriada volta à árvore e ao Rodar (QA r6)
         self.recarregar(ui, None);
         self.conferir_editor(ui, &texto);

@@ -218,6 +218,7 @@
     "frmTestesApi.lstHistorico_change": 1,
     "frmTestesApi.memSuite_change": 5,
     "frmTestesApi.memSuite_keyDown": 1,
+    "frmTestesApi.pnlAcoesSuite_resize": 1,
     "frmTestesApi.tmrDisco_timer": 1,
     "frmTestesApi.tmrExecucao_timer": 1,
     "frmTestesApi.trvResultado_change": 1,
@@ -489,6 +490,7 @@
         "frmTestesApi/lstHistorico.on_change": "lstHistorico_change",
         "frmTestesApi/memSuite.on_change": "memSuite_change",
         "frmTestesApi/memSuite.on_key_down": "memSuite_keyDown",
+        "frmTestesApi/pnlAcoesSuite.on_resize": "pnlAcoesSuite_resize",
         "frmTestesApi/tmrDisco.on_timer": "tmrDisco_timer",
         "frmTestesApi/tmrExecucao.on_timer": "tmrExecucao_timer",
         "frmTestesApi/trvResultado.on_change": "trvResultado_change",
@@ -1387,6 +1389,10 @@
           "hash": "v2:c1cf32a43b29a3c3",
           "seen": 1
         },
+        "frmTestesApi.pnlAcoesSuite_resize": {
+          "hash": "v2:44875e8dba631cac",
+          "seen": 1
+        },
         "frmTestesApi.tmrDisco_timer": {
           "hash": "v2:caf1e909d1a996e2",
           "seen": 1
@@ -1847,6 +1853,7 @@
     "pnlStatus",
     "pnlSuites",
     "pnlSujo",
+    "pnlSujoBotoes",
     "pnlTamanho",
     "pnlTextos",
     "pnlTitulos",

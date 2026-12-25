@@ -950,3 +950,104 @@ fn renomear_mesmo_nome() {
     );
 }
 // #endregion
+
+// #region QA r8
+// B1: recuperado e salvo, o aviso do rascunho não volta na próxima edição
+#[test]
+fn aviso_do_rascunho_some_ao_salvar() {
+    let rascunho = LENTO.replace("L1", "L1-R8");
+    let dir = morrer_com("r8-aviso", "Lento", &rascunho);
+    let mut t = reabrir(dir);
+    assert!(t.f.lblEditor.hint(&t.h.ui).contains("Rascunho recuperado"));
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    t.editar(&rascunho.replace("L1-R8", "L1-R8b"));
+    assert!(
+        !t.f.lblEditor.hint(&t.h.ui).contains("Rascunho recuperado"),
+        "{}",
+        t.f.lblEditor.hint(&t.h.ui)
+    );
+}
+
+// B2: com a barra "mudou no disco" aberta, o Salvar fica desabilitado
+#[test]
+fn salvar_desabilitado_no_conflito() {
+    let mut t = tela("r8-conflito");
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("L1", "L1-ED"));
+    std::fs::write(
+        t.dir.join("suites/lento.yaml"),
+        LENTO.replace("L1", "L1-FORA"),
+    )
+    .unwrap();
+    t.esperar_timer();
+    assert!(t.perguntando() && t.barra().contains("mudou no disco"));
+    assert!(!t.f.btnSalvar.enabled(&t.h.ui));
+    t.h.ui.click(t.f.btnSujoCancelar.id());
+    t.h.settle();
+    assert!(t.f.btnSalvar.enabled(&t.h.ui), "volta depois da resposta");
+}
+
+// B3: com espaço, o rótulo do editor e o botão Rodar mostram o nome inteiro; a dica sempre tem
+#[test]
+fn rotulos_usam_a_largura() {
+    let mut t = tela("r8-rotulos");
+    let nome = "Suíte com um nome bem comprido";
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("nome: Lento", &format!("nome: {nome}")));
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    let _ = t.h.render_rgba();
+    let rotulo = t.f.lblEditor.text(&t.h.ui);
+    assert!(rotulo.contains(nome) && !rotulo.contains('…'), "{rotulo}");
+    assert!(t.f.btnRodarSuite.hint(&t.h.ui).contains(nome));
+    // Estreita: corta com "…" e sem passar da largura
+    t.h.resize(760.0, 640.0);
+    t.h.settle();
+    let _ = t.h.render_rgba();
+    let id = t.f.lblEditor.id();
+    let largura = t.h.ui.absolute_rect(id).unwrap().width;
+    let estilo = aylis::prelude::TextStyle {
+        font: t.h.ui.font_of(id),
+        ..Default::default()
+    };
+    assert!(
+        t.h.ui
+            .measure_text(&t.f.lblEditor.text(&t.h.ui), &estilo)
+            .width
+            <= largura
+    );
+}
+
+// B4: na barra, o Tab vai da esquerda para a direita
+#[test]
+fn tab_da_barra_em_ordem() {
+    let mut t = tela("r8-tab");
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("L1", "L1-T"));
+    t.escolher("Html");
+    assert!(t.perguntando());
+    let _ = t.h.render_rgba();
+    let botoes = [
+        t.f.btnSujoSalvar.id(),
+        t.f.btnSujoDescartar.id(),
+        t.f.btnSujoCancelar.id(),
+    ];
+    let raiz = t.h.ui.root_of(t.f.form.id());
+    let ordem: Vec<_> =
+        t.h.ui
+            .tab_order(raiz)
+            .into_iter()
+            .filter(|id| botoes.contains(id))
+            .collect();
+    assert_eq!(ordem, botoes, "ordem do Tab");
+    let xs: Vec<f32> = botoes
+        .iter()
+        .map(|&b| t.h.ui.absolute_rect(b).unwrap().x)
+        .collect();
+    assert!(
+        xs[0] < xs[1] && xs[1] < xs[2],
+        "na tela, da esquerda para a direita: {xs:?}"
+    );
+}
+// #endregion

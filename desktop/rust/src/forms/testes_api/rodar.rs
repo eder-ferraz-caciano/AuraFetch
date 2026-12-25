@@ -200,20 +200,14 @@ impl FrmTestesApi {
             e.suites.iter().flat_map(|s| &s.casos).flat_map(|c| &c.verificacoes).any(|v| v.descricao == "snapshot" && !v.passou)
         });
         self.btnAceitarSnapshot.set_enabled(ui, tem_snapshot && !rodando && self.data.ultimo_pedido.is_some());
-        let rotulo = match &self.data.caso {
-            Some(n) if caso_ok => format!("Rodar \"{}\"", rotulo_curto(n, 8)),
-            _ => "Rodar caso".into(),
-        };
-        self.btnRodarCaso.set_text(ui, rotulo);
+        let caso = self.data.caso.clone().filter(|_| caso_ok);
+        self.rotulo_rodar(ui, self.btnRodarCaso.id(), caso.as_deref(), "Rodar caso", "Roda o caso");
         // O botão diz qual suíte roda (antes rodava "a aberta" sem dizer qual)
         // Com o editor sujo (um rascunho, por exemplo), o Rodar grava antes: o nome é o do editor
         let do_editor = self.data.sujo.then(|| suite::ler_texto(&self.memSuite.text(ui), "editor").ok().map(|s| s.nome)).flatten().filter(|n| !n.trim().is_empty());
         let suite = do_editor.or_else(|| self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone()));
-        self.btnRodarSuite.set_hint(ui, suite.as_deref().map(|n| format!("Roda a suíte \"{n}\"")).unwrap_or_default());
-        self.btnRodarSuite.set_text(ui, match suite {
-            Some(n) if aberta_ok => format!("Rodar \"{}\"", rotulo_curto(&n, 8)),
-            _ => "Rodar suíte".into(),
-        });
+        let suite = suite.filter(|_| aberta_ok);
+        self.rotulo_rodar(ui, self.btnRodarSuite.id(), suite.as_deref(), "Rodar suíte", "Roda a suíte");
         let pasta = match &self.data.pasta {
             Some(p) => format!("{} · {}", p.display(), crate::compartilhado::texto::plural(self.data.suites.len(), "suíte", "suítes")),
             None => String::new(),
@@ -223,13 +217,77 @@ impl FrmTestesApi {
     // #endregion
 }
 
-// #region Auxiliares
-// O nome cabendo no botão: até `maximo` letras, senão o começo e "…" (sem a contagem de caracteres)
-fn rotulo_curto(nome: &str, maximo: usize) -> String {
-    if nome.chars().count() <= maximo {
-        return nome.to_string();
+// #region Rótulos que cabem
+impl FrmTestesApi {
+    // Põe o texto no rótulo do editor (o que couber) e o inteiro na dica
+    pub(super) fn rotulo_editor(&mut self, ui: &mut Ui, texto: String) {
+        self.data.rotulo_editor = texto;
+        self.ajustar_rotulos(ui);
     }
-    format!("{}…", nome.chars().take(maximo - 1).collect::<String>().trim_end())
+
+    // O rótulo do editor ocupa o resto da linha de ações (QA r8: 360 fixos cortavam cedo)
+    pub(super) fn ajustar_rotulos(&mut self, ui: &mut Ui) {
+        let id = self.lblEditor.id();
+        let linha = ui.absolute_rect(self.pnlAcoesSuite.id()).map(|r| r.width).unwrap_or(0.0);
+        let ocupado: f32 = [self.btnSalvar.id(), self.btnRodarSuite.id(), self.btnRodarCaso.id()]
+            .iter()
+            .filter_map(|&b| ui.absolute_rect(b).map(|r| r.width + 6.0))
+            .sum();
+        // Cabe ao lado dos botões, ou desce para a linha de baixo inteira (o FlowLayout quebra)
+        let resto = linha - ocupado - 12.0;
+        let largura = if resto >= 320.0 { resto } else { (linha - 4.0).max(200.0) };
+        if (ui.absolute_rect(id).map(|r| r.width).unwrap_or(0.0) - largura).abs() > 1.0 {
+            let _ = ui.set_prop(id, "width", PropValue::Float(largura as f64));
+        }
+        let texto = self.data.rotulo_editor.clone();
+        self.lblEditor.set_hint(ui, texto.clone());
+        let curto = caber(ui, id, &texto, largura - 4.0);
+        self.lblEditor.set_text(ui, curto);
+    }
+
+    // "Rodar "nome"" com o nome que cabe no botão; o inteiro na dica
+    fn rotulo_rodar(&mut self, ui: &mut Ui, id: ComponentId, nome: Option<&str>, vazio: &str, dica: &str) {
+        let Some(nome) = nome else {
+            let _ = ui.set_prop(id, "text", PropValue::String(vazio.into()));
+            let _ = ui.set_prop(id, "hint", PropValue::String(String::new()));
+            return;
+        };
+        // A largura do layout (o botão encolhe com o texto: medir o atual daria um ciclo); o
+        // ícone e o padding ficam com uns 36 px
+        let largura = if id == self.btnRodarSuite.id() { 170.0 } else { 150.0 } - 36.0;
+        let aspas = caber(ui, id, &format!("Rodar \"{nome}\""), largura);
+        let texto = if aspas.ends_with('…') {
+            let curto = caber(ui, id, nome, largura - medir(ui, id, "Rodar \"\""));
+            format!("Rodar \"{curto}\"")
+        } else {
+            aspas
+        };
+        let _ = ui.set_prop(id, "text", PropValue::String(texto));
+        let _ = ui.set_prop(id, "hint", PropValue::String(format!("{dica} \"{nome}\"")));
+    }
+}
+// #endregion
+
+// #region Auxiliares
+// A largura do texto na fonte do controle
+fn medir(ui: &Ui, id: ComponentId, texto: &str) -> f32 {
+    let estilo = aylis::prelude::TextStyle { font: ui.font_of(id), ..Default::default() };
+    ui.measure_text(texto, &estilo).width
+}
+
+// O texto que cabe em `largura` na fonte do controle: inteiro ou o começo com "…"
+pub(super) fn caber(ui: &Ui, id: ComponentId, texto: &str, largura: f32) -> String {
+    if medir(ui, id, texto) <= largura {
+        return texto.to_string();
+    }
+    let letras: Vec<char> = texto.chars().collect();
+    let (mut lo, mut hi) = (0usize, letras.len());
+    while lo < hi {
+        let meio = (lo + hi + 1) / 2;
+        let tentativa = format!("{}…", letras[..meio].iter().collect::<String>().trim_end());
+        if medir(ui, id, &tentativa) <= largura { lo = meio } else { hi = meio - 1 }
+    }
+    format!("{}…", letras[..lo].iter().collect::<String>().trim_end())
 }
 
 // "12 de 14 casos passaram · 2 falharam · 1,4 s · dev"

@@ -44,8 +44,16 @@ fn janela_minima() {
         barra.height,
         caixa.height
     );
+    // O nome cabe no botão (cortado com "…" se preciso) e vai inteiro na dica (QA r8)
     let rotulo = f.btnRodarSuite.text(&h.ui);
-    assert_eq!(rotulo, "Rodar \"Lento d…\"");
+    assert!(
+        rotulo.starts_with("Rodar \"Lento") && !rotulo.contains("caracteres"),
+        "{rotulo}"
+    );
+    assert_eq!(
+        f.btnRodarSuite.hint(&h.ui),
+        "Roda a suíte \"Lento demais da conta\""
+    );
     h.ui.click(f.btnRodarTudo.id());
     // Espera o fim da execução (a thread roda em tempo real). "Rodando… 0 casos" também tem
     // "casos": esperar por "casos" lia o resumo no meio da execução sob carga (intermitente)
