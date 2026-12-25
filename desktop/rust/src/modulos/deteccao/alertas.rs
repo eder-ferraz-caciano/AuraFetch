@@ -105,7 +105,12 @@ pub fn frase(alerta: &Alerta) -> String {
     let onde = if alerta.zona == IMAGEM_TODA {
         "na imagem".to_string()
     } else {
-        format!("na zona {}", alerta.zona)
+        // As zonas se chamam "Zona 1", "Zona 2": "na Zona 1", não "na zona Zona 1"
+        if alerta.zona.to_lowercase().starts_with("zona") {
+            format!("na {}", alerta.zona)
+        } else {
+            format!("na zona {}", alerta.zona)
+        }
     };
     format!("{classe} {onde} ({:.0}%)", alerta.confianca * 100.0)
 }
@@ -170,6 +175,9 @@ mod testes {
         v.observar(&embaixo, &portao, 100, 100, 0.2);
         let a = v.observar(&embaixo, &portao, 100, 100, 0.3);
         assert_eq!(frase(&a[0]), "Pessoa na zona Portão (80%)");
+        let mut b = a[0].clone();
+        b.zona = "Zona 1".into();
+        assert_eq!(frase(&b), "Pessoa na Zona 1 (80%)");
     }
 }
 // #endregion

@@ -35,6 +35,9 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
+    /// O primeiro clique em Apagar (zonas) ou Apagar histórico: o segundo confirma.
+    pub(super) apagar_zonas_pendente: bool,
+    pub(super) apagar_alertas_pendente: bool,
     /// O PTZ que a câmera mostrou (setas só com ONVIF).
     ptz: Capacidade,
     /// O host cujo PTZ já foi conferido (não confere de novo a cada Ver ao vivo).
@@ -279,6 +282,9 @@ impl FrmRtsp {
         let Some(endereco) = self.endereco_ou_aviso(ui) else {
             return Ok(());
         };
+        // Clique do usuário começa a contagem de reconexões do zero (a reconexão automática
+        // passa por aqui e grava a tentativa dela depois)
+        self.data.vigia.reconexoes = 0;
         // Antes do player, vê se a porta responde: recusada, o erro fica no diagnóstico
         let (host, porta, mascarado) = (endereco.host.clone(), endereco.porta, endereco.legivel());
         let url = endereco.completo();
@@ -300,6 +306,12 @@ impl FrmRtsp {
                 // ponte, que abre a câmera pulando o DESCRIBE
                 match sonda::testar(&endereco) {
                     Ok(d) if (200..300).contains(&d.codigo_describe) => Ok((url, None)),
+                    // O caminho não existe: a ponte não resolveria, e o player só daria o
+                    // prazo esgotado sem dizer por quê
+                    Ok(d) if d.codigo_describe == 404 => Err(format!(
+                        "A câmera respondeu 404: o caminho \"{}\" não existe nela.\nConfira o caminho (ex.: /stream1, /onvif1) ou use Testar para ver o que ela responde.",
+                        endereco.caminho
+                    )),
                     // Sem pré-teste: uma sessão a mais deixaria a câmera ocupada para a ponte
                     _ => {
                         let ponte = Ponte::iniciar(endereco.clone())?;
@@ -418,7 +430,7 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
-        self.tabDiagnostico.set_caption(ui, "Diagnóstico · ao vivo");
+        self.tabDiagnostico.set_caption(ui, "Diagnóstico ●");
         self.conferir_ptz(ui);
         self.btnFotoVideo.set_enabled(ui, true);
         if let Ok(e) = self.endereco(ui) {

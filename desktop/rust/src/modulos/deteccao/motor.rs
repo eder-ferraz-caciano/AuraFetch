@@ -28,10 +28,14 @@ fn ambiente() -> Result<&'static ort::environment::Environment, String> {
     AMBIENTE
         .get_or_init(|| {
             ort::init_from(biblioteca())
-                .map_err(|e| {
-                    format!(
+                .map_err(|e| match std::env::var("AURAFETCH_ONNXRUNTIME") {
+                    // O caminho veio da variável: o problema é ele, não a instalação
+                    Ok(caminho) => format!(
+                        "Não abri o ONNX Runtime em {caminho} (AURAFETCH_ONNXRUNTIME): {e}. Corrija o caminho ou remova a variável para usar o do sistema."
+                    ),
+                    Err(_) => format!(
                         "O ONNX Runtime não está instalado ({e}). Instale com: sudo dnf install onnxruntime"
-                    )
+                    ),
                 })?
                 .with_name("AuraFetch")
                 .build()

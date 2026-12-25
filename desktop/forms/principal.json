@@ -7,7 +7,7 @@
     "width": 1200,
     "height": 800,
     "min_width": 760,
-    "min_height": 640,
+    "min_height": 720,
     "padding": 8,
     "children": [
       {
@@ -40,7 +40,33 @@
         "token_env": "AURAFETCH_QA_TOKEN",
         "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
         "on_error": "mcpQa_error",
-        "on_result": "mcpQa_result"
+        "on_result": "mcpQa_result",
+        "children": [
+          {
+            "class": "McpTool",
+            "name": "mcpQaCaptura",
+            "tool_name": "qa_captura",
+            "title": "Captura de tela",
+            "description": "Grava um PNG da janela como está agora (ou só de um componente) num caminho absoluto. Devolve o arquivo, a largura e a altura.",
+            "params": "caminho: string, alvo?: string, escala?: number",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaCaptura_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaAvisos",
+            "tool_name": "qa_avisos",
+            "title": "Avisos (toasts)",
+            "description": "Os últimos avisos (toasts) mostrados pelo app, do mais novo ao mais velho: título, texto, tipo e há quantos segundos.",
+            "params": "limite?: integer",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaAvisos_execute"
+          }
+        ]
       },
       {
         "class": "NavigationRail",

@@ -55,6 +55,8 @@ pub struct Resultado {
     pub erro: Option<String>,
     /// O quadro analisado, para a miniatura dos alertas.
     pub quadro: Option<Arc<Quadro>>,
+    /// Quando saiu a última análise (a tela tira as caixas se o vídeo parar de chegar).
+    pub quando: Option<Instant>,
 }
 
 /// A detecção rodando: parar (ou soltar) encerra a thread.
@@ -127,6 +129,7 @@ pub fn iniciar(
                     r.fps = fps;
                     r.descartados = descartados;
                     r.quadro = Some(Arc::new(quadro));
+                    r.quando = Some(Instant::now());
                 }
             }
         })

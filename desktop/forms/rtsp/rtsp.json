@@ -121,164 +121,171 @@
                 "caption": "Detecção",
                 "children": [
                   {
-                    "class": "CheckBox",
-                    "name": "chkDetectar",
-                    "text": "Detectar objetos",
-                    "align": "top",
-                    "height": 32,
-                    "margins": [
-                      0,
-                      6,
-                      0,
-                      0
-                    ],
-                    "on_change": "chkDetectar_change"
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblDetStatus",
-                    "text": "Desligada. Tudo roda neste computador: nenhum quadro sai da máquina.",
-                    "wrap": true,
-                    "align": "top",
-                    "height": 96
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblClasses",
-                    "text": "Mostrar",
-                    "bold": true,
-                    "align": "top",
-                    "height": 26,
-                    "style": "caption",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ]
-                  },
-                  {
-                    "class": "FlowLayout",
-                    "name": "pnlClasses",
-                    "align": "top",
+                    "class": "ScrollBox",
+                    "name": "scrDeteccao",
+                    "align": "client",
                     "children": [
                       {
                         "class": "CheckBox",
-                        "name": "chkPessoas",
-                        "text": "Pessoas",
-                        "checked": true,
-                        "width": 104,
-                        "height": 30,
-                        "on_change": "filtroDeteccao_change"
+                        "name": "chkDetectar",
+                        "text": "Detectar objetos",
+                        "align": "top",
+                        "height": 32,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "chkDetectar_change"
                       },
                       {
-                        "class": "CheckBox",
-                        "name": "chkVeiculos",
-                        "text": "Veículos",
-                        "checked": true,
-                        "width": 104,
-                        "height": 30,
-                        "on_change": "filtroDeteccao_change"
+                        "class": "Label",
+                        "name": "lblDetStatus",
+                        "text": "Desligada. Tudo roda neste computador: nenhum quadro sai da máquina.",
+                        "wrap": true,
+                        "align": "top",
+                        "height": 96
                       },
                       {
-                        "class": "CheckBox",
-                        "name": "chkAnimais",
-                        "text": "Animais",
-                        "checked": true,
-                        "width": 104,
-                        "height": 30,
-                        "on_change": "filtroDeteccao_change"
+                        "class": "Label",
+                        "name": "lblClasses",
+                        "text": "Mostrar",
+                        "bold": true,
+                        "align": "top",
+                        "height": 26,
+                        "style": "caption",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ]
                       },
                       {
-                        "class": "CheckBox",
-                        "name": "chkOutros",
-                        "text": "Objetos",
-                        "checked": false,
-                        "width": 104,
-                        "height": 30,
-                        "on_change": "filtroDeteccao_change"
+                        "class": "FlowLayout",
+                        "name": "pnlClasses",
+                        "align": "top",
+                        "children": [
+                          {
+                            "class": "CheckBox",
+                            "name": "chkPessoas",
+                            "text": "Pessoas",
+                            "checked": true,
+                            "width": 104,
+                            "height": 30,
+                            "on_change": "filtroDeteccao_change"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkVeiculos",
+                            "text": "Veículos",
+                            "checked": true,
+                            "width": 104,
+                            "height": 30,
+                            "on_change": "filtroDeteccao_change"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkAnimais",
+                            "text": "Animais",
+                            "checked": true,
+                            "width": 104,
+                            "height": 30,
+                            "on_change": "filtroDeteccao_change"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkOutros",
+                            "text": "Objetos",
+                            "checked": false,
+                            "width": 104,
+                            "height": 30,
+                            "on_change": "filtroDeteccao_change"
+                          }
+                        ],
+                        "gap": 8,
+                        "line_gap": 6,
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblConfianca",
+                        "text": "Confiança mínima: 50%",
+                        "align": "top",
+                        "height": 26,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "class": "TrackBar",
+                        "name": "trkConfianca",
+                        "align": "top",
+                        "height": 32,
+                        "min": 20,
+                        "max": 90,
+                        "value": 50,
+                        "on_change": "trkConfianca_change",
+                        "frequency": 5
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblZonas",
+                        "text": "Zonas de alerta",
+                        "bold": true,
+                        "align": "top",
+                        "height": 26,
+                        "style": "caption",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlZonas",
+                        "align": "top",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnZona",
+                            "text": "Desenhar zona",
+                            "width": 140,
+                            "height": 36,
+                            "on_click": "btnZona_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarZonas",
+                            "text": "Apagar",
+                            "width": 80,
+                            "height": 36,
+                            "on_click": "btnApagarZonas_click"
+                          }
+                        ],
+                        "gap": 8,
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblZonasDica",
+                        "text": "Sem zonas, uma pessoa em qualquer lugar da imagem gera alerta.",
+                        "wrap": true,
+                        "align": "top",
+                        "height": 62,
+                        "margins": [
+                          0,
+                          4,
+                          0,
+                          0
+                        ]
                       }
-                    ],
-                    "height": 72,
-                    "gap": 8,
-                    "line_gap": 6
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblConfianca",
-                    "text": "Confiança mínima: 50%",
-                    "align": "top",
-                    "height": 26,
-                    "margins": [
-                      0,
-                      8,
-                      0,
-                      0
-                    ]
-                  },
-                  {
-                    "class": "TrackBar",
-                    "name": "trkConfianca",
-                    "align": "top",
-                    "height": 32,
-                    "min": 20,
-                    "max": 90,
-                    "value": 50,
-                    "on_change": "trkConfianca_change",
-                    "frequency": 5
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblZonas",
-                    "text": "Zonas de alerta",
-                    "bold": true,
-                    "align": "top",
-                    "height": 26,
-                    "style": "caption",
-                    "margins": [
-                      0,
-                      10,
-                      0,
-                      0
-                    ]
-                  },
-                  {
-                    "class": "FlowLayout",
-                    "name": "pnlZonas",
-                    "align": "top",
-                    "children": [
-                      {
-                        "class": "Button",
-                        "name": "btnZona",
-                        "text": "Desenhar zona",
-                        "width": 140,
-                        "height": 36,
-                        "on_click": "btnZona_click"
-                      },
-                      {
-                        "class": "Button",
-                        "name": "btnApagarZonas",
-                        "text": "Apagar",
-                        "width": 80,
-                        "height": 36,
-                        "on_click": "btnApagarZonas_click"
-                      }
-                    ],
-                    "height": 40,
-                    "gap": 8
-                  },
-                  {
-                    "class": "Label",
-                    "name": "lblZonasDica",
-                    "text": "Sem zonas, uma pessoa em qualquer lugar da imagem gera alerta.",
-                    "wrap": true,
-                    "align": "top",
-                    "height": 62,
-                    "margins": [
-                      0,
-                      4,
-                      0,
-                      0
                     ]
                   }
                 ]
@@ -379,6 +386,9 @@
                             "class": "Edit",
                             "name": "edtPortaOnvif",
                             "align": "client",
+                            "allowed_chars": "0-9",
+                            "only_allowed": true,
+                            "max_length": 5,
                             "placeholder": "Porta ONVIF"
                           },
                           {

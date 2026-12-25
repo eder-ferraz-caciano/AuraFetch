@@ -11,6 +11,9 @@ use aylis::media::{Frame, MediaSource, VideoDecoder, VideoDecoderFactory, VideoI
 // #region Estado
 /// O último quadro e o número dele (cresce a cada quadro, para quem lê saber se é novo).
 static ULTIMO: Mutex<Option<(u64, Frame)>> = Mutex::new(None);
+/// O contador dos quadros: nunca volta, nem quando o vídeo troca (quem leu o quadro 220 do
+/// vídeo anterior e pede "depois do 220" tem de receber o primeiro do vídeo novo).
+static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 // #endregion
 
 // #region Leitura
@@ -56,7 +59,7 @@ pub fn guardar(frame: &Frame) {
         return;
     }
     if let Ok(mut guarda) = ULTIMO.lock() {
-        let numero = guarda.as_ref().map_or(0, |(n, _)| *n) + 1;
+        let numero = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         *guarda = Some((numero, frame.clone()));
     }
 }
@@ -136,17 +139,22 @@ mod testes {
     use super::*;
 
     // Quem lê pega o quadro mais novo uma vez; sem quadro novo, nada
+    // O quadro novo sai uma vez; o vídeo trocado (esquecer) continua a contagem: quem leu o
+    // quadro N do vídeo anterior recebe o primeiro do vídeo novo (a detecção congelava aqui)
     #[test]
-    fn ultimo_quadro_uma_vez() {
+    fn ultimo_quadro_uma_vez_e_contagem_sem_voltar() {
         esquecer();
         let f = Frame::rgba(2, 1, vec![1, 2, 3, 255, 4, 5, 6, 255], 0.0);
         guardar(&f);
         guardar(&f);
         let q = ultimo(0).expect("quadro");
-        assert_eq!((q.numero, q.largura, q.altura), (2, 2, 1));
+        assert_eq!((q.largura, q.altura), (2, 1));
         assert!(ultimo(q.numero).is_none());
         esquecer();
         assert!(ultimo(0).is_none());
+        guardar(&f);
+        let novo = ultimo(q.numero).expect("o primeiro quadro do vídeo novo");
+        assert!(novo.numero > q.numero);
     }
 }
 // #endregion

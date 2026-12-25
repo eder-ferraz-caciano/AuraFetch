@@ -86,7 +86,9 @@ pub fn pintar(canvas: &mut dyn Canvas, controle: RectF, s: &Sobreposicao) {
         }
         path.close();
         canvas.fill_path(&path, &Brush::Solid(COR_ZONA.with_opacity(0.16)));
-        canvas.stroke_path(&path, &Stroke::new(COR_ZONA, 2.0));
+        // Contorno escuro por baixo: a linha aparece em vídeo claro e escuro
+        canvas.stroke_path(&path, &Stroke::new(Color::rgb(16, 16, 20).with_opacity(0.8), 5.0));
+        canvas.stroke_path(&path, &Stroke::new(COR_ZONA, 2.5));
         let (x, y) = ponto(zona.pontos[0]);
         etiqueta(canvas, x, y, &zona.nome, COR_ZONA);
     }

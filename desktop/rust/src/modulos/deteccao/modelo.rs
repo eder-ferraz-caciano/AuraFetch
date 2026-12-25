@@ -70,8 +70,10 @@ pub fn conferir_hash(arquivo: &Path, esperado: &str) -> Result<String, String> {
     let hash = format!("{:x}", sha2::Sha256::digest(&bytes));
     if !esperado.is_empty() && hash != esperado {
         return Err(format!(
-            "O modelo em {} não é o YOLOX-tiny esperado (SHA-256 {hash}, esperado {esperado}). Por segurança ele não foi carregado: apague o arquivo e baixe de novo pelo comando do README.",
-            arquivo.display()
+            "Modelo recusado: o arquivo não é o YOLOX-tiny esperado e não foi carregado. Apague {} e baixe de novo pelo comando do README. (SHA-256 {}…, esperado {}…)",
+            arquivo.display(),
+            &hash[..12],
+            &esperado[..12.min(esperado.len())]
         ));
     }
     Ok(hash)

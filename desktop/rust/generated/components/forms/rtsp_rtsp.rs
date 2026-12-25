@@ -17,6 +17,7 @@ pub struct FrmRtsp {
     pub tabDiagnostico: TabItem,
     pub memDiagnostico: Memo,
     pub tabDeteccao: TabItem,
+    pub scrDeteccao: ScrollBox,
     pub chkDetectar: CheckBox,
     pub lblDetStatus: Label,
     pub lblClasses: Label,
@@ -107,6 +108,7 @@ pub struct FrmRtspComponents {
     pub tabDiagnostico: TabItem,
     pub memDiagnostico: Memo,
     pub tabDeteccao: TabItem,
+    pub scrDeteccao: ScrollBox,
     pub chkDetectar: CheckBox,
     pub lblDetStatus: Label,
     pub lblClasses: Label,
@@ -206,6 +208,7 @@ impl FrmRtsp {
             tabDiagnostico: TabItem { id: handles::resolve(ui, root, "tabDiagnostico", "TabItem", &mut problems) },
             memDiagnostico: Memo { id: handles::resolve(ui, root, "memDiagnostico", "Memo", &mut problems) },
             tabDeteccao: TabItem { id: handles::resolve(ui, root, "tabDeteccao", "TabItem", &mut problems) },
+            scrDeteccao: ScrollBox { id: handles::resolve(ui, root, "scrDeteccao", "ScrollBox", &mut problems) },
             chkDetectar: CheckBox { id: handles::resolve(ui, root, "chkDetectar", "CheckBox", &mut problems) },
             lblDetStatus: Label { id: handles::resolve(ui, root, "lblDetStatus", "Label", &mut problems) },
             lblClasses: Label { id: handles::resolve(ui, root, "lblClasses", "Label", &mut problems) },
@@ -295,6 +298,7 @@ impl FrmRtsp {
             tabDiagnostico: instance.tabDiagnostico,
             memDiagnostico: instance.memDiagnostico,
             tabDeteccao: instance.tabDeteccao,
+            scrDeteccao: instance.scrDeteccao,
             chkDetectar: instance.chkDetectar,
             lblDetStatus: instance.lblDetStatus,
             lblClasses: instance.lblClasses,
@@ -675,6 +679,19 @@ impl FrmRtsp {
     /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
     pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
         self.find_save_dialog(ui.name(sender)?)
+    }
+
+    /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).
+    pub fn find_scroll_box(&self, name: &str) -> Option<ScrollBox> {
+        match name {
+            "scrDeteccao" => Some(self.scrDeteccao),
+            _ => None,
+        }
+    }
+
+    /// O ScrollBox que disparou o evento (`None` se o `sender` não é um ScrollBox deste form).
+    pub fn sender_as_scroll_box(&self, ui: &Ui, sender: ComponentId) -> Option<ScrollBox> {
+        self.find_scroll_box(ui.name(sender)?)
     }
 
     /// O TabControl deste form com o nome (`None` se não há um TabControl com ele).
