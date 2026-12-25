@@ -115,25 +115,8 @@
       "auto_create": false
     }
   ],
-  "font": "Inter",
-  "locale": "pt-BR",
-  "render": {
-    "windows": "d2d",
-    "linux": "cpu",
-    "macos": "auto",
-    "android": "auto",
-    "ios": "auto"
-  },
-  "text": {
-    "windows": "core",
-    "linux": "core",
-    "macos": "core",
-    "android": "core",
-    "ios": "core",
-    "web": "layout"
-  },
-  "sdk": "crates.io",
   "theme": "themes/aurafetch-dark.json",
+  "font": "Inter",
   "icons": [
     "material:account_tree",
     "material:badge",
@@ -152,5 +135,22 @@
     "material:text_fields",
     "material:token",
     "material:videocam"
-  ]
+  ],
+  "locale": "pt-BR",
+  "render": {
+    "windows": "d2d",
+    "linux": "cpu",
+    "macos": "auto",
+    "android": "auto",
+    "ios": "auto"
+  },
+  "text": {
+    "windows": "core",
+    "linux": "core",
+    "macos": "core",
+    "android": "core",
+    "ios": "core",
+    "web": "layout"
+  },
+  "sdk": "crates.io"
 }
