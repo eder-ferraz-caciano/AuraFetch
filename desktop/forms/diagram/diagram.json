@@ -24,6 +24,14 @@
         "on_select": "dlgPasta_select"
       },
       {
+        "class": "SaveDialog",
+        "name": "dlgExportar",
+        "title": "Exportar o diagrama",
+        "filter": "Imagem PNG|*.png",
+        "file_name": "diagrama.png",
+        "on_select": "dlgExportar_select"
+      },
+      {
         "class": "FlowLayout",
         "name": "pnlTopo",
         "align": "top",
@@ -45,6 +53,35 @@
             "on_click": "btnVisaoGeral_click",
             "style": "secondary",
             "height": 36
+          },
+          {
+            "class": "Edit",
+            "name": "edtFiltro",
+            "width": 240,
+            "height": 36,
+            "placeholder": "Filtrar nós pelo nome",
+            "enabled": false,
+            "on_change": "edtFiltro_change"
+          },
+          {
+            "class": "Button",
+            "name": "btnPng",
+            "text": "PNG",
+            "width": 70,
+            "height": 36,
+            "style": "secondary",
+            "enabled": false,
+            "on_click": "btnPng_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnSvg",
+            "text": "SVG",
+            "width": 70,
+            "height": 36,
+            "style": "secondary",
+            "enabled": false,
+            "on_click": "btnSvg_click"
           }
         ],
         "auto_size": true,

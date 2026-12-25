@@ -59,6 +59,8 @@ pub enum Alvo {
 
 const LARGURA_COLUNA: f64 = 360.0;
 const ALTURA_LINHA: f64 = 110.0;
+/// Pastas por coluna antes de abrir outra ao lado.
+const LINHAS_POR_COLUNA: usize = 12;
 // #endregion
 
 // #region Análise
@@ -110,28 +112,35 @@ pub fn visao_pastas(projeto: &Projeto) -> Diagrama {
     for arquivo in &projeto.arquivos {
         *contagem.entry(pasta_de(arquivo)).or_default() += 1;
     }
-    let mut colunas: BTreeMap<usize, usize> = BTreeMap::new();
-    let mut nos = Vec::new();
+    // Colunas pela profundidade; coluna alta demais quebra em subcolunas (projetos grandes)
+    let mut por_profundidade: BTreeMap<usize, Vec<(&str, usize)>> = BTreeMap::new();
     for (pasta, quantidade) in &contagem {
         let profundidade = if *pasta == "." {
             0
         } else {
             pasta.split('/').count()
         };
-        let linha = colunas.entry(profundidade).or_default();
-        nos.push(No {
-            id: format!("pasta:{pasta}"),
-            titulo: if *pasta == "." {
-                projeto.nome.clone()
-            } else {
-                format!("{pasta}/")
-            },
-            subtitulo: plural(*quantidade, "arquivo", "arquivos"),
-            tipo: TipoNo::Pasta,
-            x: profundidade as f64 * LARGURA_COLUNA,
-            y: *linha as f64 * ALTURA_LINHA,
-        });
-        *linha += 1;
+        por_profundidade.entry(profundidade).or_default().push((pasta, *quantidade));
+    }
+    let mut nos = Vec::new();
+    let mut x = 0.0;
+    for pastas in por_profundidade.values() {
+        for (i, (pasta, quantidade)) in pastas.iter().enumerate() {
+            let (subcoluna, linha) = (i / LINHAS_POR_COLUNA, i % LINHAS_POR_COLUNA);
+            nos.push(No {
+                id: format!("pasta:{pasta}"),
+                titulo: if *pasta == "." {
+                    projeto.nome.clone()
+                } else {
+                    format!("{pasta}/")
+                },
+                subtitulo: plural(*quantidade, "arquivo", "arquivos"),
+                tipo: TipoNo::Pasta,
+                x: x + subcoluna as f64 * LARGURA_COLUNA,
+                y: linha as f64 * ALTURA_LINHA,
+            });
+        }
+        x += pastas.len().div_ceil(LINHAS_POR_COLUNA) as f64 * LARGURA_COLUNA;
     }
     let mut somas: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for &(origem, destino) in &projeto.dependencias {

@@ -9,6 +9,7 @@ use crate::compartilhado::arquivos::Varredura;
 use crate::compartilhado::estados::{self, Estado};
 
 use crate::generated::{FrmDiagram, GraphCable, GraphNode};
+use crate::modulos::diagram::analise;
 use crate::modulos::diagram::grafo::{self, Alvo, Diagrama, Projeto, TipoNo};
 
 // #region Estado
@@ -23,6 +24,12 @@ pub struct Data {
     varredura: Option<Varredura>,
     /// O verbo do progresso ("Analisando").
     acao: &'static str,
+    /// A visão desenhada agora (sem o filtro), para filtrar e exportar.
+    visao: Diagrama,
+    /// Os nós em ciclo de dependência (arquivos e pastas), em vermelho.
+    em_ciclo: std::collections::BTreeSet<String>,
+    /// Exportar em PNG (senão SVG) no diálogo aberto.
+    exportar_png: bool,
 }
 // #endregion
 
@@ -165,7 +172,16 @@ impl FrmDiagram {
                         "dependências"
                     )
                 );
+                let ciclos = analise::ciclos(&projeto).len();
+                let resumo = if ciclos > 0 { format!("{resumo} — ⚠ {ciclos} ciclo(s) de dependência (em vermelho)") } else { resumo };
                 self.lblPasta.set_text(ui, resumo);
+                let mut em_ciclo: std::collections::BTreeSet<String> = analise::em_ciclo(&projeto).into_iter().map(|a| format!("arquivo:{a}")).collect();
+                em_ciclo.extend(analise::pastas_em_ciclo(&projeto).into_iter().map(|p| format!("pasta:{p}")));
+                self.data.em_ciclo = em_ciclo;
+                self.edtFiltro.set_text(ui, "");
+                for id in [self.edtFiltro.id(), self.btnPng.id(), self.btnSvg.id()] {
+                    let _ = ui.set_prop(id, "enabled", true);
+                }
                 self.data.projeto = Some(projeto);
                 self.estado(ui, Estado::Pronto);
                 self.mostrar_visao_geral(ui);
@@ -188,7 +204,7 @@ impl FrmDiagram {
             return;
         };
         let diagrama = grafo::visao_pastas(projeto);
-        let texto = grafo::detalhes_pasta(projeto, ".");
+        let texto = format!("{}\n{}", analise::resumo(projeto), grafo::detalhes_pasta(projeto, "."));
         self.data.pasta_aberta = None;
         self.desenhar(ui, &diagrama);
         self.btnVisaoGeral.set_enabled(ui, false);
@@ -208,20 +224,32 @@ impl FrmDiagram {
         self.mostrar_detalhes(ui, "Pasta", texto);
     }
 
-    // Passa o diagrama para o NodeGraph
-    fn desenhar(&self, ui: &mut Ui, diagrama: &Diagrama) {
+    // Guarda a visão e a desenha com o filtro atual
+    fn desenhar(&mut self, ui: &mut Ui, diagrama: &Diagrama) {
+        self.data.visao = diagrama.clone();
+        let filtrado = analise::filtrar(diagrama, &self.edtFiltro.text(ui));
+        self.pintar(ui, &filtrado);
+    }
+
+    // Passa o diagrama para o NodeGraph (nós em ciclo em vermelho)
+    fn pintar(&self, ui: &mut Ui, diagrama: &Diagrama) {
         let nos: Vec<GraphNode> = diagrama
             .nos
             .iter()
             .map(|no| GraphNode {
                 id: no.id.clone(),
                 title: no.titulo.clone(),
-                subtitle: no.subtitulo.clone(),
+                subtitle: if self.data.em_ciclo.contains(&no.id) {
+                    format!("{} · em ciclo", no.subtitulo).trim_start_matches(" · ").to_string()
+                } else {
+                    no.subtitulo.clone()
+                },
                 icon: match no.tipo {
                     TipoNo::Pasta => "folder".into(),
                     TipoNo::Arquivo | TipoNo::Externo => "description".into(),
                 },
                 color: Color::from_hex(match no.tipo {
+                    _ if self.data.em_ciclo.contains(&no.id) => "#EF4444",
                     TipoNo::Pasta => "#3B82F6",
                     TipoNo::Arquivo => "#10B981",
                     TipoNo::Externo => "#9CA3AF",
@@ -322,4 +350,54 @@ impl FrmDiagram {
         self.btnEscolher.set_enabled(ui, true);
         self.btnAbrirCaminho.set_enabled(ui, true);
     }
+
+    // #region Filtro e exportação
+    // O filtro redesenha a visão atual só com os nós que casam
+    pub fn edtFiltro_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let filtrado = analise::filtrar(&self.data.visao, &value);
+        let total = self.data.visao.nos.len();
+        self.pintar(ui, &filtrado);
+        if !value.trim().is_empty() {
+            self.lblDetalhes.set_text(ui, format!("Filtro: {} de {total} nós", filtrado.nos.len()));
+        }
+    }
+
+    // Exporta a visão em PNG
+    pub fn btnPng_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.pedir_exportacao(ui, true);
+    }
+
+    // Exporta a visão em SVG
+    pub fn btnSvg_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.pedir_exportacao(ui, false);
+    }
+
+    // Abre o diálogo com o filtro e o nome do formato
+    fn pedir_exportacao(&mut self, ui: &mut Ui, png: bool) {
+        let nome = self.data.projeto.as_ref().map_or("diagrama".to_string(), |p| p.nome.clone());
+        let pasta = self.data.pasta_aberta.as_deref().map(|p| format!("-{}", p.replace('/', "-"))).unwrap_or_default();
+        self.data.exportar_png = png;
+        let (filtro, extensao) = if png { ("Imagem PNG|*.png", "png") } else { ("SVG|*.svg", "svg") };
+        self.dlgExportar.set_filter(ui, filtro);
+        self.dlgExportar.set_file_name(ui, format!("{nome}{pasta}.{extensao}"));
+        self.dlgExportar.execute(ui);
+    }
+
+    // Grava a visão (com o filtro) no arquivo escolhido
+    pub fn dlgExportar_select(&mut self, ui: &mut Ui, _sender: crate::generated::SaveDialog, value: Vec<String>) {
+        let Some(destino) = value.into_iter().next() else { return };
+        let diagrama = analise::filtrar(&self.data.visao, &self.edtFiltro.text(ui));
+        let nome = self.data.projeto.as_ref().map_or(String::new(), |p| p.nome.clone());
+        let titulo = match &self.data.pasta_aberta {
+            Some(pasta) => format!("{nome} — {pasta}/"),
+            None => nome,
+        };
+        let svg = analise::svg(&diagrama, &titulo, &self.data.em_ciclo);
+        let bytes = if self.data.exportar_png { crate::compartilhado::desenho::svg_para_png(&svg, 2.0) } else { Ok(svg.into_bytes()) };
+        match bytes.and_then(|b| std::fs::write(&destino, b).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &destino))) {
+            Ok(()) => crate::compartilhado::avisos::sucesso(ui, "Exportado", &destino),
+            Err(erro) => crate::compartilhado::avisos::erro(ui, "Não exportado", &erro),
+        }
+    }
+    // #endregion
 }

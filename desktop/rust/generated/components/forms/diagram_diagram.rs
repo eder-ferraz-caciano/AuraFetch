@@ -6,9 +6,13 @@ pub struct FrmDiagram {
     pub form: Form,
     pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
+    pub dlgExportar: SaveDialog,
     pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
     pub btnVisaoGeral: Button,
+    pub edtFiltro: Edit,
+    pub btnPng: Button,
+    pub btnSvg: Button,
     pub lblPasta: Label,
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
@@ -29,9 +33,13 @@ pub struct FrmDiagramComponents {
     pub form: Form,
     pub tmrProgresso: Timer,
     pub dlgPasta: OpenDialog,
+    pub dlgExportar: SaveDialog,
     pub pnlTopo: FlowLayout,
     pub btnEscolher: Button,
     pub btnVisaoGeral: Button,
+    pub edtFiltro: Edit,
+    pub btnPng: Button,
+    pub btnSvg: Button,
     pub lblPasta: Label,
     pub pnlCaminho: Panel,
     pub edtCaminho: Edit,
@@ -61,9 +69,13 @@ impl FrmDiagram {
             form: Form { id: root },
             tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
+            dlgExportar: SaveDialog { id: handles::resolve(ui, root, "dlgExportar", "SaveDialog", &mut problems) },
             pnlTopo: FlowLayout { id: handles::resolve(ui, root, "pnlTopo", "FlowLayout", &mut problems) },
             btnEscolher: Button { id: handles::resolve(ui, root, "btnEscolher", "Button", &mut problems) },
             btnVisaoGeral: Button { id: handles::resolve(ui, root, "btnVisaoGeral", "Button", &mut problems) },
+            edtFiltro: Edit { id: handles::resolve(ui, root, "edtFiltro", "Edit", &mut problems) },
+            btnPng: Button { id: handles::resolve(ui, root, "btnPng", "Button", &mut problems) },
+            btnSvg: Button { id: handles::resolve(ui, root, "btnSvg", "Button", &mut problems) },
             lblPasta: Label { id: handles::resolve(ui, root, "lblPasta", "Label", &mut problems) },
             pnlCaminho: Panel { id: handles::resolve(ui, root, "pnlCaminho", "Panel", &mut problems) },
             edtCaminho: Edit { id: handles::resolve(ui, root, "edtCaminho", "Edit", &mut problems) },
@@ -83,9 +95,13 @@ impl FrmDiagram {
             form: instance.form,
             tmrProgresso: instance.tmrProgresso,
             dlgPasta: instance.dlgPasta,
+            dlgExportar: instance.dlgExportar,
             pnlTopo: instance.pnlTopo,
             btnEscolher: instance.btnEscolher,
             btnVisaoGeral: instance.btnVisaoGeral,
+            edtFiltro: instance.edtFiltro,
+            btnPng: instance.btnPng,
+            btnSvg: instance.btnSvg,
             lblPasta: instance.lblPasta,
             pnlCaminho: instance.pnlCaminho,
             edtCaminho: instance.edtCaminho,
@@ -155,6 +171,8 @@ impl FrmDiagram {
         match name {
             "btnEscolher" => Some(self.btnEscolher),
             "btnVisaoGeral" => Some(self.btnVisaoGeral),
+            "btnPng" => Some(self.btnPng),
+            "btnSvg" => Some(self.btnSvg),
             "btnAbrirCaminho" => Some(self.btnAbrirCaminho),
             "btnCancelar" => Some(self.btnCancelar),
             _ => None,
@@ -169,6 +187,7 @@ impl FrmDiagram {
     /// O Edit deste form com o nome (`None` se não há um Edit com ele).
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
+            "edtFiltro" => Some(self.edtFiltro),
             "edtCaminho" => Some(self.edtCaminho),
             _ => None,
         }
@@ -270,6 +289,19 @@ impl FrmDiagram {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O SaveDialog deste form com o nome (`None` se não há um SaveDialog com ele).
+    pub fn find_save_dialog(&self, name: &str) -> Option<SaveDialog> {
+        match name {
+            "dlgExportar" => Some(self.dlgExportar),
+            _ => None,
+        }
+    }
+
+    /// O SaveDialog que disparou o evento (`None` se o `sender` não é um SaveDialog deste form).
+    pub fn sender_as_save_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<SaveDialog> {
+        self.find_save_dialog(ui.name(sender)?)
     }
 
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).

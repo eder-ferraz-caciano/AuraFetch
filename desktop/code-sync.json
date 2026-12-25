@@ -1,5 +1,44 @@
 {
   "revisions": {
+    "frmBanco.btnAbrir_click": 1,
+    "frmBanco.btnAplicar_click": 1,
+    "frmBanco.btnCompactar_click": 1,
+    "frmBanco.btnDdl_click": 1,
+    "frmBanco.btnEnquadrar_click": 1,
+    "frmBanco.btnEscolherSqlite_click": 1,
+    "frmBanco.btnEsquecer_click": 1,
+    "frmBanco.btnExcel_click": 1,
+    "frmBanco.btnExcluirTabela_click": 1,
+    "frmBanco.btnImportarSql_click": 1,
+    "frmBanco.btnLer_click": 1,
+    "frmBanco.btnMais_click": 1,
+    "frmBanco.btnMenos_click": 1,
+    "frmBanco.btnNovaTabela_click": 1,
+    "frmBanco.btnNovo_click": 1,
+    "frmBanco.btnOcultar_click": 1,
+    "frmBanco.btnOrganizar_click": 1,
+    "frmBanco.btnPdf_click": 1,
+    "frmBanco.btnPng_click": 1,
+    "frmBanco.btnSalvar_click": 1,
+    "frmBanco.btnSoFiltradas_click": 1,
+    "frmBanco.btnSvg_click": 1,
+    "frmBanco.btnTodas_click": 1,
+    "frmBanco.chkInferidas_change": 1,
+    "frmBanco.chkPlural_change": 1,
+    "frmBanco.chkSchema_change": 1,
+    "frmBanco.cmbSalvas_change": 1,
+    "frmBanco.cmbSchema_change": 1,
+    "frmBanco.cmbTipo_change": 1,
+    "frmBanco.dlgAbrir_select": 1,
+    "frmBanco.dlgExportar_select": 1,
+    "frmBanco.dlgImportar_select": 1,
+    "frmBanco.dlgSqlite_select": 1,
+    "frmBanco.edtBusca_change": 1,
+    "frmBanco.edtBusca_keyDown": 1,
+    "frmBanco.edtFiltro_change": 1,
+    "frmBanco.estVazio_action": 1,
+    "frmBanco.frmBanco_show": 1,
+    "frmBanco.lstTabelas_change": 1,
     "frmCodificar.btnCopiar_click": 3,
     "frmCodificar.btnInverter_click": 2,
     "frmCodificar.cmbFormato_change": 1,
@@ -266,9 +305,13 @@
         "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmDiagram/btnCancelar.on_click": "btnCancelar_click",
         "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
+        "frmDiagram/btnPng.on_click": "btnPng_click",
+        "frmDiagram/btnSvg.on_click": "btnSvg_click",
         "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
+        "frmDiagram/dlgExportar.on_select": "dlgExportar_select",
         "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
         "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
+        "frmDiagram/edtFiltro.on_change": "edtFiltro_change",
         "frmDiagram/estVazio.on_action": "estVazio_action",
         "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
         "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
@@ -479,160 +522,160 @@
       },
       "handlers": {
         "frmBanco.btnAbrir_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:4367d7fc7d34a421",
+          "seen": 1
         },
         "frmBanco.btnAplicar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:7da50d22ca20a6b3",
+          "seen": 1
         },
         "frmBanco.btnCompactar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:a48c1f7145c1251b",
+          "seen": 1
         },
         "frmBanco.btnDdl_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:0eaae91b36ce2bae",
+          "seen": 1
         },
         "frmBanco.btnEnquadrar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:e880fa47b627fbfb",
+          "seen": 1
         },
         "frmBanco.btnEscolherSqlite_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:d138bdb2197935e9",
+          "seen": 1
         },
         "frmBanco.btnEsquecer_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:6ce6117dcadedee6",
+          "seen": 1
         },
         "frmBanco.btnExcel_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:2db9a54bbea5f45f",
+          "seen": 1
         },
         "frmBanco.btnExcluirTabela_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:caa104839e94c8f5",
+          "seen": 1
         },
         "frmBanco.btnImportarSql_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:a6c9ad1770e3683f",
+          "seen": 1
         },
         "frmBanco.btnLer_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:c4c64f2c4687bca2",
+          "seen": 1
         },
         "frmBanco.btnMais_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:d51dd374e6860333",
+          "seen": 1
         },
         "frmBanco.btnMenos_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:2dbcd985f96fbc61",
+          "seen": 1
         },
         "frmBanco.btnNovaTabela_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:9ade6aafbeabfb9b",
+          "seen": 1
         },
         "frmBanco.btnNovo_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:0951ebd3fe37b78a",
+          "seen": 1
         },
         "frmBanco.btnOcultar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:971e3541e75469bf",
+          "seen": 1
         },
         "frmBanco.btnOrganizar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:1d9a8eab0d1e8bea",
+          "seen": 1
         },
         "frmBanco.btnPdf_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:e93513d88f1b35c4",
+          "seen": 1
         },
         "frmBanco.btnPng_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:8f67348522443b29",
+          "seen": 1
         },
         "frmBanco.btnSalvar_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:82d54525ee275458",
+          "seen": 1
         },
         "frmBanco.btnSoFiltradas_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:593d7ba04defee1f",
+          "seen": 1
         },
         "frmBanco.btnSvg_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:6801b0ff2cd7f69c",
+          "seen": 1
         },
         "frmBanco.btnTodas_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:edef4e11e2b369b5",
+          "seen": 1
         },
         "frmBanco.chkInferidas_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:06ce8b175dbcbfb2",
+          "seen": 1
         },
         "frmBanco.chkPlural_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:1681617eff62aaba",
+          "seen": 1
         },
         "frmBanco.chkSchema_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:d8a9909a8978291a",
+          "seen": 1
         },
         "frmBanco.cmbSalvas_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:33db58e39677f72e",
+          "seen": 1
         },
         "frmBanco.cmbSchema_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:e9173635ebb987ee",
+          "seen": 1
         },
         "frmBanco.cmbTipo_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:1d46c3712fe6f91a",
+          "seen": 1
         },
         "frmBanco.dlgAbrir_select": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:d082153996cd8b98",
+          "seen": 1
         },
         "frmBanco.dlgExportar_select": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:90492dca2e5193b9",
+          "seen": 1
         },
         "frmBanco.dlgImportar_select": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:98305baaaf0a460f",
+          "seen": 1
         },
         "frmBanco.dlgSqlite_select": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:e473f5dd409fc0f4",
+          "seen": 1
         },
         "frmBanco.edtBusca_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:d02e07d0236404f6",
+          "seen": 1
         },
         "frmBanco.edtBusca_keyDown": {
-          "hash": "v2:2f28d01cda39ae44",
-          "seen": 0
+          "hash": "v2:33e10b1f9eb95f48",
+          "seen": 1
         },
         "frmBanco.edtFiltro_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:e9173635ebb987ee",
+          "seen": 1
         },
         "frmBanco.estVazio_action": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:0951ebd3fe37b78a",
+          "seen": 1
         },
         "frmBanco.frmBanco_show": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:6c93a5f232589547",
+          "seen": 1
         },
         "frmBanco.lstTabelas_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:74fb1962e8c0b1d9",
+          "seen": 1
         },
         "frmCodificar.btnCopiar_click": {
           "hash": "v2:bca7dcbf3cfb8956",
@@ -714,9 +757,21 @@
           "hash": "v2:b372a4e10a5eb190",
           "seen": 1
         },
+        "frmDiagram.btnPng_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
+        "frmDiagram.btnSvg_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmDiagram.btnVisaoGeral_click": {
           "hash": "v2:00f5584ab071c4be",
           "seen": 1
+        },
+        "frmDiagram.dlgExportar_select": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmDiagram.dlgPasta_select": {
           "hash": "v2:e82da42c24fabecb",
@@ -725,6 +780,10 @@
         "frmDiagram.edtCaminho_keyDown": {
           "hash": "v2:917a1f2d520e7d2c",
           "seen": 1
+        },
+        "frmDiagram.edtFiltro_change": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmDiagram.estVazio_action": {
           "hash": "v2:b372a4e10a5eb190",
