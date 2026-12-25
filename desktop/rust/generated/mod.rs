@@ -319,6 +319,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmTestesApi.cmbAmbiente_change", aylis::prelude::instances::form_handler(FrmTestesApi::cmbAmbiente_change));
     ui.register_handler("frmTestesApi.btnRodarTudo_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarTudo_click));
     ui.register_handler("frmTestesApi.btnCancelar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnCancelar_click));
+    ui.register_handler("frmTestesApi.btnSujoCancelar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoCancelar_click));
+    ui.register_handler("frmTestesApi.btnSujoDescartar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoDescartar_click));
+    ui.register_handler("frmTestesApi.btnSujoSalvar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoSalvar_click));
     ui.register_handler("frmTestesApi.btnNovaSuite_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnNovaSuite_click));
     ui.register_handler("frmTestesApi.btnImportar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnImportar_click));
     ui.register_handler("frmTestesApi.btnSegredo_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSegredo_click));
@@ -330,6 +333,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmTestesApi.btnRodarSuite_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarSuite_click));
     ui.register_handler("frmTestesApi.btnRodarCaso_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarCaso_click));
     ui.register_handler("frmTestesApi.memSuite_change", aylis::prelude::instances::form_handler(FrmTestesApi::memSuite_change));
+    ui.register_handler("frmTestesApi.memSuite_keyDown", aylis::prelude::instances::form_handler(FrmTestesApi::memSuite_keyDown));
     ui.register_handler("frmTestesApi.btnExportar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnExportar_click));
     ui.register_handler("frmTestesApi.btnAceitarSnapshot_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnAceitarSnapshot_click));
     ui.register_handler("frmTestesApi.btnCopiarResultado_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnCopiarResultado_click));

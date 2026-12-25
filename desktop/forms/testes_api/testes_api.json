@@ -128,6 +128,82 @@
       },
       {
         "class": "Panel",
+        "name": "pnlSujo",
+        "align": "top",
+        "height": 44,
+        "visible": false,
+        "style": "card",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "padding": [
+          8,
+          6,
+          8,
+          6
+        ],
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnSujoCancelar",
+            "text": "Cancelar",
+            "align": "right",
+            "width": 110,
+            "height": 32,
+            "margins": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSujoCancelar_click",
+            "style": "ghost"
+          },
+          {
+            "class": "Button",
+            "name": "btnSujoDescartar",
+            "text": "Descartar",
+            "align": "right",
+            "width": 110,
+            "height": 32,
+            "margins": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSujoDescartar_click",
+            "style": "ghost"
+          },
+          {
+            "class": "Button",
+            "name": "btnSujoSalvar",
+            "text": "Salvar",
+            "align": "right",
+            "width": 110,
+            "height": 32,
+            "margins": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnSujoSalvar_click"
+          },
+          {
+            "class": "Label",
+            "name": "lblSujo",
+            "align": "client",
+            "text": "",
+            "show_mnemonic": false
+          }
+        ]
+      },
+      {
+        "class": "Panel",
         "name": "pnlSuites",
         "align": "left",
         "width": 300,
@@ -372,7 +448,7 @@
                     "text": "Rodar suíte",
                     "height": 34,
                     "on_click": "btnRodarSuite_click",
-                    "width": 130,
+                    "width": 170,
                     "icon": "material:play_arrow",
                     "style": "secondary",
                     "enabled": false
@@ -383,7 +459,7 @@
                     "text": "Rodar caso",
                     "height": 34,
                     "on_click": "btnRodarCaso_click",
-                    "width": 130,
+                    "width": 150,
                     "icon": "material:play_arrow",
                     "style": "secondary",
                     "hint": "Roda só o caso escolhido na árvore (o preparo e a limpeza rodam)",
@@ -413,7 +489,8 @@
                 "line_numbers": true,
                 "minimap": false,
                 "placeholder": "A suíte em YAML: nome, ambientes, antes, casos e depois.",
-                "on_change": "memSuite_change"
+                "on_change": "memSuite_change",
+                "on_key_down": "memSuite_keyDown"
               }
             ]
           },

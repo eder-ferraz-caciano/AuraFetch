@@ -118,6 +118,15 @@ pub fn apagar_segredo(nome: &str) -> Result<bool, String> {
 impl Variaveis {
     // Troca {{nome}} pelo valor; devolve o texto e os nomes que ficaram sem valor
     pub fn aplicar(&self, texto: &str) -> (String, Vec<String>) {
+        self.aplicar_codificando(texto, &|v: &str| v.to_string())
+    }
+
+    // Como `aplicar`, com cada valor passado por `codificar` (o form codifica o valor trocado)
+    pub fn aplicar_codificando(
+        &self,
+        texto: &str,
+        codificar: &dyn Fn(&str) -> String,
+    ) -> (String, Vec<String>) {
         let mut saida = String::with_capacity(texto.len());
         let mut faltando = Vec::new();
         let mut resto = texto;
@@ -128,7 +137,7 @@ impl Variaveis {
                 Some(f) => {
                     let nome = depois[..f].trim();
                     match self.valores.get(nome).cloned().or_else(|| dinamica(nome)) {
-                        Some(v) => saida.push_str(&v),
+                        Some(v) => saida.push_str(&codificar(&v)),
                         None => {
                             faltando.push(nome.to_string());
                             saida.push_str(&resto[i..i + 2 + f + 2]);

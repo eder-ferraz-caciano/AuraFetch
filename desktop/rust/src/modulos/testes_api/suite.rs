@@ -56,9 +56,14 @@ pub struct Pedido {
     pub headers: BTreeMap<String, String>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub query: BTreeMap<String, String>,
-    /// Objeto/lista vira JSON (com Content-Type); texto vai como está.
+    /// Objeto/lista vira JSON (com Content-Type); texto vai como está (com Content-Type
+    /// form-urlencoded, o valor de cada {{variavel}} é codificado depois de trocado).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub corpo: Option<Value>,
+    /// Corpo multipart/form-data: campos de texto (`valor`) e de arquivo (`arquivo`, caminho
+    /// absoluto ou relativo à pasta da suíte). Não vai junto com `corpo`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub multipart: Vec<CampoMultipart>,
     /// Prazo da requisição em ms (padrão 30 000).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prazo_ms: Option<u64>,
@@ -73,9 +78,21 @@ impl Default for Pedido {
             headers: BTreeMap::new(),
             query: BTreeMap::new(),
             corpo: None,
+            multipart: Vec::new(),
             prazo_ms: None,
         }
     }
+}
+
+/// Um campo do corpo multipart: texto ou arquivo.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CampoMultipart {
+    pub nome: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arquivo: Option<String>,
 }
 
 /// O que se espera da resposta (tudo opcional).
@@ -214,7 +231,7 @@ fn juntar_arquivos(pasta: &Path, lista: &mut Vec<PathBuf>, nivel: usize) -> Resu
     let entradas = std::fs::read_dir(pasta).map_err(|e| {
         format!(
             "{}: {}",
-            pasta.display(),
+            crate::compartilhado::texto::caminho(&pasta.display().to_string()),
             crate::compartilhado::arquivo::erro(&e)
         )
     })?;

@@ -26,8 +26,17 @@ pub struct Data {
     /// A pasta aberta e as suítes dela.
     pasta: Option<PathBuf>,
     suites: Vec<Carregada>,
-    /// A suíte aberta no editor e o caso escolhido na árvore.
-    aberta: Option<usize>,
+    /// O arquivo do buffer do editor (a única "suíte aberta": rótulo, árvore, Rodar e Salvar
+    /// leem daqui; por caminho, porque a ordem da lista muda quando a pasta é relida).
+    aberta: Option<PathBuf>,
+    /// O Tab do editor: `escapou` (Esc antes: o próximo Tab sai), `tab_move` (Ctrl+M: o Tab
+    /// sempre troca de controle, como no VS Code).
+    escapou: bool,
+    tab_move: bool,
+    /// O aviso do último import (o que falta preencher), à vista enquanto a importada está aberta e intacta.
+    aviso_import: Option<(PathBuf, String)>,
+    /// O que espera a decisão Salvar / Descartar / Cancelar (editor com mudança não salva).
+    pendente: Option<pasta::Pendente>,
     caso: Option<String>,
     /// O editor tem mudança não salva.
     sujo: bool,
@@ -174,7 +183,7 @@ impl FrmTestesApi {
 
     // Roda a suíte aberta
     pub fn btnRodarSuite_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
-        self.rodar(ui, rodar::Pedido { suite: self.data.aberta, ..Default::default() });
+        self.rodar(ui, rodar::Pedido { suite: self.indice_aberta(), ..Default::default() });
         Ok(())
     }
 
@@ -182,7 +191,7 @@ impl FrmTestesApi {
     pub fn btnRodarCaso_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
         self.rodar(
             ui,
-            rodar::Pedido { suite: self.data.aberta, caso: self.data.caso.clone(), ..Default::default() },
+            rodar::Pedido { suite: self.indice_aberta(), caso: self.data.caso.clone(), ..Default::default() },
         );
         Ok(())
     }
@@ -305,4 +314,47 @@ impl FrmTestesApi {
         Ok(())
     }
     // #endregion
+
+    // Cancelar: nada muda, o editor continua com o texto
+    pub fn btnSujoCancelar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.decidir(ui, pasta::Decisao::Cancelar);
+    }
+
+    // Descartar: o texto não salvo some e a ação pedida segue
+    pub fn btnSujoDescartar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.decidir(ui, pasta::Decisao::Descartar);
+    }
+
+    // Salvar: grava no arquivo do buffer (YAML inválido não grava e a ação espera)
+    pub fn btnSujoSalvar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.decidir(ui, pasta::Decisao::Salvar);
+    }
+
+    /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
+    // O Tab no editor de YAML: Esc e depois Tab sai dele; Ctrl+M liga e desliga o modo em que o
+    // Tab sempre sai, como no VS Code (QA r4: o Tab prendia o teclado no editor)
+    pub fn memSuite_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        let ctrl = value.modifiers.ctrl || value.modifiers.meta;
+        let escapou = std::mem::take(&mut self.data.escapou);
+        match value.key {
+            Key::Escape => self.data.escapou = true,
+            Key::Char('m') if ctrl => {
+                self.data.tab_move = !self.data.tab_move;
+                let aviso = if self.data.tab_move {
+                    "Tab troca de controle (Ctrl+M volta a inserir tabulação)"
+                } else {
+                    "Tab insere tabulação no editor (Esc e Tab, ou Ctrl+M, para sair)"
+                };
+                crate::compartilhado::avisos::sucesso(ui, "Tecla Tab", aviso);
+                ui.suppress_key();
+            }
+            Key::Tab if !ctrl && (escapou || self.data.tab_move) => {
+                let raiz = ui.root_of(self.form.id());
+                ui.focus_next(raiz, !value.modifiers.shift);
+                ui.suppress_key();
+            }
+            _ => {}
+        }
+        Ok(())
+    }
 }

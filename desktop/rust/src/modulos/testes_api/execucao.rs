@@ -391,7 +391,7 @@ fn rodar_caso_cru(
         });
         return r;
     }
-    let pedido = match montar(caso, vars) {
+    let pedido = match montar(caso, vars, ctx.pasta) {
         Ok(p) => p,
         Err(e) => {
             r.erro = Some(vars.mascarar(&e));
@@ -491,7 +491,11 @@ fn conferir_snapshot(caso: &Caso, resposta: &Resposta, ctx: &Contexto) -> Verifi
 
 // #region Montagem do pedido
 // O pedido com as variáveis aplicadas; variável sem valor é erro (não manda {{x}} ao servidor)
-pub fn montar(caso: &Caso, vars: &Variaveis) -> Result<montagem::Pedido, String> {
+pub fn montar(
+    caso: &Caso,
+    vars: &Variaveis,
+    pasta: Option<&Path>,
+) -> Result<montagem::Pedido, String> {
     let mut faltando = Vec::new();
     let mut aplicar = |t: &str| {
         let (s, f) = vars.aplicar(t);
@@ -516,8 +520,26 @@ pub fn montar(caso: &Caso, vars: &Variaveis) -> Result<montagem::Pedido, String>
         .iter()
         .map(|(k, v)| (aplicar(k), aplicar(v)))
         .collect();
+    let form = headers.iter().any(|(k, v)| {
+        k.eq_ignore_ascii_case("content-type")
+            && v.to_ascii_lowercase().contains("x-www-form-urlencoded")
+    });
+    if !caso.pedido.multipart.is_empty() && caso.pedido.corpo.is_some() {
+        return Err("o pedido tem corpo e multipart: use um dos dois.".into());
+    }
     let corpo = match &caso.pedido.corpo {
+        None | Some(Value::Null) if !caso.pedido.multipart.is_empty() => {
+            corpo_multipart(&caso.pedido.multipart, &mut aplicar, pasta, &mut headers)?
+        }
         None | Some(Value::Null) => Vec::new(),
+        // Form: o valor de cada variável é codificado depois da troca (um "a&b=c" não quebra o form)
+        Some(Value::String(s)) if form => {
+            let (t, f) = vars.aplicar_codificando(s, &|v: &str| {
+                url::form_urlencoded::byte_serialize(v.as_bytes()).collect()
+            });
+            faltando.extend(f);
+            t.into_bytes()
+        }
         Some(Value::String(s)) => aplicar(s).into_bytes(),
         Some(outro) => {
             let v = vars.aplicar_json(outro, &mut faltando);
@@ -549,6 +571,56 @@ pub fn montar(caso: &Caso, vars: &Variaveis) -> Result<montagem::Pedido, String>
         corpo,
         sem_valor: Vec::new(),
     })
+}
+
+// O corpo multipart/form-data (texto e arquivo), com o Content-Type e a fronteira
+fn corpo_multipart(
+    campos: &[super::suite::CampoMultipart],
+    aplicar: &mut dyn FnMut(&str) -> String,
+    pasta: Option<&Path>,
+    headers: &mut Vec<(String, String)>,
+) -> Result<Vec<u8>, String> {
+    let fronteira = format!("----AuraFetch{}", uuid::Uuid::new_v4().simple());
+    let mut saida = Vec::new();
+    for c in campos {
+        let nome = aplicar(&c.nome).replace('"', "%22");
+        saida.extend(format!("--{fronteira}\r\n").into_bytes());
+        match (&c.valor, &c.arquivo) {
+            (_, Some(arquivo)) => {
+                let caminho = Path::new(&aplicar(arquivo)).to_path_buf();
+                let caminho = match pasta {
+                    Some(p) if caminho.is_relative() => p.join(caminho),
+                    _ => caminho,
+                };
+                let bytes = std::fs::read(&caminho).map_err(|e| {
+                    format!("multipart \"{nome}\": não li {}: {e}", caminho.display())
+                })?;
+                let arquivo = caminho
+                    .file_name()
+                    .map(|n| n.to_string_lossy().replace('"', "%22"))
+                    .unwrap_or_default();
+                saida.extend(format!("Content-Disposition: form-data; name=\"{nome}\"; filename=\"{arquivo}\"\r\nContent-Type: application/octet-stream\r\n\r\n").into_bytes());
+                saida.extend(bytes);
+            }
+            (valor, None) => {
+                saida.extend(
+                    format!(
+                        "Content-Disposition: form-data; name=\"{nome}\"\r\n\r\n{}",
+                        aplicar(valor.as_deref().unwrap_or(""))
+                    )
+                    .into_bytes(),
+                );
+            }
+        }
+        saida.extend(b"\r\n");
+    }
+    saida.extend(format!("--{fronteira}--\r\n").into_bytes());
+    headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
+    headers.push((
+        "Content-Type".into(),
+        format!("multipart/form-data; boundary={fronteira}"),
+    ));
+    Ok(saida)
 }
 
 // O esperado também aceita {{variaveis}} ("igual: {{brinco}}"); sem valor fica como está
@@ -675,6 +747,12 @@ impl Execucao {
             for c in &s.casos {
                 t.verificacoes += c.verificacoes.len();
                 t.verificacoes_falhas += c.verificacoes.iter().filter(|v| !v.passou).count();
+                // Caso que falhou sem asserção vermelha (cancelado, conexão caiu): o pedido conta
+                // como uma asserção que falhou (QA r4: "2 de 2 asserções" com o caso cancelado)
+                if !c.passou && c.pulado.is_none() && c.verificacoes.iter().all(|v| v.passou) {
+                    t.verificacoes += 1;
+                    t.verificacoes_falhas += 1;
+                }
                 // [antes] e [depois] não entram em "N de M casos"
                 if c.fase == "antes" || c.fase == "depois" {
                     if !c.passou && c.pulado.is_none() {
@@ -693,6 +771,11 @@ impl Execucao {
             }
         }
         t
+    }
+
+    // O caso entra em "N de M casos" ([antes] e [depois] não)
+    pub fn e_caso(c: &ResultadoCaso) -> bool {
+        c.fase != "antes" && c.fase != "depois"
     }
 
     // Tudo passou (e nada foi cancelado)

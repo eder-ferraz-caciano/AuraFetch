@@ -44,7 +44,8 @@ O exemplo completo, que roda contra a API do manejo-animais, está em [exemplos/
 | `metodo` | GET (padrão), POST, PUT, PATCH, DELETE… |
 | `url` | aceita `{{variaveis}}` |
 | `headers`, `query` | mapas nome → valor |
-| `corpo` | objeto ou lista vira JSON (com `Content-Type`); texto vai como está |
+| `corpo` | objeto ou lista vira JSON (com `Content-Type`); texto vai como está. Com `Content-Type: application/x-www-form-urlencoded`, o valor de cada `{{variavel}}` é codificado depois da troca (`a&b=c` não quebra o form) |
+| `multipart` | corpo multipart/form-data: lista de `{ nome, valor }` (texto) e `{ nome, arquivo }` (caminho absoluto ou relativo à pasta da suíte); não vai junto com `corpo` |
 | `prazo_ms` | prazo da requisição (padrão 30 000) |
 
 ### O que se espera (`espera`)
@@ -77,7 +78,7 @@ A ordem é: as `variaveis` da suíte, depois as do ambiente (o ambiente vence), 
 - `env:NOME` lê a variável de ambiente (é o caminho para o CI).
 - `{{$uuid}}`, `{{$aleatorio}}` (6 dígitos), `{{$timestamp}}`, `{{$hoje}}` e `{{$agora}}`.
 
-Os segredos, os headers `Authorization`/`Cookie` e as variáveis extraídas com token/senha no nome aparecem como `•••` nos relatórios e no histórico.
+Os segredos, os headers `Authorization`/`Cookie` e as variáveis extraídas com token/senha no nome aparecem como `•••` nos relatórios e no histórico. A máscara acha o segredo também codificado (JSON, HTML, URL, base64), com até 4 camadas misturadas (ex.: HTML de JSON de HTML); com mais camadas que isso, ele pode aparecer.
 
 ## Rodar
 
@@ -102,7 +103,9 @@ No Windows, o executável publicado não tem console: rode os testes a partir de
 
 ## Criar casos depressa
 
-Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status, o esquema da resposta e os parâmetros de query; o exemplo de um parâmetro de caminho vira variável), coleções Postman (com o bloco `variable`), export do Insomnia v4 (pastas, ambientes, form e JSON) e curl. Os segredos viram `{{variaveis}}` como no Virar teste, e o que falta preencher para rodar aparece no editor e na `descricao` da suíte. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers, parâmetros da query, inclusive os escritos na URL, e campos do corpo JSON em qualquer nível ou form-urlencoded com token, senha, password, secret, key, cookie… no nome) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz quais: defina-as no ambiente, de preferência com `chaveiro:`.
+Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status, o esquema da resposta e os parâmetros de query; o exemplo de um parâmetro de caminho vira variável), coleções Postman (com o bloco `variable`), export do Insomnia v4 (pastas, ambientes, form e JSON) e curl; parâmetros de header do OpenAPI também entram. Os segredos viram `{{variaveis}}` como no Virar teste (variável do Postman ou do ambiente com nome secreto fica sem valor, para vir do chaveiro; um valor diferente com o mesmo nome vira `senha_2`), e o que falta preencher para rodar aparece no editor e na `descricao` da suíte. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers, parâmetros da query, inclusive os escritos na URL, e campos do corpo JSON em qualquer nível ou form-urlencoded com token, senha, password, secret, key, cookie… no nome) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz qual campo virou qual variável: defina-as no ambiente, de preferência com `chaveiro:`. Um corpo form-data vira `multipart` (com o arquivo pelo caminho).
+
+No editor de YAML, o Tab insere tabulação; **Esc e depois Tab** leva o foco ao próximo controle, e **Ctrl+M** liga o modo em que o Tab sempre troca de controle. Com mudança não salva, trocar de suíte, Importar, Abrir pasta e Suíte nova perguntam **Salvar / Descartar / Cancelar** (o texto só é gravado no arquivo de onde veio).
 
 ## Erros, saídas e Ctrl+C
 

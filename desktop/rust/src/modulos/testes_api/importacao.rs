@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use super::suite::{Caso, Espera, Pedido, Suite};
+use super::suite::{CampoMultipart, Caso, Espera, Pedido, Suite};
 use crate::modulos::http::modelo::{No, Requisicao};
 
 // #region OpenAPI / Swagger
@@ -128,13 +128,24 @@ fn caso_da_operacao(doc: &Value, rota: &str, metodo: &str, op: &Value, versao: &
         url,
         ..Default::default()
     };
-    // Parâmetros de query entram no caso (com o exemplo, ou como {{variavel}} a preencher)
+    // Parâmetros de query e de header entram no caso (com o exemplo, ou como {{variavel}})
     for p in parametros(doc, rota, op) {
-        if p.get("in").and_then(Value::as_str) == Some("query")
-            && let Some(nome) = p.get("name").and_then(Value::as_str)
-        {
-            let valor = exemplo_do_parametro(doc, &p).unwrap_or_else(|| format!("{{{{{nome}}}}}"));
-            pedido.query.insert(nome.to_string(), valor);
+        let Some(nome) = p.get("name").and_then(Value::as_str) else {
+            continue;
+        };
+        let valor = || {
+            exemplo_do_parametro(doc, &p).unwrap_or_else(|| {
+                format!("{{{{{}}}}}", nome.to_ascii_lowercase().replace('-', "_"))
+            })
+        };
+        match p.get("in").and_then(Value::as_str) {
+            Some("query") => {
+                pedido.query.insert(nome.to_string(), valor());
+            }
+            Some("header") => {
+                pedido.headers.insert(nome.to_string(), valor());
+            }
+            _ => {}
         }
     }
     let exemplo = op
@@ -551,6 +562,31 @@ pub fn importar(texto: &str) -> Result<(Suite, Vec<String>), String> {
     }
     let mut avisos = Vec::new();
     let mut trocados = Vec::new();
+    // Variável de nome secreto com valor literal (variable do Postman, ambiente do Insomnia) sai
+    // da suíte: vira placeholder a preencher pelo chaveiro (QA r4). Os nomes ficam reservados.
+    let mut usados: BTreeMap<String, String> = BTreeMap::new();
+    let mut tirar =
+        |mapa: &mut BTreeMap<String, String>, onde: &str, trocados: &mut Vec<String>| {
+            for (nome, valor) in mapa.iter() {
+                usados
+                    .entry(nome.to_ascii_lowercase())
+                    .or_insert_with(|| valor.clone());
+            }
+            mapa.retain(|nome, valor| {
+                let segredo = super::variaveis::nome_secreto(nome)
+                    && !valor.trim().is_empty()
+                    && !valor.contains("{{")
+                    && !valor.starts_with("chaveiro:");
+                if segredo {
+                    trocados.push(format!("{onde}{nome} → {{{{{nome}}}}} (sem valor)"));
+                }
+                !segredo
+            });
+        };
+    tirar(&mut suite.variaveis, "variaveis.", &mut trocados);
+    for (amb, mapa) in suite.ambientes.iter_mut() {
+        tirar(mapa, &format!("ambientes.{amb}."), &mut trocados);
+    }
     for c in suite.casos.iter_mut() {
         // Corpo de texto que é JSON vira JSON (o Postman guarda o raw como texto)
         if let Some(Value::String(t)) = &c.pedido.corpo
@@ -559,7 +595,7 @@ pub fn importar(texto: &str) -> Result<(Suite, Vec<String>), String> {
         {
             c.pedido.corpo = Some(v);
         }
-        for t in proteger_segredos(c) {
+        for t in proteger_segredos_em(c, &mut usados) {
             trocados.push(format!("{} ({})", t, c.nome));
         }
     }
@@ -686,6 +722,32 @@ pub fn de_requisicao(r: &Requisicao) -> Caso {
             .collect::<Vec<_>>()
             .join("&")
     };
+    let multipart: Vec<CampoMultipart> = if r.body_type == "form-data" {
+        headers.retain(|k, _| !k.eq_ignore_ascii_case("content-type"));
+        r.form_data
+            .iter()
+            .filter(|f| f.enabled && !f.key.is_empty())
+            .map(|f| match f.tipo.as_str() {
+                "file" => CampoMultipart {
+                    nome: f.key.clone(),
+                    valor: None,
+                    arquivo: Some(
+                        f.file_info
+                            .as_ref()
+                            .map(|i| i.path.clone())
+                            .unwrap_or_default(),
+                    ),
+                },
+                _ => CampoMultipart {
+                    nome: f.key.clone(),
+                    valor: Some(f.value.clone()),
+                    arquivo: None,
+                },
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut tipo_padrao = None;
     let corpo = match r.body_type.as_str() {
         "none" | "ws" | "binary" => None,
@@ -694,12 +756,8 @@ pub fn de_requisicao(r: &Requisicao) -> Caso {
             let texto = campos_form();
             (!texto.is_empty()).then_some(Value::String(texto))
         }
-        // multipart não cabe numa suíte: os campos de texto vão como form-urlencoded, com aviso no nome
-        "form-data" => {
-            tipo_padrao = Some("application/x-www-form-urlencoded");
-            let texto = campos_form();
-            (!texto.is_empty()).then_some(Value::String(texto))
-        }
+        // Multipart de verdade: texto e arquivo (QA r4: o arquivo sumia)
+        "form-data" => None,
         "graphql" => Some(json!({
             "query": r.graphql_query.clone().unwrap_or_default(),
             "variables": r
@@ -733,6 +791,7 @@ pub fn de_requisicao(r: &Requisicao) -> Caso {
             headers,
             query,
             corpo,
+            multipart,
             prazo_ms: None,
         },
         espera: Espera {
@@ -864,10 +923,35 @@ fn para_yaml(v: &Value) -> serde_yaml::Value {
 
 // Troca valores secretos do pedido por variáveis ({{token}}, {{x_api_key}}…) e diz quais trocou
 pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
+    proteger_segredos_em(caso, &mut BTreeMap::new())
+}
+
+// Como proteger_segredos, sabendo os nomes já usados (variável da suíte ou de outro caso: um
+// valor diferente para "senha" vira senha_2, nunca o {{senha}} de outro valor)
+pub fn proteger_segredos_em(
+    caso: &mut Caso,
+    ja_usados: &mut BTreeMap<String, String>,
+) -> Vec<String> {
     use super::variaveis::nome_secreto;
+    // Os {{nomes}} que o caso já usa ficam reservados (valor desconhecido: um literal novo
+    // com o mesmo nome ganha _2, nunca reaproveita o {{senha}} de outro valor)
+    if let Ok(texto) = serde_json::to_string(&caso.pedido) {
+        let mut resto = texto.as_str();
+        while let Some(i) = resto.find("{{") {
+            let Some(f) = resto[i..].find("}}") else {
+                break;
+            };
+            let nome = resto[i + 2..i + f].trim().to_ascii_lowercase();
+            ja_usados
+                .entry(nome)
+                .or_insert_with(|| "\u{0}reservado".into());
+            resto = &resto[i + f + 2..];
+        }
+    }
     // Nome da variável pelo nome do campo; o mesmo nome com valor diferente (senha da URL e
     // senha do corpo) ganha _2, _3… para o teste não mandar o mesmo valor nos dois lugares
-    let usados: std::cell::RefCell<BTreeMap<String, String>> = Default::default();
+    let usados: std::cell::RefCell<BTreeMap<String, String>> =
+        std::cell::RefCell::new(std::mem::take(ja_usados));
     let variavel = |nome: &str, valor: &str| {
         let base: String = nome
             .to_ascii_lowercase()
@@ -912,13 +996,23 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
         } else {
             continue;
         };
+        trocados.push(format!("{nome} → {}", so_variavel(&novo)));
         *valor = novo;
-        trocados.push(nome.clone());
     }
     for (nome, valor) in caso.pedido.query.iter_mut() {
         if nome_secreto(nome) && !valor.contains("{{") && !valor.trim().is_empty() {
             *valor = variavel(nome, valor);
-            trocados.push(format!("?{nome}"));
+            trocados.push(format!("?{nome} → {valor}"));
+        }
+    }
+    for c in caso.pedido.multipart.iter_mut() {
+        if let Some(valor) = c.valor.as_mut()
+            && nome_secreto(&c.nome)
+            && !valor.contains("{{")
+            && !valor.trim().is_empty()
+        {
+            *valor = variavel(&c.nome, valor);
+            trocados.push(format!("corpo.{} → {valor}", c.nome));
         }
     }
     // A query escrita na própria URL (?api_key=…&access_token=…)
@@ -946,7 +1040,16 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
             outro => trocar_no_json(outro, "", &variavel, &mut trocados),
         }
     }
+    *ja_usados = usados.into_inner();
     trocados
+}
+
+// O {{nome}} de dentro do valor ("Bearer {{token}}" → "{{token}}")
+fn so_variavel(valor: &str) -> &str {
+    match (valor.find("{{"), valor.rfind("}}")) {
+        (Some(i), Some(f)) if f > i => &valor[i..f + 2],
+        _ => valor,
+    }
 }
 
 // Pares chave=valor (query ou form): os de nome secreto viram {{variavel}}
@@ -962,8 +1065,9 @@ fn trocar_pares(
             Some((k, v))
                 if super::variaveis::nome_secreto(k) && !v.is_empty() && !v.contains("{{") =>
             {
-                trocados.push(format!("{prefixo}{k}"));
-                format!("{k}={}", variavel(k, v))
+                let nova = variavel(k, v);
+                trocados.push(format!("{prefixo}{k} → {nova}"));
+                format!("{k}={nova}")
             }
             _ => par.to_string(),
         })
@@ -993,8 +1097,9 @@ fn trocar_no_json(
                         Value::String(t) => t.clone(),
                         outro => outro.to_string(),
                     };
-                    *x = Value::String(variavel(k, &original));
-                    trocados.push(format!("corpo.{aqui}"));
+                    let nova = variavel(k, &original);
+                    trocados.push(format!("corpo.{aqui} → {nova}"));
+                    *x = Value::String(nova);
                 } else {
                     trocar_no_json(x, &aqui, variavel, trocados);
                 }
@@ -1231,6 +1336,59 @@ components:
             "{y}"
         );
         assert!(y.contains("usuario=ana+maria"), "{y}");
+    }
+
+    // QA r4 (A1): multipart vira multipart (texto e arquivo), com os segredos nomeados no aviso
+    #[test]
+    fn virar_teste_multipart_com_arquivo() {
+        let r: Requisicao = serde_json::from_value(json!({
+            "id": "1", "name": "MP", "method": "POST", "url": "http://h/v", "bodyType": "form-data",
+            "headers": [{"id": "h", "key": "Content-Type", "value": "multipart/form-data; boundary=velha", "enabled": true}],
+            "formData": [
+                {"id": "a", "key": "usuario", "value": "ana", "type": "text", "enabled": true},
+                {"id": "b", "key": "senha", "value": "QAMP-9", "type": "text", "enabled": true},
+                {"id": "c", "key": "arquivo", "value": "", "type": "file", "enabled": true,
+                 "fileInfo": {"name": "arq.txt", "path": "/tmp/arq.txt", "size": 3}}
+            ]
+        }))
+        .unwrap();
+        let mut caso = de_requisicao(&r);
+        assert!(caso.pedido.corpo.is_none());
+        assert!(
+            !caso
+                .pedido
+                .headers
+                .keys()
+                .any(|k| k.eq_ignore_ascii_case("content-type")),
+            "a fronteira velha não fica"
+        );
+        assert_eq!(caso.pedido.multipart.len(), 3);
+        assert_eq!(
+            caso.pedido.multipart[2].arquivo.as_deref(),
+            Some("/tmp/arq.txt")
+        );
+        let trocados = proteger_segredos(&mut caso);
+        assert_eq!(trocados, ["corpo.senha → {{senha}}"]);
+        let y = caso_em_yaml(&caso).unwrap();
+        assert!(
+            !y.contains("QAMP-9") && y.contains("arquivo: /tmp/arq.txt"),
+            "{y}"
+        );
+        // O aviso diz o nome de cada um (não um {{token}} fixo)
+        let mut c2 = caso.clone();
+        c2.pedido
+            .headers
+            .insert("Authorization".into(), "Bearer T-1".into());
+        c2.pedido.query.insert("senha".into(), "OUTRA".into());
+        let t = proteger_segredos(&mut c2);
+        assert!(
+            t.contains(&"Authorization → {{token}}".to_string()),
+            "{t:?}"
+        );
+        assert!(
+            t.contains(&"?senha → {{senha_2}}".to_string()),
+            "o {{senha}} do multipart é outro valor: {t:?}"
+        );
     }
 }
 // #endregion

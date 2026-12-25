@@ -83,3 +83,53 @@ fn importados_rodam_ou_dizem_o_que_falta() {
     assert!(inv.contains("formato 3") && inv.contains("v4"), "{inv}");
 }
 // #endregion
+
+// #region QA r4
+// Variáveis secretas do Postman e do ambiente do Insomnia saem da suíte; a senha do form não
+// reaproveita o {{senha}} do ambiente; o header do OpenAPI entra no caso
+#[test]
+fn variaveis_secretas_e_header_do_openapi() {
+    let (pm, yaml, avisos) = importar("postman_vars.json");
+    for s in ["PMVARTOK-1", "PMVARSENHA-2"] {
+        assert!(!yaml.contains(s), "{s} literal:\n{yaml}");
+    }
+    assert_eq!(
+        pm.variaveis.get("base").map(String::as_str),
+        Some("http://127.0.0.1:8791")
+    );
+    let falta = avisos
+        .iter()
+        .find(|a| a.contains("Falta preencher"))
+        .unwrap();
+    assert!(falta.contains("apiToken"), "{falta}");
+    let (ins, yaml, avisos) = importar("insomnia_env.json");
+    assert!(
+        !yaml.contains("INSENV-6") && !yaml.contains("INSSENHA-3"),
+        "{yaml}"
+    );
+    let corpo = ins
+        .casos
+        .iter()
+        .find_map(|c| c.pedido.corpo.as_ref())
+        .unwrap()
+        .to_string();
+    assert!(
+        corpo.contains("senha={{senha_2}}"),
+        "o form não usa o {{senha}} do ambiente: {corpo}"
+    );
+    let falta = avisos
+        .iter()
+        .find(|a| a.contains("Falta preencher"))
+        .unwrap();
+    assert!(falta.contains("senha_2"), "{falta}");
+    let (_, yaml, _) = importar("openapi_header.json");
+    assert!(
+        yaml.contains("X-Token"),
+        "o header do OpenAPI entra: {yaml}"
+    );
+    assert!(
+        !yaml.contains("OAHDR-2") && !yaml.contains("OAKEY-1"),
+        "{yaml}"
+    );
+}
+// #endregion

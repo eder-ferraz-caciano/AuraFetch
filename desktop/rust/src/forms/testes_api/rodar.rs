@@ -92,10 +92,10 @@ impl FrmTestesApi {
                     form.mostrar_resultado(ui, e);
                     form.mostrar_historico(ui);
                     form.tabConteudo.set_tab_index(ui, 1);
+                    // O resumo já está na faixa da tela; o toast vermelho cobria o detalhe (QA r4):
+                    // fica só o de sucesso, curto
                     if passou {
                         crate::compartilhado::avisos::sucesso(ui, "Testes de API", &resumo);
-                    } else {
-                        crate::compartilhado::avisos::erro(ui, "Testes de API", &resumo);
                     }
                 });
             },
@@ -168,10 +168,10 @@ impl FrmTestesApi {
         let tem_pasta = self.data.pasta.is_some();
         let rodando = self.data.cancelar.is_some();
         let tem_suites = self.data.suites.iter().any(|c| c.suite.is_ok());
-        let aberta_ok = self.data.aberta.and_then(|i| self.data.suites.get(i)).is_some_and(|c| c.suite.is_ok());
+        let aberta_ok = self.carregada_aberta().is_some_and(|c| c.suite.is_ok());
         let caso_ok = aberta_ok
             && self.data.caso.as_ref().is_some_and(|n| {
-                self.data.aberta.and_then(|i| self.data.suites.get(i)).and_then(|c| c.suite.as_ref().ok()).is_some_and(|s| s.casos.iter().any(|c| &c.nome == n))
+                self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).is_some_and(|s| s.casos.iter().any(|c| &c.nome == n))
             });
         self.estVazio.set_visible(ui, !tem_pasta);
         self.tabConteudo.set_visible(ui, tem_pasta);
@@ -190,14 +190,15 @@ impl FrmTestesApi {
         });
         self.btnAceitarSnapshot.set_enabled(ui, tem_snapshot && !rodando && self.data.ultimo_pedido.is_some());
         let rotulo = match &self.data.caso {
-            Some(n) if caso_ok => format!("Rodar \"{}\"", crate::compartilhado::texto::encurtar(n, 18)),
+            Some(n) if caso_ok => format!("Rodar \"{}\"", rotulo_curto(n, 8)),
             _ => "Rodar caso".into(),
         };
         self.btnRodarCaso.set_text(ui, rotulo);
         // O botão diz qual suíte roda (antes rodava "a aberta" sem dizer qual)
-        let suite = self.data.aberta.and_then(|i| self.data.suites.get(i)).and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone());
+        let suite = self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone());
+        self.btnRodarSuite.set_hint(ui, suite.as_deref().map(|n| format!("Roda a suíte \"{n}\"")).unwrap_or_default());
         self.btnRodarSuite.set_text(ui, match suite {
-            Some(n) if aberta_ok => format!("Rodar \"{}\"", crate::compartilhado::texto::encurtar(&n, 18)),
+            Some(n) if aberta_ok => format!("Rodar \"{}\"", rotulo_curto(&n, 8)),
             _ => "Rodar suíte".into(),
         });
         let pasta = match &self.data.pasta {
@@ -210,6 +211,14 @@ impl FrmTestesApi {
 }
 
 // #region Auxiliares
+// O nome cabendo no botão: até `maximo` letras, senão o começo e "…" (sem a contagem de caracteres)
+fn rotulo_curto(nome: &str, maximo: usize) -> String {
+    if nome.chars().count() <= maximo {
+        return nome.to_string();
+    }
+    format!("{}…", nome.chars().take(maximo - 1).collect::<String>().trim_end())
+}
+
 // "12 de 14 casos passaram · 2 falharam · 1,4 s · dev"
 fn resumo(e: &Execucao) -> String {
     let t = e.totais();

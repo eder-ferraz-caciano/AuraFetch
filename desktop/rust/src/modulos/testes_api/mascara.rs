@@ -73,8 +73,10 @@ pub fn mascarar_texto(texto: &str, segredos: &[String]) -> String {
 }
 
 // #region Vistas decodificadas
-/// Quantas camadas de codificação são desfeitas (HTML dentro de JSON dentro de URL…).
-const PROFUNDIDADE: usize = 3;
+/// Quantas camadas de codificação são desfeitas (HTML dentro de JSON dentro de URL…). QA r4:
+/// 4 cobre HTML(JSON(HTML)) num campo (a página com JSON embutido) e JSON 3x; acima disso
+/// vaza (documentado em docs/testes-api.md).
+const PROFUNDIDADE: usize = 4;
 
 /// Um texto decodificado e, para cada byte dele, o trecho [início, fim) no texto original.
 struct Vista {
@@ -582,6 +584,15 @@ mod testes {
                 serde_json::to_string(&html(s, false)).unwrap(),
             ),
             ("html de json", html(&json, false)),
+            // QA r4: quatro camadas (JSON 3x num campo e HTML(JSON(HTML)) num campo)
+            (
+                "json 3x num campo",
+                serde_json::to_string(&serde_json::json!({ "c": serde_json::to_string(&serde_json::to_string(&json).unwrap()).unwrap() })).unwrap(),
+            ),
+            (
+                "html(json(html)) num campo",
+                html(&serde_json::to_string(&serde_json::json!({ "c": html(s, false) })).unwrap(), false),
+            ),
             (
                 "html hexa",
                 s.chars()

@@ -70,9 +70,11 @@ pub fn arvore_suites(suites: &[Carregada], ultima: Option<&Execucao>) -> Vec<Tre
                             }
                         })
                         .collect();
+                    // Só os casos ([antes]/[depois] não contam, como no resumo)
                     let resumo = resultado.map(|r| {
-                        let ok = r.casos.iter().filter(|c| c.passou).count();
-                        format!(" · {ok}/{}", r.casos.len())
+                        let casos = r.casos.iter().filter(|c| Execucao::e_caso(c));
+                        let ok = casos.clone().filter(|c| c.passou).count();
+                        format!(" · {ok}/{}", casos.count())
                     });
                     TreeNode {
                         text: format!("{}{}", s.nome, resumo.unwrap_or_default()),
@@ -95,6 +97,20 @@ fn marca(r: Option<&ResultadoCaso>) -> &'static str {
         Some(c) if c.passou => "✓ ",
         Some(_) => "✗ ",
     }
+}
+
+// O caminho (índices) do nó com esse `data` na árvore
+pub fn caminho_do_no(nos: &[TreeNode], data: &str) -> Option<Vec<usize>> {
+    for (i, n) in nos.iter().enumerate() {
+        if n.data == data {
+            return Some(vec![i]);
+        }
+        if let Some(mut resto) = caminho_do_no(&n.children, data) {
+            resto.insert(0, i);
+            return Some(resto);
+        }
+    }
+    None
 }
 
 // O alvo de um nó pelo `data`
@@ -149,9 +165,10 @@ pub fn arvore_resultado(e: &Execucao) -> Vec<TreeNode> {
                     ..Default::default()
                 });
             }
-            let ok = s.casos.iter().filter(|c| c.passou).count();
+            let casos = s.casos.iter().filter(|c| Execucao::e_caso(c));
+            let ok = casos.clone().filter(|c| c.passou).count();
             TreeNode {
-                text: format!("{} · {ok}/{} · {} ms", s.nome, s.casos.len(), s.duracao_ms),
+                text: format!("{} · {ok}/{} · {} ms", s.nome, casos.count(), s.duracao_ms),
                 icon: "material:description".into(),
                 data: format!("{si}"),
                 expanded: true,
@@ -347,7 +364,8 @@ mod testes {
             ..Default::default()
         };
         let a = arvore_suites(&carregadas, Some(&e));
-        assert_eq!(a[0].text, "A · 2/3");
+        // QA r4: [antes]/[depois] fora da conta, como no resumo
+        assert_eq!(a[0].text, "A · 1/2");
         let textos: Vec<&str> = a[0].children.iter().map(|n| n.text.as_str()).collect();
         assert_eq!(textos, ["✓ antes · Login", "✓ Lista", "✗ Cria"]);
         assert!(a[1].text.starts_with("⚠ b.yaml"));
@@ -357,6 +375,7 @@ mod testes {
         );
         assert_eq!(alvo("s1"), Some(Alvo::Suite(1)));
         let r = arvore_resultado(&e);
+        assert!(r[0].text.starts_with("A · 1/2 ·"), "{}", r[0].text);
         assert!(r[0].children[2].expanded && !r[0].children[1].expanded);
         let d = detalhe(&e, &r[0].children[2].children[0].data);
         assert!(

@@ -23,6 +23,18 @@ pub fn plural(n: usize, singular: &str, plural: &str) -> String {
 // #endregion
 
 // #region Linhas longas
+// Um caminho para mensagem: inteiro até 200 caracteres; mais que isso, o começo e o fim (o
+// fim diz qual arquivo; o corte do valor() tirava justamente ele)
+pub fn caminho(texto: &str) -> String {
+    let chars: Vec<char> = texto.chars().filter(|c| !c.is_control()).collect();
+    if chars.len() <= 200 {
+        return chars.into_iter().collect();
+    }
+    let inicio: String = chars[..40].iter().collect();
+    let fim: String = chars[chars.len() - 150..].iter().collect();
+    format!("{inicio}…{fim}")
+}
+
 // Corta um texto longo para uma lista: o começo, "…" e o tamanho total
 pub fn encurtar(texto: &str, maximo: usize) -> String {
     let total = texto.chars().count();

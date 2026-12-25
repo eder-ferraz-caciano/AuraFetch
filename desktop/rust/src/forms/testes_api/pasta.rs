@@ -33,12 +33,36 @@ fn lembrar(pasta: &Path) {
 }
 // #endregion
 
+/// Uma ação que espera a decisão sobre a mudança não salva.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pendente {
+    AbrirSuite(PathBuf, Option<String>),
+    AbrirPasta(PathBuf),
+    Importar(PathBuf),
+    Nova,
+}
+
+/// A resposta da barra de mudança não salva.
+pub enum Decisao {
+    Salvar,
+    Descartar,
+    Cancelar,
+}
+
 impl FrmTestesApi {
     // #region Carregar
     // Abre a pasta: lê as suítes, monta a árvore e os ambientes
     pub(super) fn abrir_pasta(&mut self, ui: &mut Ui, pasta: PathBuf) {
         if self.data.cancelar.is_some() {
             crate::compartilhado::avisos::erro(ui, "Testes de API", "Espere a execução terminar (ou cancele) para trocar de pasta.");
+            return;
+        }
+        // Caminho que não é pasta: o projeto atual fica como está (QA r4)
+        if let Err(e) = suite::arquivos_da_pasta(&pasta) {
+            crate::compartilhado::avisos::erro(ui, "Abrir pasta", &e);
+            return;
+        }
+        if !self.pedir_se_sujo(ui, Pendente::AbrirPasta(pasta.clone())) {
             return;
         }
         lembrar(&pasta);
@@ -66,11 +90,15 @@ impl FrmTestesApi {
         };
         self.preencher_ambientes(ui);
         self.redesenhar_suites(ui);
+        // O buffer aberto continua o mesmo arquivo (a posição dele na lista pode ter mudado)
+        if self.data.aberta.as_ref().is_some_and(|a| !self.data.suites.iter().any(|s| &s.arquivo == a)) && !self.data.sujo {
+            self.data.aberta = None;
+        }
         let indice = abrir.and_then(|a| self.data.suites.iter().position(|s| s.arquivo == a));
         match indice {
             Some(i) => self.abrir_suite(ui, i, None),
             None if !self.data.suites.is_empty() && self.data.aberta.is_none() => self.abrir_suite(ui, 0, None),
-            None => {}
+            None => self.selecionar_aberta(ui),
         }
         self.mostrar_estado(ui);
     }
@@ -116,30 +144,128 @@ impl FrmTestesApi {
     // #region Editor
     // Abre a suíte `i` no editor (com mudança não salva na outra, salva antes se for válida)
     pub(super) fn abrir_suite(&mut self, ui: &mut Ui, i: usize, caso: Option<String>) {
-        if self.data.aberta != Some(i) && self.data.sujo && !self.salvar(ui) {
+        let Some(arquivo) = self.data.suites.get(i).map(|c| c.arquivo.clone()) else { return };
+        let outra = self.data.aberta.as_ref() != Some(&arquivo);
+        if outra && !self.pedir_se_sujo(ui, Pendente::AbrirSuite(arquivo.clone(), caso.clone())) {
+            // A árvore volta para a suíte do buffer (não fica apontando para a outra)
+            self.selecionar_aberta(ui);
             return;
         }
-        let Some(c) = self.data.suites.get(i) else { return };
-        if self.data.aberta != Some(i) {
-            let texto = std::fs::read_to_string(&c.arquivo).unwrap_or_default();
-            self.data.texto_salvo = texto.clone();
-            self.memSuite.set_text(ui, texto.clone());
-            self.data.sujo = false;
-            self.data.aberta = Some(i);
-            self.conferir_editor(ui, &texto);
+        if outra {
+            let texto = std::fs::read_to_string(&arquivo).unwrap_or_default();
+            self.data.aberta = Some(arquivo);
+            self.carregar_buffer(ui, texto);
         }
         self.data.caso = caso;
         self.tabConteudo.set_tab_index(ui, 0);
+        self.selecionar_aberta(ui);
         self.mostrar_estado(ui);
     }
 
+    // Põe o texto no editor como o do disco (sem mudança não salva)
+    fn carregar_buffer(&mut self, ui: &mut Ui, texto: String) {
+        self.data.texto_salvo = texto.clone();
+        self.memSuite.set_text(ui, texto.clone());
+        self.data.sujo = false;
+        self.conferir_editor(ui, &texto);
+    }
+
+    // A posição da suíte do buffer na lista (para a árvore e o Rodar)
+    pub(super) fn indice_aberta(&self) -> Option<usize> {
+        let a = self.data.aberta.as_ref()?;
+        self.data.suites.iter().position(|s| &s.arquivo == a)
+    }
+
+    // A suíte do buffer, como foi lida do disco
+    pub(super) fn carregada_aberta(&self) -> Option<&Carregada> {
+        self.indice_aberta().and_then(|i| self.data.suites.get(i))
+    }
+
+    // Seleciona na árvore o nó da suíte do buffer
+    fn selecionar_aberta(&mut self, ui: &mut Ui) {
+        let Some(i) = self.indice_aberta() else { return };
+        let nos = exibicao::arvore_suites(&self.data.suites, self.data.execucao.as_ref());
+        let caminho = exibicao::caminho_do_no(&nos, &format!("s{i}"));
+        if let Some(t) = ui.get_mut::<TreeView>(self.trvSuites.id()) {
+            t.set_selected_path(caminho);
+        }
+    }
+    // #endregion
+
+    // #region Mudança não salva
+    // Com o editor sujo, guarda a ação e pergunta Salvar / Descartar / Cancelar (devolve se pode seguir já)
+    pub(super) fn pedir_se_sujo(&mut self, ui: &mut Ui, acao: Pendente) -> bool {
+        if !self.data.sujo {
+            return true;
+        }
+        let nome = self.data.aberta.as_ref().map(|a| suite::nome_do_arquivo(a)).unwrap_or_default();
+        let o_que = match &acao {
+            Pendente::AbrirSuite(a, _) => format!("abrir \"{}\"", suite::nome_do_arquivo(a)),
+            Pendente::AbrirPasta(p) => format!("abrir a pasta {}", p.display()),
+            Pendente::Importar(a) => format!("importar {}", a.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+            Pendente::Nova => "criar uma suíte nova".into(),
+        };
+        self.lblSujo.set_text(ui, format!("\"{nome}\" tem mudança não salva. Salvar antes de {o_que}?"));
+        self.pnlSujo.set_visible(ui, true);
+        self.data.pendente = Some(acao);
+        false
+    }
+
+    // A resposta da barra: grava (só no arquivo do buffer), descarta ou desiste; depois segue a ação
+    pub(super) fn decidir(&mut self, ui: &mut Ui, decisao: Decisao) {
+        let Some(acao) = self.data.pendente.take() else {
+            self.pnlSujo.set_visible(ui, false);
+            return;
+        };
+        match decisao {
+            Decisao::Cancelar => {
+                self.pnlSujo.set_visible(ui, false);
+                self.selecionar_aberta(ui);
+                return;
+            }
+            Decisao::Salvar if !self.salvar(ui) => {
+                // YAML inválido: não grava, a barra continua e a ação espera
+                self.data.pendente = Some(acao);
+                return;
+            }
+            Decisao::Salvar => {}
+            Decisao::Descartar => {
+                let texto = self.data.texto_salvo.clone();
+                self.carregar_buffer(ui, texto);
+            }
+        }
+        self.pnlSujo.set_visible(ui, false);
+        match acao {
+            Pendente::AbrirSuite(a, caso) => {
+                if let Some(i) = self.data.suites.iter().position(|s| s.arquivo == a) {
+                    self.abrir_suite(ui, i, caso);
+                }
+            }
+            Pendente::AbrirPasta(p) => self.abrir_pasta(ui, p),
+            Pendente::Importar(a) => self.importar(ui, a),
+            Pendente::Nova => self.nova_suite(ui),
+        }
+    }
+    // #endregion
+
+    // #region Editor (gravar)
+
     // Diz se o YAML do editor é uma suíte válida (e onde está o erro)
     pub(super) fn conferir_editor(&mut self, ui: &mut Ui, texto: &str) {
-        let nome = self.data.aberta.and_then(|i| self.data.suites.get(i)).map(|c| suite::nome_do_arquivo(&c.arquivo)).unwrap_or_default();
+        let nome = self.data.aberta.as_ref().map(|a| suite::nome_do_arquivo(a)).unwrap_or_default();
         let marca = if self.data.sujo { " · não salvo" } else { "" };
+        if let Some((arquivo, aviso)) = &self.data.aviso_import
+            && self.data.aberta.as_ref() == Some(arquivo)
+            && !self.data.sujo
+        {
+            self.lblEditor.set_text(ui, aviso.clone());
+            self.btnSalvar.set_enabled(ui, false);
+            return;
+        }
         match suite::ler_texto(texto, &nome) {
             Ok(s) => {
-                let n = s.antes.len() + s.casos.len() + s.depois.len();
+                // Só os casos ([antes]/[depois] não contam, como no resumo)
+                let n = s.casos.len();
                 self.lblEditor.set_text(ui, format!("✓ {} · {}{marca}", s.nome.if_empty(&nome), crate::compartilhado::texto::plural(n, "caso", "casos")));
             }
             Err(e) => self.lblEditor.set_text(ui, format!("✗ {}{marca}", crate::compartilhado::texto::encurtar(&e, 160))),
@@ -149,8 +275,8 @@ impl FrmTestesApi {
 
     // Grava o editor no arquivo da suíte; YAML inválido não grava (devolve se gravou)
     pub(super) fn salvar(&mut self, ui: &mut Ui) -> bool {
-        let Some(i) = self.data.aberta else { return true };
-        let Some(arquivo) = self.data.suites.get(i).map(|c| c.arquivo.clone()) else { return true };
+        // Só no arquivo do buffer (nunca no que estiver na mesma posição da lista)
+        let Some(arquivo) = self.data.aberta.clone() else { return true };
         let texto = self.memSuite.text(ui);
         if let Err(e) = suite::ler_texto(&texto, &suite::nome_do_arquivo(&arquivo)) {
             crate::compartilhado::avisos::erro(ui, "A suíte não foi salva", &e);
@@ -162,7 +288,9 @@ impl FrmTestesApi {
         }
         self.data.sujo = false;
         self.data.texto_salvo = texto.clone();
-        self.data.suites[i].suite = suite::ler_arquivo(&arquivo);
+        if let Some(c) = self.data.suites.iter_mut().find(|c| c.arquivo == arquivo) {
+            c.suite = suite::ler_arquivo(&arquivo);
+        }
         self.preencher_ambientes(ui);
         self.redesenhar_suites(ui);
         self.conferir_editor(ui, &texto);
@@ -175,6 +303,9 @@ impl FrmTestesApi {
     // Uma suíte nova (exemplo comentado) na pasta
     pub(super) fn nova_suite(&mut self, ui: &mut Ui) {
         let Some(pasta) = self.data.pasta.clone() else { return };
+        if !self.pedir_se_sujo(ui, Pendente::Nova) {
+            return;
+        }
         let arquivo = livre(&pasta, "nova-suite");
         if let Err(e) = std::fs::write(&arquivo, EXEMPLO) {
             crate::compartilhado::avisos::erro(ui, "Nova suíte", &crate::compartilhado::arquivo::erro_gravacao(&e, &arquivo.to_string_lossy()));
@@ -186,19 +317,16 @@ impl FrmTestesApi {
     // OpenAPI/Swagger, Postman/Insomnia ou curl → suíte nova na pasta
     pub(super) fn importar(&mut self, ui: &mut Ui, origem: PathBuf) {
         let Some(pasta) = self.data.pasta.clone() else { return };
+        if !self.pedir_se_sujo(ui, Pendente::Importar(origem.clone())) {
+            return;
+        }
         let texto = match std::fs::read_to_string(&origem) {
             Ok(t) => t,
-            Err(e) => {
-                crate::compartilhado::avisos::erro(ui, "Importar", &crate::compartilhado::arquivo::erro(&e));
-                return;
-            }
+            Err(e) => return self.importar_falhou(ui, &crate::compartilhado::arquivo::erro(&e)),
         };
         let (suite, avisos) = match importacao::importar(&texto) {
             Ok(s) => s,
-            Err(e) => {
-                crate::compartilhado::avisos::erro(ui, "Importar", &e);
-                return;
-            }
+            Err(e) => return self.importar_falhou(ui, &e),
         };
         let base = nome_seguro(if suite.nome.is_empty() { "importada" } else { &suite.nome });
         let arquivo = livre(&pasta, &base);
@@ -207,14 +335,20 @@ impl FrmTestesApi {
             Ok(()) => {
                 let resumo = format!("{} em {}", crate::compartilhado::texto::plural(suite.casos.len(), "caso", "casos"), arquivo.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
                 crate::compartilhado::avisos::sucesso(ui, "Importado", &resumo);
+                // O que falta preencher fica à vista no editor (o toast some)
+                self.data.aviso_import = (!avisos.is_empty()).then(|| (arquivo.clone(), format!("⚠ Importado: {resumo}. {}", avisos.join(" "))));
                 self.recarregar(ui, Some(arquivo));
-                // O que falta preencher fica à vista no editor (o aviso some)
-                if !avisos.is_empty() {
-                    self.lblEditor.set_text(ui, format!("⚠ Importado: {resumo}. {}", avisos.join(" ")));
-                }
             }
-            Err(e) => crate::compartilhado::avisos::erro(ui, "Importar", &e),
+            Err(e) => self.importar_falhou(ui, &e),
         }
+    }
+
+    // O import falhou: o aviso, e o rótulo do editor volta a falar do editor (não do import anterior)
+    fn importar_falhou(&mut self, ui: &mut Ui, erro: &str) {
+        crate::compartilhado::avisos::erro(ui, "Importar", erro);
+        self.data.aviso_import = None;
+        let texto = self.memSuite.text(ui);
+        self.conferir_editor(ui, &texto);
     }
     // #endregion
 }

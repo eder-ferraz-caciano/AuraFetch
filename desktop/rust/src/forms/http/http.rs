@@ -718,8 +718,9 @@ impl FrmHttp {
         let detalhe = if trocados.is_empty() {
             "Cole na lista casos: de uma suíte (tela Testes de API).".to_string()
         } else {
+            // Cada campo com o nome que ficou (QA r4: citava {{token}} fixo)
             format!(
-                "Os valores secretos de {} viraram variáveis ({{{{token}}}}…): defina-as no ambiente da suíte, de preferência com chaveiro:.",
+                "Segredos viraram variáveis: {}. Defina-as no ambiente da suíte, de preferência com chaveiro:.",
                 trocados.join(", ")
             )
         };

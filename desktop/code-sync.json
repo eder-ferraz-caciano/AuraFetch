@@ -66,7 +66,7 @@
     "frmHttp.btnRelatorio_click": 3,
     "frmHttp.btnRodarRunner_click": 5,
     "frmHttp.btnSalvarResposta_click": 4,
-    "frmHttp.btnVirarTeste_click": 2,
+    "frmHttp.btnVirarTeste_click": 3,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
     "frmHttp.cmbAmbienteEditar_change": 1,
@@ -139,8 +139,8 @@
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 5,
     "frmPrincipal.frmPrincipal_show": 5,
-    "frmPrincipal.mcpQaAvisos_execute": 1,
-    "frmPrincipal.mcpQaCaptura_execute": 1,
+    "frmPrincipal.mcpQaAvisos_execute": 2,
+    "frmPrincipal.mcpQaCaptura_execute": 2,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
@@ -194,23 +194,27 @@
     "frmTestesApi.btnExportar_click": 3,
     "frmTestesApi.btnImportar_click": 3,
     "frmTestesApi.btnNovaSuite_click": 1,
-    "frmTestesApi.btnRodarCaso_click": 1,
-    "frmTestesApi.btnRodarSuite_click": 1,
+    "frmTestesApi.btnRodarCaso_click": 2,
+    "frmTestesApi.btnRodarSuite_click": 2,
     "frmTestesApi.btnRodarTudo_click": 1,
     "frmTestesApi.btnSalvar_click": 1,
     "frmTestesApi.btnSegredoFechar_click": 1,
     "frmTestesApi.btnSegredoGuardar_click": 1,
     "frmTestesApi.btnSegredo_click": 1,
+    "frmTestesApi.btnSujoCancelar_click": 1,
+    "frmTestesApi.btnSujoDescartar_click": 1,
+    "frmTestesApi.btnSujoSalvar_click": 1,
     "frmTestesApi.cmbAmbiente_change": 1,
     "frmTestesApi.dlgImportar_select": 1,
     "frmTestesApi.dlgPasta_select": 1,
     "frmTestesApi.dlgRelatorio_select": 1,
     "frmTestesApi.edtSegredoValor_keyDown": 1,
-    "frmTestesApi.frmTestesApi_keyDown": 2,
+    "frmTestesApi.frmTestesApi_keyDown": 4,
     "frmTestesApi.frmTestesApi_resize": 1,
     "frmTestesApi.frmTestesApi_show": 2,
     "frmTestesApi.lstHistorico_change": 1,
     "frmTestesApi.memSuite_change": 2,
+    "frmTestesApi.memSuite_keyDown": 1,
     "frmTestesApi.tmrExecucao_timer": 1,
     "frmTestesApi.trvResultado_change": 1,
     "frmTestesApi.trvSuites_change": 1,
@@ -464,6 +468,9 @@
         "frmTestesApi/btnSegredo.on_click": "btnSegredo_click",
         "frmTestesApi/btnSegredoFechar.on_click": "btnSegredoFechar_click",
         "frmTestesApi/btnSegredoGuardar.on_click": "btnSegredoGuardar_click",
+        "frmTestesApi/btnSujoCancelar.on_click": "btnSujoCancelar_click",
+        "frmTestesApi/btnSujoDescartar.on_click": "btnSujoDescartar_click",
+        "frmTestesApi/btnSujoSalvar.on_click": "btnSujoSalvar_click",
         "frmTestesApi/cmbAmbiente.on_change": "cmbAmbiente_change",
         "frmTestesApi/dlgImportar.on_select": "dlgImportar_select",
         "frmTestesApi/dlgPasta.on_select": "dlgPasta_select",
@@ -474,6 +481,7 @@
         "frmTestesApi/frmTestesApi.on_show": "frmTestesApi_show",
         "frmTestesApi/lstHistorico.on_change": "lstHistorico_change",
         "frmTestesApi/memSuite.on_change": "memSuite_change",
+        "frmTestesApi/memSuite.on_key_down": "memSuite_keyDown",
         "frmTestesApi/tmrExecucao.on_timer": "tmrExecucao_timer",
         "frmTestesApi/trvResultado.on_change": "trvResultado_change",
         "frmTestesApi/trvSuites.on_change": "trvSuites_change",
@@ -764,8 +772,8 @@
           "seen": 4
         },
         "frmHttp.btnVirarTeste_click": {
-          "hash": "v2:06c58b4332db384f",
-          "seen": 2
+          "hash": "v2:e7320cf3309ea96c",
+          "seen": 3
         },
         "frmHttp.btnWsEnviar_click": {
           "hash": "v2:8876ecd8ac82b8b2",
@@ -1056,12 +1064,12 @@
           "seen": 5
         },
         "frmPrincipal.mcpQaAvisos_execute": {
-          "hash": "v2:714d1d87248c09d6",
-          "seen": 1
+          "hash": "v2:2b99206a3341478a",
+          "seen": 2
         },
         "frmPrincipal.mcpQaCaptura_execute": {
-          "hash": "v2:714d1d87248c09d6",
-          "seen": 1
+          "hash": "v2:0728814aba049143",
+          "seen": 2
         },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
@@ -1276,12 +1284,12 @@
           "seen": 1
         },
         "frmTestesApi.btnRodarCaso_click": {
-          "hash": "v2:e4e8e9ef51369f76",
-          "seen": 1
+          "hash": "v2:ab63fa5059ffc586",
+          "seen": 2
         },
         "frmTestesApi.btnRodarSuite_click": {
-          "hash": "v2:e02e0459369e985e",
-          "seen": 1
+          "hash": "v2:31720552d5dd830e",
+          "seen": 2
         },
         "frmTestesApi.btnRodarTudo_click": {
           "hash": "v2:7d5cd7155be9adfa",
@@ -1301,6 +1309,18 @@
         },
         "frmTestesApi.btnSegredo_click": {
           "hash": "v2:6afddf46ce64d902",
+          "seen": 1
+        },
+        "frmTestesApi.btnSujoCancelar_click": {
+          "hash": "v2:05c1fe0d12fb0c81",
+          "seen": 1
+        },
+        "frmTestesApi.btnSujoDescartar_click": {
+          "hash": "v2:0e76d85385996dad",
+          "seen": 1
+        },
+        "frmTestesApi.btnSujoSalvar_click": {
+          "hash": "v2:5ebafbd94a205a15",
           "seen": 1
         },
         "frmTestesApi.cmbAmbiente_change": {
@@ -1325,7 +1345,7 @@
         },
         "frmTestesApi.frmTestesApi_keyDown": {
           "hash": "v2:68c8ddaa48001904",
-          "seen": 2
+          "seen": 4
         },
         "frmTestesApi.frmTestesApi_resize": {
           "hash": "v2:e39895f6016aced4",
@@ -1342,6 +1362,10 @@
         "frmTestesApi.memSuite_change": {
           "hash": "v2:680e2d7a3d192fda",
           "seen": 2
+        },
+        "frmTestesApi.memSuite_keyDown": {
+          "hash": "v2:c1cf32a43b29a3c3",
+          "seen": 1
         },
         "frmTestesApi.tmrExecucao_timer": {
           "hash": "v2:a3387241bfeb8f97",
@@ -1508,6 +1532,9 @@
     "btnSegredo",
     "btnSegredoFechar",
     "btnSegredoGuardar",
+    "btnSujoCancelar",
+    "btnSujoDescartar",
+    "btnSujoSalvar",
     "btnTema",
     "btnTestar",
     "btnVirarTeste",
@@ -1668,6 +1695,7 @@
     "lblSegredoAviso",
     "lblSituacao",
     "lblStatus",
+    "lblSujo",
     "lblTamanho",
     "lblTitulo",
     "lblTituloFerramenta",
@@ -1793,6 +1821,7 @@
     "pnlSenha",
     "pnlStatus",
     "pnlSuites",
+    "pnlSujo",
     "pnlTamanho",
     "pnlTextos",
     "pnlTitulos",
@@ -1804,6 +1833,7 @@
     "pnlWorkspace",
     "pnlWs",
     "pnlZoom",
+    "scrFerramentas",
     "splColecao",
     "splDivisao",
     "splResposta",

@@ -10,6 +10,7 @@ pub struct FrmPrincipal {
     pub mcpQa: McpServer,
     pub mcpQaCaptura: McpTool,
     pub mcpQaAvisos: McpTool,
+    pub scrFerramentas: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -34,6 +35,7 @@ pub struct FrmPrincipalComponents {
     pub mcpQa: McpServer,
     pub mcpQaCaptura: McpTool,
     pub mcpQaAvisos: McpTool,
+    pub scrFerramentas: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -67,6 +69,7 @@ impl FrmPrincipal {
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
             mcpQaCaptura: McpTool { id: handles::resolve(ui, root, "mcpQaCaptura", "McpTool", &mut problems) },
             mcpQaAvisos: McpTool { id: handles::resolve(ui, root, "mcpQaAvisos", "McpTool", &mut problems) },
+            scrFerramentas: ScrollBox { id: handles::resolve(ui, root, "scrFerramentas", "ScrollBox", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
             btnTema: Button { id: handles::resolve(ui, root, "btnTema", "Button", &mut problems) },
@@ -90,6 +93,7 @@ impl FrmPrincipal {
             mcpQa: instance.mcpQa,
             mcpQaCaptura: instance.mcpQaCaptura,
             mcpQaAvisos: instance.mcpQaAvisos,
+            scrFerramentas: instance.scrFerramentas,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
             btnTema: instance.btnTema,
@@ -273,6 +277,19 @@ impl FrmPrincipal {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).
+    pub fn find_scroll_box(&self, name: &str) -> Option<ScrollBox> {
+        match name {
+            "scrFerramentas" => Some(self.scrFerramentas),
+            _ => None,
+        }
+    }
+
+    /// O ScrollBox que disparou o evento (`None` se o `sender` não é um ScrollBox deste form).
+    pub fn sender_as_scroll_box(&self, ui: &Ui, sender: ComponentId) -> Option<ScrollBox> {
+        self.find_scroll_box(ui.name(sender)?)
     }
 
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).

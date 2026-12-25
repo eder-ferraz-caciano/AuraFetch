@@ -69,13 +69,25 @@
         ]
       },
       {
-        "class": "NavigationRail",
-        "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Testes de API",
-        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:fact_check",
-        "on_change": "navFerramentas_change",
-        "fab_icon": "",
-        "style": "sidebar"
+        "class": "ScrollBox",
+        "name": "scrFerramentas",
+        "align": "left",
+        "width": 88,
+        "style": "sidebar",
+        "children": [
+          {
+            "class": "NavigationRail",
+            "name": "navFerramentas",
+            "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Testes de API",
+            "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:fact_check",
+            "on_change": "navFerramentas_change",
+            "fab_icon": "",
+            "style": "sidebar",
+            "align": "top",
+            "height": 704
+          }
+        ],
+        "gutter": false
       },
       {
         "class": "Panel",

@@ -464,6 +464,25 @@ impl aylis::prelude::PropEnum for PanelStyle {
 
 /// Os valores de um enum do acesso tipado.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum ScrollBoxStyle {
+    #[default]
+    Default,
+    Horizontal,
+    Refresh,
+}
+
+impl aylis::prelude::PropEnum for ScrollBoxStyle {
+    const NAMES: &'static [&'static str] = &["", "horizontal", "refresh"];
+    fn from_index(index: usize) -> Option<Self> {
+        [Self::Default, Self::Horizontal, Self::Refresh].get(index).copied()
+    }
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Os valores de um enum do acesso tipado.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SplitterStyle {
     #[default]
     Default,
@@ -1161,6 +1180,7 @@ include!("components/classes/NumberBox.rs");
 include!("components/classes/OpenDialog.rs");
 include!("components/classes/Panel.rs");
 include!("components/classes/SaveDialog.rs");
+include!("components/classes/ScrollBox.rs");
 include!("components/classes/Splitter.rs");
 include!("components/classes/Svg.rs");
 include!("components/classes/TabControl.rs");

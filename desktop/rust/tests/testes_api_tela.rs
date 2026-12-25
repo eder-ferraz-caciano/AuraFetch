@@ -24,12 +24,19 @@ fn servidor() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
             let mut leitor = BufReader::new(conexao.try_clone().unwrap());
             let mut primeira = String::new();
             leitor.read_line(&mut primeira).ok();
+            let mut tamanho = 0usize;
             loop {
                 let mut l = String::new();
                 if leitor.read_line(&mut l).unwrap_or(0) == 0 || l == "\r\n" {
                     break;
                 }
+                if let Some(v) = l.to_ascii_lowercase().strip_prefix("content-length:") {
+                    tamanho = v.trim().parse().unwrap_or(0);
+                }
             }
+            // Lê o corpo antes de fechar (fechar com dados não lidos derruba a conexão)
+            let mut corpo_pedido = vec![0u8; tamanho];
+            std::io::Read::read_exact(&mut leitor, &mut corpo_pedido).ok();
             let (status, corpo) = if primeira.contains("/saude") {
                 (200, r#"{"ok":true}"#)
             } else {
