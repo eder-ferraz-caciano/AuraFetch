@@ -30,11 +30,18 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
         if !c.gerada.is_empty() {
             // Sempre com um par de fora: a leitura tira só ele, e a expressão volta igual
             partes.push(format!("generated ({})", c.gerada.trim()));
+            if c.gerada_virtual {
+                partes.push("virtual".into());
+            }
         }
-        match c.identidade.as_str() {
-            "" => {}
-            "BY DEFAULT" => partes.push("identity".into()),
-            _ => partes.push("identity always".into()),
+        if !c.identidade.is_empty() {
+            partes.push(if c.identidade == "BY DEFAULT" { "identity".into() } else { "identity always".into() });
+            if let Some(n) = c.seq_inicio.filter(|&n| n != 1) {
+                partes.push(format!("start {n}"));
+            }
+            if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
+                partes.push(format!("increment {n}"));
+            }
         }
         if let Some(l) = diagrama.ligacoes.iter().find(|l| l.de == id && l.de_colunas.len() == 1 && l.de_colunas[0] == c.nome) {
             let alvo = diagrama.tabela(&l.para).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| l.para.clone());
@@ -98,6 +105,7 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
     }
     let mut colunas = Vec::new();
     let mut refs = Vec::new();
+    let mut linhas_dos_campos = Vec::new();
     for (n, linha) in texto.lines().enumerate() {
         let linha = linha.trim();
         if linha.is_empty() || linha.starts_with("--") {
@@ -108,7 +116,7 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         // mesmo que o campo já tinha (lido do banco)
         let era = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).map(|c| c.tipo.clone());
         conferir_tipo(&coluna.tipo, diagrama, era.as_deref()).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
-        conferir_padrao(&coluna.tipo, &coluna.padrao).map_err(|e| format!("Linha {} ({}): {e}", n + 1, coluna.nome))?;
+        linhas_dos_campos.push(n + 1);
         if colunas.iter().any(|c: &Coluna| c.nome == coluna.nome) {
             return Err(format!("Linha {}: o campo \"{}\" está repetido.", n + 1, coluna.nome));
         }
@@ -119,10 +127,25 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         if let Some(alvo) = alvo {
             refs.push((coluna.nome.clone(), alvo));
         }
+        // A identidade que continua: guarda o último valor lido do banco (e o 1 implícito)
+        if let Some(velha) = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)).filter(|v| !v.identidade.is_empty() && !coluna.identidade.is_empty()) {
+            coluna.seq_atual = velha.seq_atual;
+            if coluna.seq_inicio.is_none() && velha.seq_inicio == Some(1) {
+                coluna.seq_inicio = velha.seq_inicio;
+            }
+            if coluna.seq_passo.is_none() && velha.seq_passo == Some(1) {
+                coluna.seq_passo = velha.seq_passo;
+            }
+        }
         colunas.push(coluna);
     }
     if colunas.is_empty() {
         return Err("A tabela precisa de pelo menos um campo.".into());
+    }
+    conferir_combinacoes(&colunas)?;
+    // Depois das combinações: um default que lê outro campo tem a mensagem dele, não "não é número"
+    for (c, n) in colunas.iter().zip(&linhas_dos_campos) {
+        conferir_padrao(&c.tipo, &c.padrao).map_err(|e| format!("Linha {n} ({}): {e}", c.nome))?;
     }
     let nova = Tabela { schema, nome: tabela_nome, colunas, ..Default::default() };
     let id_novo = nova.id();
@@ -233,10 +256,26 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
             "generated" => {
                 let expr = partes.next().filter(|e| e.starts_with('(') && e.ends_with(')')).ok_or("generated pede a expressão entre parênteses: generated (preco * qtd)")?;
                 coluna.gerada = expr[1..expr.len() - 1].trim().to_string();
+                if coluna.gerada.is_empty() {
+                    return Err("generated () está vazio: escreva a expressão, como generated (preco * qtd).".into());
+                }
+                coluna.gerada_virtual = partes.next_if(|w| w.eq_ignore_ascii_case("virtual")).is_some();
+                let _ = partes.next_if(|w| w.eq_ignore_ascii_case("stored"));
             }
             _ if p.to_lowercase().starts_with("generated(") && p.ends_with(')') => coluna.gerada = p[10..p.len() - 1].trim().to_string(),
             "identity" => {
                 coluna.identidade = if partes.next_if(|w| w.eq_ignore_ascii_case("always")).is_some() { "ALWAYS".into() } else { "BY DEFAULT".into() };
+                // start N / increment N, em qualquer ordem
+                while let Some(opcao) = partes.next_if(|w| w.eq_ignore_ascii_case("start") || w.eq_ignore_ascii_case("increment")) {
+                    let valor = partes.next().and_then(|v| v.parse::<i64>().ok()).ok_or_else(|| format!("{opcao} pede um número inteiro: identity start 100 increment 1"))?;
+                    if opcao.eq_ignore_ascii_case("start") {
+                        coluna.seq_inicio = Some(valor);
+                    } else if valor == 0 {
+                        return Err("increment 0 não anda: use 1 (ou -1 para descer).".into());
+                    } else {
+                        coluna.seq_passo = Some(valor);
+                    }
+                }
             }
             "->" => alvo = Some(partes.next().ok_or("-> sem a tabela de destino")?),
             _ if p.starts_with("->") => alvo = Some(p[2..].to_string()),
@@ -278,6 +317,64 @@ fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
         return Err(format!("\"{tudo}\" não é um tipo válido.{sugestao}"));
     }
     Ok(())
+}
+
+// As combinações que nenhum banco aceita: identity só em inteiro, default junto de generated
+// ou identity, default que usa outro campo
+fn conferir_combinacoes(colunas: &[Coluna]) -> Result<(), String> {
+    let nomes: Vec<String> = colunas.iter().map(|c| c.nome.to_lowercase()).collect();
+    for c in colunas {
+        let base = c.tipo.trim().to_lowercase();
+        if !c.identidade.is_empty() && !["smallint", "int", "integer", "bigint", "int2", "int4", "int8"].contains(&base.as_str()) {
+            return Err(format!("{}: identity só vale em smallint, integer ou bigint (o tipo é {}).", c.nome, c.tipo));
+        }
+        if !c.identidade.is_empty() && !c.gerada.is_empty() {
+            return Err(format!("{}: um campo não pode ser identity e generated ao mesmo tempo.", c.nome));
+        }
+        if !c.padrao.trim().is_empty() && !c.gerada.is_empty() {
+            return Err(format!("{}: campo generated não tem default (o valor vem da expressão).", c.nome));
+        }
+        if !c.padrao.trim().is_empty() && !c.identidade.is_empty() {
+            return Err(format!("{}: campo identity não tem default (o valor vem da sequência).", c.nome));
+        }
+        if let Some(outro) = palavras_fora_de_aspas(&c.padrao).into_iter().find(|p| nomes.contains(&p.to_lowercase())) {
+            return Err(format!("{}: o default usa o campo {outro}, e o default não pode ler outros campos (para isso, use generated (expr)).", c.nome));
+        }
+    }
+    Ok(())
+}
+
+// As palavras soltas (fora de aspas simples, sem as que chamam função) de uma expressão
+fn palavras_fora_de_aspas(expr: &str) -> Vec<String> {
+    let mut saida = Vec::new();
+    let mut atual = String::new();
+    let mut aspas = false;
+    let chars: Vec<char> = expr.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        if c == '\'' {
+            aspas = !aspas;
+            atual.clear();
+            continue;
+        }
+        if aspas {
+            continue;
+        }
+        if c.is_alphanumeric() || c == '_' {
+            atual.push(c);
+            let fim = chars.get(i + 1).is_none_or(|n| !(n.is_alphanumeric() || *n == '_'));
+            if fim {
+                let funcao = chars[i + 1..].iter().find(|x| !x.is_whitespace()) == Some(&'(');
+                let depois_de_cast = i + 1 >= atual.len() + 2 && chars[i + 1 - atual.len() - 2..i + 1 - atual.len()].iter().collect::<String>() == "::";
+                if !funcao && !depois_de_cast && !atual.chars().next().is_some_and(|x| x.is_ascii_digit()) {
+                    saida.push(std::mem::take(&mut atual));
+                }
+                atual.clear();
+            }
+        } else {
+            atual.clear();
+        }
+    }
+    saida
 }
 
 // O default combina com o tipo: número para os numéricos, verdadeiro/falso para o boolean
@@ -626,6 +723,36 @@ mod testes {
         assert_eq!(t.coluna("em").unwrap().tipo, "timestamp(3) without time zone");
         let texto = para_texto(&d, "situação");
         assert!(texto.starts_with("situação tipo_animal"), "sem aspas: {texto}");
+    }
+
+    #[test]
+    fn combinacoes_que_nenhum_banco_aceita() {
+        let mut d = Diagrama::default();
+        for (linha, pedaco) in [
+            ("a text identity", "identity só vale em smallint"),
+            ("a int identity default 1", "identity não tem default"),
+            ("a int default 2 generated (b + 1)\nb int", "generated não tem default"),
+            ("a int generated ()", "está vazio"),
+            ("a int identity generated (b)\nb int", "identity e generated"),
+            ("a int\nb int default a + 1", "o default usa o campo a"),
+            ("a int identity increment 0", "increment 0"),
+            ("a int identity start x", "número inteiro"),
+        ] {
+            let e = aplicar(&mut d, None, "t", linha).unwrap_err();
+            assert!(e.contains(pedaco), "{linha}: {e}");
+        }
+        // Válidos: o nome do campo entre aspas no default é texto; função e cast passam
+        aplicar(&mut d, None, "t", "a int\nb text default 'a'\nc timestamp default now()\nd int default 0::int\ne bigint identity always start 10 increment 2\nf int generated (a * 2) virtual").unwrap();
+        let t = d.tabela("t").unwrap();
+        let e = t.coluna("e").unwrap();
+        assert_eq!((e.identidade.as_str(), e.seq_inicio, e.seq_passo), ("ALWAYS", Some(10), Some(2)));
+        assert!(t.coluna("f").unwrap().gerada_virtual);
+        // E volta igual pelo texto do editor
+        let texto = para_texto(&d, "t");
+        assert!(texto.contains("e bigint identity always start 10 increment 2") && texto.contains("f int generated (a * 2) virtual"), "{texto}");
+        let antes = d.clone();
+        aplicar(&mut d, Some("t"), "t", &texto).unwrap();
+        assert_eq!(d, antes);
     }
 
     #[test]

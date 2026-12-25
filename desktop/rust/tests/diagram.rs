@@ -216,6 +216,11 @@ fn tres_niveis_pelo_teclado_e_pelo_mcp_de_qa() {
     tecla(&mut h, Key::Down);
     let primeiro = qa_nos(&mut h)["selecionado"].as_str().expect("selecionou").to_string();
     assert!(f.lblDetalhes.text(&h.ui).starts_with("Nó 1 de "), "{}", f.lblDetalhes.text(&h.ui));
+    let detalhe = f.memDetalhes.text(&h.ui);
+    assert!(detalhe.starts_with("Pasta") || detalhe.contains(primeiro.trim_start_matches("pasta:")), "o painel acompanha a seleção: {primeiro} → {detalhe}");
+    tecla(&mut h, Key::Down);
+    assert_ne!(f.memDetalhes.text(&h.ui), detalhe, "outro nó, outro detalhe");
+    tecla(&mut h, Key::Up);
     tecla(&mut h, Key::Down);
     assert_ne!(qa_nos(&mut h)["selecionado"], primeiro.as_str());
     tecla(&mut h, Key::Up);

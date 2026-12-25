@@ -12,7 +12,7 @@
     "frmBanco.btnDesfazer_click": 1,
     "frmBanco.btnEnquadrar_click": 1,
     "frmBanco.btnEscolherSqlite_click": 2,
-    "frmBanco.btnEsquecer_click": 2,
+    "frmBanco.btnEsquecer_click": 3,
     "frmBanco.btnExcel_click": 1,
     "frmBanco.btnExcluirTabela_click": 2,
     "frmBanco.btnImportarSql_click": 2,
@@ -637,8 +637,8 @@
           "seen": 2
         },
         "frmBanco.btnEsquecer_click": {
-          "hash": "v2:018e75bd11ae1bcb",
-          "seen": 2
+          "hash": "v2:22d99f48bc17aaec",
+          "seen": 3
         },
         "frmBanco.btnExcel_click": {
           "hash": "v2:2db9a54bbea5f45f",

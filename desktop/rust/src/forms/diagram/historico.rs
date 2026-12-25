@@ -171,6 +171,15 @@ impl FrmDiagram {
         let (_, titulo, subtitulo) = &nos[i];
         let extra = if subtitulo.is_empty() { String::new() } else { format!(" ({subtitulo})") };
         self.lblDetalhes.set_text(ui, format!("Nó {} de {}: {titulo}{extra} · Enter abre", i + 1, nos.len()));
+        // O painel de detalhes acompanha o nó selecionado (como o clique mostraria)
+        if let Some(projeto) = self.data.projeto.as_ref() {
+            let texto = match grafo::alvo_do_no(id) {
+                Some(grafo::Alvo::Pasta(p)) => grafo::detalhes_pasta(projeto, &p),
+                Some(grafo::Alvo::Arquivo(a)) => grafo::detalhes_arquivo(projeto, &a),
+                None => String::new(),
+            };
+            self.memDetalhes.set_text(ui, texto);
+        }
         true
     }
 

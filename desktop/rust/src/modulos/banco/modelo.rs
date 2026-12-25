@@ -95,6 +95,13 @@ pub struct Coluna {
     pub gerada: String,
     /// Identidade do SQL padrão: "ALWAYS" ou "BY DEFAULT" (`GENERATED … AS IDENTITY`).
     pub identidade: String,
+    /// A calculada é VIRTUAL (MySQL); sem isso, STORED.
+    pub gerada_virtual: bool,
+    /// A sequência da identidade: START WITH, INCREMENT BY e o último valor usado (para o
+    /// DDL continuar dali e não colidir com os ids que já existem).
+    pub seq_inicio: Option<i64>,
+    pub seq_passo: Option<i64>,
+    pub seq_atual: Option<i64>,
 }
 
 /// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).

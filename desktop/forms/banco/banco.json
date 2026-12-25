@@ -702,7 +702,7 @@
                     "wrap": true,
                     "auto_size": true,
                     "style": "caption",
-                    "text": "Uma linha por campo: nome tipo [pk] [null] [unique] [-> tabela.campo] [# comentário]. Ex.: lote_id integer null -> lote.id"
+                    "text": "Uma linha por campo: nome tipo [pk] [null] [unique] [default valor] [-> tabela.campo] [# comentário]. Ex.: lote_id integer null -> lote.id\nAutonumeração: id bigint pk identity [always] [start 100] [increment 1]. Calculado: total numeric(12,2) generated (preco * qtd) [virtual]; generated e identity não levam default, e o default não lê outros campos."
                   },
                   {
                     "class": "Label",

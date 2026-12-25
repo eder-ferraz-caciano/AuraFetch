@@ -66,6 +66,9 @@ pub struct Data {
     /// A leitura em andamento: a conexão, a senha (só na memória, até ela acabar) e o número
     /// da sessão no servidor, para encerrá-la se a leitura for abandonada.
     leitura: Option<(crate::modulos::banco::conexao::Conexao, String, std::sync::Arc<std::sync::Mutex<Option<i64>>>, Option<crate::modulos::banco::rele::Rele>)>,
+    /// A sessão só leitura do Postgres lido (e o repasse dela), aberta enquanto o diagrama
+    /// na tela é dele: o editor confere tipos e defaults no próprio servidor.
+    validador: Option<(aylis::db::Db, Option<crate::modulos::banco::rele::Rele>)>,
 }
 
 /// O que a barra de confirmação vai fazer.

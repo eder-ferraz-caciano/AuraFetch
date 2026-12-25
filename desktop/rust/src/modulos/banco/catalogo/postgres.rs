@@ -19,10 +19,17 @@ pub const CONSULTAS: Consultas = Consultas {
               CASE WHEN a.attgenerated = 's' THEN '' ELSE COALESCE(pg_get_expr(d.adbin, d.adrelid), '') END AS padrao, \
               CASE WHEN a.attgenerated = 's' THEN COALESCE(pg_get_expr(d.adbin, d.adrelid), '') ELSE '' END AS gerada, \
               CASE a.attidentity WHEN 'a' THEN 'ALWAYS' WHEN 'd' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
+              COALESCE(s.seqstart::text, '') AS seq_inicio, COALESCE(s.seqincrement::text, '') AS seq_passo, \
+              COALESCE(ps.last_value::text, '') AS seq_atual, \
               COALESCE(col_description(c.oid, a.attnum), '') AS comentario, a.attnum::bigint AS ordem \
               FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid \
               JOIN pg_namespace n ON n.oid = c.relnamespace \
               LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
+              LEFT JOIN pg_depend dep ON a.attidentity <> '' AND dep.refclassid = 'pg_class'::regclass \
+              AND dep.refobjid = c.oid AND dep.refobjsubid = a.attnum AND dep.deptype = 'i' AND dep.classid = 'pg_class'::regclass \
+              LEFT JOIN pg_sequence s ON s.seqrelid = dep.objid \
+              LEFT JOIN pg_class sc ON sc.oid = s.seqrelid LEFT JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
+              LEFT JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = sc.relname \
               WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
               AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
               AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp%'",

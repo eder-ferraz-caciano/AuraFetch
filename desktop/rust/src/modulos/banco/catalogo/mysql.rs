@@ -10,7 +10,8 @@ pub const CONSULTAS: Consultas = Consultas {
     colunas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS nome, COLUMN_TYPE AS tipo, \
               IS_NULLABLE AS nulo, \
               CASE WHEN EXTRA LIKE '%GENERATED%' THEN '' ELSE COALESCE(COLUMN_DEFAULT, '') END AS padrao, \
-              CASE WHEN EXTRA LIKE '%STORED GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
+              CASE WHEN EXTRA LIKE '%GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
+              CASE WHEN EXTRA LIKE '%VIRTUAL GENERATED%' THEN 'YES' ELSE '' END AS gerada_virtual, \
               COALESCE(COLUMN_COMMENT, '') AS comentario, ORDINAL_POSITION AS ordem \
               FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()",
     chaves: "SELECT k.TABLE_SCHEMA AS esquema, k.TABLE_NAME AS tabela, k.COLUMN_NAME AS coluna, \

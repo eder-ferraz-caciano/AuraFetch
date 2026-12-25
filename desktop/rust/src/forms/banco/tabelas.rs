@@ -57,7 +57,9 @@ impl FrmBanco {
         ordenadas.sort_by_key(|a| a.id());
         for t in ordenadas {
             let marca = if t.oculta { "○" } else if t.compacta { "◐" } else { "●" };
-            let nome = if mostrar_schema { t.id() } else { t.nome.clone() };
+            // O nome que se repete (em schemas diferentes) vai com o schema na frente
+            let repetido = d.tabelas.iter().filter(|o| o.nome.eq_ignore_ascii_case(&t.nome)).count() > 1;
+            let nome = if mostrar_schema || repetido { if t.schema.is_empty() { format!("(sem schema).{}", t.nome) } else { t.id() } } else { t.nome.clone() };
             let tipo = if t.view { " · view" } else { "" };
             rotulos.push(format!("{marca}  {nome}  ({}){tipo}", t.colunas.len()));
             ids.push(t.id());

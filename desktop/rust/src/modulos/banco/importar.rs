@@ -169,15 +169,22 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                     Some(p) if palavra(p).as_deref() == Some("IDENTITY") => {
                         coluna.identidade = if modo.join(" ") == "BY DEFAULT" { "BY DEFAULT".into() } else { "ALWAYS".into() };
                         j += 1;
-                        if matches!(def.get(j), Some(Pedaco::Grupo(_))) {
+                        if let Some(Pedaco::Grupo(g)) = def.get(j) {
+                            let (inicio, passo) = opcoes_sequencia(g);
+                            (coluna.seq_inicio, coluna.seq_passo) = (inicio, passo);
                             j += 1;
                         }
                     }
                     Some(Pedaco::Grupo(g)) => {
                         coluna.gerada = juntar(g);
                         j += 1;
-                        if matches!(def.get(j).and_then(palavra).as_deref(), Some("STORED" | "VIRTUAL")) {
-                            j += 1;
+                        match def.get(j).and_then(palavra).as_deref() {
+                            Some("VIRTUAL") => {
+                                coluna.gerada_virtual = true;
+                                j += 1;
+                            }
+                            Some("STORED") => j += 1,
+                            _ => {}
                         }
                     }
                     _ => {}
@@ -493,6 +500,35 @@ fn juntar(pedacos: &[Pedaco]) -> String {
     }
     // A vírgula ganha o espaço depois pela regra acima; os literais ficam como vieram
     saida
+}
+
+// START WITH n / INCREMENT BY n (o `BY` e o `WITH` são opcionais) da identidade
+fn opcoes_sequencia(g: &[Pedaco]) -> (Option<i64>, Option<i64>) {
+    let (mut inicio, mut passo) = (None, None);
+    let mut i = 0;
+    while i < g.len() {
+        let w = palavra(&g[i]);
+        let numero = |i: &mut usize| {
+            let mut j = *i + 1;
+            if matches!(g.get(j).and_then(palavra).as_deref(), Some("WITH" | "BY")) {
+                j += 1;
+            }
+            let negativo = matches!(g.get(j), Some(Pedaco::Simbolo('-')));
+            if negativo {
+                j += 1;
+            }
+            let v = g.get(j).and_then(|p| if let Pedaco::Palavra(n) = p { n.parse::<i64>().ok() } else { None }).map(|n| if negativo { -n } else { n });
+            *i = j;
+            v
+        };
+        match w.as_deref() {
+            Some("START") => inicio = numero(&mut i),
+            Some("INCREMENT") => passo = numero(&mut i),
+            _ => {}
+        }
+        i += 1;
+    }
+    (inicio, passo)
 }
 
 // O operador no fim do texto é unário (`-` no começo, depois de `(` ou de `,`)

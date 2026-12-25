@@ -122,6 +122,17 @@ impl Conexao {
     // A porta escolhida ou a padrão
     // A mesma conexão passando por um repasse local que o Cancelar consegue fechar (só para
     // servidor na própria máquina, sem TLS; nos outros casos, None e a conexão é direta)
+    /// A mensagem de erro dita com o endereço que o usuário digitou, e não o do repasse local
+    /// (`127.0.0.1:41234`) por onde a conexão passou.
+    pub fn sem_rele(&self, erro: &str, por: &Conexao) -> String {
+        if por.porta == self.porta_efetiva() && por.host == self.host {
+            return erro.to_string();
+        }
+        let (de, para) = (por.porta.to_string(), self.porta_efetiva().to_string());
+        let host = if self.host.trim().is_empty() { "localhost" } else { self.host.trim() };
+        erro.replace(&format!("{}:{de}", por.host), &format!("{host}:{para}")).replace(&format!("porta {de}"), &format!("porta {para}")).replace(&format!("port {de}"), &format!("port {para}"))
+    }
+
     pub fn pelo_rele(&self) -> Option<(crate::modulos::banco::rele::Rele, Conexao)> {
         let local = DbSettings { host: self.host.trim().to_string(), ..DbSettings::default() }.real_tls() == DbTls::Off;
         if self.tipo == TipoBanco::Sqlite || !local || self.host.trim().starts_with('/') {
@@ -248,6 +259,79 @@ fn saudacao_mysql(host: &str, porta: u16) -> Result<(), String> {
 
 /// Quanto esperar a saudação do MySQL.
 const SAUDACAO: Duration = Duration::from_secs(4);
+
+// #region Conferir no servidor
+// O tipo só com o que um nome de tipo tem (nomes, aspas, parênteses com números, colchetes):
+// nada que chame função ou feche o comando
+fn tipo_seguro(tipo: &str) -> bool {
+    let t = tipo.trim();
+    !t.is_empty()
+        && !t.contains("--")
+        && !t.contains("/*")
+        && t.chars().all(|c| c.is_alphanumeric() || " _.,()[]\"".contains(c))
+        && !t.split('(').skip(1).any(|depois| depois.split(')').next().is_some_and(|dentro| !dentro.chars().all(|c| c.is_ascii_digit() || c == ',' || c == ' ')))
+}
+
+// O default é um literal (texto entre aspas, número, true/false): o servidor só converte, não
+// roda nada
+fn padrao_literal(padrao: &str) -> bool {
+    let p = padrao.trim();
+    let entre_aspas = p.len() >= 2 && p.starts_with('\'') && p.ends_with('\'') && !p[1..p.len() - 1].replace("''", "").contains('\'');
+    entre_aspas || p.parse::<f64>().is_ok() || ["true", "false"].contains(&p.to_lowercase().as_str())
+}
+
+/// Confere no próprio Postgres, numa transação READ ONLY com limite de 2 s, se cada tipo existe
+/// e se o default (quando é um literal) cabe no tipo. Só converte valores: nada é gravado e
+/// nenhuma função do usuário roda. Os campos com tipo ou default fora do seguro ficam com as
+/// regras locais.
+pub fn conferir_no_servidor(db: &Db, campos: &[&crate::modulos::banco::modelo::Coluna]) -> Result<(), String> {
+    // A sessão é READ ONLY (SET SESSION CHARACTERISTICS na conexão), então a transação também
+    let resultado = db.transaction(|db| -> Result<(), Recusa> {
+        db.execute("SET LOCAL statement_timeout = 2000", &[]).map_err(|e| Recusa(limpar_erro(&e.to_string())))?;
+        for c in campos {
+            // serial não é tipo (é integer com sequência); o que não for seguro fica local
+            let base = c.tipo.trim().to_lowercase();
+            if !tipo_seguro(&c.tipo) || base.contains("serial") {
+                continue;
+            }
+            let padrao = c.padrao.trim();
+            let recusa = |erro: String| format!("o servidor recusou o campo {} ({}{}): {erro}", c.nome, c.tipo.trim(), if padrao.is_empty() { String::new() } else { format!(" default {padrao}") });
+            // Entre aspas: a conversão é a mesma do DEFAULT (a função de entrada do tipo)
+            let sql = if !padrao.is_empty() && padrao.starts_with('\'') && padrao_literal(padrao) {
+                format!("SELECT CAST({padrao} AS {})", c.tipo.trim())
+            } else {
+                // Sem aspas (número, true/false): o DEFAULT só aceita a conversão de atribuição;
+                // a categoria do tipo diz se cabe (o 1 num boolean, não)
+                format!("SELECT t.typcategory::text FROM pg_type t WHERE t.oid = '{}'::regtype", c.tipo.trim().replace('\'', ""))
+            };
+            match db.query(&sql, &[]) {
+                Err(e) => return Err(Recusa(recusa(limpar_erro(&e.to_string())))),
+                Ok(linhas) if !padrao.is_empty() && !padrao.starts_with('\'') && padrao_literal(padrao) => {
+                    let categoria = linhas.first().and_then(|l| l.values().first().cloned()).and_then(|v| <String as aylis::db::FromDb>::from_db(&v)).unwrap_or_default();
+                    let booleano = ["true", "false"].contains(&padrao.to_lowercase().as_str());
+                    let cabe = if booleano { matches!(categoria.as_str(), "B" | "S") } else { matches!(categoria.as_str(), "N" | "S") };
+                    if !cabe {
+                        let explica = if booleano { "true/false só cabe num boolean ou texto" } else { "um número sem aspas só cabe num campo numérico ou de texto" };
+                        return Err(Recusa(recusa(format!("{explica}; o Postgres recusaria esse DEFAULT"))));
+                    }
+                }
+                Ok(_) => {}
+            }
+        }
+        Ok(())
+    });
+    resultado.map_err(|r| r.0)
+}
+
+/// O motivo da recusa (o erro de banco que interrompe a transação vira texto).
+struct Recusa(String);
+
+impl From<aylis::db::DbError> for Recusa {
+    fn from(e: aylis::db::DbError) -> Self {
+        Recusa(limpar_erro(&e.to_string()))
+    }
+}
+// #endregion
 
 // O aviso curto para debaixo do campo (o longo vai para a mensagem da conexão)
 pub const PORTA_CURTA: &str = "Use 1 a 65535";
@@ -412,6 +496,14 @@ mod testes {
         assert!(!std::path::Path::new("/nao/existe/novo.db").exists());
         let pasta = Conexao { tipo: TipoBanco::Sqlite, banco: std::env::temp_dir().to_string_lossy().into_owned(), ..Default::default() };
         assert!(pasta.validar().unwrap_err().contains("pasta"));
+    }
+
+    #[test]
+    fn erro_mostra_a_porta_digitada_e_nao_a_do_rele() {
+        let digitada = Conexao { tipo: TipoBanco::Postgres, host: "localhost".into(), porta: 5442, banco: "b".into(), usuario: "u".into(), lembrar_senha: false };
+        let por = Conexao { host: "127.0.0.1".into(), porta: 41234, ..digitada.clone() };
+        let e = digitada.sem_rele("O servidor em 127.0.0.1:41234 não respondeu (porta 41234).", &por);
+        assert_eq!(e, "O servidor em localhost:5442 não respondeu (porta 5442).");
     }
 
     #[test]

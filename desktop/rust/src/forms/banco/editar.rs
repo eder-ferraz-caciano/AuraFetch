@@ -51,6 +51,20 @@ impl FrmBanco {
         let nome = self.edtNomeTabela.text(ui);
         let texto = self.memColunas.text(ui);
         let antigo = self.data.editando.clone();
+        // Com o Postgres lido aberto: os campos novos ou mudados são conferidos no servidor
+        let atual = self.diagrama(ui).unwrap_or_default();
+        let mut provisorio = atual.clone();
+        if let (Some((db, _)), Ok(id)) = (self.data.validador.as_ref(), edicao::aplicar(&mut provisorio, antigo.as_deref(), &nome, &texto)) {
+            let velha = antigo.as_deref().and_then(|a| atual.tabela(a));
+            let mudados: Vec<&crate::modulos::banco::modelo::Coluna> = provisorio
+                .tabela(&id)
+                .map(|t| t.colunas.iter().filter(|c| velha.and_then(|v| v.coluna(&c.nome)).is_none_or(|v| v.tipo != c.tipo || v.padrao != c.padrao)).collect())
+                .unwrap_or_default();
+            if let Err(erro) = crate::modulos::banco::conexao::conferir_no_servidor(db, &mudados) {
+                self.lblStatus.set_text(ui, format!("⚠ {erro}"));
+                return;
+            }
+        }
         let resultado = self.com_canvas(ui, |c| {
             let mut d = c.diagrama().clone();
             let r = edicao::aplicar(&mut d, antigo.as_deref(), &nome, &texto);

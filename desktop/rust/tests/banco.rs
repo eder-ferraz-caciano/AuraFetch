@@ -131,6 +131,31 @@ fn le_postgres_pela_tela() {
     print(&mut h, "banco-manejo-filtro");
     assert!(h.ui.click(f.btnTodas.id()));
     h.settle();
+
+    // O editor confere no próprio servidor (sessão só leitura que ficou aberta): o que o
+    // Postgres recusaria não entra no diagrama
+    let antes = diagrama(&h).tabelas.len();
+    for (campos, recusa) in [
+        ("id serial pk\nquando date default 'ontem'", "quando"),
+        ("id serial pk\nu uuid default 'xyz'", "u"),
+        ("id serial pk\nativo boolean default 1", "o Postgres recusaria"),
+        ("id serial pk\nx public.tipo_que_nao_existe", "tipo_que_nao_existe"),
+    ] {
+        assert!(h.ui.click(f.btnNovaTabela.id()));
+        h.settle();
+        f.edtNomeTabela.set_text(&mut h.ui, "conferida_no_servidor");
+        f.memColunas.set_text(&mut h.ui, campos);
+        assert!(h.ui.click(f.btnAplicar.id()));
+        h.settle();
+        let status = f.lblStatus.text(&h.ui);
+        assert!(status.contains("o servidor recusou") && status.contains(recusa), "{campos}: {status}");
+        assert_eq!(diagrama(&h).tabelas.len(), antes, "não entrou: {campos}");
+    }
+    f.memColunas.set_text(&mut h.ui, "id serial pk\nquando date default '2024-01-31'\nu uuid null\nativo boolean default true\nn numeric(10,2) default 1");
+    assert!(h.ui.click(f.btnAplicar.id()));
+    h.settle();
+    assert!(f.lblStatus.text(&h.ui).contains("criada"), "{}", f.lblStatus.text(&h.ui));
+    assert_eq!(diagrama(&h).tabelas.len(), antes + 1);
 }
 // #endregion
 
@@ -146,6 +171,16 @@ fn duplo_clique_abre_o_editor_e_volta_para_a_aba_de_antes() {
     h.settle();
     let id = diagrama(&h).tabelas[0].id();
     let canvas = h.ui.find("dgrDiagrama").expect("canvas");
+
+    // O mesmo nome em outro schema: a lista mostra qual é qual
+    assert!(h.ui.click(f.btnNovaTabela.id()));
+    h.settle();
+    f.edtNomeTabela.set_text(&mut h.ui, "cad.lotes");
+    f.memColunas.set_text(&mut h.ui, "id serial pk");
+    assert!(h.ui.click(f.btnAplicar.id()));
+    h.settle();
+    let itens = f.lstTabelas.items(&h.ui);
+    assert!(itens.iter().any(|i| i.contains("cad.lotes")) && itens.iter().any(|i| i.contains("(sem schema).lotes")), "{itens:?}");
 
     // Da aba Tabelas: o duplo clique leva ao editor; o Esc no texto dos campos volta
     f.tabLateral.set_tab_index(&mut h.ui, 1);

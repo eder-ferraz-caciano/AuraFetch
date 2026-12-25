@@ -116,7 +116,7 @@ fn diagrama_dificil() -> Diagrama {
         &mut d,
         None,
         "public.animal",
-        "id serial pk\nlote_id integer null -> cadastro.lote.id\nem timestamp with time zone default now()\npeso numeric(8, 2) default 0\npar_a int null\npar_b int null\ndobro numeric(10, 2) null generated (peso * 2)\ncodigo bigint identity always\nordem integer null identity",
+        "id serial pk\nlote_id integer null -> cadastro.lote.id\nem timestamp with time zone default now()\npeso numeric(8, 2) default 0\npar_a int null\npar_b int null\ndobro numeric(10, 2) null generated (peso * 2)\ncodigo bigint identity always start 100 increment 5\nordem integer null identity",
     )
     .unwrap();
     d.ligacoes.push(Ligacao {
@@ -163,6 +163,8 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     for comando in comandos(&sql) {
         escrita.execute(&comando, &[]).unwrap_or_else(|e| panic!("o DDL não rodou: {e}\n{comando}"));
     }
+    // Dois animais: a identidade anda (100, 105) e o próximo DDL tem de continuar depois
+    escrita.execute("INSERT INTO public.animal (peso) VALUES (1), (2)", &[]).expect("inserir animais");
 
     // 2. O app lê de volta (só leitura) o mesmo desenho: tabelas, schemas, FKs, defaults
     let conexao = conexao_app(&a);
@@ -190,6 +192,8 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     let dobro = animal.coluna("dobro").unwrap();
     assert!(dobro.padrao.is_empty() && dobro.gerada.contains("peso"), "{dobro:?}");
     assert_eq!(animal.coluna("codigo").unwrap().identidade, "ALWAYS");
+    let codigo = animal.coluna("codigo").unwrap();
+    assert_eq!((codigo.seq_inicio, codigo.seq_passo, codigo.seq_atual), (Some(100), Some(5), Some(105)), "START, INCREMENT e o último valor");
     assert_eq!(animal.coluna("ordem").unwrap().identidade, "BY DEFAULT");
     assert!(animal.coluna("codigo").unwrap().padrao.is_empty());
     let my = ddl::gerar(&lido, Dialeto::Mysql);
@@ -208,6 +212,11 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     let rodou: Result<(), String> = comandos(&sql_lido).iter().try_for_each(|c| segundo.execute(c, &[]).map(|_| ()).map_err(|e| format!("{e}\n{c}")));
     drop(segundo);
     rodou.unwrap_or_else(|e| panic!("o DDL do banco lido não rodou num banco vazio: {e}\n{sql_lido}"));
+    assert!(sql_lido.contains("GENERATED ALWAYS AS IDENTITY (START WITH 100 INCREMENT BY 5)"), "{sql_lido}");
+    let segundo = conectar_escrita(&a, &format!("{DESCARTAVEL}_2"));
+    let novo = texto(&segundo, "INSERT INTO public.animal (peso) VALUES (3) RETURNING codigo::text");
+    drop(segundo);
+    assert_eq!(novo, "110", "o próximo id continua depois dos que já existem");
 
     // 3. Ida e volta no editor sobre o que veio do banco: nada muda
     for t in &lido.tabelas {

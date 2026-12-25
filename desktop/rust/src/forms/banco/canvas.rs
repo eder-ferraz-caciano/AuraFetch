@@ -91,6 +91,7 @@ impl FrmBanco {
         // conexão não vale mais
         if !projeto.starts_with("db:") {
             self.lblConexao.set_text(ui, AJUDA_CONEXAO);
+            self.data.validador = None;
         }
         self.data.projeto = projeto;
         self.data.editando = None;

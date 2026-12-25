@@ -62,6 +62,32 @@ struct Folha {
 // de leitura: só os pedaços que têm conteúdo (`conteudo`: os retângulos dos cards, em px do
 // SVG), com sobreposição entre vizinhas e a marca "Linha L, coluna C" em cada folha
 // (no máximo 36 folhas: além disso, a escala diminui). Vetorial: o texto continua texto
+// Onde vai a etiqueta (ew x eh) dentro da folha: o primeiro lugar de uma grade 9x9 que não
+// cobre card nem etiqueta já posta; sem lugar livre, o menos coberto
+fn lugar_da_etiqueta(folha: (f32, f32, f32, f32), ew: f32, eh: f32, cards: &[(f32, f32, f32, f32)], postos: &[(f32, f32, f32, f32)]) -> (f32, f32, f32, f32) {
+    let mut melhor = (f32::MAX, (folha.0 + (folha.2 - ew) / 2.0, folha.1 + (folha.3 - eh) / 2.0, ew, eh));
+    for j in 0..9 {
+        for i in 0..9 {
+            let r = (folha.0 + (folha.2 - ew).max(0.0) * i as f32 / 8.0, folha.1 + (folha.3 - eh).max(0.0) * j as f32 / 8.0, ew, eh);
+            let area: f32 = cards.iter().chain(postos).map(|c| sobreposicao(r, *c)).sum();
+            if area < melhor.0 {
+                melhor = (area, r);
+                if area == 0.0 {
+                    return r;
+                }
+            }
+        }
+    }
+    melhor.1
+}
+
+// A área em comum de dois retângulos (x, y, largura, altura)
+fn sobreposicao(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> f32 {
+    let w = (a.0 + a.2).min(b.0 + b.2) - a.0.max(b.0);
+    let h = (a.1 + a.3).min(b.1 + b.3) - a.1.max(b.1);
+    if w > 0.0 && h > 0.0 { w * h } else { 0.0 }
+}
+
 pub fn svg_para_pdf_paginas(svg: &str, conteudo: &[(f32, f32, f32, f32)]) -> Result<Vec<u8>, String> {
     use pdf_writer::{Content, Finish, Name, Pdf, Rect, Ref, Str};
     let arvore = arvore(svg)?;
@@ -136,11 +162,17 @@ pub fn svg_para_pdf_paginas(svg: &str, conteudo: &[(f32, f32, f32, f32)]) -> Res
             }
             // Os rótulos depois das linhas, no meio de cada folha e numa etiqueta branca: não se
             // misturam com os títulos das tabelas embaixo
+            let mut postos: Vec<(f32, f32, f32, f32)> = Vec::new();
             for (n, f) in folhas.iter().enumerate() {
                 let rotulo = format!("L{} C{} (p. {})", f.linha, f.coluna, n + 2);
                 let (lw, lh) = (rotulo.chars().count() as f32 * 4.6 + 8.0, 13.0);
-                let cx = x + (f.x + f.w / 2.0) * ajuste;
-                let cy = y + (h - f.y - f.h / 2.0) * ajuste;
+                // O lugar da etiqueta dentro da folha que não cobre card nem outra etiqueta (em
+                // unidades do desenho); sem lugar livre, o menos coberto
+                let (ew, eh) = (lw / ajuste, lh / ajuste);
+                let lugar = lugar_da_etiqueta((f.x, f.y, f.w, f.h), ew, eh, conteudo, &postos);
+                postos.push(lugar);
+                let cx = x + (lugar.0 + ew / 2.0) * ajuste;
+                let cy = y + (h - lugar.1 - eh / 2.0) * ajuste;
                 c.set_fill_rgb(1.0, 1.0, 1.0);
                 c.rect(cx - lw / 2.0, cy - lh / 2.0, lw, lh).fill_nonzero_and_stroke();
                 c.set_fill_rgb(0.85, 0.3, 0.02);
@@ -250,6 +282,13 @@ mod testes {
         let pedacos = pedacos(&cards, fw, fh);
         for c in &cards {
             assert!(pedacos.iter().any(|f| c.0 >= f.x && c.0 + c.2 <= f.x + f.w && c.1 >= f.y && c.1 + c.3 <= f.y + f.h), "card {c:?} cortado em todas");
+        }
+        // As etiquetas do índice não cobrem card (há espaço livre embaixo dos cards)
+        let mut postos = Vec::new();
+        for f in &pedacos {
+            let r = lugar_da_etiqueta((f.x, f.y, f.w, f.h), 120.0, 20.0, &cards, &postos);
+            assert!(cards.iter().all(|c| sobreposicao(r, *c) == 0.0), "etiqueta {r:?} sobre um card");
+            postos.push(r);
         }
         // Um desenho enorme fica no máximo com 36 folhas
         let enorme = r##"<svg xmlns="http://www.w3.org/2000/svg" width="40000" height="40000"><rect width="40000" height="40000" fill="#eee"/></svg>"##;

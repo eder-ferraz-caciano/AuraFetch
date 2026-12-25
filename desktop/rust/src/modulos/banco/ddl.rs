@@ -190,6 +190,19 @@ impl Contexto<'_> {
             }
         }
         let mut sql = format!("CREATE TABLE {nome} (\n{}\n)", linhas.join(",\n"));
+        // MySQL: o AUTO_INCREMENT da tabela começa no START (ou depois do último id usado); o
+        // passo é do servidor inteiro (auto_increment_increment), então só avisa
+        if dialeto == Dialeto::Mysql {
+            if let Some(c) = tabela.colunas.iter().find(|c| c.pk && !c.identidade.is_empty() && c.gerada.trim().is_empty()) {
+                let proximo = proximo_valor(c);
+                if proximo.is_some_and(|n| n > 1) {
+                    sql.push_str(&format!(" AUTO_INCREMENT = {}", proximo.unwrap()));
+                }
+                if c.seq_passo.is_some_and(|p| p != 1) {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: INCREMENT BY {} não existe por tabela no MySQL (é o auto_increment_increment do servidor); ficou de 1 em 1", tabela.nome, c.nome, c.seq_passo.unwrap()));
+                }
+            }
+        }
         if dialeto == Dialeto::Mysql && !tabela.comentario.is_empty() {
             sql.push_str(&format!(" COMMENT = {}", texto(&tabela.comentario)));
         }
@@ -200,6 +213,15 @@ impl Contexto<'_> {
             }
             for c in tabela.colunas.iter().filter(|c| !c.comentario.is_empty()) {
                 sql.push_str(&format!("COMMENT ON COLUMN {nome}.{} IS {};\n", ident(&c.nome, dialeto), texto(&c.comentario)));
+            }
+        }
+        // Postgres: a identidade continua depois do último id usado (não colide com os dados)
+        if dialeto == Dialeto::Postgres {
+            for c in tabela.colunas.iter().filter(|c| !c.identidade.is_empty() && c.gerada.trim().is_empty()) {
+                // setval com o último usado: o próximo nextval é ele mais o passo
+                if let Some(atual) = c.seq_atual {
+                    sql.push_str(&format!("SELECT setval(pg_get_serial_sequence({}, {}), {atual});\n", texto(&nome), texto(&c.nome)));
+                }
             }
         }
         for a in avisos {
@@ -244,14 +266,38 @@ impl Contexto<'_> {
         let mut partes = vec![ident(&c.nome, dialeto), tipo.clone()];
         // Calculada: a expressão vai igual nos dois (a sintaxe é a mesma, STORED)
         if !gerada.is_empty() {
-            let expr = gerada;
-            partes.push(format!("GENERATED ALWAYS AS ({expr}) STORED"));
-            if dialeto == Dialeto::Mysql && expr.contains("::") {
-                self.perdas.borrow_mut().insert(format!("{}.{}: a expressão calculada tem cast do Postgres (::); confira", tabela.nome, c.nome));
+            match dialeto {
+                // O Postgres (até o 17) só tem STORED: a VIRTUAL do MySQL vira STORED, com aviso
+                Dialeto::Postgres => {
+                    partes.push(format!("GENERATED ALWAYS AS ({gerada}) STORED"));
+                    if c.gerada_virtual {
+                        partes.push("/* era VIRTUAL no MySQL: no Postgres fica STORED */".into());
+                    }
+                }
+                // Só o conjunto seguro é traduzido; o resto vira campo comum, nunca uma
+                // expressão que o MySQL leria diferente
+                Dialeto::Mysql => {
+                    let auto = |nome: &str| tabela.coluna(nome).is_some_and(|k| k.gerada.trim().is_empty() && (self.tipo(tabela, k).1 || !k.identidade.is_empty()));
+                    match gerada_mysql(gerada, tabela, &auto) {
+                        Ok(expr) => partes.push(format!("GENERATED ALWAYS AS ({expr}) {}", if c.gerada_virtual { "VIRTUAL" } else { "STORED" })),
+                        Err(motivo) => {
+                            partes.push(format!("/* gerada no PG: {} — recalcular no app */", gerada.replace("*/", "* /")));
+                            self.perdas.borrow_mut().insert(format!("{}.{}: a coluna calculada virou campo comum ({motivo}); recalcule no app", tabela.nome, c.nome));
+                        }
+                    }
+                }
             }
         }
         if dialeto == Dialeto::Postgres && !c.identidade.is_empty() && gerada.is_empty() && !tipo.contains("serial") {
-            partes.push(format!("GENERATED {} AS IDENTITY", if c.identidade.eq_ignore_ascii_case("BY DEFAULT") { "BY DEFAULT" } else { "ALWAYS" }));
+            let modo = if c.identidade.eq_ignore_ascii_case("BY DEFAULT") { "BY DEFAULT" } else { "ALWAYS" };
+            let mut opcoes = Vec::new();
+            if let Some(n) = c.seq_inicio.filter(|&n| n != 1) {
+                opcoes.push(format!("START WITH {n}"));
+            }
+            if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
+                opcoes.push(format!("INCREMENT BY {n}"));
+            }
+            partes.push(if opcoes.is_empty() { format!("GENERATED {modo} AS IDENTITY") } else { format!("GENERATED {modo} AS IDENTITY ({})", opcoes.join(" ")) });
         }
         if !c.nulo || c.pk {
             partes.push("NOT NULL".into());
@@ -664,6 +710,246 @@ fn usa_campo(expressao: &str, campo: &str) -> bool {
 }
 
 // TEXT, BLOB e JSON no MySQL: índice/único precisam de prefixo e default de parênteses
+// #region Expressão calculada no MySQL
+/// Um pedaço da expressão calculada.
+#[derive(Clone, Debug, PartialEq)]
+enum Ficha {
+    Numero(String),
+    Texto(String),
+    Nome(String),
+    Simbolo(&'static str),
+}
+
+// Os pedaços da expressão; None se aparece algo fora do conjunto seguro
+fn fichas(expr: &str) -> Option<Vec<Ficha>> {
+    let c: Vec<char> = expr.chars().collect();
+    let mut i = 0;
+    let mut saida = Vec::new();
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch.is_ascii_digit() || (ch == '.' && c.get(i + 1).is_some_and(char::is_ascii_digit)) {
+            let inicio = i;
+            while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') {
+                i += 1;
+            }
+            saida.push(Ficha::Numero(c[inicio..i].iter().collect()));
+        } else if ch == '\'' {
+            let mut t = String::new();
+            i += 1;
+            loop {
+                match (c.get(i), c.get(i + 1)) {
+                    (Some('\''), Some('\'')) => {
+                        t.push('\'');
+                        i += 2;
+                    }
+                    (Some('\''), _) => {
+                        i += 1;
+                        break;
+                    }
+                    // A barra muda de sentido entre os dois bancos: fora do seguro
+                    (Some('\\'), _) | (None, _) => return None,
+                    (Some(&x), _) => {
+                        t.push(x);
+                        i += 1;
+                    }
+                }
+            }
+            saida.push(Ficha::Texto(t));
+        } else if ch == '"' {
+            let fim = c[i + 1..].iter().position(|&x| x == '"')? + i + 1;
+            saida.push(Ficha::Nome(c[i + 1..fim].iter().collect()));
+            i = fim + 1;
+        } else if ch.is_alphabetic() || ch == '_' {
+            let inicio = i;
+            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') {
+                i += 1;
+            }
+            saida.push(Ficha::Nome(c[inicio..i].iter().collect()));
+        } else {
+            let dois: String = c[i..(i + 2).min(c.len())].iter().collect();
+            let simbolo = match (dois.as_str(), ch) {
+                ("||", _) => "||",
+                ("::", _) => "::",
+                (_, '+') => "+",
+                (_, '-') => "-",
+                (_, '*') => "*",
+                (_, '/') => "/",
+                (_, '%') => "%",
+                (_, '(') => "(",
+                (_, ')') => ")",
+                (_, ',') => ",",
+                _ => return None,
+            };
+            i += simbolo.len();
+            saida.push(Ficha::Simbolo(simbolo));
+        }
+    }
+    Some(saida)
+}
+
+/// As funções que o MySQL tem com o mesmo sentido.
+const FUNCOES_SEGURAS: [&str; 3] = ["coalesce", "upper", "lower"];
+
+/// Lê a expressão (aritmética, `||`, COALESCE/UPPER/LOWER, casts simples) e escreve a do MySQL.
+struct Tradutor<'a> {
+    f: Vec<Ficha>,
+    i: usize,
+    tabela: &'a Tabela,
+    auto: &'a dyn Fn(&str) -> bool,
+}
+
+impl Tradutor<'_> {
+    fn ver(&self) -> Option<&Ficha> {
+        self.f.get(self.i)
+    }
+
+    fn simbolo(&mut self, s: &str) -> bool {
+        if self.ver() == Some(&Ficha::Simbolo(match s {
+            "(" => "(",
+            ")" => ")",
+            "," => ",",
+            "::" => "::",
+            "||" => "||",
+            _ => return false,
+        })) {
+            self.i += 1;
+            return true;
+        }
+        false
+    }
+
+    // concatenação: o || tem precedência menor que + e - no Postgres
+    fn expressao(&mut self) -> Result<String, String> {
+        let mut partes = vec![self.aritmetica()?];
+        while self.simbolo("||") {
+            partes.push(self.aritmetica()?);
+        }
+        Ok(if partes.len() == 1 { partes.remove(0) } else { format!("CONCAT({})", partes.join(", ")) })
+    }
+
+    fn aritmetica(&mut self) -> Result<String, String> {
+        let mut saida = self.termo()?;
+        while let Some(Ficha::Simbolo(op @ ("+" | "-" | "*" | "/" | "%"))) = self.ver().cloned() {
+            self.i += 1;
+            saida = format!("{saida} {op} {}", self.termo()?);
+        }
+        Ok(saida)
+    }
+
+    fn termo(&mut self) -> Result<String, String> {
+        let negativo = self.ver() == Some(&Ficha::Simbolo("-"));
+        if negativo {
+            self.i += 1;
+        }
+        let mut atomo = self.primario()?;
+        while self.simbolo("::") {
+            atomo = self.cast(atomo)?;
+        }
+        Ok(if negativo { format!("-{atomo}") } else { atomo })
+    }
+
+    fn primario(&mut self) -> Result<String, String> {
+        match self.ver().cloned() {
+            Some(Ficha::Numero(n)) => {
+                self.i += 1;
+                Ok(n)
+            }
+            Some(Ficha::Texto(t)) => {
+                self.i += 1;
+                Ok(texto(&t))
+            }
+            Some(Ficha::Simbolo("(")) => {
+                self.i += 1;
+                let dentro = self.expressao()?;
+                if !self.simbolo(")") {
+                    return Err("parênteses sem fechar".into());
+                }
+                Ok(format!("({dentro})"))
+            }
+            Some(Ficha::Nome(nome)) => {
+                self.i += 1;
+                if self.ver() == Some(&Ficha::Simbolo("(")) {
+                    let funcao = nome.to_lowercase();
+                    if !FUNCOES_SEGURAS.contains(&funcao.as_str()) {
+                        return Err(format!("usa {nome}(), que não está entre as funções traduzidas (COALESCE, UPPER, LOWER)"));
+                    }
+                    self.i += 1;
+                    let mut args = vec![self.expressao()?];
+                    while self.simbolo(",") {
+                        args.push(self.expressao()?);
+                    }
+                    if !self.simbolo(")") {
+                        return Err("parênteses sem fechar".into());
+                    }
+                    return Ok(format!("{}({})", funcao.to_uppercase(), args.join(", ")));
+                }
+                let Some(coluna) = self.tabela.coluna(&nome).or_else(|| self.tabela.colunas.iter().find(|c| c.nome.eq_ignore_ascii_case(&nome))) else {
+                    return Err(format!("usa {nome}, que não é campo da tabela"));
+                };
+                if (self.auto)(&coluna.nome) {
+                    return Err(format!("usa {}, que é AUTO_INCREMENT; o MySQL recusa, erro 3109", coluna.nome));
+                }
+                Ok(ident(&coluna.nome, Dialeto::Mysql))
+            }
+            _ => Err("tem uma construção fora das traduzidas".into()),
+        }
+    }
+
+    // `x::tipo` → CAST(x AS tipo do MySQL), só os tipos simples
+    fn cast(&mut self, atomo: String) -> Result<String, String> {
+        let mut nome = Vec::new();
+        while let Some(Ficha::Nome(n)) = self.ver().cloned() {
+            nome.push(n.to_lowercase());
+            self.i += 1;
+        }
+        let mut args = Vec::new();
+        if self.simbolo("(") {
+            while let Some(Ficha::Numero(n)) = self.ver().cloned() {
+                args.push(n);
+                self.i += 1;
+                if !self.simbolo(",") {
+                    break;
+                }
+            }
+            if !self.simbolo(")") {
+                return Err("cast com tamanho mal escrito".into());
+            }
+        }
+        let alvo = match nome.join(" ").as_str() {
+            "integer" | "int" | "int4" | "bigint" | "int8" | "smallint" | "int2" => "SIGNED".to_string(),
+            "numeric" | "decimal" => if args.is_empty() { "DECIMAL(65,30)".into() } else { format!("DECIMAL({})", args.join(",")) },
+            "text" | "varchar" | "character varying" => if args.is_empty() { "CHAR".into() } else { format!("CHAR({})", args[0]) },
+            "double precision" | "float8" | "real" | "float4" => "DOUBLE".into(),
+            outro => return Err(format!("tem cast para {outro}, que não está entre os traduzidos")),
+        };
+        Ok(format!("CAST({atomo} AS {alvo})"))
+    }
+}
+
+// A expressão calculada no MySQL, ou por que não dá
+fn gerada_mysql(expr: &str, tabela: &Tabela, auto: &dyn Fn(&str) -> bool) -> Result<String, String> {
+    let f = fichas(expr).ok_or("tem símbolos fora dos traduzidos")?;
+    let mut t = Tradutor { f, i: 0, tabela, auto };
+    let saida = t.expressao()?;
+    if t.i != t.f.len() {
+        return Err("tem uma construção fora das traduzidas".into());
+    }
+    Ok(saida)
+}
+// #endregion
+
+// O próximo valor da identidade: depois do último usado (no sentido do passo), ou o START
+fn proximo_valor(c: &Coluna) -> Option<i64> {
+    let passo = c.seq_passo.unwrap_or(1);
+    match (c.seq_atual, c.seq_inicio) {
+        (Some(atual), _) => atual.checked_add(passo),
+        (None, Some(inicio)) => Some(inicio),
+        _ => None,
+    }
+}
+
 // Os números de `(p)` ou `(p, s)`
 fn tamanho(parenteses: &str) -> Option<(u64, u64)> {
     let dentro = parenteses.trim().strip_prefix('(')?.strip_suffix(')')?;
@@ -722,7 +1008,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "character varying" | "varchar" => match tamanho(&parenteses) {
                 None if parenteses.is_empty() => "VARCHAR(255)".into(),
                 // utf8mb4: 4 bytes por caractere, a linha toda cabe em 65535 bytes
-                Some((n, _)) if n > 16383 => if n > 16_777_215 { "LONGTEXT".into() } else { "MEDIUMTEXT".into() },
+                // O MEDIUMTEXT guarda 16 MB em bytes: n caracteres utf8mb4 podem ocupar 4n
+                Some((n, _)) if n > 16383 => if n.saturating_mul(4) > 16_777_215 { "LONGTEXT".into() } else { "MEDIUMTEXT".into() },
                 _ => format!("VARCHAR{parenteses}"),
             },
             "character" | "char" => format!("CHAR{}", if parenteses.is_empty() { "(1)" } else { &parenteses }),
@@ -1201,6 +1488,60 @@ mod testes {
         assert_eq!(t.coluna("seq").unwrap().identidade, "BY DEFAULT");
         assert_eq!(t.coluna("total").unwrap().gerada, "preco * qtd");
         assert!(t.coluna("total").unwrap().padrao.is_empty());
+    }
+
+    #[test]
+    fn mysql_so_traduz_expressao_segura() {
+        let base = || vec![Coluna { pk: true, nulo: false, ..c("id", "serial", "") }, c("preco", "numeric(10,2)", ""), c("qtd", "integer", ""), c("nome", "text", ""), c("apelido", "text", "")];
+        let casos = [
+            ("(preco * (qtd)::numeric)", Some("(preco * CAST((qtd) AS DECIMAL(65,30)))")),
+            ("((nome || ' - '::text) || apelido)", Some("(CONCAT((CONCAT(nome, CAST(' - ' AS CHAR))), apelido))")),
+            ("COALESCE(apelido, upper(nome))", Some("COALESCE(apelido, UPPER(nome))")),
+            ("-preco + 2 % qtd", Some("-preco + 2 % qtd")),
+            ("(id * 2)", None),
+            ("md5(nome)", None),
+            ("(nome)::uuid", None),
+            ("preco > 10", None),
+            ("nome ~ 'a'", None),
+            ("'a\\b'", None),
+            ("outra_tabela", None),
+        ];
+        for (expr, esperado) in casos {
+            let mut colunas = base();
+            colunas.push(Coluna { gerada: expr.into(), ..c("g", "text", "") });
+            let sql = mysql_de(colunas, |_| {});
+            let corpo = corpo(&sql);
+            match esperado {
+                Some(e) => assert!(corpo.contains(&format!("GENERATED ALWAYS AS ({e}) STORED")), "{expr}:\n{sql}"),
+                None => {
+                    assert!(!corpo.contains("GENERATED ALWAYS"), "nunca a expressão sem tradução: {expr}\n{sql}");
+                    assert!(corpo.contains("/* gerada no PG:") && sql.contains("t.g: a coluna calculada virou campo comum"), "{expr}:\n{sql}");
+                }
+            }
+        }
+        let sql = mysql_de(vec![Coluna { pk: true, nulo: false, ..c("id", "serial", "") }, Coluna { gerada: "(id * 2)".into(), ..c("g", "integer", "") }], |_| {});
+        assert!(sql.contains("erro 3109"), "{sql}");
+        // VIRTUAL: mantida no MySQL e avisada no Postgres
+        let sql = mysql_de(vec![c("a", "integer", ""), Coluna { gerada: "a + 1".into(), gerada_virtual: true, ..c("b", "integer", "") }], |_| {});
+        assert!(sql.contains("b INT GENERATED ALWAYS AS (a + 1) VIRTUAL"), "{sql}");
+        let d = Diagrama { tabelas: vec![Tabela { nome: "t".into(), colunas: vec![c("a", "integer", ""), Coluna { gerada: "a + 1".into(), gerada_virtual: true, ..c("b", "integer", "") }], ..Default::default() }], ..Default::default() };
+        assert!(gerar(&d, Dialeto::Postgres).contains("STORED /* era VIRTUAL"));
+    }
+
+    #[test]
+    fn identidade_com_inicio_passo_e_valor_atual() {
+        let id = Coluna { pk: true, nulo: false, identidade: "BY DEFAULT".into(), seq_inicio: Some(100), seq_passo: Some(5), seq_atual: Some(130), ..c("id", "bigint", "") };
+        let d = Diagrama { tabelas: vec![Tabela { nome: "t".into(), colunas: vec![id.clone()], ..Default::default() }], ..Default::default() };
+        let pg = gerar(&d, Dialeto::Postgres);
+        valida(&pg, &sqlparser::dialect::PostgreSqlDialect {});
+        assert!(pg.contains("GENERATED BY DEFAULT AS IDENTITY (START WITH 100 INCREMENT BY 5)") && pg.contains("SELECT setval(pg_get_serial_sequence('t', 'id'), 130);"), "{pg}");
+        let my = mysql_de(vec![id], |_| {});
+        assert!(my.contains(") AUTO_INCREMENT = 135;") && my.contains("INCREMENT BY 5 não existe por tabela"), "{my}");
+        // A importação lê START e INCREMENT; e VIRTUAL
+        let i = crate::modulos::banco::importar::importar("create table t (id bigint generated always as identity (start with 7 increment by -2), a int, b int generated always as (a+1) virtual);", "x").unwrap().diagrama;
+        let t = &i.tabelas[0];
+        assert_eq!((t.coluna("id").unwrap().seq_inicio, t.coluna("id").unwrap().seq_passo), (Some(7), Some(-2)));
+        assert!(t.coluna("b").unwrap().gerada_virtual);
     }
 
     #[test]

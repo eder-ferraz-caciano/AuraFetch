@@ -99,6 +99,7 @@ impl FrmBanco {
             digitada.clone()
         };
         self.data.geracao += 1;
+        self.data.validador = None;
         let geracao = self.data.geracao;
         self.btnLer.set_enabled(ui, false);
         self.data.segundos_lendo = 0;
@@ -119,23 +120,31 @@ impl FrmBanco {
         self.data.leitura = Some((conexao.clone(), senha.clone(), sessao.clone(), rele));
         // O status antigo ("Salvo em…") sai: agora a tela está lendo
         self.lblStatus.set_text(ui, format!("⏳ Lendo o schema de {}…", conexao.rotulo()));
+        let digitado = conexao.clone();
         ui.background(
             dono,
             move || {
-                let db = para_ler.conectar(&senha)?;
+                let db = para_ler.conectar(&senha).map_err(|e| digitado.sem_rele(&e, &para_ler))?;
                 if let Ok(mut s) = sessao.lock() {
                     *s = conexao_banco::id_da_sessao(&db, para_ler.tipo);
                 }
-                catalogo::ler(&db, para_ler.tipo, &para_ler.banco).map(|d| (d, senha))
+                let lido = catalogo::ler(&db, para_ler.tipo, &para_ler.banco).map_err(|e| digitado.sem_rele(&e, &para_ler))?;
+                // Do Postgres, a sessão fica aberta para o editor conferir no servidor
+                let validador = (para_ler.tipo == TipoBanco::Postgres).then_some(db);
+                Ok::<_, String>((lido, senha, validador))
             },
             move |ui, resultado| {
                 ui.with_form::<FrmBanco>(dono, move |form, ui| {
                     if form.data.geracao != geracao {
                         return;
                     }
+                    let rele = form.data.leitura.as_mut().and_then(|l| l.3.take());
                     form.fim_da_leitura(ui);
                     match resultado {
-                        Ok((diagrama, senha)) => form.schema_lido(ui, conexao, diagrama, &senha, !digitada.is_empty()),
+                        Ok((diagrama, senha, validador)) => {
+                            form.schema_lido(ui, conexao, diagrama, &senha, !digitada.is_empty());
+                            form.data.validador = validador.map(|db| (db, rele));
+                        }
                         Err(erro) => {
                             form.lblConexao.set_text(ui, format!("⚠ {erro}"));
                             form.lblStatus.set_text(ui, format!("⚠ A leitura não deu certo: {erro}"));

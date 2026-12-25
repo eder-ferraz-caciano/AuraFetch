@@ -140,6 +140,10 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 comentario: campo(l, "comentario"),
                 gerada: campo(l, "gerada"),
                 identidade: campo(l, "identidade"),
+                gerada_virtual: campo(l, "gerada_virtual") == "YES",
+                seq_inicio: campo(l, "seq_inicio").parse().ok(),
+                seq_passo: campo(l, "seq_passo").parse().ok(),
+                seq_atual: campo(l, "seq_atual").parse().ok(),
                 ..Default::default()
             });
         }

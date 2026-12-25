@@ -59,8 +59,14 @@ pub enum Alvo {
 
 const LARGURA_COLUNA: f64 = 360.0;
 const ALTURA_LINHA: f64 = 110.0;
-/// Pastas por coluna antes de abrir outra ao lado.
+/// Pelo menos tantas linhas por coluna antes de abrir outra ao lado.
 const LINHAS_POR_COLUNA: usize = 12;
+
+// Quantas linhas por coluna para `n` nós: o desenho sai deitado (como a tela), e não uma
+// faixa larga demais que nem o zoom mínimo do grafo mostra inteira
+fn linhas_para(n: usize) -> usize {
+    ((n as f64 * LARGURA_COLUNA / ALTURA_LINHA / 1.7).sqrt().ceil() as usize).max(LINHAS_POR_COLUNA)
+}
 // #endregion
 
 // #region Análise
@@ -124,9 +130,10 @@ pub fn visao_pastas(projeto: &Projeto) -> Diagrama {
     }
     let mut nos = Vec::new();
     let mut x = 0.0;
+    let por_coluna = linhas_para(contagem.len());
     for pastas in por_profundidade.values() {
         for (i, (pasta, quantidade)) in pastas.iter().enumerate() {
-            let (subcoluna, linha) = (i / LINHAS_POR_COLUNA, i % LINHAS_POR_COLUNA);
+            let (subcoluna, linha) = (i / por_coluna, i % por_coluna);
             nos.push(No {
                 id: format!("pasta:{pasta}"),
                 titulo: if *pasta == "." {
@@ -140,7 +147,7 @@ pub fn visao_pastas(projeto: &Projeto) -> Diagrama {
                 y: linha as f64 * ALTURA_LINHA,
             });
         }
-        x += pastas.len().div_ceil(LINHAS_POR_COLUNA) as f64 * LARGURA_COLUNA;
+        x += pastas.len().div_ceil(por_coluna) as f64 * LARGURA_COLUNA;
     }
     let mut somas: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for &(origem, destino) in &projeto.dependencias {
@@ -195,16 +202,14 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
         .filter(|&i| de_dentro(i))
         .collect();
     let mut nos = Vec::new();
-    for (coluna, grupo, tipo) in [
-        (
-            0.0,
-            &usados_por.into_iter().collect::<Vec<_>>(),
-            TipoNo::Externo,
-        ),
-        (1.0, &internos, TipoNo::Arquivo),
-        (2.0, &usam.into_iter().collect::<Vec<_>>(), TipoNo::Externo),
-    ] {
-        for (linha, &indice) in grupo.iter().enumerate() {
+    let usados_por: Vec<usize> = usados_por.into_iter().collect();
+    let usam: Vec<usize> = usam.into_iter().collect();
+    let por_coluna = linhas_para(usados_por.len() + internos.len() + usam.len());
+    // Cada grupo quebra em subcolunas; o próximo começa depois delas
+    let mut x = 0.0;
+    for (grupo, tipo) in [(&usados_por, TipoNo::Externo), (&internos, TipoNo::Arquivo), (&usam, TipoNo::Externo)] {
+        for (i, &indice) in grupo.iter().enumerate() {
+            let (subcoluna, linha) = (i / por_coluna, i % por_coluna);
             let caminho = &projeto.arquivos[indice];
             nos.push(No {
                 id: id_arquivo(caminho),
@@ -215,10 +220,11 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
                     String::new()
                 },
                 tipo,
-                x: coluna * LARGURA_COLUNA,
+                x: x + subcoluna as f64 * LARGURA_COLUNA,
                 y: linha as f64 * ALTURA_LINHA,
             });
         }
+        x += grupo.len().div_ceil(por_coluna).max(1) as f64 * LARGURA_COLUNA;
     }
     Diagrama { nos, ligacoes }
 }
@@ -383,6 +389,24 @@ mod testes {
                 .iter()
                 .any(|l| l.de == "pasta:src" && l.para == "pasta:src/util")
         );
+    }
+
+    #[test]
+    fn projeto_grande_cabe_no_zoom_minimo() {
+        // 160 pastas e uma pasta com 120 arquivos: no zoom mínimo (0.3) de uma área de
+        // 1100 x 700, o desenho inteiro aparece
+        let mut arquivos: Vec<String> = (0..160).map(|i| format!("p{i}/a.rs")).collect();
+        arquivos.extend((0..120).map(|i| format!("grande/f{i}.rs")));
+        let p = Projeto { nome: "x".into(), arquivos, dependencias: vec![] };
+        for d in [visao_pastas(&p), visao_arquivos(&p, "grande")] {
+            let largura = d.nos.iter().map(|n| n.x + 280.0).fold(0.0, f64::max);
+            let altura = d.nos.iter().map(|n| n.y + 72.0).fold(0.0, f64::max);
+            assert!(largura * 0.3 <= 1100.0 - 80.0 && altura * 0.3 <= 700.0 - 80.0, "{largura} x {altura}");
+            let mut ids: Vec<&str> = d.nos.iter().map(|n| n.id.as_str()).collect();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), d.nos.len());
+        }
     }
 
     #[test]
