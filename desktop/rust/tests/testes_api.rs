@@ -159,7 +159,11 @@ fn suite_inteira_passa_e_nao_vaza_segredo() {
     );
     let t = e.totais();
     assert!(e.passou(), "{}", relatorio::texto(&e, false));
-    assert_eq!((t.casos, t.passaram), (5, 5));
+    assert_eq!(
+        (t.casos, t.passaram),
+        (3, 3),
+        "[antes]/[depois] fora da contagem"
+    );
     assert!(dir.join("__snapshots__/Manejo/Lista_animais.json").exists());
     let json = serde_json::to_string(&e).unwrap();
     assert!(!json.contains("manejo123"), "a senha vazou");
@@ -286,7 +290,7 @@ fn linha_de_comando_sai_com_o_codigo_certo() {
         "{saida}{}",
         String::from_utf8_lossy(&r.stderr)
     );
-    assert!(saida.contains("5 de 5 casos passaram"), "{saida}");
+    assert!(saida.contains("3 de 3 casos passaram"), "{saida}");
     assert!(
         dir.join("dados/testes-api/historico")
             .read_dir()

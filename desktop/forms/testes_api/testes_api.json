@@ -186,7 +186,7 @@
             "class": "Panel",
             "name": "pnlSegredo",
             "align": "top",
-            "height": 124,
+            "height": 150,
             "visible": false,
             "margins": [
               0,
@@ -216,6 +216,20 @@
                 ],
                 "placeholder": "Valor (fica só no chaveiro do sistema)",
                 "on_key_down": "edtSegredoValor_keyDown"
+              },
+              {
+                "class": "Label",
+                "name": "lblSegredoAviso",
+                "align": "top",
+                "height": 22,
+                "text": "",
+                "show_mnemonic": false,
+                "margins": [
+                  0,
+                  4,
+                  0,
+                  0
+                ]
               },
               {
                 "class": "Button",

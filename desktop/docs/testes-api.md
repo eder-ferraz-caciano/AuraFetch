@@ -102,4 +102,14 @@ No Windows, o executável publicado não tem console: rode os testes a partir de
 
 ## Criar casos depressa
 
-Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status e o esquema da resposta), coleções Postman/Insomnia e curl. Na tela HTTP, **Transformar em teste** cria um caso a partir da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON.
+Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status e o esquema da resposta), coleções Postman/Insomnia e curl. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers e parâmetros com token, senha, key, cookie…) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz quais: defina-as no ambiente, de preferência com `chaveiro:`.
+
+## Erros, saídas e Ctrl+C
+
+- Código de saída: **0** tudo passou; **1** algum caso, preparo ou limpeza falhou; **2** erro de suíte ou de comando (YAML inválido, arquivo vazio, suíte sem casos, caminho JSON com erro de sintaxe, método ou `type` de esquema inválido, subcomando desconhecido); **130** interrompido com Ctrl+C.
+- O erro de suíte aponta a linha do arquivo quando dá.
+- `[antes]` e `[depois]` não entram em "N de M casos passaram"; se falharem, o resumo diz e a execução reprova.
+- No JUnit, falha de rede ou prazo estourado é `<error>`; asserção que não bate é `<failure>`.
+- Ctrl+C: a 1ª vez não começa caso novo e roda a limpeza (`depois`); a 2ª sai na hora.
+- Segredos (`chaveiro:`, `env:`, variáveis e extrações com token, senha, key, secret, cookie… no nome) aparecem como ••• em toda saída: terminal, JUnit, HTML e histórico, inclusive no esperado, no obtido e nos diffs.
+- `igual: null` confere que o campo é null. Um caminho sem `$` (`caminho: id`) vale como `$.id`.

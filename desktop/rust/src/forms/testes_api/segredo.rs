@@ -12,14 +12,23 @@ impl FrmTestesApi {
     pub(super) fn guardar_segredo(&mut self, ui: &mut Ui) {
         let nome = self.edtSegredoNome.text(ui).trim().to_string();
         let valor = self.edtSegredoValor.text(ui);
-        if nome.is_empty() || valor.is_empty() {
-            crate::compartilhado::avisos::erro(ui, "Segredo", "Preencha o nome e o valor.");
+        // O aviso fica no próprio painel (o toast some e pode ficar atrás de outra coisa)
+        let aviso = if nome.is_empty() {
+            Some(("✖ Falta o nome (ex.: manejo-dev).", self.edtSegredoNome.id()))
+        } else if nome.contains(char::is_whitespace) {
+            Some(("✖ O nome não pode ter espaços (ele vai na suíte como chaveiro:nome).", self.edtSegredoNome.id()))
+        } else if valor.is_empty() {
+            Some(("✖ Falta o valor.", self.edtSegredoValor.id()))
+        } else {
+            None
+        };
+        if let Some((texto, campo)) = aviso {
+            self.lblSegredoAviso.set_text(ui, texto);
+            ui.set_focus(campo);
+            crate::compartilhado::avisos::erro(ui, "Segredo", texto.trim_start_matches("✖ "));
             return;
         }
-        if nome.contains(char::is_whitespace) {
-            crate::compartilhado::avisos::erro(ui, "Segredo", "O nome não pode ter espaços (ele vai na suíte como chaveiro:nome).");
-            return;
-        }
+        self.lblSegredoAviso.set_text(ui, "");
         match variaveis::guardar_segredo(&nome, &valor) {
             Ok(()) => {
                 self.edtSegredoValor.set_text(ui, "");

@@ -13,6 +13,13 @@ fn main() -> Result<(), aylis::Error> {
         Some("segredo") => std::process::exit(
             aura_fetch::modulos::testes_api::linha_de_comando::segredo(&args[1..]),
         ),
+        // Subcomando que não existe é erro (no CI, abrir a janela deixaria o job pendurado)
+        Some(outro) if !outro.starts_with('-') && !outro.contains(['/', '\\', '.']) => {
+            eprintln!(
+                "Comando desconhecido: \"{outro}\". Use \"aura_fetch testar ...\" ou \"aura_fetch segredo NOME\" (sem argumentos, abre a janela)."
+            );
+            std::process::exit(2);
+        }
         _ => {}
     }
     aura_fetch::compartilhado::janela::vigiar_abertura();

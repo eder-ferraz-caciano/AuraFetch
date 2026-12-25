@@ -152,6 +152,7 @@ pub fn testar(args: &[String]) -> i32 {
         so_caso: comando.caso.clone(),
         ..Default::default()
     };
+    vigiar_ctrl_c(opcoes.interromper.clone());
     // Ambiente que nenhuma suíte tem é erro de comando (2), não falha de teste
     if let Some(amb) = &comando.ambiente
         && !entradas.iter().any(|e| e.suite.ambientes.contains_key(amb))
@@ -201,7 +202,19 @@ pub fn testar(args: &[String]) -> i32 {
         eprint!("\r\x1b[2K");
     }
     print!("{}", relatorio::texto(&execucao, cores));
-    let mut codigo = if execucao.passou() { 0 } else { 1 };
+    let interrompida = opcoes
+        .interromper
+        .load(std::sync::atomic::Ordering::Relaxed);
+    if interrompida {
+        eprintln!("Interrompido (Ctrl+C): a limpeza rodou; os casos que faltavam foram pulados.");
+    }
+    let mut codigo = if interrompida {
+        130
+    } else if execucao.passou() {
+        0
+    } else {
+        1
+    };
     for (destino, conteudo) in [
         (
             &comando.html,
@@ -236,6 +249,30 @@ pub fn testar(args: &[String]) -> i32 {
     }
     codigo
 }
+
+// Ctrl+C: a 1ª vez pede para parar (a limpeza roda); a 2ª sai na hora com 130
+#[cfg(unix)]
+fn vigiar_ctrl_c(interromper: std::sync::Arc<std::sync::atomic::AtomicBool>) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static VEZES: AtomicUsize = AtomicUsize::new(0);
+    let aviso: &'static [u8] =
+        "\nParando: rodando a limpeza (depois). Ctrl+C de novo sai na hora.\n".as_bytes();
+    // SAFETY: o tratador só mexe em atômicos e chama write/_exit, que podem rodar num sinal
+    let _ = unsafe {
+        signal_hook_registry::register(libc::SIGINT, move || {
+            if VEZES.fetch_add(1, Ordering::SeqCst) == 0 {
+                interromper.store(true, Ordering::SeqCst);
+                libc::write(2, aviso.as_ptr().cast(), aviso.len());
+            } else {
+                libc::_exit(130);
+            }
+        })
+    };
+}
+
+// Fora do Unix, o Ctrl+C segue o padrão do sistema (sai na hora)
+#[cfg(not(unix))]
+fn vigiar_ctrl_c(_interromper: std::sync::Arc<std::sync::atomic::AtomicBool>) {}
 
 // `aura_fetch segredo NOME`: guarda no chaveiro o valor lido da entrada padrão
 pub fn segredo(args: &[String]) -> i32 {

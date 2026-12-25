@@ -42,6 +42,18 @@ pub fn texto(e: &Execucao, cores: bool) -> String {
             if let Some(erro) = &c.erro {
                 let _ = writeln!(s, "      {vermelho}{erro}{fim}");
             }
+            // Snapshot gravado agora passa, mas avisa: o primeiro run não conferiu nada
+            for v in c
+                .verificacoes
+                .iter()
+                .filter(|v| v.passou && v.descricao == "snapshot" && v.esperado == "gravar")
+            {
+                let _ = writeln!(
+                    s,
+                    "      {amarelo}⚠ snapshot {} — confira o arquivo e faça commit dele{fim}",
+                    v.obtido
+                );
+            }
             for v in c.verificacoes.iter().filter(|v| !v.passou) {
                 let _ = writeln!(
                     s,
@@ -75,6 +87,10 @@ pub fn texto(e: &Execucao, cores: bool) -> String {
         },
         if t.pulados > 0 {
             format!(", {} pulados", t.pulados)
+        } else {
+            String::new()
+        } + &if t.preparo_falhas > 0 {
+            format!(", {} de preparo/limpeza falharam", t.preparo_falhas)
         } else {
             String::new()
         },
@@ -275,12 +291,20 @@ fn caso_html(c: &ResultadoCaso) -> String {
 // #region JUnit XML
 // O JUnit que GitHub Actions, GitLab e Jenkins leem: uma testsuite por suíte
 pub fn junit(e: &Execucao) -> String {
-    let t = e.totais();
+    // As contagens do JUnit são das <testcase> (com [antes]/[depois] e a suíte que não carregou)
+    let todos = || e.suites.iter().flat_map(|s| s.casos.iter());
+    let suites_com_erro = e.suites.iter().filter(|s| s.erro.is_some()).count();
+    let erros = todos()
+        .filter(|c| c.pulado.is_none() && c.erro_sem_resposta())
+        .count()
+        + suites_com_erro;
+    let falhas = todos()
+        .filter(|c| !c.passou && c.pulado.is_none() && !c.erro_sem_resposta())
+        .count();
     let mut s = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"AuraFetch\" tests=\"{}\" failures=\"{}\" skipped=\"{}\" time=\"{:.3}\" timestamp=\"{}\">\n",
-        t.casos,
-        t.falharam,
-        t.pulados,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites name=\"AuraFetch\" tests=\"{}\" failures=\"{falhas}\" errors=\"{erros}\" skipped=\"{}\" time=\"{:.3}\" timestamp=\"{}\">\n",
+        todos().count() + suites_com_erro,
+        todos().filter(|c| c.pulado.is_some()).count(),
         e.duracao_ms as f64 / 1000.0,
         xml(&e.inicio)
     );
@@ -288,13 +312,18 @@ pub fn junit(e: &Execucao) -> String {
         let falhas = suite
             .casos
             .iter()
-            .filter(|c| !c.passou && c.pulado.is_none())
+            .filter(|c| !c.passou && c.pulado.is_none() && !c.erro_sem_resposta())
+            .count();
+        let erros = suite
+            .casos
+            .iter()
+            .filter(|c| c.pulado.is_none() && c.erro_sem_resposta())
             .count()
             + usize::from(suite.erro.is_some());
         let pulados = suite.casos.iter().filter(|c| c.pulado.is_some()).count();
         let _ = writeln!(
             s,
-            "  <testsuite name=\"{}\" tests=\"{}\" failures=\"{falhas}\" skipped=\"{pulados}\" time=\"{:.3}\" file=\"{}\">",
+            "  <testsuite name=\"{}\" tests=\"{}\" failures=\"{falhas}\" errors=\"{erros}\" skipped=\"{pulados}\" time=\"{:.3}\" file=\"{}\">",
             xml(&suite.nome),
             suite.casos.len() + usize::from(suite.erro.is_some()),
             suite.duracao_ms as f64 / 1000.0,
@@ -303,7 +332,7 @@ pub fn junit(e: &Execucao) -> String {
         if let Some(erro) = &suite.erro {
             let _ = writeln!(
                 s,
-                "    <testcase name=\"(suíte)\" classname=\"{}\"><failure message=\"{}\"/></testcase>",
+                "    <testcase name=\"(suíte)\" classname=\"{}\"><error message=\"{}\"/></testcase>",
                 xml(&suite.nome),
                 xml(erro)
             );
@@ -343,9 +372,14 @@ pub fn junit(e: &Execucao) -> String {
                     .filter(|v| !v.passou)
                     .flat_map(|v| v.diff.iter().map(|l| format!("{l}\n")))
                     .collect();
+                let marca = if c.erro_sem_resposta() {
+                    "error"
+                } else {
+                    "failure"
+                };
                 let _ = writeln!(
                     s,
-                    "><failure message=\"{}\">{}</failure></testcase>",
+                    "><{marca} message=\"{}\">{}</{marca}></testcase>",
                     xml(&falhas.join("; ")),
                     xml(&format!("{}\n{detalhe}", falhas.join("\n")))
                 );
@@ -428,7 +462,7 @@ mod testes {
     fn junit_e_html() {
         let e = exemplo();
         let j = junit(&e);
-        assert!(j.contains("tests=\"3\" failures=\"1\" skipped=\"1\""));
+        assert!(j.contains("tests=\"3\" failures=\"1\" errors=\"0\" skipped=\"1\""));
         assert!(j.contains("name=\"Cria &lt;animal&gt;\""));
         assert!(j.contains("failure message=\"status: esperado 201, obtido 409\""));
         assert!(j.contains("<skipped message=\"execução interrompida\"/>"));

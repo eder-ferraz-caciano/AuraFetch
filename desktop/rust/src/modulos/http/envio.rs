@@ -12,6 +12,18 @@ use std::time::{Duration, Instant};
 
 use super::montagem::Pedido;
 
+// O prazo para a mensagem: "300 ms", "1,5 s", "30 s"
+pub fn prazo_em_texto(prazo: Duration) -> String {
+    let ms = prazo.as_millis();
+    if ms < 1000 {
+        format!("{ms} ms")
+    } else if ms % 1000 == 0 {
+        format!("{} s", ms / 1000)
+    } else {
+        format!("{:.1} s", ms as f64 / 1000.0).replace('.', ",")
+    }
+}
+
 // #region Tipos
 /// A resposta recebida.
 #[derive(Debug, Clone, PartialEq)]
@@ -250,8 +262,8 @@ fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
         || minusculo.contains("temporarily unavailable")
     {
         return format!(
-            "Sem resposta em {} s (prazo da requisição).",
-            prazo.as_secs()
+            "Sem resposta em {} (prazo da requisição).",
+            prazo_em_texto(prazo)
         );
     }
     match t.kind() {

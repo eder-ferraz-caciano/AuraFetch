@@ -32,6 +32,8 @@ pub struct Opcoes {
     /// Só os casos com este nome (o preparo e a limpeza rodam sempre).
     pub so_caso: Option<String>,
     pub cancelar: Arc<AtomicBool>,
+    /// Ctrl+C no terminal: não começa caso novo, mas a limpeza (depois) roda.
+    pub interromper: Arc<AtomicBool>,
 }
 
 /// Uma suíte para rodar: o conteúdo e o arquivo (a pasta dos snapshots).
@@ -119,6 +121,8 @@ pub struct Totais {
     pub pulados: usize,
     pub verificacoes: usize,
     pub verificacoes_falhas: usize,
+    /// Preparo (antes) ou limpeza (depois) que falharam: não são casos, mas reprovam a execução.
+    pub preparo_falhas: usize,
 }
 
 /// Maior corpo guardado no resultado (o resto é cortado, avisando).
@@ -126,6 +130,13 @@ pub const LIMITE_CORPO: usize = 256 * 1024;
 // #endregion
 
 // #region Execução
+impl ResultadoCaso {
+    // Não houve resposta (rede, prazo, variável sem valor): no JUnit é <error>, não <failure>
+    pub fn erro_sem_resposta(&self) -> bool {
+        self.erro.is_some() && self.resposta.is_none()
+    }
+}
+
 // Roda as suítes; `ao_terminar_caso` é chamado a cada caso (para a tela andar)
 pub fn rodar(
     entradas: Vec<Entrada>,
@@ -139,7 +150,7 @@ pub fn rodar(
     let mut suites: Vec<Option<ResultadoSuite>> = vec![None; entradas.len()];
     if quantas <= 1 {
         for (i, e) in entradas.iter().enumerate() {
-            if opcoes.cancelar.load(Ordering::Relaxed) || parou.load(Ordering::Relaxed) {
+            if parando(opcoes) || parou.load(Ordering::Relaxed) {
                 break;
             }
             suites[i] = Some(rodar_suite(
@@ -158,10 +169,7 @@ pub fn rodar(
                 s.spawn(|| {
                     loop {
                         let i = proxima.fetch_add(1, Ordering::SeqCst);
-                        if i >= entradas.len()
-                            || opcoes.cancelar.load(Ordering::Relaxed)
-                            || parou.load(Ordering::Relaxed)
-                        {
+                        if i >= entradas.len() || parando(opcoes) || parou.load(Ordering::Relaxed) {
                             break;
                         }
                         let r = rodar_suite(
@@ -184,7 +192,7 @@ pub fn rodar(
         ambiente: opcoes.ambiente.clone().unwrap_or_default(),
         suites: suites.into_iter().flatten().collect(),
         duracao_ms: inicio.elapsed().as_millis(),
-        cancelada: opcoes.cancelar.load(Ordering::Relaxed),
+        cancelada: parando(opcoes),
     }
 }
 
@@ -234,7 +242,7 @@ fn rodar_suite(
         preparo_ok &= c.passou || c.pulado.is_some();
         ao_terminar_caso(&suite.nome, &c);
         r.casos.push(c);
-        if !preparo_ok || cancelado(opcoes) {
+        if !preparo_ok || parando(opcoes) {
             break;
         }
     }
@@ -244,7 +252,7 @@ fn rodar_suite(
         }
         let c = if !preparo_ok {
             pulado(caso, "o preparo (antes) falhou")
-        } else if cancelado(opcoes) || parou.load(Ordering::Relaxed) {
+        } else if parando(opcoes) || parou.load(Ordering::Relaxed) {
             pulado(caso, "execução interrompida")
         } else {
             rodar_caso(caso, "caso", &mut vars, &contexto)
@@ -285,6 +293,11 @@ struct Contexto<'a> {
 // A execução foi cancelada pela tela
 fn cancelado(o: &Opcoes) -> bool {
     o.cancelar.load(Ordering::Relaxed)
+}
+
+// Cancelado ou interrompido (Ctrl+C): não começa caso nem suíte nova
+fn parando(o: &Opcoes) -> bool {
+    cancelado(o) || o.interromper.load(Ordering::Relaxed)
 }
 
 // Um caso marcado como pulado, com o motivo
@@ -593,9 +606,16 @@ impl Execucao {
                 t.falharam += 1;
             }
             for c in &s.casos {
-                t.casos += 1;
                 t.verificacoes += c.verificacoes.len();
                 t.verificacoes_falhas += c.verificacoes.iter().filter(|v| !v.passou).count();
+                // [antes] e [depois] não entram em "N de M casos"
+                if c.fase != "caso" {
+                    if !c.passou && c.pulado.is_none() {
+                        t.preparo_falhas += 1;
+                    }
+                    continue;
+                }
+                t.casos += 1;
                 if c.pulado.is_some() {
                     t.pulados += 1;
                 } else if c.passou {
@@ -610,7 +630,8 @@ impl Execucao {
 
     // Tudo passou (e nada foi cancelado)
     pub fn passou(&self) -> bool {
-        !self.cancelada && self.totais().falharam == 0
+        let t = self.totais();
+        !self.cancelada && t.falharam == 0 && t.preparo_falhas == 0
     }
 }
 // #endregion

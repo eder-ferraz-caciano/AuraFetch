@@ -91,11 +91,11 @@ casos:
               minItems: 1
               items:
                   type: object
-                  required: [id, nome, papel, total_animais]
+                  required: [id, nome, papel, totalAnimais]
                   properties:
                       id: { type: integer, minimum: 1 }
                       papel: { enum: [dono, gerente, veterinario, funcionario] }
-                      total_animais: { type: integer, minimum: 0 }
+                      totalAnimais: { type: integer, minimum: 0 }
 
     - nome: Busca o animal pelo brinco
       pedido:
@@ -139,7 +139,7 @@ casos:
           status: 200
           json:
               - { caminho: $, tamanho: 1 }
-              - { caminho: "$[0].peso_kg", igual: 412.5 }
+              - { caminho: "$[0].pesoKg", igual: 412.5 }
 
     - nome: Pesagem em mês fechado é 409
       pedido:

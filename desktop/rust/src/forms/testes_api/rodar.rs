@@ -47,6 +47,7 @@ impl FrmTestesApi {
             atualizar_snapshots: pedido.atualizar_snapshots,
             so_caso: pedido.caso.clone(),
             cancelar: cancelar.clone(),
+            ..Default::default()
         };
         self.data.ultimo_pedido = Some(Pedido { atualizar_snapshots: false, ..pedido });
         self.data.cancelar = Some(cancelar);
