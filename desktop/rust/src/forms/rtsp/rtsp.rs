@@ -349,8 +349,12 @@ impl FrmRtsp {
                 .replace(&e.senha, "***"),
             _ => value,
         };
-        self.memDiagnostico
-            .set_text(ui, format!("✖ O vídeo não abriu:\n{mensagem}"));
+        // Falta de GStreamer/decodificador: diz o que instalar, com o erro cru embaixo
+        let texto = match crate::modulos::rtsp::decodificador::explicar(&mensagem) {
+            Some(explicacao) => format!("✖ {explicacao}\n\nDetalhe: {mensagem}"),
+            None => format!("✖ O vídeo não abriu:\n{mensagem}"),
+        };
+        self.memDiagnostico.set_text(ui, texto);
     }
 
     // Liga e desliga o som da câmera
@@ -830,6 +834,8 @@ impl FrmRtsp {
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");
         self.mostrar_video(ui, false);
+        // A thread do decodificador sai no laço seguinte: depois dela, devolve a memória
+        ui.set_timeout(1500, |_| crate::compartilhado::memoria::devolver_ao_sistema());
     }
 
     // Mostra a área do vídeo/foto ou o aviso de nenhuma câmera conectada

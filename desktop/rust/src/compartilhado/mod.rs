@@ -8,6 +8,7 @@ pub mod datas;
 pub mod erros;
 pub mod estados;
 pub mod janela;
+pub mod memoria;
 pub mod paleta;
 pub mod realce;
 pub mod rede;
