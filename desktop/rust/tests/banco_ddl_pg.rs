@@ -210,6 +210,16 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
         assert_eq!(d, lido, "Aplicar sem mudança alterou {id}");
     }
 
+    // 3b. Leitura abandonada: a sessão do app é encerrada no servidor (pg_stat_activity)
+    let abandonada = conexao.conectar(&a.senha).expect("outra sessão");
+    let id = aura_fetch::modulos::banco::conexao::id_da_sessao(&abandonada, TipoBanco::Postgres).expect("pid");
+    let viva = |pid: i64| texto(&escrita, &format!("SELECT count(*)::text FROM pg_stat_activity WHERE pid = {pid}"));
+    assert_eq!(viva(id), "1");
+    aura_fetch::modulos::banco::conexao::encerrar_sessao(&conexao, &a.senha, id).expect("encerrar");
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(viva(id), "0", "a sessão abandonada não ficou aberta no servidor");
+    drop(abandonada);
+
     // 4. Queda da conexão no meio: o servidor derruba a sessão do app; a leitura dá erro claro
     let pid = texto(&db, "SELECT pg_backend_pid()::text");
     escrita.execute(&format!("SELECT pg_terminate_backend({pid})"), &[]).expect("derrubar a sessão");

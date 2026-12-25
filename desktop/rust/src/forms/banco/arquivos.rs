@@ -92,28 +92,75 @@ impl FrmBanco {
     // Gera e grava o arquivo (o realce da tabela escolhida não vai para a exportação)
     pub(super) fn exportar(&mut self, ui: &mut Ui, caminho: &str, formato: Formato) {
         let Some(d) = self.diagrama(ui) else { return };
+        // O desenho e a planilha saem em segundo plano: com centenas de tabelas, a tela
+        // não congela; o status mostra o andamento
+        if matches!(formato, Formato::Png | Formato::Pdf | Formato::Svg | Formato::Planilha) {
+            if self.data.exportando {
+                self.lblStatus.set_text(ui, "⏳ Ainda exportando o arquivo anterior…");
+                return;
+            }
+            self.data.exportando = true;
+            let nome = match formato {
+                Formato::Png => "a imagem PNG",
+                Formato::Pdf => "o PDF",
+                Formato::Svg => "o SVG",
+                _ => "a planilha",
+            };
+            self.lblStatus.set_text(ui, format!("⏳ Gerando {nome} de {} tabela(s)…", d.tabelas.iter().filter(|t| !t.oculta).count()));
+            let dono = self.form.id;
+            let destino = caminho.to_string();
+            ui.background(
+                dono,
+                move || {
+                    let bytes = match formato {
+                        Formato::Png => desenho::svg_para_png(&cena::svg(&d, None), 2.0),
+                        Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None)),
+                        Formato::Svg => Ok(cena::svg(&d, None).into_bytes()),
+                        _ => planilha::dicionario(&d),
+                    }?;
+                    std::fs::write(&destino, bytes).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &destino))
+                },
+                {
+                    let caminho = caminho.to_string();
+                    move |ui, resultado: Result<(), String>| {
+                        ui.with_form::<FrmBanco>(dono, move |form, ui| {
+                            form.data.exportando = false;
+                            form.exportado(ui, &caminho, resultado, "");
+                        });
+                    }
+                },
+            );
+            return;
+        }
         let bytes: Result<Vec<u8>, String> = match formato {
             Formato::Png => desenho::svg_para_png(&cena::svg(&d, None), 2.0),
             Formato::Svg => Ok(cena::svg(&d, None).into_bytes()),
-            Formato::Pdf => desenho::svg_para_pdf(&cena::svg(&d, None)),
+            Formato::Pdf => desenho::svg_para_pdf_paginas(&cena::svg(&d, None)),
             Formato::Planilha => planilha::dicionario(&d),
             Formato::Json => modelo::para_json(&d).map(String::into_bytes),
             Formato::DdlPostgres => Ok(ddl::gerar(&d, Dialeto::Postgres).into_bytes()),
             Formato::DdlMysql => Ok(ddl::gerar(&d, Dialeto::Mysql).into_bytes()),
         };
         let gravado = bytes.and_then(|b| std::fs::write(caminho, b).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, caminho)));
+        if gravado.is_ok() {
+            if formato == Formato::Json {
+                // O arquivo vira o projeto: o layout passa a ser salvo com ele
+                self.data.projeto = format!("arquivo:{caminho}");
+                self.salvar_visao(ui);
+            }
+            if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) {
+                let dialeto = if formato == Formato::DdlMysql { Dialeto::Mysql } else { Dialeto::Postgres };
+                let _ = self.clpBanco.copy_text(ui, &ddl::gerar(&d, dialeto));
+            }
+        }
+        let extra = if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) { " (e copiado)" } else { "" };
+        self.exportado(ui, caminho, gravado, extra);
+    }
+
+    // O fim da exportação: o status e o aviso
+    fn exportado(&mut self, ui: &mut Ui, caminho: &str, gravado: Result<(), String>, extra: &str) {
         match gravado {
             Ok(()) => {
-                if formato == Formato::Json {
-                    // O arquivo vira o projeto: o layout passa a ser salvo com ele
-                    self.data.projeto = format!("arquivo:{caminho}");
-                    self.salvar_visao(ui);
-                }
-                if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) {
-                    let dialeto = if formato == Formato::DdlMysql { Dialeto::Mysql } else { Dialeto::Postgres };
-                    let _ = self.clpBanco.copy_text(ui, &ddl::gerar(&d, dialeto));
-                }
-                let extra = if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) { " (e copiado)" } else { "" };
                 self.lblStatus.set_text(ui, format!("✓ Salvo em {caminho}{extra}"));
                 crate::compartilhado::avisos::sucesso(ui, "Exportado", caminho);
             }

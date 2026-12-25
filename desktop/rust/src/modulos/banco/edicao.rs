@@ -197,6 +197,7 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     while let Some(p) = partes.next_if(|p| !eh_palavra(p)) {
         tipo.push(p);
     }
+    validar_tipo(&nome, &tipo)?;
     let mut coluna = Coluna { nome, tipo: tipo.join(" "), nulo: false, comentario, ..Default::default() };
     let mut alvo = None;
     while let Some(p) = partes.next() {
@@ -220,6 +221,31 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
         coluna.nulo = false;
     }
     Ok((coluna, alvo))
+}
+
+/// As palavras que continuam um tipo (`character varying`, `timestamp with time zone`,
+/// `int unsigned`, `interval day to second`).
+const CONTINUA_TIPO: [&str; 17] = [
+    "varying", "precision", "with", "without", "time", "zone", "unsigned", "signed", "zerofill", "auto_increment", "to", "year", "month", "day", "hour",
+    "minute", "second",
+];
+
+// O tipo: uma palavra (com parênteses, colchetes e schema) e, depois, só as palavras que
+// continuam um tipo. `nome com espaço int` cai aqui: o nome com espaço precisa de aspas
+fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
+    let Some(primeiro) = tipo.first() else { return Ok(()) };
+    let base = |t: &str| t.split(['(', '[']).next().unwrap_or("").to_string();
+    let palavra_ok = |t: &str| {
+        let b = base(t);
+        !b.is_empty() && (b.starts_with('"') || b.split('.').all(|p| !p.is_empty() && (valido(p) || p.starts_with('"'))))
+    };
+    let sobra = tipo[1..].iter().find(|t| !CONTINUA_TIPO.contains(&base(t).to_lowercase().as_str()));
+    if !palavra_ok(primeiro) || sobra.is_some() {
+        let tudo = tipo.join(" ");
+        let sugestao = if tipo.len() > 1 { format!(" Se o nome tem espaço, use aspas: \"{nome} {}\" {}.", tipo[..tipo.len() - 1].join(" "), tipo[tipo.len() - 1]) } else { String::new() };
+        return Err(format!("\"{tudo}\" não é um tipo válido.{sugestao}"));
+    }
+    Ok(())
 }
 
 // Os pedaços da linha separados por espaço, sem quebrar aspas ('texto', "nome") nem
@@ -336,9 +362,12 @@ fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(Stri
     Err(format!("a tabela de destino \"{tabela}\" não existe no diagrama."))
 }
 
-// Nome simples de identificador (sem aspas)
+// Nome sem aspas: letras (com acento), números, _, $ e emoji; sem espaço nem o que o
+// editor usa (aspas, parênteses, ponto, vírgula, #, -, colchetes); não começa com número
 fn valido(nome: &str) -> bool {
-    !nome.is_empty() && nome.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') && !nome.starts_with(|c: char| c.is_ascii_digit())
+    !nome.is_empty()
+        && !nome.starts_with(|c: char| c.is_ascii_digit())
+        && nome.chars().all(|c| !c.is_whitespace() && !c.is_control() && !"\"'(),.#;[]-`=<>+*/".contains(c))
 }
 // #endregion
 
@@ -433,6 +462,22 @@ mod testes {
         assert!(texto.contains("\"coluna ção\" null # Com # no meio"), "{texto}");
         assert!(texto.contains("\"pk\" int null"), "{texto}");
         assert_eq!(nome_para_texto(&original, "dados.Tabela Com Espaço"), "dados.\"Tabela Com Espaço\"");
+    }
+
+    #[test]
+    fn tipo_invalido_e_nome_com_acento() {
+        let mut d = Diagrama::default();
+        let e = aplicar(&mut d, None, "t", "nome com espaço int").unwrap_err();
+        assert!(e.contains("não é um tipo válido") && e.contains("\"nome com espaço\" int"), "{e}");
+        assert!(aplicar(&mut d, None, "t", "x varchar(10) lixo").is_err());
+        // Acento e emoji sem aspas; tipos de várias palavras continuam valendo
+        let id = aplicar(&mut d, None, "situação", "situação tipo_animal\n🐄 text\nem timestamp(3) without time zone\nn int unsigned\nv character varying(30)[]").unwrap();
+        assert_eq!(id, "situação");
+        let t = d.tabela("situação").unwrap();
+        assert!(t.coluna("situação").is_some() && t.coluna("🐄").is_some());
+        assert_eq!(t.coluna("em").unwrap().tipo, "timestamp(3) without time zone");
+        let texto = para_texto(&d, "situação");
+        assert!(texto.starts_with("situação tipo_animal"), "sem aspas: {texto}");
     }
 
     #[test]

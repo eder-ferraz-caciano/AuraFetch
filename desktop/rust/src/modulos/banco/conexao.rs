@@ -79,7 +79,7 @@ impl TipoBanco {
     }
 
     // O driver do aylis para o tipo
-    fn driver(self) -> Result<Arc<dyn DbDriver>, String> {
+    pub fn driver(self) -> Result<Arc<dyn DbDriver>, String> {
         match self {
             TipoBanco::Postgres => aylis::db::PostgresDriver::default().driver(),
             TipoBanco::Mysql => aylis::db::MySqlDriver::default().driver(),
@@ -178,10 +178,36 @@ impl Conexao {
             TipoBanco::Sqlserver => None,
         };
         if let Some(sql) = somente_leitura {
-            db.execute(sql, &[]).map_err(|e| format!("não foi possível abrir a sessão só leitura: {}.", limpar_erro(&e.to_string())))?;
+            db.execute(sql, &[]).map_err(|e| format!("Não foi possível abrir a sessão só leitura: {}.", limpar_erro(&e.to_string())))?;
         }
         Ok(db)
     }
+}
+
+// O número da sessão no servidor (para encerrá-la se a leitura for abandonada)
+pub fn id_da_sessao(db: &Db, tipo: TipoBanco) -> Option<i64> {
+    let sql = match tipo {
+        TipoBanco::Postgres => "SELECT pg_backend_pid()::bigint AS id",
+        TipoBanco::Mysql => "SELECT CONNECTION_ID() AS id",
+        TipoBanco::Sqlserver => "SELECT CAST(@@SPID AS bigint) AS id",
+        TipoBanco::Sqlite => return None,
+    };
+    let linhas = db.query(sql, &[]).ok()?;
+    let valor = linhas.first()?.values().first()?.clone();
+    <i64 as aylis::db::FromDb>::from_db(&valor)
+}
+
+// Encerra no servidor a sessão de uma leitura abandonada (Cancelar ou limite), por uma
+// conexão de controle curta: sem isso, a sessão e o socket ficam abertos lá
+pub fn encerrar_sessao(conexao: &Conexao, senha: &str, id: i64) -> Result<(), String> {
+    let sql = match conexao.tipo {
+        TipoBanco::Postgres => format!("SELECT pg_terminate_backend({id})"),
+        TipoBanco::Mysql => format!("KILL {id}"),
+        TipoBanco::Sqlserver => format!("KILL {id}"),
+        TipoBanco::Sqlite => return Ok(()),
+    };
+    let controle = conexao.conectar(senha)?;
+    controle.query(&sql, &[]).map(|_| ()).map_err(|e| limpar_erro(&e.to_string()))
 }
 
 // A porta digitada: vazia é a padrão; fora de 1..65535 é erro
@@ -233,19 +259,49 @@ pub fn erro_conhecido(erro: &str) -> Option<&'static str> {
     pares.iter().find(|(chaves, _)| chaves.iter().any(|c| if c.starts_with('(') { m.ends_with(c) || m.contains(&format!("{c}.")) || m.contains(&format!("{c} ")) } else { m.contains(c) })).map(|(_, msg)| *msg)
 }
 
-// A mensagem do driver em português, sem a senha
+// A mensagem do driver em português, sem a senha, começando com maiúscula
 fn traduzir_erro(erro: &str) -> String {
+    maiuscula(&traduzir_erro_cru(erro))
+}
+
+// A primeira letra em maiúscula
+fn maiuscula(texto: &str) -> String {
+    let mut letras = texto.chars();
+    letras.next().map(|c| c.to_uppercase().chain(letras).collect()).unwrap_or_default()
+}
+
+// O texto entre as primeiras aspas duplas (o nome do banco no 3D000)
+fn entre_aspas(texto: &str) -> Option<&str> {
+    let inicio = texto.find('"')? + 1;
+    let fim = texto[inicio..].find('"')? + inicio;
+    Some(&texto[inicio..fim])
+}
+
+fn traduzir_erro_cru(erro: &str) -> String {
     let erro = &limpar_erro(erro);
-    let minusculo = erro.to_lowercase();
-    if let Some(msg) = erro_conhecido(erro).filter(|_| !minusculo.contains("refused")) {
+    let m = erro.to_lowercase();
+    if m.contains("3d000") || m.contains("unknown database") || m.contains("cannot open database") || (m.contains("database") && m.contains("does not exist")) {
+        return match entre_aspas(erro).or_else(|| erro.split('\'').nth(1)) {
+            Some(nome) => format!("o banco \"{nome}\" não existe nesse servidor (confira o nome do banco)."),
+            None => "esse banco não existe no servidor (confira o nome do banco).".into(),
+        };
+    }
+    if m.contains("lookup address") || m.contains("name or service not known") || m.contains("no such host") || m.contains("nodename nor servname") || m.contains("temporary failure in name resolution") {
+        return "não achei esse servidor pelo nome (confira o endereço e a rede).".into();
+    }
+    if m.contains("refused") {
+        return "o servidor recusou a conexão nessa porta (ele está no ar? a porta é essa?).".into();
+    }
+    if m.contains("fill whole buffer") || m.contains("server disconnected") || m.contains("disconnected") || m.contains("packets out of order") || m.contains("invalid packet") {
+        return "o servidor fechou a conexão antes de responder (a porta é mesmo de um banco desse tipo?).".into();
+    }
+    if let Some(msg) = erro_conhecido(erro) {
         return format!("{msg}.");
     }
-    if minusculo.contains("password") || minusculo.contains("authentication") || minusculo.contains("login failed") || minusculo.contains("access denied") {
+    if m.contains("password") || m.contains("authentication") || m.contains("login failed") || m.contains("access denied") || m.contains("28p01") {
         "o banco recusou o usuário ou a senha.".into()
-    } else if minusculo.contains("refused") || minusculo.contains("timed out") || minusculo.contains("timeout") {
-        format!("não foi possível chegar ao banco (o servidor está no ar e a porta está certa?). Detalhe: {erro}.")
     } else {
-        format!("falha ao conectar: {erro}.")
+        format!("não foi possível conectar. Detalhe do servidor: {erro}.")
     }
 }
 // #endregion
@@ -294,9 +350,20 @@ mod testes {
 
     #[test]
     fn mensagens_amigaveis() {
-        assert_eq!(traduzir_erro("unable to open database file: /nao/existe.db (14)"), "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?).");
-        assert_eq!(traduzir_erro("file is not a database (26)"), "o arquivo não é um banco SQLite (ou está corrompido).");
+        assert_eq!(traduzir_erro("unable to open database file: /nao/existe.db (14)"), "Não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?).");
+        assert_eq!(traduzir_erro("file is not a database (26)"), "O arquivo não é um banco SQLite (ou está corrompido).");
         assert!(erro_conhecido("bytes remaining on stream").unwrap().contains("caiu"));
+        // Os da r3, todos em português e com maiúscula
+        assert_eq!(traduzir_erro(r#"database "nao_existe_db" does not exist (3D000)"#), r#"O banco "nao_existe_db" não existe nesse servidor (confira o nome do banco)."#);
+        assert!(traduzir_erro("failed to lookup address information: Name or service not known").starts_with("Não achei esse servidor"));
+        assert!(traduzir_erro("Could not connect to address 127.0.0.1:3306': Connection refused").starts_with("O servidor recusou a conexão"));
+        assert!(traduzir_erro("An error occurred during the attempt of performing I/O: failed to fill whole buffer").starts_with("O servidor fechou a conexão antes de responder"));
+        assert!(traduzir_erro("server disconnected").starts_with("O servidor fechou a conexão"));
+        assert!(traduzir_erro("Unknown database 'xyz'").contains(r#""xyz" não existe"#));
+        for e in ["x (3D000)", "Name or service not known", "refused", "fill whole buffer", "algo estranho"] {
+            let t = traduzir_erro(e);
+            assert!(t.starts_with(|c: char| c.is_uppercase()), "{t}");
+        }
         let sqlite = Conexao { tipo: TipoBanco::Sqlite, banco: "/nao/existe/novo.db".into(), ..Default::default() };
         assert!(sqlite.validar().unwrap_err().contains("não existe"));
         assert!(!std::path::Path::new("/nao/existe/novo.db").exists());
@@ -354,7 +421,7 @@ mod testes {
 
     #[test]
     fn erro_sem_senha() {
-        assert_eq!(traduzir_erro("password authentication failed for user x"), "o banco recusou o usuário ou a senha.");
+        assert_eq!(traduzir_erro("password authentication failed for user x"), "O banco recusou o usuário ou a senha.");
     }
 }
 // #endregion

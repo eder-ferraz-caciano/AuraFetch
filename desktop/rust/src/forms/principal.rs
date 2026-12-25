@@ -190,6 +190,44 @@ impl FrmPrincipal {
         }
     }
 
+    // qa_captura: o PNG da janela (ou de um componente) num caminho absoluto
+    pub fn mcpQaCaptura_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let caminho = a["caminho"].as_str().unwrap_or("").trim().to_string();
+        let destino = std::path::Path::new(&caminho);
+        if !destino.is_absolute() || !caminho.to_ascii_lowercase().ends_with(".png") {
+            return Err("caminho: um arquivo .png com caminho absoluto (ex.: /tmp/tela.png).".into());
+        }
+        let alvo = match a["alvo"].as_str().map(str::trim).filter(|t| !t.is_empty()) {
+            Some(nome) => ui.find_path(nome).ok_or_else(|| format!("alvo \"{nome}\" não existe (use o nome ou o caminho, como frmBanco.pnlConfirma)."))?,
+            None => self.form.id,
+        };
+        let escala = a["escala"].as_f64().unwrap_or(1.0).clamp(0.25, 3.0) as f32;
+        let imagem = ui.snapshot(alvo, escala).ok_or("Sem o desenho fora da tela nesta plataforma.")?;
+        let aylis::prelude::ImageSource::Encoded(png) = imagem.source() else {
+            return Err("A captura não saiu em PNG.".into());
+        };
+        if png.len() < 24 {
+            return Err("A captura saiu vazia.".into());
+        }
+        let (largura, altura) = (u32::from_be_bytes([png[16], png[17], png[18], png[19]]), u32::from_be_bytes([png[20], png[21], png[22], png[23]]));
+        std::fs::write(destino, png).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &caminho))?;
+        aylis::prelude::McpTool::reply(ui, serde_json::json!({ "arquivo": caminho, "largura": largura, "altura": altura }));
+        Ok(())
+    }
+
+    // qa_avisos: os últimos toasts (título, texto, tipo, há quantos segundos)
+    pub fn mcpQaAvisos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let limite = a["limite"].as_u64().unwrap_or(10).clamp(1, 50) as usize;
+        let lista: Vec<serde_json::Value> = crate::compartilhado::avisos::recentes(limite)
+            .into_iter()
+            .map(|(titulo, texto, tipo, segundos)| serde_json::json!({ "titulo": titulo, "texto": texto, "tipo": tipo, "segundos": (segundos * 10.0).round() / 10.0 }))
+            .collect();
+        aylis::prelude::McpTool::reply(ui, serde_json::json!({ "avisos": lista }));
+        Ok(())
+    }
+
     // Mostra na tela os erros inesperados (panic) que aconteceram desde a última vez
     pub fn tmrErros_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         crate::compartilhado::erros::mostrar_pendentes(ui);

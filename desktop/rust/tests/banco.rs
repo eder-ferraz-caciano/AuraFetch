@@ -46,11 +46,12 @@ fn abre_vazia_e_desenha_do_zero() {
 
     assert!(h.ui.click(f.btnNovo.id()));
     h.settle();
-    assert!(f.pnlDesenho.visible(&h.ui));
+    assert!(f.estVazio.visible(&h.ui), "diagrama novo sem tabelas: estado vazio");
     f.edtNomeTabela.set_text(&mut h.ui, "lotes");
     f.memColunas.set_text(&mut h.ui, "id serial pk\nnome varchar(80) # O nome do lote");
     assert!(h.ui.click(f.btnAplicar.id()));
     h.settle();
+    assert!(f.pnlDesenho.visible(&h.ui) && !f.estVazio.visible(&h.ui));
     assert!(h.ui.click(f.btnNovaTabela.id()));
     h.settle();
     f.edtNomeTabela.set_text(&mut h.ui, "animais");

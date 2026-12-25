@@ -31,7 +31,7 @@ impl FrmBanco {
 
     // Editor pronto para uma tabela nova (com um id de exemplo)
     pub(super) fn nova_tabela(&mut self, ui: &mut Ui) {
-        if self.estVazio.visible(ui) {
+        if self.diagrama(ui).is_none() {
             let diagrama = crate::modulos::banco::modelo::Diagrama { nome: "Novo diagrama".into(), versao: crate::modulos::banco::modelo::Diagrama::VERSAO, ..Default::default() };
             self.carregar(ui, diagrama, String::new(), "do zero");
         }

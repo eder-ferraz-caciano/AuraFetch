@@ -110,10 +110,18 @@ impl FrmBanco {
         }
         let dono = self.form.id();
         let para_ler = conexao.clone();
+        // A sessão do servidor fica anotada: se a leitura for abandonada, ela é encerrada lá
+        let sessao = std::sync::Arc::new(std::sync::Mutex::new(None));
+        self.data.leitura = Some((conexao.clone(), senha.clone(), sessao.clone()));
+        // O status antigo ("Salvo em…") sai: agora a tela está lendo
+        self.lblStatus.set_text(ui, format!("⏳ Lendo o schema de {}…", conexao.rotulo()));
         ui.background(
             dono,
             move || {
                 let db = para_ler.conectar(&senha)?;
+                if let Ok(mut s) = sessao.lock() {
+                    *s = conexao_banco::id_da_sessao(&db, para_ler.tipo);
+                }
                 catalogo::ler(&db, para_ler.tipo, &para_ler.banco).map(|d| (d, senha))
             },
             move |ui, resultado| {
@@ -126,6 +134,7 @@ impl FrmBanco {
                         Ok((diagrama, senha)) => form.schema_lido(ui, conexao, diagrama, &senha, !digitada.is_empty()),
                         Err(erro) => {
                             form.lblConexao.set_text(ui, format!("⚠ {erro}"));
+                            form.lblStatus.set_text(ui, format!("⚠ A leitura não deu certo: {erro}"));
                             if form.diagrama(ui).is_none_or(|d| d.tabelas.is_empty()) {
                                 estados::mostrar(ui, form.estVazio.id(), form.pnlDesenho.id(), Estado::Erro(&erro));
                             }
@@ -138,6 +147,7 @@ impl FrmBanco {
 
     // A leitura acabou (ou foi abandonada): Ler de volta, sem Cancelar nem relógio
     fn fim_da_leitura(&mut self, ui: &mut Ui) {
+        self.data.leitura = None;
         self.btnLer.set_enabled(ui, true);
         self.btnCancelarLeitura.set_visible(ui, false);
         self.tmrLeitura.set_enabled(ui, false);
@@ -147,8 +157,17 @@ impl FrmBanco {
     // que estava na tela continua
     pub(super) fn cancelar_leitura(&mut self, ui: &mut Ui, aviso: &str) {
         self.data.geracao += 1;
+        // Encerra a sessão no servidor (em segundo plano: o servidor pode estar mudo)
+        if let Some((conexao, senha, sessao)) = self.data.leitura.take() {
+            std::thread::spawn(move || {
+                if let Some(id) = sessao.lock().ok().and_then(|s| *s) {
+                    let _ = conexao_banco::encerrar_sessao(&conexao, &senha, id);
+                }
+            });
+        }
         self.fim_da_leitura(ui);
         self.lblConexao.set_text(ui, format!("⚠ {aviso}"));
+        self.lblStatus.set_text(ui, format!("⚠ {aviso}"));
         if self.diagrama(ui).is_none_or(|d| d.tabelas.is_empty()) {
             estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Erro(aviso));
         }
@@ -250,11 +269,10 @@ impl FrmBanco {
     }
 
     // Esquece a conexão escolhida, a senha e o layout dela
-    pub(super) fn esquecer_salva(&mut self, ui: &mut Ui) {
-        let Some(indice) = usize::try_from(self.cmbSalvas.item_index(ui)).ok().filter(|i| *i < self.data.conexoes.len()) else {
-            self.lblConexao.set_text(ui, "Escolha a conexão a esquecer.");
+    pub(super) fn esquecer_salva(&mut self, ui: &mut Ui, indice: usize) {
+        if indice >= self.data.conexoes.len() {
             return;
-        };
+        }
         let c = self.data.conexoes.remove(indice);
         let senha = conexao_banco::esquecer_senha(&c);
         let _ = self.stoBanco.remove(ui, &crate::modulos::banco::visao::chave(&format!("db:{}", c.chave())));

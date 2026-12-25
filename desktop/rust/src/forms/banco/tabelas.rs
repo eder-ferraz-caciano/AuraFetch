@@ -4,6 +4,8 @@
 #[allow(unused_imports)]
 use super::*;
 
+use crate::compartilhado::estados::{self, Estado};
+use aylis::prelude::handles::Handle;
 use crate::modulos::banco::modelo::{Diagrama, Tabela};
 
 impl FrmBanco {
@@ -37,6 +39,17 @@ impl FrmBanco {
     // Refaz a lista: ● visível, ○ oculta, ◐ só chaves
     pub(super) fn atualizar_lista(&mut self, ui: &mut Ui) {
         let Some(d) = self.diagrama(ui) else { return };
+        // Diagrama sem tabelas (depois de Novo ou de excluir a última): o estado vazio explica
+        if d.tabelas.is_empty() {
+            estados::mostrar(
+                ui,
+                self.estVazio.id(),
+                self.pnlDesenho.id(),
+                Estado::Vazio { titulo: "Diagrama vazio", texto: "Escreva os campos na aba Editar e clique em Aplicar, ou importe um .sql.", icone: "material:schema" },
+            );
+        } else if self.estVazio.visible(ui) {
+            estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Pronto);
+        }
         let mostrar_schema = d.schemas().iter().filter(|s| !s.is_empty()).count() > 1;
         let mut ids = Vec::new();
         let mut rotulos = Vec::new();

@@ -61,6 +61,11 @@ pub struct Data {
     segundos_lendo: u32,
     /// A ação esperando o "Confirmar" da barra de confirmação.
     pendente: Option<Pendente>,
+    /// Uma exportação pesada (PNG, PDF, SVG, planilha) em segundo plano.
+    exportando: bool,
+    /// A leitura em andamento: a conexão, a senha (só na memória, até ela acabar) e o número
+    /// da sessão no servidor, para encerrá-la se a leitura for abandonada.
+    leitura: Option<(crate::modulos::banco::conexao::Conexao, String, std::sync::Arc<std::sync::Mutex<Option<i64>>>)>,
 }
 
 /// O que a barra de confirmação vai fazer.
@@ -68,6 +73,8 @@ pub struct Data {
 pub(super) enum Pendente {
     Novo,
     Excluir(String),
+    /// Esquecer a conexão salva deste índice (e a senha no chaveiro).
+    Esquecer(usize),
 }
 // #endregion
 
@@ -97,6 +104,12 @@ impl FrmBanco {
 
     // Ctrl+Z e Ctrl+Shift+Z (ou Ctrl+Y) no diagrama; nos campos de texto, ficam com o campo
     pub fn frmBanco_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Form, value: KeyEvent) -> Result<(), String> {
+        // Esc fecha a confirmação de qualquer lugar da tela
+        if value.key == Key::Escape && self.pnlConfirma.visible(ui) {
+            self.fechar_confirmacao(ui);
+            ui.suppress_key();
+            return Ok(());
+        }
         if !value.modifiers.ctrl || value.modifiers.alt {
             return Ok(());
         }
@@ -176,6 +189,12 @@ impl FrmBanco {
 
     // A porta é conferida enquanto se digita (o erro aparece no próprio campo)
     pub fn edtPorta_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        // Colar ou digitar por automação passa por fora do filtro: só os números ficam
+        let numeros: String = value.chars().filter(char::is_ascii_digit).take(5).collect();
+        if numeros != value {
+            self.edtPorta.set_text(ui, numeros.clone());
+        }
+        let value = numeros;
         let erro = crate::modulos::banco::conexao::ler_porta(&value).err().unwrap_or_default();
         self.edtPorta.set_error(ui, erro);
     }
@@ -205,7 +224,12 @@ impl FrmBanco {
 
     // Esquece a conexão salva e a senha dela no chaveiro
     pub fn btnEsquecer_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        self.esquecer_salva(ui);
+        let Some(indice) = usize::try_from(self.cmbSalvas.item_index(ui)).ok().filter(|i| *i < self.data.conexoes.len()) else {
+            self.lblConexao.set_text(ui, "Escolha a conexão a esquecer.");
+            return;
+        };
+        let rotulo = self.data.conexoes[indice].rotulo();
+        self.pedir_confirmacao(ui, Pendente::Esquecer(indice), &format!("Esquecer a conexão {rotulo}? A senha guardada no chaveiro também sai."), "Esquecer");
     }
     // #endregion
 
@@ -290,6 +314,10 @@ impl FrmBanco {
         self.data.pendente = Some(acao);
         self.lblConfirma.set_text(ui, pergunta);
         self.btnConfirmaSim.set_text(ui, botao);
+        // Sobreposta ao desenho, na largura dele: não empurra nem corta o resto da tela
+        if let Some(area) = ui.bounds(self.pnlCanvas.id) {
+            let _ = ui.set_prop(self.pnlConfirma.id, "width", (area.width - 24.0).max(320.0) as f64);
+        }
         self.pnlConfirma.set_visible(ui, true);
         self.btnConfirmaNao.set_focus(ui);
     }
@@ -305,6 +333,7 @@ impl FrmBanco {
                     self.excluir_tabela(ui);
                 }
             }
+            Some(Pendente::Esquecer(indice)) => self.esquecer_salva(ui, indice),
             None => {}
         }
     }

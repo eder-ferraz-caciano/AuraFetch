@@ -2,7 +2,7 @@
 //! FKs reais no fim (`ALTER TABLE ... ADD CONSTRAINT`, o que funciona mesmo com ciclos). Os
 //! tipos vêm de outro banco são traduzidos (serial ↔ AUTO_INCREMENT, boolean, jsonb...).
 
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Tabela, TipoUsuario};
+use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Regra, Tabela, TipoUsuario};
 
 // #region Tipos
 /// O banco de destino do DDL.
@@ -130,14 +130,35 @@ impl Contexto<'_> {
         }
         linhas.extend(depois);
         let mut avisos = Vec::new();
-        for r in &tabela.regras {
+        // No MySQL, o CHECK do domínio vira um CHECK no campo (VALUE → o nome do campo)
+        let mut regras = tabela.regras.clone();
+        if dialeto == Dialeto::Mysql {
+            for c in &tabela.colunas {
+                if let Some(t) = tipo_do_usuario(self.diagrama, &c.tipo).filter(|t| t.tipo == "dominio" && !t.regra.trim().is_empty()) {
+                    let expressao = t.regra.trim().strip_prefix("CHECK").unwrap_or(t.regra.trim()).trim();
+                    let expressao = trocar_palavra(expressao, "VALUE", &format!("\"{}\"", c.nome.replace('"', "\"\"")));
+                    regras.push(Regra { nome: format!("{}_{}_{}", tabela.nome, c.nome, t.nome), expressao });
+                }
+            }
+        }
+        // MySQL 3823: um CHECK não pode usar campo de FK com ação (CASCADE, SET NULL...)
+        let com_acao: Vec<&String> = self
+            .diagrama
+            .ligacoes
+            .iter()
+            .filter(|l| !l.inferida && l.de == tabela.id() && [&l.ao_excluir, &l.ao_atualizar].iter().any(|a| !a.trim().is_empty() && !a.eq_ignore_ascii_case("NO ACTION") && !a.eq_ignore_ascii_case("RESTRICT")))
+            .flat_map(|l| l.de_colunas.iter())
+            .collect();
+        for r in &regras {
+            let bloqueia = com_acao.iter().find(|c| usa_campo(&r.expressao, c));
             let expressao = match dialeto {
-                Dialeto::Postgres => Some(r.expressao.clone()),
-                Dialeto::Mysql => expressao_mysql(&r.expressao),
+                Dialeto::Postgres => Ok(r.expressao.clone()),
+                Dialeto::Mysql if bloqueia.is_some() => Err(format!("o campo {} é de uma FK com ação (o MySQL recusa, erro 3823)", bloqueia.unwrap())),
+                Dialeto::Mysql => expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()),
             };
             match expressao {
-                Some(e) => linhas.push(format!("    CONSTRAINT {} CHECK ({e})", ident(&r.nome, dialeto))),
-                None => avisos.push(format!("-- CHECK {} não convertido para o MySQL: {}\n", r.nome, r.expressao.replace('\n', " "))),
+                Ok(e) => linhas.push(format!("    CONSTRAINT {} CHECK ({e})", ident(&r.nome, dialeto))),
+                Err(motivo) => avisos.push(format!("-- CHECK {} não convertido para o MySQL ({motivo}): {}\n", r.nome, r.expressao.replace('\n', " "))),
             }
         }
         let mut sql = format!("CREATE TABLE {nome} (\n{}\n)", linhas.join(",\n"));
@@ -200,12 +221,15 @@ impl Contexto<'_> {
         }
         let padrao = c.padrao.trim();
         if !padrao.is_empty() && !autoincremento {
-            let padrao = match dialeto {
+            let convertido = match dialeto {
                 Dialeto::Postgres => Some(padrao.to_string()),
+                Dialeto::Mysql if eh_array(&c.tipo) => padrao_array_mysql(padrao),
                 Dialeto::Mysql => padrao_mysql(padrao, &tipo),
             };
-            if let Some(p) = padrao {
-                partes.push(format!("DEFAULT {p}"));
+            match convertido {
+                Some(p) => partes.push(format!("DEFAULT {p}")),
+                None if dialeto == Dialeto::Mysql && !padrao_e_sequencia(padrao) => partes.push(format!("/* DEFAULT {} não convertido */", padrao.replace("*/", "* /"))),
+                None => {}
             }
         }
         if dialeto == Dialeto::Mysql && !c.comentario.is_empty() {
@@ -351,8 +375,18 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         return None;
     }
     let tempo = ["now()", "current_timestamp", "current_timestamp()", "localtimestamp", "transaction_timestamp()", "statement_timestamp()", "clock_timestamp()"];
-    if tempo.contains(&minusculo.as_str()) {
-        return Some("CURRENT_TIMESTAMP".into());
+    let t = tipo_mysql.to_uppercase();
+    if tempo.contains(&minusculo.as_str()) || minusculo == "current_date" || minusculo == "current_time" {
+        // DATE e TIME não aceitam CURRENT_TIMESTAMP: a expressão do próprio tipo
+        return Some(if t == "DATE" {
+            "(CURRENT_DATE)".into()
+        } else if t.starts_with("TIME") && !t.starts_with("TIMESTAMP") {
+            "(CURRENT_TIME)".into()
+        } else if minusculo == "current_date" {
+            "(CURRENT_DATE)".into()
+        } else {
+            "CURRENT_TIMESTAMP".into()
+        });
     }
     if minusculo == "gen_random_uuid()" || minusculo == "uuid_generate_v4()" {
         return Some("(UUID())".into());
@@ -470,6 +504,58 @@ fn parenteses_externos(v: &str) -> bool {
     true
 }
 
+// O campo é um array do Postgres
+fn eh_array(tipo: &str) -> bool {
+    tipo.trim().ends_with(']')
+}
+
+// Default de array no MySQL (JSON): '{}' vira '[]'; '{a,b}' vira o array JSON
+fn padrao_array_mysql(padrao: &str) -> Option<String> {
+    let v = tirar_casts(padrao.trim());
+    let dentro = v.trim().strip_prefix("'{")?.strip_suffix("}'")?;
+    if dentro.trim().is_empty() {
+        return Some("('[]')".into());
+    }
+    let itens: Vec<String> = dentro.split(',').map(|i| serde_json::Value::String(i.trim().trim_matches('"').to_string()).to_string()).collect();
+    Some(format!("('[{}]')", itens.join(",").replace('\'', "''")))
+}
+
+// nextval/serial: o default não é perdido, vira AUTO_INCREMENT
+fn padrao_e_sequencia(padrao: &str) -> bool {
+    padrao.to_lowercase().contains("nextval(")
+}
+
+// A palavra inteira trocada fora de aspas (VALUE → o campo)
+fn trocar_palavra(texto: &str, palavra: &str, por: &str) -> String {
+    let mut saida = String::new();
+    let chars: Vec<char> = texto.chars().collect();
+    let p: Vec<char> = palavra.chars().collect();
+    let mut i = 0;
+    let mut aspas = false;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '\'' {
+            aspas = !aspas;
+        }
+        let borda_antes = i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_');
+        let casa = !aspas && borda_antes && chars[i..].len() >= p.len() && chars[i..i + p.len()].iter().zip(&p).all(|(a, b)| a.eq_ignore_ascii_case(b));
+        let borda_depois = chars.get(i + p.len()).is_none_or(|d| !(d.is_alphanumeric() || *d == '_'));
+        if casa && borda_depois {
+            saida.push_str(por);
+            i += p.len();
+        } else {
+            saida.push(c);
+            i += 1;
+        }
+    }
+    saida
+}
+
+// A expressão usa o campo (como palavra inteira, com ou sem aspas)
+fn usa_campo(expressao: &str, campo: &str) -> bool {
+    expressao.contains(&format!("\"{campo}\"")) || trocar_palavra(expressao, campo, "\u{1}").contains('\u{1}')
+}
+
 // TEXT, BLOB e JSON no MySQL: índice/único precisam de prefixo e default de parênteses
 fn texto_longo(tipo_mysql: &str) -> bool {
     let t = tipo_mysql.to_uppercase();
@@ -502,6 +588,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "char" if parenteses == "(36)" => "uuid".into(),
             _ => base.clone(),
         },
+        // Todo array do Postgres (`text[]`, `varchar(30)[]`, `_int4`) vira JSON no MySQL
+        Dialeto::Mysql if t.contains('[') || t.starts_with('_') && !t.starts_with("__") => "JSON".into(),
         Dialeto::Mysql => match raiz.as_str() {
             "serial" | "serial4" => "INT".into(),
             "bigserial" | "serial8" => "BIGINT".into(),
@@ -807,6 +895,85 @@ mod testes {
         let de_novo_my = gerar(&importar::importar(&my, "qa").unwrap().diagrama, Dialeto::Mysql);
         assert!(de_novo_my.contains("rotulo VARCHAR(40) DEFAULT 'a b'"), "{de_novo_my}");
         valida(&de_novo_my, &sqlparser::dialect::MySqlDialect {});
+    }
+
+    // Uma tabela só com os campos dados, gerada em MySQL e conferida pelo parser
+    fn mysql_de(colunas: Vec<Coluna>, extra: impl FnOnce(&mut Diagrama)) -> String {
+        let mut d = Diagrama { tabelas: vec![Tabela { nome: "t".into(), colunas, ..Default::default() }], ..Default::default() };
+        extra(&mut d);
+        let sql = gerar(&d, Dialeto::Mysql);
+        valida(&sql, &sqlparser::dialect::MySqlDialect {});
+        sql
+    }
+
+    fn c(nome: &str, tipo: &str, padrao: &str) -> Coluna {
+        Coluna { nome: nome.into(), tipo: tipo.into(), padrao: padrao.into(), nulo: true, ..Default::default() }
+    }
+
+    #[test]
+    fn mysql_todo_array_vira_json() {
+        let sql = mysql_de(vec![c("a", "character varying(30)[]", ""), c("b", "integer[]", ""), c("d", "text[][]", ""), c("e", "_int4", "")], |_| {});
+        assert!(!sql.contains("[]") && !sql.contains("_INT4"), "{sql}");
+        for campo in ["a", "b", "d", "e"] {
+            assert!(sql.contains(&format!("{campo} JSON")), "{campo}: {sql}");
+        }
+    }
+
+    #[test]
+    fn mysql_default_de_array_vira_json() {
+        let sql = mysql_de(vec![c("tags", "text[]", "'{}'::text[]"), c("cores", "text[]", "'{azul,verde}'::text[]")], |_| {});
+        assert!(sql.contains("tags JSON DEFAULT ('[]')"), "{sql}");
+        assert!(sql.contains(r#"cores JSON DEFAULT ('["azul","verde"]')"#), "{sql}");
+    }
+
+    #[test]
+    fn mysql_date_e_time_com_now() {
+        let sql = mysql_de(vec![c("dia", "date", "now()"), c("hoje", "date", "CURRENT_DATE"), c("hora", "time without time zone", "now()"), c("em", "timestamp with time zone", "CURRENT_TIMESTAMP")], |_| {});
+        assert!(sql.contains("dia DATE DEFAULT (CURRENT_DATE)") && sql.contains("hoje DATE DEFAULT (CURRENT_DATE)"), "{sql}");
+        assert!(sql.contains("hora TIME DEFAULT (CURRENT_TIME)"), "{sql}");
+        assert!(sql.contains("em DATETIME DEFAULT CURRENT_TIMESTAMP"), "{sql}");
+        assert!(!sql.contains("DATE DEFAULT CURRENT_TIMESTAMP"));
+    }
+
+    #[test]
+    fn mysql_check_do_dominio_vira_check_no_campo() {
+        use crate::modulos::banco::modelo::TipoUsuario;
+        let sql = mysql_de(vec![c("peso", "peso_kg", "")], |d| {
+            d.tipos.push(TipoUsuario { schema: "public".into(), nome: "peso_kg".into(), tipo: "dominio".into(), base: "numeric(8,2)".into(), regra: "CHECK ((VALUE > (0)::numeric))".into(), ..Default::default() });
+        });
+        assert!(sql.contains("peso DECIMAL(8,2)"), "{sql}");
+        assert!(sql.contains("CONSTRAINT t_peso_peso_kg CHECK (((`peso` > (0))))"), "{sql}");
+        // Um domínio com o que o MySQL não tem: comentário, não some calado
+        let sql = mysql_de(vec![c("cod", "codigo", "")], |d| {
+            d.tipos.push(TipoUsuario { nome: "codigo".into(), tipo: "dominio".into(), base: "text".into(), regra: "CHECK ((VALUE ~ '^[A-Z]+$'::text))".into(), ..Default::default() });
+        });
+        assert!(sql.contains("-- CHECK t_cod_codigo não convertido para o MySQL"), "{sql}");
+    }
+
+    #[test]
+    fn mysql_check_em_campo_de_fk_com_acao_vira_comentario() {
+        let mut lote = Tabela { nome: "lote".into(), colunas: vec![Coluna { nome: "id".into(), tipo: "integer".into(), pk: true, ..Default::default() }], ..Default::default() };
+        lote.colunas[0].nulo = false;
+        let animal = Tabela {
+            nome: "animal".into(),
+            colunas: vec![Coluna { nome: "id".into(), tipo: "integer".into(), pk: true, ..Default::default() }, c("lote_id", "integer", ""), c("peso", "numeric", "")],
+            regras: vec![
+                crate::modulos::banco::modelo::Regra { nome: "animal_lote_check".into(), expressao: "(lote_id > 0)".into() },
+                crate::modulos::banco::modelo::Regra { nome: "animal_peso_check".into(), expressao: "(peso >= 0)".into() },
+            ],
+            ..Default::default()
+        };
+        let d = Diagrama {
+            tabelas: vec![lote, animal],
+            ligacoes: vec![Ligacao { nome: "fk".into(), de: "animal".into(), de_colunas: vec!["lote_id".into()], para: "lote".into(), para_colunas: vec!["id".into()], ao_excluir: "CASCADE".into(), ..Default::default() }],
+            ..Default::default()
+        };
+        let sql = gerar(&d, Dialeto::Mysql);
+        valida(&sql, &sqlparser::dialect::MySqlDialect {});
+        assert!(sql.contains("-- CHECK animal_lote_check não convertido para o MySQL (o campo lote_id é de uma FK com ação"), "{sql}");
+        assert!(sql.contains("CONSTRAINT animal_peso_check CHECK ((peso >= 0))"), "o outro CHECK continua:\n{sql}");
+        // No Postgres não há essa limitação
+        assert!(gerar(&d, Dialeto::Postgres).contains("CONSTRAINT animal_lote_check CHECK"));
     }
 }
 // #endregion

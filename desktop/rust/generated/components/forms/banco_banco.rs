@@ -22,10 +22,6 @@ pub struct FrmBanco {
     pub btnSvg: Button,
     pub btnPdf: Button,
     pub btnExcel: Button,
-    pub pnlConfirma: Panel,
-    pub lblConfirma: Label,
-    pub btnConfirmaNao: Button,
-    pub btnConfirmaSim: Button,
     pub edtQaCaminho: Edit,
     pub lblStatus: Label,
     pub pnlLateral: Panel,
@@ -90,6 +86,10 @@ pub struct FrmBanco {
     pub edtBusca: Edit,
     pub estVazio: EmptyState,
     pub pnlDesenho: Panel,
+    pub pnlConfirma: Panel,
+    pub lblConfirma: Label,
+    pub btnConfirmaNao: Button,
+    pub btnConfirmaSim: Button,
     pub data: super::banco_banco::Data,
 }
 
@@ -116,10 +116,6 @@ pub struct FrmBancoComponents {
     pub btnSvg: Button,
     pub btnPdf: Button,
     pub btnExcel: Button,
-    pub pnlConfirma: Panel,
-    pub lblConfirma: Label,
-    pub btnConfirmaNao: Button,
-    pub btnConfirmaSim: Button,
     pub edtQaCaminho: Edit,
     pub lblStatus: Label,
     pub pnlLateral: Panel,
@@ -184,6 +180,10 @@ pub struct FrmBancoComponents {
     pub edtBusca: Edit,
     pub estVazio: EmptyState,
     pub pnlDesenho: Panel,
+    pub pnlConfirma: Panel,
+    pub lblConfirma: Label,
+    pub btnConfirmaNao: Button,
+    pub btnConfirmaSim: Button,
 }
 
 impl std::ops::Deref for FrmBanco {
@@ -219,10 +219,6 @@ impl FrmBanco {
             btnSvg: Button { id: handles::resolve(ui, root, "btnSvg", "Button", &mut problems) },
             btnPdf: Button { id: handles::resolve(ui, root, "btnPdf", "Button", &mut problems) },
             btnExcel: Button { id: handles::resolve(ui, root, "btnExcel", "Button", &mut problems) },
-            pnlConfirma: Panel { id: handles::resolve(ui, root, "pnlConfirma", "Panel", &mut problems) },
-            lblConfirma: Label { id: handles::resolve(ui, root, "lblConfirma", "Label", &mut problems) },
-            btnConfirmaNao: Button { id: handles::resolve(ui, root, "btnConfirmaNao", "Button", &mut problems) },
-            btnConfirmaSim: Button { id: handles::resolve(ui, root, "btnConfirmaSim", "Button", &mut problems) },
             edtQaCaminho: Edit { id: handles::resolve(ui, root, "edtQaCaminho", "Edit", &mut problems) },
             lblStatus: Label { id: handles::resolve(ui, root, "lblStatus", "Label", &mut problems) },
             pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
@@ -287,6 +283,10 @@ impl FrmBanco {
             edtBusca: Edit { id: handles::resolve(ui, root, "edtBusca", "Edit", &mut problems) },
             estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
             pnlDesenho: Panel { id: handles::resolve(ui, root, "pnlDesenho", "Panel", &mut problems) },
+            pnlConfirma: Panel { id: handles::resolve(ui, root, "pnlConfirma", "Panel", &mut problems) },
+            lblConfirma: Label { id: handles::resolve(ui, root, "lblConfirma", "Label", &mut problems) },
+            btnConfirmaNao: Button { id: handles::resolve(ui, root, "btnConfirmaNao", "Button", &mut problems) },
+            btnConfirmaSim: Button { id: handles::resolve(ui, root, "btnConfirmaSim", "Button", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -312,10 +312,6 @@ impl FrmBanco {
             btnSvg: instance.btnSvg,
             btnPdf: instance.btnPdf,
             btnExcel: instance.btnExcel,
-            pnlConfirma: instance.pnlConfirma,
-            lblConfirma: instance.lblConfirma,
-            btnConfirmaNao: instance.btnConfirmaNao,
-            btnConfirmaSim: instance.btnConfirmaSim,
             edtQaCaminho: instance.edtQaCaminho,
             lblStatus: instance.lblStatus,
             pnlLateral: instance.pnlLateral,
@@ -380,6 +376,10 @@ impl FrmBanco {
             edtBusca: instance.edtBusca,
             estVazio: instance.estVazio,
             pnlDesenho: instance.pnlDesenho,
+            pnlConfirma: instance.pnlConfirma,
+            lblConfirma: instance.lblConfirma,
+            btnConfirmaNao: instance.btnConfirmaNao,
+            btnConfirmaSim: instance.btnConfirmaSim,
         }));
         Ok(Box::new(instance))
     }
@@ -447,8 +447,6 @@ impl FrmBanco {
             "btnSvg" => Some(self.btnSvg),
             "btnPdf" => Some(self.btnPdf),
             "btnExcel" => Some(self.btnExcel),
-            "btnConfirmaNao" => Some(self.btnConfirmaNao),
-            "btnConfirmaSim" => Some(self.btnConfirmaSim),
             "btnEscolherSqlite" => Some(self.btnEscolherSqlite),
             "btnLer" => Some(self.btnLer),
             "btnCancelarLeitura" => Some(self.btnCancelarLeitura),
@@ -466,6 +464,8 @@ impl FrmBanco {
             "btnMais" => Some(self.btnMais),
             "btnEnquadrar" => Some(self.btnEnquadrar),
             "btnOrganizar" => Some(self.btnOrganizar),
+            "btnConfirmaNao" => Some(self.btnConfirmaNao),
+            "btnConfirmaSim" => Some(self.btnConfirmaSim),
             _ => None,
         }
     }
@@ -586,7 +586,6 @@ impl FrmBanco {
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
-            "lblConfirma" => Some(self.lblConfirma),
             "lblStatus" => Some(self.lblStatus),
             "lblTipo" => Some(self.lblTipo),
             "lblServidor" => Some(self.lblServidor),
@@ -598,6 +597,7 @@ impl FrmBanco {
             "lblAjuda" => Some(self.lblAjuda),
             "lblNomeTabela" => Some(self.lblNomeTabela),
             "lblZoom" => Some(self.lblZoom),
+            "lblConfirma" => Some(self.lblConfirma),
             _ => None,
         }
     }
@@ -651,7 +651,6 @@ impl FrmBanco {
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
-            "pnlConfirma" => Some(self.pnlConfirma),
             "pnlLateral" => Some(self.pnlLateral),
             "pnlServidor" => Some(self.pnlServidor),
             "pnlBanco" => Some(self.pnlBanco),
@@ -660,6 +659,7 @@ impl FrmBanco {
             "pnlDdl" => Some(self.pnlDdl),
             "pnlCanvas" => Some(self.pnlCanvas),
             "pnlDesenho" => Some(self.pnlDesenho),
+            "pnlConfirma" => Some(self.pnlConfirma),
             _ => None,
         }
     }

@@ -125,7 +125,15 @@ impl FrmBanco {
     // #region Estado da tela
     // Muda uma opção da visão (inferidas, plural, schema) e salva
     pub(super) fn mudar_opcoes(&mut self, ui: &mut Ui, mudanca: impl FnOnce(&mut Opcoes)) {
-        self.com_canvas(ui, |c| c.alterar(|d| mudanca(&mut d.opcoes)));
+        // Os checkboxes marcados pelo próprio carregar avisam depois: sem mudança, nada a fazer
+        if let Some(d) = self.diagrama(ui) {
+            let mut nova = d.opcoes.clone();
+            mudanca(&mut nova);
+            if nova == d.opcoes {
+                return;
+            }
+            self.com_canvas(ui, |c| c.alterar(|d| d.opcoes = nova));
+        }
         if let Some(d) = self.diagrama(ui) {
             let origem = rotulo_origem(&d.origem);
             self.lblStatus.set_text(ui, resumo(&d, origem));
@@ -250,10 +258,13 @@ impl FrmBanco {
                 }
                 self.abrir_no_editor(ui, &id);
             }
-            None => {
+            // Sem seleção: só troca o texto da tabela que estava escolhida (a mensagem de
+            // uma ação recente, como Novo ou Excluir, continua)
+            None if self.lblStatus.text(ui).ends_with("Duplo clique para editar.") => {
                 let origem = rotulo_origem(&d.origem);
                 self.lblStatus.set_text(ui, resumo(&d, origem));
             }
+            None => {}
         }
     }
 

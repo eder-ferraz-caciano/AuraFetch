@@ -168,68 +168,6 @@
         ]
       },
       {
-        "class": "Panel",
-        "name": "pnlConfirma",
-        "align": "top",
-        "height": 48,
-        "visible": false,
-        "style": "card",
-        "margins": [
-          0,
-          6,
-          0,
-          0
-        ],
-        "padding": 6,
-        "children": [
-          {
-            "class": "Label",
-            "name": "lblConfirma",
-            "align": "client",
-            "wrap": true,
-            "margins": [
-              6,
-              0,
-              0,
-              0
-            ],
-            "text": "",
-            "show_mnemonic": false
-          },
-          {
-            "class": "Button",
-            "name": "btnConfirmaNao",
-            "text": "Cancelar",
-            "align": "right",
-            "width": 100,
-            "style": "secondary",
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnConfirmaNao_click",
-            "on_key_down": "btnConfirmaNao_keyDown"
-          },
-          {
-            "class": "Button",
-            "name": "btnConfirmaSim",
-            "text": "Confirmar",
-            "align": "right",
-            "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnConfirmaSim_click",
-            "on_key_down": "btnConfirmaSim_keyDown"
-          }
-        ]
-      },
-      {
         "class": "Edit",
         "name": "edtQaCaminho",
         "align": "top",
@@ -772,7 +710,7 @@
                     "class": "Panel",
                     "name": "pnlEditarBase",
                     "align": "bottom",
-                    "height": 84,
+                    "height": 124,
                     "margins": [
                       0,
                       8,
@@ -1000,6 +938,72 @@
             "name": "pnlDesenho",
             "align": "client",
             "visible": false
+          },
+          {
+            "class": "Panel",
+            "name": "pnlConfirma",
+            "align": "none",
+            "height": 52,
+            "visible": false,
+            "style": "card",
+            "margins": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "padding": 6,
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblConfirma",
+                "align": "client",
+                "wrap": true,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "text": "",
+                "show_mnemonic": false
+              },
+              {
+                "class": "Button",
+                "name": "btnConfirmaNao",
+                "text": "Cancelar",
+                "align": "right",
+                "width": 100,
+                "style": "secondary",
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnConfirmaNao_click",
+                "on_key_down": "btnConfirmaNao_keyDown"
+              },
+              {
+                "class": "Button",
+                "name": "btnConfirmaSim",
+                "text": "Confirmar",
+                "align": "right",
+                "width": 130,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnConfirmaSim_click",
+                "on_key_down": "btnConfirmaSim_keyDown"
+              }
+            ],
+            "left": 12,
+            "top": 12,
+            "width": 620,
+            "anchors": "left,top,right"
           }
         ]
       }

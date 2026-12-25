@@ -25,8 +25,29 @@ pub fn erro(ui: &mut Ui, titulo: &str, texto: &str) {
     mostrar(ui, titulo, texto, ToastKind::Error, 5000);
 }
 
+// Os últimos avisos (para a ferramenta qa_avisos do MCP de QA, que não lê o ToastStack)
+static RECENTES: std::sync::Mutex<Vec<(String, String, &'static str, std::time::Instant)>> = std::sync::Mutex::new(Vec::new());
+
+// Os avisos recentes, o mais novo primeiro: (título, texto, tipo, segundos atrás)
+pub fn recentes(limite: usize) -> Vec<(String, String, &'static str, f64)> {
+    RECENTES
+        .lock()
+        .map(|l| l.iter().rev().take(limite).map(|(t, x, k, quando)| (t.clone(), x.clone(), *k, quando.elapsed().as_secs_f64())).collect())
+        .unwrap_or_default()
+}
+
 // Empilha o aviso no ToastStack do frmPrincipal (sem a janela, não faz nada)
 fn mostrar(ui: &mut Ui, titulo: &str, texto: &str, tipo: ToastKind, prazo_ms: i64) {
+    if let Ok(mut l) = RECENTES.lock() {
+        let nome = match tipo {
+            ToastKind::Success => "sucesso",
+            ToastKind::Error => "erro",
+            _ => "aviso",
+        };
+        l.push((titulo.to_string(), texto.to_string(), nome, std::time::Instant::now()));
+        let excesso = l.len().saturating_sub(50);
+        l.drain(..excesso);
+    }
     if let Some(principal) = FrmPrincipal::components(ui) {
         let _ = principal.tstAvisos.show(ui, titulo, texto, tipo, prazo_ms);
     }

@@ -130,31 +130,55 @@ pub fn organizar(diagrama: &mut Diagrama) {
     for id in visiveis.iter().filter(|id| !soltas.contains(id)) {
         camadas.entry(camada[id]).or_default().push(id.clone());
     }
-    let mut x = 40.0;
+    // Cada camada vira uma ou mais pilhas (quebra as altas demais)
+    let mut pilhas: Vec<(Vec<String>, f32, f32)> = Vec::new();
     for (_, ids) in camadas {
-        let mut y = 40.0;
-        let mut maior: f32 = 0.0;
+        let mut atual: (Vec<String>, f32, f32) = (Vec::new(), 0.0, 0.0);
+        for id in ids {
+            let Some(t) = diagrama.tabela(&id) else { continue };
+            let c = caixa(t, &ligacoes, &titulo(t, mostrar_schema));
+            if !atual.0.is_empty() && atual.2 + c.altura > ALTURA_COLUNA {
+                pilhas.push(std::mem::take(&mut atual));
+            }
+            atual.0.push(id);
+            atual.1 = atual.1.max(c.largura);
+            atual.2 += c.altura + ESPACO_Y;
+        }
+        if !atual.0.is_empty() {
+            pilhas.push(atual);
+        }
+    }
+    // As pilhas em faixas: uma cadeia longa não vira uma tira de 400 cards; a largura da
+    // faixa sai da área total, para o desenho ficar perto de 16:10
+    let area: f32 = pilhas.iter().map(|p| (p.1 + ESPACO_X) * p.2.max(1.0)).sum();
+    let faixa = (area * 1.6).sqrt().max(ALTURA_COLUNA * 1.6);
+    let (mut x, mut y0, mut alta) = (40.0_f32, 40.0_f32, 0.0_f32);
+    let mut direita: f32 = 40.0;
+    for (ids, largura, altura) in pilhas {
+        if x > 40.0 && x + largura > faixa {
+            x = 40.0;
+            y0 += alta + ESPACO_Y * 2.0;
+            alta = 0.0;
+        }
+        let mut y = y0;
         for id in ids {
             let Some(t) = diagrama.tabela_mut(&id) else { continue };
             let c = caixa(t, &ligacoes, &titulo(t, mostrar_schema));
-            if y > 40.0 && y + c.altura > ALTURA_COLUNA {
-                x += maior + ESPACO_X / 2.0;
-                y = 40.0;
-                maior = 0.0;
-            }
             t.x = x;
             t.y = y;
             y += c.altura + ESPACO_Y;
-            maior = maior.max(c.largura);
         }
-        x += maior + ESPACO_X;
+        alta = alta.max(altura);
+        x += largura + ESPACO_X;
+        direita = direita.max(x);
     }
+    let mut x = if y0 > 40.0 { direita } else { x };
 
     // As soltas numa grade à direita (ou sozinhas, se não há ligações)
     if !soltas.is_empty() {
         let por_linha = ((soltas.len() as f32).sqrt().ceil() as usize).max(1);
         let inicio = x;
-        let mut y = 40.0;
+        let mut y = 40.0_f32;
         let mut maior_linha: f32 = 0.0;
         for (i, id) in soltas.iter().enumerate() {
             if i > 0 && i % por_linha == 0 {

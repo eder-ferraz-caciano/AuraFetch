@@ -53,6 +53,7 @@ webpki-roots = "1"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 resvg = "0.45"
 svg2pdf = "0.13.0"
+pdf-writer = "0.12"
 rust_xlsxwriter = "0.107.0"
 
 [features]

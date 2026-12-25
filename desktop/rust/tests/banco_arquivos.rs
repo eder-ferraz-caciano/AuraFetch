@@ -43,6 +43,14 @@ fn com_caminho(h: &mut Headless, f: &FrmBancoComponents, botao: aylis::prelude::
     f.edtQaCaminho.set_text(&mut h.ui, caminho.to_string_lossy().into_owned());
     assert!(h.ui.click(botao));
     h.settle();
+    // As exportações pesadas rodam em segundo plano: espera o status final
+    for _ in 0..500 {
+        if !f.lblStatus.text(&h.ui).starts_with('⏳') {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        h.settle();
+    }
 }
 
 // Ctrl (+Shift) e uma letra, com o foco no diagrama
@@ -203,11 +211,16 @@ fn desfazer_e_refazer_novo_e_excluir() {
     assert!(h.ui.click(f.btnConfirmaSim.id()));
     h.settle();
     assert!(diagrama(&h).tabelas.is_empty());
-    assert!(f.lblStatus.text(&h.ui).contains("Ctrl+Z"));
+    assert!(f.lblStatus.text(&h.ui).contains("Ctrl+Z"), "{}", f.lblStatus.text(&h.ui));
     assert!(h.ui.click(f.btnOrganizar.id()));
     h.settle();
-    ctrl(&mut h, 'z', false);
+    // O desenho está atrás do estado vazio: o Ctrl+Z vale com o foco em qualquer botão
+    assert!(f.estVazio.visible(&h.ui));
+    f.btnNovo.set_focus(&mut h.ui);
+    h.press_with(KeyEvent { key: Key::Char('z'), modifiers: Modifiers { ctrl: true, ..Default::default() }, ..Default::default() });
+    h.settle();
     assert_eq!(diagrama(&h).tabelas, desenhado.tabelas, "Ctrl+Z desfez o Novo");
+    assert!(!f.estVazio.visible(&h.ui), "o desenho volta");
     assert!(f.lstTabelas.items(&h.ui).len() == 2, "a lista acompanhou");
 
     // Os botões fazem o mesmo, e se habilitam conforme o histórico
@@ -266,7 +279,7 @@ fn campos_da_conexao_dependem_do_tipo_e_a_porta_e_validada() {
     trocar(&mut h, 0);
     f.edtHost.set_text(&mut h.ui, "127.0.0.1");
     f.edtUsuario.set_text(&mut h.ui, "alguem");
-    for porta in ["abc", "99999"] {
+    for porta in ["0", "99999"] {
         f.edtPorta.set_text(&mut h.ui, porta);
         assert!(h.ui.click(f.btnLer.id()));
         h.settle();
@@ -354,3 +367,163 @@ fn servidor_que_nao_responde_tem_cancelar_e_limite() {
     drop(presos);
 }
 // #endregion
+
+#[test]
+fn exportar_404_tabelas_nao_trava_e_sai_legivel() {
+    use aura_fetch::modulos::banco::modelo::{Coluna, Ligacao, Tabela};
+    // 4 tabelas soltas + 400 encadeadas por FK (como na r3)
+    let mut d = Diagrama { nome: "grande".into(), ..Default::default() };
+    for i in 0..404 {
+        let mut colunas = vec![Coluna { nome: "id".into(), tipo: "integer".into(), pk: true, ..Default::default() }];
+        colunas.push(Coluna { nome: "nome".into(), tipo: "text".into(), nulo: true, ..Default::default() });
+        if (1..400).contains(&i) {
+            colunas.push(Coluna { nome: "anterior_id".into(), tipo: "integer".into(), nulo: true, ..Default::default() });
+            d.ligacoes.push(Ligacao { nome: format!("fk_{i}"), de: format!("muitas.t{i:03}"), de_colunas: vec!["anterior_id".into()], para: format!("muitas.t{:03}", i - 1), para_colunas: vec!["id".into()], ..Default::default() });
+        }
+        d.tabelas.push(Tabela { schema: "muitas".into(), nome: format!("t{i:03}"), colunas, ..Default::default() });
+    }
+    aura_fetch::modulos::banco::layout::organizar(&mut d);
+    let caixa = aura_fetch::modulos::banco::layout::limites(&d);
+    let proporcao = caixa.largura / caixa.altura;
+    assert!((0.6..=3.0).contains(&proporcao), "grade, não uma tira: {} x {}", caixa.largura, caixa.altura);
+
+    let p = pasta("grande");
+    std::fs::write(p.join("g.aurabanco.json"), aura_fetch::modulos::banco::modelo::para_json(&d).unwrap()).unwrap();
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    f.edtQaCaminho.set_visible(&mut h.ui, true);
+    com_caminho(&mut h, &f, f.btnAbrir.id(), &p.join("g.aurabanco.json"));
+    assert_eq!(diagrama(&h).tabelas.len(), 404, "{}", f.lblStatus.text(&h.ui));
+
+    // O clique volta na hora; o status mostra o andamento; o arquivo chega depois
+    for (botao, arquivo) in [(f.btnPng.id(), "g.png"), (f.btnPdf.id(), "g.pdf")] {
+        f.edtQaCaminho.set_text(&mut h.ui, p.join(arquivo).to_string_lossy().into_owned());
+        let inicio = std::time::Instant::now();
+        assert!(h.ui.click(botao));
+        h.settle();
+        assert!(inicio.elapsed() < std::time::Duration::from_millis(500), "a tela não pode esperar a exportação: {:?}", inicio.elapsed());
+        assert!(f.lblStatus.text(&h.ui).starts_with("⏳ Gerando"), "{}", f.lblStatus.text(&h.ui));
+        for _ in 0..3000 {
+            if !f.lblStatus.text(&h.ui).starts_with('⏳') {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            h.settle();
+        }
+        assert!(f.lblStatus.text(&h.ui).starts_with("✓ Salvo"), "{}", f.lblStatus.text(&h.ui));
+    }
+    let png = std::fs::read(p.join("g.png")).unwrap();
+    let (w, a) = (u32::from_be_bytes([png[16], png[17], png[18], png[19]]), u32::from_be_bytes([png[20], png[21], png[22], png[23]]));
+    assert!(w.min(a) >= 3000, "o lado menor legível, não 256 px: {w} x {a}");
+    let pdf = std::fs::read(p.join("g.pdf")).unwrap();
+    let folhas = pdf.windows(30).filter(|j| *j == b"/MediaBox [0 0 1190.55 841.89]").count();
+    assert!((2..=37).contains(&folhas), "A3 em pôster: {folhas} folhas");
+    if std::env::var_os("AURAFETCH_MANTER").is_none() {
+        let _ = std::fs::remove_dir_all(&p);
+    } else {
+        eprintln!("mantido em {}", p.display());
+    }
+}
+
+// Um SQLite de verdade, com uma tabela (criado só para o teste)
+fn sqlite_de_teste(caminho: &std::path::Path) {
+    use aylis::core::providers::DbSettings;
+    let pool = aylis::db::DbPool::new(
+        aura_fetch::modulos::banco::conexao::TipoBanco::Sqlite.driver().unwrap(),
+        DbSettings { database: caminho.to_string_lossy().into_owned(), ..DbSettings::default() },
+        aylis::db::DbPoolSettings { name: "teste".into(), size: 1, ..Default::default() },
+    );
+    let db = pool.connect().expect("sqlite");
+    db.execute("CREATE TABLE lote (id INTEGER PRIMARY KEY, nome TEXT)", &[]).expect("tabela");
+}
+
+#[test]
+fn baixos_da_r3() {
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    let p = pasta("baixos");
+
+    // Novo com 0 tabelas: o estado vazio aparece (e some ao aplicar a primeira)
+    assert!(h.ui.click(f.btnNovo.id()));
+    h.settle();
+    assert!(diagrama(&h).tabelas.is_empty());
+    assert!(f.estVazio.visible(&h.ui), "o estado vazio aparece depois de Novo");
+    assert_eq!(h.ui.get_prop(f.estVazio.id(), "title").ok().and_then(|v| v.to_str().ok().map(str::to_string)).as_deref(), Some("Diagrama vazio"));
+    assert!(h.ui.click(f.btnAplicar.id()));
+    h.settle();
+    assert_eq!(diagrama(&h).tabelas.len(), 1);
+    assert!(!f.estVazio.visible(&h.ui));
+
+    // A confirmação fica por cima do desenho: o painel lateral não se move nem encolhe
+    let antes = h.ui.bounds(f.pnlLateral.id()).unwrap();
+    assert!(h.ui.click(f.btnNovo.id()));
+    h.settle();
+    assert!(f.pnlConfirma.visible(&h.ui));
+    let _ = h.render_rgba();
+    h.settle();
+    assert_eq!(h.ui.bounds(f.pnlLateral.id()).unwrap(), antes, "a barra não empurra o layout");
+    let barra = h.ui.bounds(f.pnlConfirma.id()).unwrap();
+    let canvas = h.ui.bounds(f.pnlCanvas.id()).unwrap();
+    assert!(barra.width > canvas.width * 0.8, "na largura do desenho: {barra:?} em {canvas:?}");
+
+    // Esc de qualquer lugar fecha (com o foco no filtro da aba Tabelas, no canvas ou num botão)
+    for alvo in [f.edtFiltro.id(), h.ui.find("dgrDiagrama").unwrap(), f.btnPng.id()] {
+        if !f.pnlConfirma.visible(&h.ui) {
+            assert!(h.ui.click(f.btnNovo.id()));
+            h.settle();
+        }
+        h.ui.set_focus(alvo);
+        h.press_with(KeyEvent { key: Key::Escape, ..Default::default() });
+        h.settle();
+        assert!(!f.pnlConfirma.visible(&h.ui), "Esc com o foco em {alvo:?}");
+        assert_eq!(diagrama(&h).tabelas.len(), 1, "Esc não apaga");
+    }
+
+    // Porta: colar letras deixa só os números
+    for (colado, fica) in [("ab-1.é", "1"), ("54a42", "5442"), ("1234567", "12345")] {
+        f.edtPorta.set_text(&mut h.ui, colado);
+        h.ui.fire(f.edtPorta.id(), "on_change", &EventArgs::Text(colado.into()));
+        h.settle();
+        assert_eq!(f.edtPorta.text(&h.ui), fica, "colado {colado}");
+    }
+
+    // Um Ler bem-sucedido troca o status velho ("Salvo em…"); Esquecer pede confirmação
+    f.edtQaCaminho.set_visible(&mut h.ui, true);
+    com_caminho(&mut h, &f, f.btnSalvar.id(), &p.join("velho.aurabanco.json"));
+    assert!(f.lblStatus.text(&h.ui).starts_with("✓ Salvo"));
+    let arquivo = p.join("lotes.db");
+    sqlite_de_teste(&arquivo);
+    f.cmbTipo.set_item_index(&mut h.ui, 3);
+    h.ui.fire(f.cmbTipo.id(), "on_change", &EventArgs::Text(String::new()));
+    h.settle();
+    f.edtQaCaminho.set_visible(&mut h.ui, false);
+    f.edtBanco.set_text(&mut h.ui, arquivo.to_string_lossy().into_owned());
+    assert!(h.ui.click(f.btnLer.id()));
+    for _ in 0..300 {
+        h.settle();
+        if f.btnLer.enabled(&h.ui) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(diagrama(&h).tabelas.len(), 1, "{}", f.lblConexao.text(&h.ui));
+    assert!(!f.lblStatus.text(&h.ui).contains("Salvo em"), "status velho: {}", f.lblStatus.text(&h.ui));
+    let salvas = f.cmbSalvas.items(&h.ui).len();
+    assert!(salvas >= 1);
+    f.tabLateral.set_tab_index(&mut h.ui, 0);
+    h.settle();
+    assert!(h.ui.click(f.btnEsquecer.id()));
+    h.settle();
+    assert!(f.pnlConfirma.visible(&h.ui) && f.lblConfirma.text(&h.ui).starts_with("Esquecer a conexão"));
+    assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas, "ainda não esqueceu");
+    assert!(h.ui.click(f.btnConfirmaNao.id()));
+    h.settle();
+    assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas, "Cancelar não esquece");
+    assert!(h.ui.click(f.btnEsquecer.id()));
+    h.settle();
+    assert!(h.ui.click(f.btnConfirmaSim.id()));
+    h.settle();
+    assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas - 1);
+    assert!(f.lblConexao.text(&h.ui).starts_with("Esquecida"));
+    let _ = std::fs::remove_dir_all(&p);
+}
