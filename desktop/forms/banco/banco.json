@@ -40,6 +40,14 @@
         "on_select": "dlgExportar_select"
       },
       {
+        "class": "Timer",
+        "name": "tmrLeitura",
+        "interval": 1000,
+        "enabled": false,
+        "run_hidden": true,
+        "on_timer": "tmrLeitura_timer"
+      },
+      {
         "class": "LocalStorage",
         "name": "stoBanco",
         "prefix": "banco"
@@ -156,6 +164,68 @@
             "style": "secondary",
             "on_click": "btnExcel_click",
             "width": 168
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlConfirma",
+        "align": "top",
+        "height": 48,
+        "visible": false,
+        "style": "card",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "padding": 6,
+        "children": [
+          {
+            "class": "Label",
+            "name": "lblConfirma",
+            "align": "client",
+            "wrap": true,
+            "margins": [
+              6,
+              0,
+              0,
+              0
+            ],
+            "text": "",
+            "show_mnemonic": false
+          },
+          {
+            "class": "Button",
+            "name": "btnConfirmaNao",
+            "text": "Cancelar",
+            "align": "right",
+            "width": 100,
+            "style": "secondary",
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnConfirmaNao_click",
+            "on_key_down": "btnConfirmaNao_keyDown"
+          },
+          {
+            "class": "Button",
+            "name": "btnConfirmaSim",
+            "text": "Confirmar",
+            "align": "right",
+            "width": 130,
+            "margins": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "on_click": "btnConfirmaSim_click",
+            "on_key_down": "btnConfirmaSim_keyDown"
           }
         ]
       },
@@ -283,7 +353,10 @@
                           0,
                           0
                         ],
-                        "placeholder": "5432"
+                        "placeholder": "5432",
+                        "allowed_chars": "0123456789",
+                        "max_length": 5,
+                        "on_change": "edtPorta_change"
                       }
                     ]
                   },
@@ -404,6 +477,22 @@
                     "text": "Ler o schema (só leitura)",
                     "height": 38,
                     "on_click": "btnLer_click"
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCancelarLeitura",
+                    "align": "top",
+                    "margins": [
+                      0,
+                      6,
+                      0,
+                      0
+                    ],
+                    "text": "Cancelar a leitura",
+                    "style": "secondary",
+                    "visible": false,
+                    "height": 34,
+                    "on_click": "btnCancelarLeitura_click"
                   },
                   {
                     "class": "Label",

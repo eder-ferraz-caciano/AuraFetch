@@ -118,7 +118,12 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
 
     // Mantém posição, visão e o lugar na lista; renomeia as ligações que apontavam para ela
     let nova = match &antiga {
-        Some(t) => Tabela { x: t.x, y: t.y, oculta: t.oculta, compacta: t.compacta, comentario: t.comentario.clone(), view: t.view, ..nova },
+        Some(t) => {
+            // CHECK e índices continuam (o índice some se perdeu algum campo dele)
+            let existe = |c: &String| nova.colunas.iter().any(|k| &k.nome == c);
+            let indices = t.indices.iter().filter(|i| i.colunas.iter().all(existe)).cloned().collect();
+            Tabela { x: t.x, y: t.y, oculta: t.oculta, compacta: t.compacta, comentario: t.comentario.clone(), view: t.view, regras: t.regras.clone(), indices, ..nova }
+        }
         None => {
             let l = crate::modulos::banco::layout::limites(diagrama);
             let x = if diagrama.tabelas.is_empty() { 40.0 } else { l.x + l.largura + 80.0 };
@@ -165,7 +170,7 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
             de_colunas: vec![campo],
             para: tabela_alvo,
             para_colunas: vec![campo_alvo],
-            inferida: false,
+            inferida: false, ..Default::default()
         });
     }
     let primeira = id_antigo.and_then(|a| diagrama.ligacoes.iter().position(|l| l.de == a)).unwrap_or(diagrama.ligacoes.len());
@@ -404,8 +409,8 @@ mod testes {
         Diagrama {
             tabelas: vec![lote, animal, estranha],
             ligacoes: vec![
-                Ligacao { nome: "animal_lote_fkey".into(), de: "public.animal".into(), de_colunas: vec!["lote_id".into()], para: "public.lote".into(), para_colunas: vec!["id".into()], inferida: false },
-                Ligacao { nome: "par_fk".into(), de: "public.animal".into(), de_colunas: vec!["par_a".into(), "par_b".into()], para: "dados.Tabela Com Espaço".into(), para_colunas: vec!["a".into(), "b".into()], inferida: false },
+                Ligacao { nome: "animal_lote_fkey".into(), de: "public.animal".into(), de_colunas: vec!["lote_id".into()], para: "public.lote".into(), para_colunas: vec!["id".into()], inferida: false, ..Default::default() },
+                Ligacao { nome: "par_fk".into(), de: "public.animal".into(), de_colunas: vec!["par_a".into(), "par_b".into()], para: "dados.Tabela Com Espaço".into(), para_colunas: vec!["a".into(), "b".into()], inferida: false, ..Default::default() },
             ],
             ..Default::default()
         }

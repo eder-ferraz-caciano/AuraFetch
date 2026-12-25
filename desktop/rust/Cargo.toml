@@ -63,6 +63,10 @@ dev = ["aylis/dev"]
 # app publicado (cargo build --features qa).
 qa = []
 
+# Só nos testes: confere que o DDL gerado é SQL válido em cada dialeto (não há MySQL local).
+[dev-dependencies]
+sqlparser = "0.64"
+
 # Embute forms, temas e assets no executável (e o ícone no .exe do Windows).
 [build-dependencies]
 aylis-build = { version = "0.26.0" }

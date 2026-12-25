@@ -22,5 +22,8 @@ pub const CONSULTAS: Consultas = Consultas {
           REFERENCED_COLUMN_NAME AS ref_coluna, ORDINAL_POSITION AS posicao \
           FROM information_schema.KEY_COLUMN_USAGE \
           WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL",
+    tipos: None,
+    regras: None,
+    indices: None,
 };
 // #endregion

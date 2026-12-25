@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use aura_fetch::modulos::banco::conexao::{Conexao, TipoBanco};
 use aura_fetch::modulos::banco::ddl::{self, Dialeto};
-use aura_fetch::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
+use aura_fetch::modulos::banco::modelo::{Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario};
 use aura_fetch::modulos::banco::{catalogo, edicao};
 use aylis::core::providers::{DatabaseProvider, DbDriver, DbSettings, DbTls};
 use aylis::db::{Db, DbPool};
@@ -71,6 +71,7 @@ impl Drop for Limpeza<'_> {
     fn drop(&mut self) {
         let admin = conectar_escrita(self.0, &self.0.banco);
         let _ = admin.execute(&format!("DROP DATABASE IF EXISTS {DESCARTAVEL} WITH (FORCE)"), &[]);
+        let _ = admin.execute(&format!("DROP DATABASE IF EXISTS {DESCARTAVEL}_2 WITH (FORCE)"), &[]);
     }
 }
 
@@ -124,9 +125,20 @@ fn diagrama_dificil() -> Diagrama {
         de_colunas: vec!["par_a".into(), "par_b".into()],
         para: "Tabela Com Espaço".into(),
         para_colunas: vec!["a".into(), "b".into()],
-        inferida: false,
+        inferida: false, ..Default::default()
     });
-    let _ = (Coluna::default(), Tabela::default());
+    // Enum, domínio, CHECK, índice e ON DELETE CASCADE (o DDL tem de criar os tipos antes)
+    d.tipos = vec![
+        TipoUsuario { schema: "cadastro".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["bovino".into(), "d'água".into()], ..Default::default() },
+        TipoUsuario { schema: "public".into(), nome: "positivo".into(), tipo: "dominio".into(), base: "numeric(8,2)".into(), regra: "CHECK ((VALUE > (0)::numeric))".into(), ..Default::default() },
+    ];
+    let animal = d.tabela_mut("public.animal").unwrap();
+    animal.colunas.push(Coluna { nome: "tipo".into(), tipo: "cadastro.tipo_animal".into(), nulo: true, padrao: "'bovino'::cadastro.tipo_animal".into(), ..Default::default() });
+    animal.colunas.push(Coluna { nome: "area".into(), tipo: "positivo".into(), nulo: true, ..Default::default() });
+    animal.regras.push(Regra { nome: "animal_peso_check".into(), expressao: "(peso >= (0)::numeric)".into() });
+    animal.indices.push(Indice { nome: "animal_lote_idx".into(), colunas: vec!["lote_id".into()], ..Default::default() });
+    d.ligacoes[0].ao_excluir = "CASCADE".into();
+    let _ = Tabela::default();
     d
 }
 // #endregion
@@ -170,7 +182,24 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     assert!(estranha.coluna("coluna ção").is_some() && estranha.coluna("user").is_some());
     assert_eq!(lido.ligacoes.len(), 2, "a FK simples entre schemas e a composta: {:?}", lido.ligacoes);
     assert!(lido.ligacoes.iter().any(|l| l.de_colunas.len() == 2));
-    assert!(lido.ligacoes.iter().any(|l| l.para == "cadastro.lote"));
+    assert!(lido.ligacoes.iter().any(|l| l.para == "cadastro.lote" && l.ao_excluir == "CASCADE"), "ON DELETE CASCADE voltou: {:?}", lido.ligacoes);
+    let animal = lido.tabela("public.animal").unwrap();
+    assert_eq!(animal.regras.iter().map(|r| r.nome.as_str()).collect::<Vec<_>>(), ["animal_peso_check"]);
+    assert_eq!(animal.indices.len(), 1);
+    assert_eq!(animal.indices[0].colunas, ["lote_id"]);
+    let mut tipos: Vec<(String, String)> = lido.tipos.iter().map(|t| (t.nome.clone(), t.tipo.clone())).collect();
+    tipos.sort();
+    assert_eq!(tipos, [("positivo".to_string(), "dominio".to_string()), ("tipo_animal".to_string(), "enum".to_string())]);
+    assert_eq!(lido.tipos.iter().find(|t| t.tipo == "enum").unwrap().valores, ["bovino", "d'água"]);
+
+    // O DDL do que foi LIDO roda num segundo banco vazio (tipos antes das tabelas)
+    let sql_lido = ddl::gerar(&lido, Dialeto::Postgres);
+    let _ = escrita.execute(&format!("DROP DATABASE IF EXISTS {DESCARTAVEL}_2 WITH (FORCE)"), &[]);
+    admin.execute(&format!("CREATE DATABASE {DESCARTAVEL}_2"), &[]).expect("segundo banco");
+    let segundo = conectar_escrita(&a, &format!("{DESCARTAVEL}_2"));
+    let rodou: Result<(), String> = comandos(&sql_lido).iter().try_for_each(|c| segundo.execute(c, &[]).map(|_| ()).map_err(|e| format!("{e}\n{c}")));
+    drop(segundo);
+    rodou.unwrap_or_else(|e| panic!("o DDL do banco lido não rodou num banco vazio: {e}\n{sql_lido}"));
 
     // 3. Ida e volta no editor sobre o que veio do banco: nada muda
     for t in &lido.tabelas {
@@ -186,7 +215,7 @@ fn ddl_roda_no_postgres_e_o_catalogo_le_de_volta() {
     escrita.execute(&format!("SELECT pg_terminate_backend({pid})"), &[]).expect("derrubar a sessão");
     std::thread::sleep(Duration::from_millis(300));
     let erro = catalogo::ler(&db, TipoBanco::Postgres, DESCARTAVEL).expect_err("a conexão caiu");
-    assert!(erro.contains("leia de novo") && !erro.contains("diagrama:") && !erro.contains("SELECT"), "{erro}");
+    assert!(erro.contains("caiu no meio da leitura") && erro.contains("leia de novo") && !erro.contains("SELECT"), "{erro}");
     eprintln!("queda da conexão: {erro}");
 }
 // #endregion

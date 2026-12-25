@@ -29,7 +29,7 @@ pub fn inferir(diagrama: &Diagrama) -> Vec<Ligacao> {
                 de_colunas: vec![coluna.nome.clone()],
                 para: alvo.id(),
                 para_colunas: vec![campo_alvo],
-                inferida: true,
+                inferida: true, ..Default::default()
             });
         }
     }

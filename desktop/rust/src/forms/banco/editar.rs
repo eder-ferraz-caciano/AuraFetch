@@ -54,14 +54,18 @@ impl FrmBanco {
         let resultado = self.com_canvas(ui, |c| {
             let mut d = c.diagrama().clone();
             let r = edicao::aplicar(&mut d, antigo.as_deref(), &nome, &texto);
+            let mudou = c.diagrama() != &d;
             if let Ok(id) = &r {
-                c.definir(d);
+                if mudou {
+                    c.definir(d);
+                }
                 c.selecionar(Some(id.clone()), antigo.is_none());
             }
-            r
+            r.map(|id| (id, mudou))
         });
         match resultado {
-            Some(Ok(id)) => {
+            Some(Ok((id, false))) => self.lblStatus.set_text(ui, format!("Nada mudou em {id}.")),
+            Some(Ok((id, true))) => {
                 if self.estVazio.visible(ui) {
                     crate::compartilhado::estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), crate::compartilhado::estados::Estado::Pronto);
                 }

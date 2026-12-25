@@ -57,6 +57,17 @@ pub struct Data {
     refazer: Vec<crate::modulos::banco::modelo::Diagrama>,
     /// O diagrama como estava na última mudança registrada.
     ultimo: Option<crate::modulos::banco::modelo::Diagrama>,
+    /// Há quantos segundos a leitura do schema está em andamento.
+    segundos_lendo: u32,
+    /// A ação esperando o "Confirmar" da barra de confirmação.
+    pendente: Option<Pendente>,
+}
+
+/// O que a barra de confirmação vai fazer.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Pendente {
+    Novo,
+    Excluir(String),
 }
 // #endregion
 
@@ -112,7 +123,32 @@ impl FrmBanco {
 
     // Novo diagrama em branco (desenhado à mão)
     pub fn btnNovo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        self.novo_diagrama(ui);
+        match self.diagrama(ui).map(|d| d.tabelas.len()).unwrap_or(0) {
+            0 => self.novo_diagrama(ui),
+            n => self.pedir_confirmacao(ui, Pendente::Novo, &format!("Começar um diagrama novo? As {n} tabela(s) da tela saem (o que não foi salvo só volta com Ctrl+Z nesta sessão)."), "Começar do zero"),
+        }
+    }
+
+    // Confirma a ação pendente
+    pub fn btnConfirmaSim_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.confirmar(ui);
+    }
+
+    // Desiste da ação pendente
+    pub fn btnConfirmaNao_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.fechar_confirmacao(ui);
+    }
+
+    // Esc na barra de confirmação desiste
+    pub fn btnConfirmaSim_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: KeyEvent) -> Result<(), String> {
+        self.esc_fecha_confirmacao(ui, &value);
+        Ok(())
+    }
+
+    // Esc na barra de confirmação desiste
+    pub fn btnConfirmaNao_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: KeyEvent) -> Result<(), String> {
+        self.esc_fecha_confirmacao(ui, &value);
+        Ok(())
     }
     // #endregion
 
@@ -136,6 +172,22 @@ impl FrmBanco {
         if let Some(caminho) = value.into_iter().next() {
             self.edtBanco.set_text(ui, caminho);
         }
+    }
+
+    // A porta é conferida enquanto se digita (o erro aparece no próprio campo)
+    pub fn edtPorta_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let erro = crate::modulos::banco::conexao::ler_porta(&value).err().unwrap_or_default();
+        self.edtPorta.set_error(ui, erro);
+    }
+
+    // Interrompe a leitura do schema (o servidor pode ter parado de responder)
+    pub fn btnCancelarLeitura_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.cancelar_leitura(ui, "Leitura cancelada. O diagrama que estava na tela continua.");
+    }
+
+    // O relógio da leitura: depois do limite, desiste
+    pub fn tmrLeitura_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.conferir_leitura(ui);
     }
 
     // Lê o schema do banco em segundo plano (só leitura)
@@ -232,6 +284,49 @@ impl FrmBanco {
         Ok(())
     }
 
+    // #region Confirmação
+    // Mostra a barra com a pergunta; o foco vai para o Cancelar (Enter não apaga sem querer)
+    pub(super) fn pedir_confirmacao(&mut self, ui: &mut Ui, acao: Pendente, pergunta: &str, botao: &str) {
+        self.data.pendente = Some(acao);
+        self.lblConfirma.set_text(ui, pergunta);
+        self.btnConfirmaSim.set_text(ui, botao);
+        self.pnlConfirma.set_visible(ui, true);
+        self.btnConfirmaNao.set_focus(ui);
+    }
+
+    // Faz a ação pendente
+    fn confirmar(&mut self, ui: &mut Ui) {
+        let acao = self.data.pendente.take();
+        self.pnlConfirma.set_visible(ui, false);
+        match acao {
+            Some(Pendente::Novo) => self.novo_diagrama(ui),
+            Some(Pendente::Excluir(id)) => {
+                if self.data.editando.as_deref() == Some(id.as_str()) {
+                    self.excluir_tabela(ui);
+                }
+            }
+            None => {}
+        }
+    }
+
+    // Esconde a barra sem fazer nada
+    pub(super) fn fechar_confirmacao(&mut self, ui: &mut Ui) {
+        self.data.pendente = None;
+        self.pnlConfirma.set_visible(ui, false);
+        if let Some(id) = self.data.canvas {
+            ui.set_focus(id);
+        }
+    }
+
+    // Esc fecha a barra
+    fn esc_fecha_confirmacao(&mut self, ui: &mut Ui, value: &KeyEvent) {
+        if value.key == Key::Escape {
+            self.fechar_confirmacao(ui);
+            ui.suppress_key();
+        }
+    }
+    // #endregion
+
     // Esc sai do editor sem aplicar
     fn esc_volta(&mut self, ui: &mut Ui, value: &KeyEvent) {
         if value.key == Key::Escape {
@@ -252,7 +347,10 @@ impl FrmBanco {
 
     // Exclui a tabela aberta no editor
     pub fn btnExcluirTabela_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        self.excluir_tabela(ui);
+        let Some(id) = self.data.editando.clone() else { return };
+        let ligadas = self.diagrama(ui).map(|d| d.ligacoes.iter().filter(|l| l.de == id || l.para == id).count()).unwrap_or(0);
+        let extra = if ligadas > 0 { format!(" e {ligadas} ligação(ões) dela") } else { String::new() };
+        self.pedir_confirmacao(ui, Pendente::Excluir(id.clone()), &format!("Excluir a tabela {id}{extra} do diagrama? O banco não é alterado; Ctrl+Z desfaz."), "Excluir");
     }
 
     // Salva o DDL (CREATE TABLE) no dialeto escolhido

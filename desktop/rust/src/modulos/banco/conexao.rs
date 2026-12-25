@@ -129,6 +129,16 @@ impl Conexao {
         if self.banco.trim().is_empty() {
             return Err(if self.tipo == TipoBanco::Sqlite { "Escolha o arquivo do SQLite." } else { "Informe o nome do banco." }.into());
         }
+        // Só leitura: um arquivo que não existe não é criado (o SQLite criaria um vazio)
+        if self.tipo == TipoBanco::Sqlite {
+            let caminho = std::path::Path::new(self.banco.trim());
+            if !caminho.exists() {
+                return Err(format!("O arquivo {} não existe.", caminho.display()));
+            }
+            if !caminho.is_file() {
+                return Err(format!("{} não é um arquivo de banco SQLite (é uma pasta?).", caminho.display()));
+            }
+        }
         if self.tipo != TipoBanco::Sqlite {
             crate::compartilhado::rede::ler_host(&self.host)?;
             if self.usuario.trim().is_empty() {
@@ -209,10 +219,27 @@ pub fn limpar_erro(erro: &str) -> String {
     texto.replace('`', "").trim().trim_end_matches('.').to_string()
 }
 
+// Os erros conhecidos (SQLite, queda da conexão) em português; None: sem tradução
+pub fn erro_conhecido(erro: &str) -> Option<&'static str> {
+    let m = erro.to_lowercase();
+    let pares: [(&[&str], &'static str); 6] = [
+        (&["unable to open database file", "(14)"], "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?)"),
+        (&["file is not a database", "(26)"], "o arquivo não é um banco SQLite (ou está corrompido)"),
+        (&["database disk image is malformed", "(11)"], "o arquivo do SQLite está corrompido"),
+        (&["database is locked", "(5)"], "o arquivo do SQLite está travado por outro programa; tente de novo"),
+        (&["bytes remaining on stream", "connection closed", "connection reset", "broken pipe", "unexpected eof", "terminating connection", "server closed the connection"], "a conexão com o servidor caiu no meio da leitura"),
+        (&["timed out", "timeout"], "o servidor demorou demais para responder"),
+    ];
+    pares.iter().find(|(chaves, _)| chaves.iter().any(|c| if c.starts_with('(') { m.ends_with(c) || m.contains(&format!("{c}.")) || m.contains(&format!("{c} ")) } else { m.contains(c) })).map(|(_, msg)| *msg)
+}
+
 // A mensagem do driver em português, sem a senha
 fn traduzir_erro(erro: &str) -> String {
     let erro = &limpar_erro(erro);
     let minusculo = erro.to_lowercase();
+    if let Some(msg) = erro_conhecido(erro).filter(|_| !minusculo.contains("refused")) {
+        return format!("{msg}.");
+    }
     if minusculo.contains("password") || minusculo.contains("authentication") || minusculo.contains("login failed") || minusculo.contains("access denied") {
         "o banco recusou o usuário ou a senha.".into()
     } else if minusculo.contains("refused") || minusculo.contains("timed out") || minusculo.contains("timeout") {
@@ -264,6 +291,18 @@ fn traduzir_chaveiro(erro: keyring::Error) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn mensagens_amigaveis() {
+        assert_eq!(traduzir_erro("unable to open database file: /nao/existe.db (14)"), "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?).");
+        assert_eq!(traduzir_erro("file is not a database (26)"), "o arquivo não é um banco SQLite (ou está corrompido).");
+        assert!(erro_conhecido("bytes remaining on stream").unwrap().contains("caiu"));
+        let sqlite = Conexao { tipo: TipoBanco::Sqlite, banco: "/nao/existe/novo.db".into(), ..Default::default() };
+        assert!(sqlite.validar().unwrap_err().contains("não existe"));
+        assert!(!std::path::Path::new("/nao/existe/novo.db").exists());
+        let pasta = Conexao { tipo: TipoBanco::Sqlite, banco: std::env::temp_dir().to_string_lossy().into_owned(), ..Default::default() };
+        assert!(pasta.validar().unwrap_err().contains("pasta"));
+    }
 
     #[test]
     fn porta_validada() {

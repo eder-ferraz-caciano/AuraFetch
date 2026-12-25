@@ -322,6 +322,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmBanco.dlgImportar_select", aylis::prelude::instances::form_handler(FrmBanco::dlgImportar_select));
     ui.register_handler("frmBanco.dlgSqlite_select", aylis::prelude::instances::form_handler(FrmBanco::dlgSqlite_select));
     ui.register_handler("frmBanco.dlgExportar_select", aylis::prelude::instances::form_handler(FrmBanco::dlgExportar_select));
+    ui.register_handler("frmBanco.tmrLeitura_timer", aylis::prelude::instances::form_handler(FrmBanco::tmrLeitura_timer));
     ui.register_handler("frmBanco.btnNovo_click", aylis::prelude::instances::form_handler(FrmBanco::btnNovo_click));
     ui.register_handler("frmBanco.btnDesfazer_click", aylis::prelude::instances::form_handler(FrmBanco::btnDesfazer_click));
     ui.register_handler("frmBanco.btnRefazer_click", aylis::prelude::instances::form_handler(FrmBanco::btnRefazer_click));
@@ -332,9 +333,15 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmBanco.btnSvg_click", aylis::prelude::instances::form_handler(FrmBanco::btnSvg_click));
     ui.register_handler("frmBanco.btnPdf_click", aylis::prelude::instances::form_handler(FrmBanco::btnPdf_click));
     ui.register_handler("frmBanco.btnExcel_click", aylis::prelude::instances::form_handler(FrmBanco::btnExcel_click));
+    ui.register_handler("frmBanco.btnConfirmaNao_click", aylis::prelude::instances::form_handler(FrmBanco::btnConfirmaNao_click));
+    ui.register_handler("frmBanco.btnConfirmaNao_keyDown", aylis::prelude::instances::form_handler(FrmBanco::btnConfirmaNao_keyDown));
+    ui.register_handler("frmBanco.btnConfirmaSim_click", aylis::prelude::instances::form_handler(FrmBanco::btnConfirmaSim_click));
+    ui.register_handler("frmBanco.btnConfirmaSim_keyDown", aylis::prelude::instances::form_handler(FrmBanco::btnConfirmaSim_keyDown));
     ui.register_handler("frmBanco.cmbTipo_change", aylis::prelude::instances::form_handler(FrmBanco::cmbTipo_change));
+    ui.register_handler("frmBanco.edtPorta_change", aylis::prelude::instances::form_handler(FrmBanco::edtPorta_change));
     ui.register_handler("frmBanco.btnEscolherSqlite_click", aylis::prelude::instances::form_handler(FrmBanco::btnEscolherSqlite_click));
     ui.register_handler("frmBanco.btnLer_click", aylis::prelude::instances::form_handler(FrmBanco::btnLer_click));
+    ui.register_handler("frmBanco.btnCancelarLeitura_click", aylis::prelude::instances::form_handler(FrmBanco::btnCancelarLeitura_click));
     ui.register_handler("frmBanco.cmbSalvas_change", aylis::prelude::instances::form_handler(FrmBanco::cmbSalvas_change));
     ui.register_handler("frmBanco.btnEsquecer_click", aylis::prelude::instances::form_handler(FrmBanco::btnEsquecer_click));
     ui.register_handler("frmBanco.edtFiltro_change", aylis::prelude::instances::form_handler(FrmBanco::edtFiltro_change));

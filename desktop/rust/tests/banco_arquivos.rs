@@ -53,6 +53,16 @@ fn ctrl(h: &mut Headless, letra: char, shift: bool) {
     h.settle();
 }
 
+// Clica e, se a barra de confirmação aparecer, confirma
+fn clicar_confirmando(h: &mut Headless, f: &FrmBancoComponents, botao: aylis::prelude::ComponentId) {
+    assert!(h.ui.click(botao));
+    h.settle();
+    if f.pnlConfirma.visible(&h.ui) {
+        assert!(h.ui.click(f.btnConfirmaSim.id()));
+        h.settle();
+    }
+}
+
 // Desenha o diagrama do teste: duas tabelas ligadas, uma com espaço e acento no nome
 fn desenhar(h: &mut Headless, f: &FrmBancoComponents) {
     assert!(h.ui.click(f.btnNovo.id()));
@@ -131,8 +141,7 @@ fn exporta_cada_formato_pelo_campo_de_qa_e_confere_o_arquivo() {
     // JSON: salvar e abrir dá o mesmo diagrama
     let antes = diagrama(&h);
     com_caminho(&mut h, &f, f.btnSalvar.id(), &p.join("d.aurabanco.json"));
-    assert!(h.ui.click(f.btnNovo.id()));
-    h.settle();
+    clicar_confirmando(&mut h, &f, f.btnNovo.id());
     com_caminho(&mut h, &f, f.btnAbrir.id(), &p.join("d.aurabanco.json"));
     let aberto = diagrama(&h);
     assert_eq!(aberto.tabelas, antes.tabelas, "o JSON volta igual");
@@ -161,9 +170,23 @@ fn desfazer_e_refazer_novo_e_excluir() {
     desenhar(&mut h, &f);
     let desenhado = diagrama(&h);
 
-    // Excluir a tabela aberta e desfazer
+    // Excluir pede confirmação: Cancelar e Esc não apagam
     assert!(h.ui.click(f.btnExcluirTabela.id()));
     h.settle();
+    assert!(f.pnlConfirma.visible(&h.ui) && f.lblConfirma.text(&h.ui).contains("Excluir a tabela"));
+    assert!(h.ui.click(f.btnConfirmaNao.id()));
+    h.settle();
+    assert!(!f.pnlConfirma.visible(&h.ui));
+    assert_eq!(diagrama(&h).tabelas.len(), 2, "Cancelar não exclui");
+    assert!(h.ui.click(f.btnExcluirTabela.id()));
+    h.settle();
+    f.btnConfirmaNao.set_focus(&mut h.ui);
+    h.press_with(KeyEvent { key: Key::Escape, ..Default::default() });
+    h.settle();
+    assert!(!f.pnlConfirma.visible(&h.ui) && diagrama(&h).tabelas.len() == 2, "Esc não exclui");
+
+    // Excluir confirmado e desfazer
+    clicar_confirmando(&mut h, &f, f.btnExcluirTabela.id());
     assert_eq!(diagrama(&h).tabelas.len(), 1);
     ctrl(&mut h, 'z', false);
     assert_eq!(diagrama(&h).tabelas, desenhado.tabelas, "Ctrl+Z trouxe a tabela de volta");
@@ -172,8 +195,12 @@ fn desfazer_e_refazer_novo_e_excluir() {
     assert_eq!(diagrama(&h).tabelas.len(), 1, "Ctrl+Shift+Z refez a exclusão");
     ctrl(&mut h, 'z', false);
 
-    // Novo apaga tudo; Ctrl+Z volta ao diagrama de antes
+    // Novo pergunta (com tabelas na tela); confirmado apaga tudo; Ctrl+Z volta
     assert!(h.ui.click(f.btnNovo.id()));
+    h.settle();
+    assert!(f.pnlConfirma.visible(&h.ui) && f.lblConfirma.text(&h.ui).contains("2 tabela(s)"));
+    assert_eq!(diagrama(&h).tabelas.len(), 2, "ainda não apagou");
+    assert!(h.ui.click(f.btnConfirmaSim.id()));
     h.settle();
     assert!(diagrama(&h).tabelas.is_empty());
     assert!(f.lblStatus.text(&h.ui).contains("Ctrl+Z"));
@@ -224,6 +251,17 @@ fn campos_da_conexao_dependem_do_tipo_e_a_porta_e_validada() {
     trocar(&mut h, 3);
     assert_eq!(f.edtBanco.text(&h.ui), "/tmp/x.db", "o caminho do SQLite volta");
 
+    // A porta só aceita números e o erro aparece no próprio campo, enquanto se digita
+    assert_eq!(h.ui.get_prop(f.edtPorta.id(), "allowed_chars").ok().and_then(|v| v.to_str().ok().map(str::to_string)).as_deref(), Some("0123456789"));
+    f.edtPorta.set_text(&mut h.ui, "99999");
+    h.ui.fire(f.edtPorta.id(), "on_change", &EventArgs::Text("99999".into()));
+    h.settle();
+    assert!(f.edtPorta.error(&h.ui).contains("1 a 65535"));
+    f.edtPorta.set_text(&mut h.ui, "5442");
+    h.ui.fire(f.edtPorta.id(), "on_change", &EventArgs::Text("5442".into()));
+    h.settle();
+    assert!(f.edtPorta.error(&h.ui).is_empty());
+
     // Porta inválida: avisa no campo, sem tentar conectar
     trocar(&mut h, 0);
     f.edtHost.set_text(&mut h.ui, "127.0.0.1");
@@ -235,6 +273,84 @@ fn campos_da_conexao_dependem_do_tipo_e_a_porta_e_validada() {
         let aviso = f.lblConexao.text(&h.ui);
         assert!(aviso.contains("1 a 65535"), "{porta}: {aviso}");
         assert!(f.btnLer.enabled(&h.ui), "não começou a ler");
+        assert!(f.edtPorta.error(&h.ui).contains("1 a 65535"));
     }
+
+    // Sem senha digitada nem guardada: pede a senha, sem culpar o banco
+    f.edtPorta.set_text(&mut h.ui, "5442");
+    f.edtUsuario.set_text(&mut h.ui, "usuario-que-nao-tem-senha-guardada-aurafetch");
+    f.edtSenha.set_text(&mut h.ui, "");
+    assert!(h.ui.click(f.btnLer.id()));
+    h.settle();
+    assert!(f.lblConexao.text(&h.ui).contains("Digite a senha"), "{}", f.lblConexao.text(&h.ui));
+    assert!(f.btnLer.enabled(&h.ui));
+}
+
+#[test]
+fn sqlite_inexistente_nao_cria_arquivo_nem_salva() {
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    let p = pasta("sqlite");
+    let novo = p.join("novo.db");
+    f.cmbTipo.set_item_index(&mut h.ui, 3);
+    h.ui.fire(f.cmbTipo.id(), "on_change", &EventArgs::Text(String::new()));
+    h.settle();
+    let salvas = f.cmbSalvas.items(&h.ui).len();
+    f.edtBanco.set_text(&mut h.ui, novo.to_string_lossy().into_owned());
+    assert!(h.ui.click(f.btnLer.id()));
+    for _ in 0..50 {
+        h.settle();
+        if f.btnLer.enabled(&h.ui) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(f.lblConexao.text(&h.ui).contains("não existe"), "{}", f.lblConexao.text(&h.ui));
+    assert!(!novo.exists(), "o arquivo não pode ser criado");
+    assert_eq!(f.cmbSalvas.items(&h.ui).len(), salvas, "não salvou a conexão");
+    let _ = std::fs::remove_dir_all(&p);
+}
+
+#[test]
+fn servidor_que_nao_responde_tem_cancelar_e_limite() {
+    // Um "servidor" que aceita a conexão e nunca responde
+    let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    let presos = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let guarda = presos.clone();
+    std::thread::spawn(move || {
+        for s in ouvinte.incoming().flatten() {
+            guarda.lock().unwrap().push(s);
+        }
+    });
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    let ler = |h: &mut Headless| {
+        f.edtHost.set_text(&mut h.ui, "127.0.0.1");
+        f.edtPorta.set_text(&mut h.ui, porta.to_string());
+        f.edtBanco.set_text(&mut h.ui, "qualquer");
+        f.edtUsuario.set_text(&mut h.ui, "alguem");
+        f.edtSenha.set_text(&mut h.ui, "x");
+        assert!(h.ui.click(f.btnLer.id()));
+        h.settle();
+        assert!(!f.btnLer.enabled(&h.ui) && f.btnCancelarLeitura.visible(&h.ui), "lendo, com Cancelar");
+    };
+
+    // Cancelar devolve a tela na hora
+    ler(&mut h);
+    assert!(h.ui.click(f.btnCancelarLeitura.id()));
+    h.settle();
+    assert!(f.btnLer.enabled(&h.ui) && !f.btnCancelarLeitura.visible(&h.ui));
+    assert!(f.lblConexao.text(&h.ui).contains("cancelada"));
+
+    // Sem Cancelar: o relógio desiste no limite, com mensagem amigável
+    ler(&mut h);
+    for _ in 0..80 {
+        h.ui.fire(f.tmrLeitura.id(), "on_timer", &EventArgs::None);
+    }
+    h.settle();
+    assert!(f.btnLer.enabled(&h.ui) && !f.btnCancelarLeitura.visible(&h.ui));
+    assert!(f.lblConexao.text(&h.ui).contains("parou de responder"), "{}", f.lblConexao.text(&h.ui));
+    drop(presos);
 }
 // #endregion

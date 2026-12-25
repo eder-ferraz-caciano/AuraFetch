@@ -2,7 +2,7 @@
 //! FKs reais no fim (`ALTER TABLE ... ADD CONSTRAINT`, o que funciona mesmo com ciclos). Os
 //! tipos vêm de outro banco são traduzidos (serial ↔ AUTO_INCREMENT, boolean, jsonb...).
 
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Tabela};
+use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Tabela, TipoUsuario};
 
 // #region Tipos
 /// O banco de destino do DDL.
@@ -14,15 +14,25 @@ pub enum Dialeto {
 // #endregion
 
 // #region Geração
-// O script inteiro: schemas, tabelas e as FKs (as inferidas não entram: não existem no banco)
+// O script inteiro: schemas, tipos (enum e domínio), tabelas com CHECK, índices e as FKs com
+// as ações (as inferidas não entram: não existem no banco)
 pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
     let mut sql = String::new();
     let titulo = if diagrama.nome.is_empty() { "diagrama".to_string() } else { diagrama.nome.clone() };
-    sql.push_str(&format!("-- DDL gerado pelo AuraFetch ({}) a partir de \"{titulo}\"\n\n", rotulo(dialeto)));
+    sql.push_str(&format!("-- DDL gerado pelo AuraFetch ({}) a partir de \"{titulo}\"\n", rotulo(dialeto)));
     let tabelas: Vec<&Tabela> = diagrama.tabelas.iter().filter(|t| !t.view).collect();
+    let nomes = Nomes::novo(&tabelas, dialeto);
+    let ctx = Contexto { diagrama, dialeto, nomes: &nomes };
+    if dialeto == Dialeto::Mysql {
+        sql.push_str("-- Requer MySQL 8.0.16 ou mais novo (DEFAULT de expressão e CHECK).\n");
+        for (id, novo) in &nomes.renomeadas {
+            sql.push_str(&format!("-- {id} vira {novo}: o MySQL não tem schemas e o nome se repetia.\n"));
+        }
+    }
+    sql.push('\n');
 
     if dialeto == Dialeto::Postgres {
-        let mut schemas: Vec<&str> = tabelas.iter().map(|t| t.schema.as_str()).filter(|s| !s.is_empty() && *s != "public").collect();
+        let mut schemas: Vec<&str> = tabelas.iter().map(|t| t.schema.as_str()).chain(diagrama.tipos.iter().map(|t| t.schema.as_str())).filter(|s| !s.is_empty() && *s != "public").collect();
         schemas.sort();
         schemas.dedup();
         for s in &schemas {
@@ -31,10 +41,31 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         if !schemas.is_empty() {
             sql.push('\n');
         }
+        // Os tipos antes das tabelas: enums primeiro (um domínio pode usar um enum)
+        let tipos = tipos_postgres(diagrama);
+        for t in tipos.iter().filter(|t| t.tipo == "enum") {
+            let valores: Vec<String> = t.valores.iter().map(|v| texto(v)).collect();
+            sql.push_str(&format!("CREATE TYPE {} AS ENUM ({});\n", nome_qualificado(&t.schema, &t.nome, dialeto), valores.join(", ")));
+        }
+        for t in tipos.iter().filter(|t| t.tipo == "dominio") {
+            let mut linha = format!("CREATE DOMAIN {} AS {}", nome_qualificado(&t.schema, &t.nome, dialeto), t.base);
+            if t.nao_nulo {
+                linha.push_str(" NOT NULL");
+            }
+            if !t.regra.trim().is_empty() {
+                linha.push(' ');
+                linha.push_str(t.regra.trim());
+            }
+            sql.push_str(&linha);
+            sql.push_str(";\n");
+        }
+        if !tipos.is_empty() {
+            sql.push('\n');
+        }
     }
 
     for tabela in &tabelas {
-        sql.push_str(&criar_tabela(tabela, dialeto));
+        sql.push_str(&ctx.criar_tabela(tabela));
         sql.push('\n');
     }
 
@@ -43,64 +74,406 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         let (Some(de), Some(para)) = (diagrama.tabela(&l.de), diagrama.tabela(&l.para)) else {
             continue;
         };
+        if de.view || para.view {
+            continue;
+        }
         let nome = if l.nome.is_empty() { format!("fk_{}_{}", de.nome, i + 1) } else { l.nome.clone() };
-        sql.push_str(&format!(
-            "ALTER TABLE {} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({});\n",
-            nome_tabela(de, dialeto),
+        let mut linha = format!(
+            "ALTER TABLE {} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {} ({})",
+            nomes.de(de),
             ident(&nome, dialeto),
             lista(&l.de_colunas, dialeto),
-            nome_tabela(para, dialeto),
+            nomes.de(para),
             lista(&l.para_colunas, dialeto),
-        ));
+        );
+        for (quando, acao) in [("DELETE", &l.ao_excluir), ("UPDATE", &l.ao_atualizar)] {
+            let acao = acao.trim().to_uppercase();
+            match acao.as_str() {
+                "" | "NO ACTION" => {}
+                // O InnoDB não aceita SET DEFAULT
+                "SET DEFAULT" if dialeto == Dialeto::Mysql => linha.push_str(&format!(" /* ON {quando} SET DEFAULT: o MySQL não aceita */")),
+                "CASCADE" | "SET NULL" | "SET DEFAULT" | "RESTRICT" => linha.push_str(&format!(" ON {quando} {acao}")),
+                _ => {}
+            }
+        }
+        sql.push_str(&linha);
+        sql.push_str(";\n");
     }
     sql
 }
 
-// O CREATE TABLE de uma tabela, com os comentários (inline no MySQL, COMMENT ON no Postgres)
-fn criar_tabela(tabela: &Tabela, dialeto: Dialeto) -> String {
-    let nome = nome_tabela(tabela, dialeto);
-    let mut linhas: Vec<String> = tabela.colunas.iter().map(|c| format!("    {}", coluna(c, dialeto))).collect();
-    let pks: Vec<String> = tabela.colunas.iter().filter(|c| c.pk).map(|c| c.nome.clone()).collect();
-    if !pks.is_empty() {
-        linhas.push(format!("    PRIMARY KEY ({})", lista(&pks, dialeto)));
-    }
-    let mut sql = format!("CREATE TABLE {nome} (\n{}\n)", linhas.join(",\n"));
-    if dialeto == Dialeto::Mysql && !tabela.comentario.is_empty() {
-        sql.push_str(&format!(" COMMENT = {}", texto(&tabela.comentario)));
-    }
-    sql.push_str(";\n");
-    if dialeto == Dialeto::Postgres {
-        if !tabela.comentario.is_empty() {
-            sql.push_str(&format!("COMMENT ON TABLE {nome} IS {};\n", texto(&tabela.comentario)));
-        }
-        for c in tabela.colunas.iter().filter(|c| !c.comentario.is_empty()) {
-            sql.push_str(&format!("COMMENT ON COLUMN {nome}.{} IS {};\n", ident(&c.nome, dialeto), texto(&c.comentario)));
-        }
-    }
-    sql
+/// O que a geração consulta: o diagrama, o dialeto e os nomes das tabelas no destino.
+struct Contexto<'a> {
+    diagrama: &'a Diagrama,
+    dialeto: Dialeto,
+    nomes: &'a Nomes,
 }
 
-// Uma linha de campo: nome, tipo, NOT NULL, UNIQUE, DEFAULT (e o comentário no MySQL)
-fn coluna(c: &Coluna, dialeto: Dialeto) -> String {
-    let (tipo, autoincremento) = traduzir_tipo(&c.tipo, &c.padrao, dialeto);
-    let mut partes = vec![ident(&c.nome, dialeto), tipo];
-    if !c.nulo || c.pk {
-        partes.push("NOT NULL".into());
+impl Contexto<'_> {
+    // O CREATE TABLE de uma tabela, com CHECK, comentários (inline no MySQL, COMMENT ON no
+    // Postgres) e os índices depois
+    fn criar_tabela(&self, tabela: &Tabela) -> String {
+        let dialeto = self.dialeto;
+        let nome = self.nomes.de(tabela);
+        let mut linhas: Vec<String> = Vec::new();
+        let mut depois: Vec<String> = Vec::new();
+        for c in &tabela.colunas {
+            let (linha, unico_a_parte) = self.coluna(tabela, c);
+            linhas.push(format!("    {linha}"));
+            if unico_a_parte {
+                depois.push(format!("    UNIQUE KEY {} ({}(255))", ident(&format!("uq_{}_{}", tabela.nome, c.nome), dialeto), ident(&c.nome, dialeto)));
+            }
+        }
+        let pks: Vec<String> = tabela.colunas.iter().filter(|c| c.pk).map(|c| c.nome.clone()).collect();
+        if !pks.is_empty() {
+            linhas.push(format!("    PRIMARY KEY ({})", lista(&pks, dialeto)));
+        }
+        linhas.extend(depois);
+        let mut avisos = Vec::new();
+        for r in &tabela.regras {
+            let expressao = match dialeto {
+                Dialeto::Postgres => Some(r.expressao.clone()),
+                Dialeto::Mysql => expressao_mysql(&r.expressao),
+            };
+            match expressao {
+                Some(e) => linhas.push(format!("    CONSTRAINT {} CHECK ({e})", ident(&r.nome, dialeto))),
+                None => avisos.push(format!("-- CHECK {} não convertido para o MySQL: {}\n", r.nome, r.expressao.replace('\n', " "))),
+            }
+        }
+        let mut sql = format!("CREATE TABLE {nome} (\n{}\n)", linhas.join(",\n"));
+        if dialeto == Dialeto::Mysql && !tabela.comentario.is_empty() {
+            sql.push_str(&format!(" COMMENT = {}", texto(&tabela.comentario)));
+        }
+        sql.push_str(";\n");
+        if dialeto == Dialeto::Postgres {
+            if !tabela.comentario.is_empty() {
+                sql.push_str(&format!("COMMENT ON TABLE {nome} IS {};\n", texto(&tabela.comentario)));
+            }
+            for c in tabela.colunas.iter().filter(|c| !c.comentario.is_empty()) {
+                sql.push_str(&format!("COMMENT ON COLUMN {nome}.{} IS {};\n", ident(&c.nome, dialeto), texto(&c.comentario)));
+            }
+        }
+        for a in avisos {
+            sql.push_str(&a);
+        }
+        for i in &tabela.indices {
+            sql.push_str(&self.indice(tabela, i));
+        }
+        sql
     }
-    if autoincremento && dialeto == Dialeto::Mysql {
-        partes.push("AUTO_INCREMENT".into());
+
+    // CREATE INDEX: pelos campos (vale em qualquer dialeto); o de expressão só no Postgres de origem
+    fn indice(&self, tabela: &Tabela, i: &Indice) -> String {
+        let dialeto = self.dialeto;
+        if i.colunas.is_empty() {
+            return match dialeto {
+                Dialeto::Postgres if !i.definicao.trim().is_empty() => format!("{};\n", i.definicao.trim().trim_end_matches(';')),
+                _ => format!("-- Índice {} não convertido: {}\n", i.nome, i.definicao.replace('\n', " ")),
+            };
+        }
+        let campos: Vec<String> = i
+            .colunas
+            .iter()
+            .map(|c| {
+                let longo = dialeto == Dialeto::Mysql && tabela.coluna(c).is_some_and(|k| texto_longo(&self.tipo(tabela, k).0));
+                if longo { format!("{}(255)", ident(c, dialeto)) } else { ident(c, dialeto) }
+            })
+            .collect();
+        format!("CREATE {}INDEX {} ON {} ({});\n", if i.unico { "UNIQUE " } else { "" }, ident(&i.nome, dialeto), self.nomes.de(tabela), campos.join(", "))
     }
-    if c.unico && !c.pk {
-        partes.push("UNIQUE".into());
+
+    // Uma linha de campo: nome, tipo, NOT NULL, UNIQUE, DEFAULT (e o comentário no MySQL); e
+    // se o UNIQUE vai à parte (texto longo no MySQL precisa de prefixo)
+    fn coluna(&self, tabela: &Tabela, c: &Coluna) -> (String, bool) {
+        let dialeto = self.dialeto;
+        let (tipo, autoincremento) = self.tipo(tabela, c);
+        let mut partes = vec![ident(&c.nome, dialeto), tipo.clone()];
+        if !c.nulo || c.pk {
+            partes.push("NOT NULL".into());
+        }
+        if autoincremento && dialeto == Dialeto::Mysql {
+            partes.push("AUTO_INCREMENT".into());
+        }
+        let unico_a_parte = c.unico && !c.pk && dialeto == Dialeto::Mysql && texto_longo(&tipo);
+        if c.unico && !c.pk && !unico_a_parte {
+            partes.push("UNIQUE".into());
+        }
+        let padrao = c.padrao.trim();
+        if !padrao.is_empty() && !autoincremento {
+            let padrao = match dialeto {
+                Dialeto::Postgres => Some(padrao.to_string()),
+                Dialeto::Mysql => padrao_mysql(padrao, &tipo),
+            };
+            if let Some(p) = padrao {
+                partes.push(format!("DEFAULT {p}"));
+            }
+        }
+        if dialeto == Dialeto::Mysql && !c.comentario.is_empty() {
+            partes.push(format!("COMMENT {}", texto(&c.comentario)));
+        }
+        (partes.join(" "), unico_a_parte)
     }
-    let padrao = c.padrao.trim();
-    if !padrao.is_empty() && !autoincremento {
-        partes.push(format!("DEFAULT {padrao}"));
+
+    // O tipo do campo no destino: enum e domínio do usuário viram o equivalente do dialeto
+    fn tipo(&self, tabela: &Tabela, c: &Coluna) -> (String, bool) {
+        let bruto = c.tipo.trim();
+        if self.dialeto == Dialeto::Postgres && bruto.to_lowercase().starts_with("enum(") {
+            return (nome_qualificado(&tabela.schema, &nome_enum_mysql(tabela, c), self.dialeto), false);
+        }
+        if self.dialeto == Dialeto::Mysql {
+            if let Some(t) = tipo_do_usuario(self.diagrama, bruto) {
+                return match t.tipo.as_str() {
+                    "enum" => (format!("ENUM({})", t.valores.iter().map(|v| texto(v)).collect::<Vec<_>>().join(", ")), false),
+                    _ => traduzir_tipo(&t.base, &c.padrao, self.dialeto),
+                };
+            }
+        }
+        traduzir_tipo(bruto, &c.padrao, self.dialeto)
     }
-    if dialeto == Dialeto::Mysql && !c.comentario.is_empty() {
-        partes.push(format!("COMMENT {}", texto(&c.comentario)));
+}
+
+/// Os nomes das tabelas no destino: no MySQL não há schema, e um nome que se repete entre
+/// schemas ganha o schema na frente (`vendas_fazenda`).
+struct Nomes {
+    dialeto: Dialeto,
+    por_id: std::collections::BTreeMap<String, String>,
+    /// As tabelas que mudaram de nome (id → nome novo), para o aviso no topo do script.
+    renomeadas: Vec<(String, String)>,
+}
+
+impl Nomes {
+    fn novo(tabelas: &[&Tabela], dialeto: Dialeto) -> Nomes {
+        let mut por_id = std::collections::BTreeMap::new();
+        let mut renomeadas = Vec::new();
+        if dialeto == Dialeto::Mysql {
+            let mut usados: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            let repetido = |t: &Tabela| tabelas.iter().filter(|o| o.nome.eq_ignore_ascii_case(&t.nome)).count() > 1;
+            // Primeiro as que ficam com o nome (sem schema ou no schema padrão)
+            let padrao = |t: &Tabela| t.schema.is_empty() || matches!(t.schema.as_str(), "public" | "dbo");
+            let mut ordem: Vec<&&Tabela> = tabelas.iter().collect();
+            ordem.sort_by_key(|t| !padrao(t));
+            for t in ordem {
+                let mut nome = if repetido(t) && !(padrao(t) && !usados.contains(&t.nome.to_lowercase())) { format!("{}_{}", t.schema, t.nome) } else { t.nome.clone() };
+                let base = nome.clone();
+                let mut n = 2;
+                while usados.contains(&nome.to_lowercase()) {
+                    nome = format!("{base}_{n}");
+                    n += 1;
+                }
+                usados.insert(nome.to_lowercase());
+                if nome != t.nome {
+                    renomeadas.push((t.id(), nome.clone()));
+                }
+                por_id.insert(t.id(), nome);
+            }
+            renomeadas.sort();
+        }
+        Nomes { dialeto, por_id, renomeadas }
     }
-    partes.join(" ")
+
+    // O nome da tabela no DDL (no Postgres, com o schema fora o public)
+    fn de(&self, tabela: &Tabela) -> String {
+        match self.dialeto {
+            Dialeto::Postgres if !tabela.schema.is_empty() && tabela.schema != "public" => nome_qualificado(&tabela.schema, &tabela.nome, self.dialeto),
+            Dialeto::Postgres => ident(&tabela.nome, self.dialeto),
+            Dialeto::Mysql => ident(self.por_id.get(&tabela.id()).unwrap_or(&tabela.nome), self.dialeto),
+        }
+    }
+}
+
+// Os tipos que o Postgres precisa criar: os do usuário e os enums inline vindos do MySQL
+fn tipos_postgres(diagrama: &Diagrama) -> Vec<TipoUsuario> {
+    let mut tipos = diagrama.tipos.clone();
+    for t in diagrama.tabelas.iter().filter(|t| !t.view) {
+        for c in &t.colunas {
+            let tipo = c.tipo.trim();
+            if tipo.to_lowercase().starts_with("enum(") {
+                let dentro = &tipo[5..tipo.rfind(')').unwrap_or(tipo.len())];
+                tipos.push(TipoUsuario { schema: t.schema.clone(), nome: nome_enum_mysql(t, c), tipo: "enum".into(), valores: valores_entre_aspas(dentro), ..Default::default() });
+            }
+        }
+    }
+    tipos
+}
+
+// O nome do tipo criado para um ENUM(...) do MySQL
+fn nome_enum_mysql(tabela: &Tabela, c: &Coluna) -> String {
+    format!("{}_{}", tabela.nome, c.nome)
+}
+
+// `'a', 'b'` → [a, b]
+fn valores_entre_aspas(texto: &str) -> Vec<String> {
+    let mut valores = Vec::new();
+    let mut atual = String::new();
+    let mut dentro = false;
+    let mut chars = texto.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (dentro, c) {
+            (false, '\'') => dentro = true,
+            (true, '\'') if chars.peek() == Some(&'\'') => {
+                atual.push('\'');
+                chars.next();
+            }
+            (true, '\'') => {
+                dentro = false;
+                valores.push(std::mem::take(&mut atual));
+            }
+            (true, c) => atual.push(c),
+            _ => {}
+        }
+    }
+    valores
+}
+
+// O tipo do usuário pelo nome que aparece no campo (`tipo_animal`, `vendas.tipo_x`, `"Tipo"`)
+fn tipo_do_usuario<'a>(diagrama: &'a Diagrama, tipo: &str) -> Option<&'a TipoUsuario> {
+    let limpo = tipo.trim().trim_end_matches("[]").replace('"', "");
+    let (schema, nome) = match limpo.rsplit_once('.') {
+        Some((s, n)) => (Some(s.to_string()), n.to_string()),
+        None => (None, limpo.clone()),
+    };
+    diagrama.tipos.iter().find(|t| t.nome == nome && schema.as_ref().is_none_or(|s| *s == t.schema))
+}
+// #endregion
+
+// #region Defaults e expressões no MySQL
+// O default no MySQL: sem os casts do Postgres (`'x'::text`), now() vira CURRENT_TIMESTAMP e
+// o que não for literal simples vai entre parênteses (default de expressão); em TEXT/BLOB/
+// JSON todo default precisa de parênteses
+pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
+    let sem_cast = tirar_casts(padrao.trim());
+    let mut v = sem_cast.trim().to_string();
+    while v.starts_with('(') && v.ends_with(')') && parenteses_externos(&v) {
+        v = v[1..v.len() - 1].trim().to_string();
+    }
+    let minusculo = v.to_lowercase();
+    if minusculo.starts_with("nextval(") {
+        return None;
+    }
+    let tempo = ["now()", "current_timestamp", "current_timestamp()", "localtimestamp", "transaction_timestamp()", "statement_timestamp()", "clock_timestamp()"];
+    if tempo.contains(&minusculo.as_str()) {
+        return Some("CURRENT_TIMESTAMP".into());
+    }
+    if minusculo == "gen_random_uuid()" || minusculo == "uuid_generate_v4()" {
+        return Some("(UUID())".into());
+    }
+    let literal = v.starts_with('\'') && v.ends_with('\'') && v.len() >= 2 && !v[1..v.len() - 1].replace("''", "").contains('\'')
+        || v.parse::<f64>().is_ok()
+        || matches!(minusculo.as_str(), "true" | "false" | "null" | "current_date" | "current_time");
+    if literal && !texto_longo(tipo_mysql) {
+        Some(v)
+    } else {
+        Some(format!("({})", aspas_mysql(&v)))
+    }
+}
+
+// Uma expressão de CHECK para o MySQL (sem casts e com crases); None se usa o que o MySQL não tem
+fn expressao_mysql(expressao: &str) -> Option<String> {
+    let e = aspas_mysql(&tirar_casts(expressao));
+    let maiusculo = e.to_uppercase();
+    if maiusculo.contains("ARRAY[") || maiusculo.contains(" ANY ") || maiusculo.contains("ANY (") || e.contains('~') || e.contains("::") || maiusculo.contains("ILIKE") {
+        return None;
+    }
+    Some(e)
+}
+
+// Tira os `::tipo` fora das aspas (o tipo pode ter várias palavras e parênteses)
+fn tirar_casts(texto: &str) -> String {
+    let chars: Vec<char> = texto.chars().collect();
+    let mut saida = String::new();
+    let mut i = 0;
+    let mut aspas: Option<char> = None;
+    while i < chars.len() {
+        let c = chars[i];
+        match aspas {
+            Some(a) => {
+                saida.push(c);
+                if c == a {
+                    aspas = None;
+                }
+                i += 1;
+            }
+            None if c == '\'' || c == '"' => {
+                aspas = Some(c);
+                saida.push(c);
+                i += 1;
+            }
+            None if c == ':' && chars.get(i + 1) == Some(&':') => {
+                i += 2;
+                // O tipo: palavras (com espaço entre elas), aspas, ponto, (n) e []
+                loop {
+                    while i < chars.len() && (chars[i].is_alphanumeric() || matches!(chars[i], '_' | '.' | '"')) {
+                        i += 1;
+                    }
+                    if i < chars.len() && chars[i] == '(' {
+                        while i < chars.len() && chars[i] != ')' {
+                            i += 1;
+                        }
+                        i += 1;
+                    }
+                    while i + 1 < chars.len() && chars[i] == '[' && chars[i + 1] == ']' {
+                        i += 2;
+                    }
+                    // Mais uma palavra do mesmo tipo (`character varying`, `with time zone`)
+                    let resto: String = chars[i..].iter().collect();
+                    let proxima = resto.trim_start().split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("").to_lowercase();
+                    if resto.starts_with(' ') && ["varying", "precision", "with", "without", "time", "zone"].contains(&proxima.as_str()) {
+                        i += resto.len() - resto.trim_start().len();
+                        continue;
+                    }
+                    break;
+                }
+            }
+            None => {
+                saida.push(c);
+                i += 1;
+            }
+        }
+    }
+    saida
+}
+
+// Troca "nome" (aspas duplas do Postgres) por `nome` fora dos textos
+fn aspas_mysql(texto: &str) -> String {
+    let mut saida = String::new();
+    let mut simples = false;
+    for c in texto.chars() {
+        match c {
+            '\'' => {
+                simples = !simples;
+                saida.push(c);
+            }
+            '"' if !simples => saida.push('`'),
+            _ => saida.push(c),
+        }
+    }
+    saida
+}
+
+// O texto inteiro está dentro de um único par de parênteses
+fn parenteses_externos(v: &str) -> bool {
+    let mut nivel = 0;
+    let mut aspas = false;
+    for (i, c) in v.char_indices() {
+        match c {
+            '\'' => aspas = !aspas,
+            '(' if !aspas => nivel += 1,
+            ')' if !aspas => {
+                nivel -= 1;
+                if nivel == 0 && i + 1 < v.len() {
+                    return false;
+                }
+            }
+            _ => {}
+        }
+    }
+    true
+}
+
+// TEXT, BLOB e JSON no MySQL: índice/único precisam de prefixo e default de parênteses
+fn texto_longo(tipo_mysql: &str) -> bool {
+    let t = tipo_mysql.to_uppercase();
+    t.ends_with("TEXT") || t.ends_with("BLOB") || t == "JSON" || t == "GEOMETRY"
 }
 // #endregion
 
@@ -150,7 +523,15 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             r if r.starts_with("time") => "TIME".into(),
             "date" => "DATE".into(),
             "inet" | "cidr" => "VARCHAR(45)".into(),
-            _ => base.to_uppercase(),
+            "enum" | "set" => tipo.trim().to_string(),
+            "macaddr" => "VARCHAR(17)".into(),
+            "interval" => "VARCHAR(64)".into(),
+            "money" => "DECIMAL(19,2)".into(),
+            "citext" | "xml" | "tsvector" => "TEXT".into(),
+            r if r.ends_with("[]") => "JSON".into(),
+            r if MYSQL.contains(&r) => base.to_uppercase(),
+            // Um tipo que o MySQL não conhece (de outro banco): texto
+            _ => "TEXT".into(),
         },
     };
     let traduzido = if traduzido.is_empty() { "text".to_string() } else { traduzido };
@@ -167,13 +548,9 @@ fn rotulo(dialeto: Dialeto) -> &'static str {
     }
 }
 
-// O nome da tabela com o schema (no Postgres, fora o public; o MySQL não usa)
-fn nome_tabela(tabela: &Tabela, dialeto: Dialeto) -> String {
-    if dialeto == Dialeto::Postgres && !tabela.schema.is_empty() && tabela.schema != "public" {
-        format!("{}.{}", ident(&tabela.schema, dialeto), ident(&tabela.nome, dialeto))
-    } else {
-        ident(&tabela.nome, dialeto)
-    }
+// `schema.nome` com cada parte entre aspas quando precisa (sem schema: só o nome)
+fn nome_qualificado(schema: &str, nome: &str, dialeto: Dialeto) -> String {
+    if schema.is_empty() { ident(nome, dialeto) } else { format!("{}.{}", ident(schema, dialeto), ident(nome, dialeto)) }
 }
 
 // Um identificador entre aspas só quando precisa (maiúsculas, espaço, palavra reservada)
@@ -199,6 +576,13 @@ fn lista(nomes: &[String], dialeto: Dialeto) -> String {
 fn texto(valor: &str) -> String {
     format!("'{}'", valor.replace('\'', "''"))
 }
+
+/// Os tipos que o MySQL conhece (o resto vira TEXT).
+const MYSQL: &[&str] = &[
+    "int", "integer", "tinyint", "smallint", "mediumint", "bigint", "decimal", "numeric", "float", "double", "real", "bit", "bool", "boolean",
+    "char", "varchar", "binary", "varbinary", "tinytext", "text", "mediumtext", "longtext", "tinyblob", "blob", "mediumblob", "longblob",
+    "enum", "set", "date", "datetime", "time", "year", "timestamp", "json", "geometry", "point", "linestring", "polygon",
+];
 
 /// Palavras que precisam de aspas como nome (as mais comuns nos dois bancos).
 const RESERVADAS: &[&str] = &[
@@ -238,7 +622,7 @@ mod testes {
             nome: "loja".into(),
             tabelas: vec![cliente, pedido],
             ligacoes: vec![
-                Ligacao { nome: "fk_pedido_cliente".into(), de: "vendas.Pedido".into(), de_colunas: vec!["cliente_id".into()], para: "public.cliente".into(), para_colunas: vec!["id".into()], inferida: false },
+                Ligacao { nome: "fk_pedido_cliente".into(), de: "vendas.Pedido".into(), de_colunas: vec!["cliente_id".into()], para: "public.cliente".into(), para_colunas: vec!["id".into()], inferida: false, ..Default::default() },
                 Ligacao { de: "vendas.Pedido".into(), de_colunas: vec!["x".into()], para: "public.cliente".into(), inferida: true, ..Default::default() },
             ],
             ..Default::default()
@@ -274,6 +658,155 @@ mod testes {
         assert_eq!(ident("user", Dialeto::Postgres), "\"user\"");
         assert_eq!(ident("nome_completo", Dialeto::Mysql), "nome_completo");
         assert_eq!(ident("a`b", Dialeto::Mysql), "`a``b`");
+    }
+
+    // Um diagrama como o do QA: lido de um Postgres com enum, domínio, dois schemas com a
+    // mesma tabela, defaults com cast, CHECK, índice, ON DELETE CASCADE e texto único
+    fn do_postgres() -> Diagrama {
+        use crate::modulos::banco::modelo::{Regra, TipoUsuario};
+        let col = |nome: &str, tipo: &str| Coluna { nome: nome.into(), tipo: tipo.into(), nulo: true, ..Default::default() };
+        let id = Coluna { pk: true, nulo: false, padrao: "nextval('x_id_seq'::regclass)".into(), ..col("id", "integer") };
+        let fazenda = Tabela { schema: "public".into(), nome: "fazenda".into(), colunas: vec![id.clone(), Coluna { unico: true, ..col("nome", "text") }], ..Default::default() };
+        let outra = Tabela { schema: "vendas".into(), nome: "fazenda".into(), colunas: vec![id.clone(), col("cod", "character varying(20)")], ..Default::default() };
+        let pedido = Tabela {
+            schema: "vendas".into(),
+            nome: "pedido".into(),
+            colunas: vec![
+                id,
+                col("fazenda_id", "integer"),
+                Coluna { padrao: "'bovino'::tipo_animal".into(), ..col("tipo", "tipo_animal") },
+                Coluna { padrao: "'em aberto'::text".into(), ..col("obs", "text") },
+                Coluna { padrao: "0".into(), ..col("valor", "numeric(10,2)") },
+                Coluna { padrao: "now()".into(), nulo: false, ..col("em", "timestamp with time zone") },
+                Coluna { padrao: "'a b'::character varying".into(), ..col("rotulo", "character varying(40)") },
+                col("peso", "positivo"),
+                col("tags", "text[]"),
+                col("Coluna Ção", "text"),
+            ],
+            regras: vec![Regra { nome: "pedido_valor_check".into(), expressao: "(valor >= (0)::numeric)".into() }, Regra { nome: "pedido_tipo_check".into(), expressao: "(tipo = ANY (ARRAY['bovino'::tipo_animal]))".into() }],
+            indices: vec![
+                Indice { nome: "pedido_fazenda_idx".into(), colunas: vec!["fazenda_id".into()], unico: false, definicao: "CREATE INDEX pedido_fazenda_idx ON vendas.pedido USING btree (fazenda_id)".into() },
+                Indice { nome: "pedido_obs_idx".into(), colunas: vec!["obs".into()], unico: true, ..Default::default() },
+                Indice { nome: "pedido_lower_idx".into(), colunas: vec![], unico: false, definicao: "CREATE INDEX pedido_lower_idx ON vendas.pedido USING btree (lower(obs))".into() },
+            ],
+            ..Default::default()
+        };
+        Diagrama {
+            nome: "qa".into(),
+            origem: "postgres".into(),
+            tabelas: vec![fazenda, outra, pedido],
+            ligacoes: vec![Ligacao {
+                nome: "pedido_fazenda_id_fkey".into(),
+                de: "vendas.pedido".into(),
+                de_colunas: vec!["fazenda_id".into()],
+                para: "public.fazenda".into(),
+                para_colunas: vec!["id".into()],
+                ao_excluir: "CASCADE".into(),
+                ao_atualizar: "SET DEFAULT".into(),
+                ..Default::default()
+            }],
+            tipos: vec![
+                TipoUsuario { schema: "public".into(), nome: "positivo".into(), tipo: "dominio".into(), base: "numeric(8,2)".into(), regra: "CHECK ((VALUE > (0)::numeric))".into(), ..Default::default() },
+                TipoUsuario { schema: "public".into(), nome: "tipo_animal".into(), tipo: "enum".into(), valores: vec!["bovino".into(), "d'água".into()], ..Default::default() },
+            ],
+            ..Default::default()
+        }
+    }
+
+    // Confere com o parser de SQL do dialeto: cada comando do script é SQL válido
+    fn valida(sql: &str, dialeto: &dyn sqlparser::dialect::Dialect) -> usize {
+        let comandos = sqlparser::parser::Parser::parse_sql(dialeto, sql).unwrap_or_else(|e| panic!("SQL inválido: {e}\n{sql}"));
+        comandos.len()
+    }
+
+    #[test]
+    fn postgres_cria_os_tipos_antes_e_guarda_as_regras() {
+        let sql = gerar(&do_postgres(), Dialeto::Postgres);
+        let tipo = sql.find("CREATE TYPE public.tipo_animal AS ENUM ('bovino', 'd''água');").expect(&sql);
+        let dominio = sql.find("CREATE DOMAIN public.positivo AS numeric(8,2) CHECK ((VALUE > (0)::numeric));").expect(&sql);
+        let tabela = sql.find("CREATE TABLE").unwrap();
+        assert!(tipo < dominio && dominio < tabela, "enum, depois domínio, depois tabelas");
+        assert!(sql.contains("CONSTRAINT pedido_valor_check CHECK ((valor >= (0)::numeric))"), "{sql}");
+        assert!(sql.contains("CREATE INDEX pedido_fazenda_idx ON vendas.pedido (fazenda_id);"), "{sql}");
+        assert!(sql.contains("CREATE UNIQUE INDEX pedido_obs_idx ON vendas.pedido (obs);"));
+        assert!(sql.contains("CREATE INDEX pedido_lower_idx ON vendas.pedido USING btree (lower(obs));"), "o de expressão vai como no banco");
+        assert!(sql.contains("REFERENCES fazenda (id) ON DELETE CASCADE ON UPDATE SET DEFAULT;"), "{sql}");
+        assert!(sql.contains("CREATE TABLE vendas.fazenda") && sql.contains("CREATE TABLE fazenda"));
+        let n = valida(&sql, &sqlparser::dialect::PostgreSqlDialect {});
+        assert!(n >= 10, "{n} comandos");
+    }
+
+    #[test]
+    fn mysql_sem_casts_com_enum_e_sem_tabela_repetida() {
+        let sql = gerar(&do_postgres(), Dialeto::Mysql);
+        let comandos: String = sql.lines().filter(|l| !l.starts_with("--")).collect::<Vec<_>>().join("\n");
+        assert!(!comandos.contains("::"), "sobrou cast:\n{sql}");
+        assert!(!comandos.to_uppercase().contains("TIPO_ANIMAL"), "{sql}");
+        assert!(sql.contains("tipo ENUM('bovino', 'd''água') DEFAULT 'bovino'"), "{sql}");
+        assert!(sql.contains("obs TEXT DEFAULT ('em aberto')"), "TEXT precisa de default entre parênteses:\n{sql}");
+        assert!(sql.contains("rotulo VARCHAR(40) DEFAULT 'a b'"), "{sql}");
+        assert!(sql.contains("em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"), "{sql}");
+        assert!(sql.contains("peso DECIMAL(8,2)"), "o domínio vira o tipo base:\n{sql}");
+        assert!(sql.contains("tags JSON"), "{sql}");
+        assert_eq!(sql.matches("CREATE TABLE fazenda ").count(), 1, "{sql}");
+        assert!(sql.contains("CREATE TABLE vendas_fazenda") && sql.contains("-- vendas.fazenda vira vendas_fazenda"), "{sql}");
+        assert!(sql.contains("ALTER TABLE pedido ADD CONSTRAINT pedido_fazenda_id_fkey FOREIGN KEY (fazenda_id) REFERENCES fazenda (id) ON DELETE CASCADE"), "{sql}");
+        assert!(sql.contains("/* ON UPDATE SET DEFAULT: o MySQL não aceita */"));
+        assert!(sql.contains("CONSTRAINT pedido_valor_check CHECK ((valor >= (0)))"), "{sql}");
+        assert!(sql.contains("-- CHECK pedido_tipo_check não convertido"), "ANY(ARRAY) não existe no MySQL");
+        assert!(sql.contains("UNIQUE KEY uq_fazenda_nome (nome(255))"), "único em TEXT com prefixo:\n{sql}");
+        assert!(sql.contains("CREATE UNIQUE INDEX pedido_obs_idx ON pedido (obs(255));"), "{sql}");
+        assert!(sql.contains("-- Índice pedido_lower_idx não convertido"));
+        assert!(sql.contains("`Coluna Ção` TEXT"), "{sql}");
+        assert!(valida(&sql, &sqlparser::dialect::MySqlDialect {}) == 6);
+    }
+
+    #[test]
+    fn enum_do_mysql_vira_tipo_no_postgres() {
+        let t = Tabela { nome: "animal".into(), colunas: vec![Coluna { nome: "sexo".into(), tipo: "enum('M','F')".into(), nulo: true, ..Default::default() }], ..Default::default() };
+        let sql = gerar(&Diagrama { tabelas: vec![t], ..Default::default() }, Dialeto::Postgres);
+        assert!(sql.contains("CREATE TYPE animal_sexo AS ENUM ('M', 'F');") && sql.contains("sexo animal_sexo"), "{sql}");
+        valida(&sql, &sqlparser::dialect::PostgreSqlDialect {});
+        let my = gerar(&Diagrama { tabelas: vec![Tabela { nome: "a".into(), colunas: vec![Coluna { nome: "s".into(), tipo: "enum('M','F')".into(), ..Default::default() }], ..Default::default() }], ..Default::default() }, Dialeto::Mysql);
+        assert!(my.contains("s enum('M','F') NOT NULL"), "{my}");
+    }
+
+    #[test]
+    fn casts_saem_do_default() {
+        assert_eq!(tirar_casts("'x'::character varying"), "'x'");
+        assert_eq!(tirar_casts("('now'::text)::date"), "('now')");
+        assert_eq!(tirar_casts("'a::b'::text"), "'a::b'");
+        assert_eq!(padrao_mysql("'{}'::jsonb", "JSON").as_deref(), Some("('{}')"));
+        assert_eq!(padrao_mysql("gen_random_uuid()", "CHAR(36)").as_deref(), Some("(UUID())"));
+        assert_eq!(padrao_mysql("nextval('s'::regclass)", "INT"), None);
+    }
+
+    #[test]
+    fn ida_e_volta_do_proprio_ddl() {
+        use crate::modulos::banco::importar;
+        let sem_espaco = |t: &str| t.lines().skip(1).collect::<String>().split_whitespace().collect::<String>();
+        let original = do_postgres();
+        let sql = gerar(&original, Dialeto::Postgres);
+        let importado = importar::importar(&sql, "qa").unwrap().diagrama;
+        // Os tipos de campo voltam inteiros (character varying(40), timestamp with time zone...)
+        let pedido = importado.tabela("vendas.pedido").unwrap();
+        assert_eq!(pedido.coluna("rotulo").unwrap().tipo, "character varying(40)");
+        assert_eq!(pedido.coluna("rotulo").unwrap().padrao, "'a b'::character varying");
+        assert_eq!(pedido.coluna("em").unwrap().tipo, "timestamp with time zone");
+        assert_eq!(importado.tabela("vendas.fazenda").unwrap().coluna("cod").unwrap().tipo, "character varying(20)");
+        assert_eq!(importado.tipos.len(), 2);
+        assert_eq!(pedido.regras.len(), 2);
+        assert_eq!(pedido.indices.len(), 3);
+        assert_eq!(importado.ligacoes[0].ao_excluir, "CASCADE");
+        assert_eq!(importado.ligacoes[0].ao_atualizar, "SET DEFAULT");
+        // E o DDL do importado é o mesmo
+        let de_novo = gerar(&importado, Dialeto::Postgres);
+        assert_eq!(sem_espaco(&de_novo), sem_espaco(&sql), "\n--- original\n{sql}\n--- de novo\n{de_novo}");
+        // O mesmo vale para o MySQL
+        let my = gerar(&original, Dialeto::Mysql);
+        let de_novo_my = gerar(&importar::importar(&my, "qa").unwrap().diagrama, Dialeto::Mysql);
+        assert!(de_novo_my.contains("rotulo VARCHAR(40) DEFAULT 'a b'"), "{de_novo_my}");
+        valida(&de_novo_my, &sqlparser::dialect::MySqlDialect {});
     }
 }
 // #endregion

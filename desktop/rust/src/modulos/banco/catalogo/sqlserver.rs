@@ -36,5 +36,8 @@ pub const CONSULTAS: Consultas = Consultas {
           AND k.CONSTRAINT_NAME = rc.CONSTRAINT_NAME \
           JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE r ON r.CONSTRAINT_SCHEMA = rc.UNIQUE_CONSTRAINT_SCHEMA \
           AND r.CONSTRAINT_NAME = rc.UNIQUE_CONSTRAINT_NAME AND r.ORDINAL_POSITION = k.ORDINAL_POSITION",
+    tipos: None,
+    regras: None,
+    indices: None,
 };
 // #endregion

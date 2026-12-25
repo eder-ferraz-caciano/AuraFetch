@@ -20,7 +20,11 @@ pub const CONSULTAS: Consultas = Consultas {
              FROM sqlite_master m JOIN pragma_index_list(m.name) il JOIN pragma_index_info(il.name) ii \
              WHERE m.type = 'table' AND il.\"unique\" = 1 AND il.origin = 'u'",
     fks: "SELECT 'fk_' || m.name || '_' || f.id AS nome, '' AS esquema, m.name AS tabela, f.\"from\" AS coluna, \
-          '' AS ref_esquema, f.\"table\" AS ref_tabela, COALESCE(f.\"to\", '') AS ref_coluna, f.seq AS posicao \
+          '' AS ref_esquema, f.\"table\" AS ref_tabela, COALESCE(f.\"to\", '') AS ref_coluna, f.seq AS posicao, \
+          f.on_delete AS ao_excluir, f.on_update AS ao_atualizar \
           FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table'",
+    tipos: None,
+    regras: None,
+    indices: None,
 };
 // #endregion

@@ -16,7 +16,48 @@ pub struct Diagrama {
     pub tabelas: Vec<Tabela>,
     /// As FKs reais (do catálogo ou do DDL) e as desenhadas à mão.
     pub ligacoes: Vec<Ligacao>,
+    /// Os tipos criados pelo usuário (enum e domínio), que o DDL cria antes das tabelas.
+    pub tipos: Vec<TipoUsuario>,
     pub opcoes: Opcoes,
+}
+
+/// Um tipo do usuário: enum (com os valores) ou domínio (um tipo base com regra).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct TipoUsuario {
+    pub schema: String,
+    pub nome: String,
+    /// "enum" ou "dominio".
+    pub tipo: String,
+    /// Os valores do enum, na ordem.
+    pub valores: Vec<String>,
+    /// O tipo base do domínio.
+    pub base: String,
+    /// As regras do domínio (`CHECK (...)`), já no formato do banco.
+    pub regra: String,
+    /// O domínio não aceita nulo.
+    pub nao_nulo: bool,
+}
+
+/// Uma regra `CHECK` da tabela.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Regra {
+    pub nome: String,
+    /// A expressão, sem o `CHECK` em volta (`valor >= 0`).
+    pub expressao: String,
+}
+
+/// Um índice que não é PK nem UNIQUE de restrição.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Indice {
+    pub nome: String,
+    /// Os campos (vazio: índice de expressão, só em `definicao`).
+    pub colunas: Vec<String>,
+    pub unico: bool,
+    /// O comando original do banco (`CREATE INDEX ... USING gin (...)`), para o mesmo dialeto.
+    pub definicao: String,
 }
 
 /// Uma tabela (ou view) e a posição do card dela.
@@ -34,6 +75,9 @@ pub struct Tabela {
     /// Só PK e FKs no card (os outros campos ocultos).
     pub compacta: bool,
     pub view: bool,
+    /// As regras `CHECK` da tabela.
+    pub regras: Vec<Regra>,
+    pub indices: Vec<Indice>,
 }
 
 /// Um campo da tabela.
@@ -60,6 +104,10 @@ pub struct Ligacao {
     pub para_colunas: Vec<String>,
     /// Deduzida pela convenção de nomes (`cliente_id` → `cliente`), e não do catálogo.
     pub inferida: bool,
+    /// A ação ao apagar/alterar a referenciada: "CASCADE", "SET NULL", "SET DEFAULT",
+    /// "RESTRICT" ou "" (NO ACTION, o padrão).
+    pub ao_excluir: String,
+    pub ao_atualizar: String,
 }
 
 /// As opções da visão, salvas com o diagrama.

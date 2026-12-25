@@ -10,6 +10,10 @@ use crate::compartilhado::estados::{self, Estado};
 use crate::modulos::banco::catalogo;
 use crate::modulos::banco::conexao::{self as conexao_banco, Conexao, TipoBanco};
 
+/// Depois de quantos segundos sem resposta a leitura é abandonada (o statement_timeout do
+/// servidor é 60 s, mas um servidor que parou de responder não manda nem o erro).
+pub(super) const LIMITE_LEITURA: u32 = 75;
+
 /// A chave da lista de conexões salvas nas preferências.
 const CHAVE_CONEXOES: &str = "conexoes";
 
@@ -70,6 +74,7 @@ impl FrmBanco {
         let conexao = self.conexao_da_tela(ui);
         if conexao.tipo != TipoBanco::Sqlite {
             if let Err(erro) = conexao_banco::ler_porta(&self.edtPorta.text(ui)) {
+                self.edtPorta.set_error(ui, erro.clone());
                 self.lblConexao.set_text(ui, format!("⚠ {erro}"));
                 self.edtPorta.set_focus(ui);
                 return;
@@ -81,13 +86,24 @@ impl FrmBanco {
         }
         let digitada = self.edtSenha.text(ui);
         let senha = if digitada.is_empty() && conexao.tipo != TipoBanco::Sqlite {
-            conexao_banco::ler_senha(&conexao).ok().flatten().unwrap_or_default()
+            match conexao_banco::ler_senha(&conexao) {
+                Ok(Some(guardada)) => guardada,
+                // Sem senha digitada nem guardada: pedir, em vez de deixar o banco recusar
+                _ => {
+                    self.lblConexao.set_text(ui, "⚠ Digite a senha (ela não está guardada no chaveiro; marque \"Lembrar\" para guardar).");
+                    self.edtSenha.set_focus(ui);
+                    return;
+                }
+            }
         } else {
             digitada.clone()
         };
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.btnLer.set_enabled(ui, false);
+        self.data.segundos_lendo = 0;
+        self.btnCancelarLeitura.set_visible(ui, true);
+        self.tmrLeitura.set_enabled(ui, true);
         self.lblConexao.set_text(ui, format!("Lendo o catálogo de {}…", conexao.rotulo()));
         if self.data.canvas.is_some() && self.diagrama(ui).is_none_or(|d| d.tabelas.is_empty()) {
             estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Carregando("Lendo o schema (só leitura)…"));
@@ -105,7 +121,7 @@ impl FrmBanco {
                     if form.data.geracao != geracao {
                         return;
                     }
-                    form.btnLer.set_enabled(ui, true);
+                    form.fim_da_leitura(ui);
                     match resultado {
                         Ok((diagrama, senha)) => form.schema_lido(ui, conexao, diagrama, &senha, !digitada.is_empty()),
                         Err(erro) => {
@@ -118,6 +134,35 @@ impl FrmBanco {
                 });
             },
         );
+    }
+
+    // A leitura acabou (ou foi abandonada): Ler de volta, sem Cancelar nem relógio
+    fn fim_da_leitura(&mut self, ui: &mut Ui) {
+        self.btnLer.set_enabled(ui, true);
+        self.btnCancelarLeitura.set_visible(ui, false);
+        self.tmrLeitura.set_enabled(ui, false);
+    }
+
+    // Abandona a leitura em andamento: o resultado dela, se chegar, é descartado; o diagrama
+    // que estava na tela continua
+    pub(super) fn cancelar_leitura(&mut self, ui: &mut Ui, aviso: &str) {
+        self.data.geracao += 1;
+        self.fim_da_leitura(ui);
+        self.lblConexao.set_text(ui, format!("⚠ {aviso}"));
+        if self.diagrama(ui).is_none_or(|d| d.tabelas.is_empty()) {
+            estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), Estado::Erro(aviso));
+        }
+    }
+
+    // Um segundo a mais de leitura: passou do limite, o servidor parou de responder
+    pub(super) fn conferir_leitura(&mut self, ui: &mut Ui) {
+        self.data.segundos_lendo += 1;
+        let s = self.data.segundos_lendo;
+        if s >= LIMITE_LEITURA {
+            self.cancelar_leitura(ui, &format!("O servidor parou de responder (mais de {LIMITE_LEITURA} s sem terminar a leitura). Confira a rede e leia de novo."));
+        } else if s >= 5 {
+            self.lblConexao.set_text(ui, format!("Lendo o catálogo… {s} s (Cancelar interrompe)."));
+        }
     }
 
     // O schema chegou: guarda a conexão (e a senha no chaveiro, se pedido) e mostra

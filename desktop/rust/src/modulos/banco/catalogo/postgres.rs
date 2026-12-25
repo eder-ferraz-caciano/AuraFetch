@@ -33,7 +33,9 @@ pub const CONSULTAS: Consultas = Consultas {
              WHERE con.contype IN ('p', 'u') AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
     fks: "SELECT con.conname::text AS nome, n.nspname::text AS esquema, c.relname::text AS tabela, \
           a.attname::text AS coluna, rn.nspname::text AS ref_esquema, rc.relname::text AS ref_tabela, \
-          ra.attname::text AS ref_coluna, k.ord::bigint AS posicao \
+          ra.attname::text AS ref_coluna, k.ord::bigint AS posicao, \
+          CASE con.confdeltype WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' WHEN 'd' THEN 'SET DEFAULT' WHEN 'r' THEN 'RESTRICT' ELSE '' END AS ao_excluir, \
+          CASE con.confupdtype WHEN 'c' THEN 'CASCADE' WHEN 'n' THEN 'SET NULL' WHEN 'd' THEN 'SET DEFAULT' WHEN 'r' THEN 'RESTRICT' ELSE '' END AS ao_atualizar \
           FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid \
           JOIN pg_namespace n ON n.oid = c.relnamespace \
           JOIN pg_class rc ON rc.oid = con.confrelid JOIN pg_namespace rn ON rn.oid = rc.relnamespace \
@@ -42,5 +44,35 @@ pub const CONSULTAS: Consultas = Consultas {
           JOIN pg_attribute ra ON ra.attrelid = rc.oid AND ra.attnum = k.refnum \
           WHERE con.contype = 'f' AND NOT c.relispartition \
           AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
+    tipos: Some(
+        "SELECT n.nspname::text AS esquema, t.typname::text AS nome, 'enum' AS tipo, \
+         string_agg(e.enumlabel, E'\\n' ORDER BY e.enumsortorder) AS valores, '' AS base, '' AS regra, 'NO' AS nao_nulo \
+         FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace \
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') GROUP BY n.nspname, t.typname \
+         UNION ALL \
+         SELECT n.nspname::text, t.typname::text, 'dominio', '', format_type(t.typbasetype, t.typtypmod), \
+         COALESCE((SELECT string_agg(pg_get_constraintdef(k.oid), ' ' ORDER BY k.conname) FROM pg_constraint k WHERE k.contypid = t.oid AND k.contype = 'c'), ''), \
+         CASE WHEN t.typnotnull THEN 'YES' ELSE 'NO' END \
+         FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace \
+         WHERE t.typtype = 'd' AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
+    ),
+    regras: Some(
+        "SELECT n.nspname::text AS esquema, c.relname::text AS tabela, con.conname::text AS nome, \
+         pg_get_constraintdef(con.oid) AS definicao \
+         FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE con.contype = 'c' AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
+    ),
+    indices: Some(
+        "SELECT n.nspname::text AS esquema, c.relname::text AS tabela, i.relname::text AS nome, \
+         CASE WHEN ix.indisunique THEN 'YES' ELSE 'NO' END AS unico, pg_get_indexdef(ix.indexrelid) AS definicao, \
+         COALESCE((SELECT string_agg(a.attname, E'\\n' ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) \
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum WHERE k.attnum > 0), '') AS colunas, \
+         CASE WHEN 0 = ANY (ix.indkey::int2[]) OR ix.indpred IS NOT NULL THEN 'YES' ELSE 'NO' END AS expressao \
+         FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class c ON c.oid = ix.indrelid \
+         JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE NOT ix.indisprimary AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         AND n.nspname NOT LIKE 'pg_toast%' \
+         AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conindid = ix.indexrelid AND k.contype IN ('p', 'u', 'x'))",
+    ),
 };
 // #endregion

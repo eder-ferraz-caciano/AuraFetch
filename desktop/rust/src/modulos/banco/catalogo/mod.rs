@@ -13,7 +13,7 @@ use aylis::db::{Db, DbRow};
 use aylis::core::providers::DbValue;
 
 use crate::modulos::banco::conexao::TipoBanco;
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
+use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario};
 
 // #region Tipos
 /// As consultas de um banco, todas com as colunas em minúsculas:
@@ -26,6 +26,13 @@ pub struct Consultas {
     pub colunas: &'static str,
     pub chaves: &'static str,
     pub fks: &'static str,
+    /// Opcionais (os bancos que não têm ficam sem): `tipos` (esquema, nome, tipo enum/dominio,
+    /// valores um por linha, base, regra, nao_nulo), `regras` (esquema, tabela, nome,
+    /// definicao `CHECK (...)`) e `indices` (esquema, tabela, nome, unico, definicao, colunas
+    /// uma por linha, expressao).
+    pub tipos: Option<&'static str>,
+    pub regras: Option<&'static str>,
+    pub indices: Option<&'static str>,
 }
 
 /// As linhas já lidas, em texto (o [`montar`] não depende do banco).
@@ -35,6 +42,9 @@ pub struct Linhas {
     pub colunas: Vec<BTreeMap<String, String>>,
     pub chaves: Vec<BTreeMap<String, String>>,
     pub fks: Vec<BTreeMap<String, String>>,
+    pub tipos: Vec<BTreeMap<String, String>>,
+    pub regras: Vec<BTreeMap<String, String>>,
+    pub indices: Vec<BTreeMap<String, String>>,
 }
 // #endregion
 
@@ -53,10 +63,13 @@ pub fn consultas(tipo: TipoBanco) -> &'static Consultas {
 pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
     let c = consultas(tipo);
     let linhas = Linhas {
-        tabelas: consultar(db, c.tabelas, "tabelas")?,
-        colunas: consultar(db, c.colunas, "campos")?,
-        chaves: consultar(db, c.chaves, "chaves")?,
-        fks: consultar(db, c.fks, "chaves estrangeiras")?,
+        tabelas: consultar(db, c.tabelas, "as tabelas")?,
+        colunas: consultar(db, c.colunas, "os campos")?,
+        chaves: consultar(db, c.chaves, "as chaves")?,
+        fks: consultar(db, c.fks, "as chaves estrangeiras")?,
+        tipos: c.tipos.map(|sql| consultar(db, sql, "os tipos")).transpose()?.unwrap_or_default(),
+        regras: c.regras.map(|sql| consultar(db, sql, "as regras (CHECK)")).transpose()?.unwrap_or_default(),
+        indices: c.indices.map(|sql| consultar(db, sql, "os índices")).transpose()?.unwrap_or_default(),
     };
     let mut diagrama = montar(&linhas);
     diagrama.nome = nome.to_string();
@@ -66,7 +79,11 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
 
 // Roda uma consulta e devolve as linhas em texto
 fn consultar(db: &Db, sql: &str, oque: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
-    let linhas = db.query(sql, &[]).map_err(|e| format!("não foi possível ler as {oque} do catálogo: {}. A leitura foi interrompida; leia de novo.", crate::modulos::banco::conexao::limpar_erro(&e.to_string())))?;
+    let linhas = db.query(sql, &[]).map_err(|e| {
+        let bruto = e.to_string();
+        let motivo = crate::modulos::banco::conexao::erro_conhecido(&bruto).map(str::to_string).unwrap_or_else(|| crate::modulos::banco::conexao::limpar_erro(&bruto));
+        format!("não foi possível ler {oque} do catálogo: {motivo}. A leitura foi interrompida; leia de novo.")
+    })?;
     Ok(linhas.iter().map(linha_em_texto).collect())
 }
 
@@ -171,9 +188,64 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             para,
             para_colunas,
             inferida: false,
+            ao_excluir: acao(&campo(membros[0], "ao_excluir")),
+            ao_atualizar: acao(&campo(membros[0], "ao_atualizar")),
         });
     }
-    Diagrama { versao: Diagrama::VERSAO, tabelas, ligacoes, ..Default::default() }
+
+    // CHECK e índices de cada tabela
+    for l in &linhas.regras {
+        if let Some(&i) = indice.get(&id(&campo(l, "esquema"), &campo(l, "tabela"))) {
+            let definicao = campo(l, "definicao");
+            tabelas[i].regras.push(Regra { nome: campo(l, "nome"), expressao: expressao_do_check(&definicao) });
+        }
+    }
+    for l in &linhas.indices {
+        if let Some(&i) = indice.get(&id(&campo(l, "esquema"), &campo(l, "tabela"))) {
+            let expressao = campo(l, "expressao").eq_ignore_ascii_case("YES");
+            tabelas[i].indices.push(Indice {
+                nome: campo(l, "nome"),
+                colunas: if expressao { Vec::new() } else { campo(l, "colunas").lines().map(str::to_string).collect() },
+                unico: campo(l, "unico").eq_ignore_ascii_case("YES"),
+                definicao: campo(l, "definicao"),
+            });
+        }
+    }
+    for t in &mut tabelas {
+        t.regras.sort_by(|a, b| a.nome.cmp(&b.nome));
+        t.indices.sort_by(|a, b| a.nome.cmp(&b.nome));
+    }
+
+    // Tipos do usuário (enum e domínio)
+    let mut tipos: Vec<TipoUsuario> = linhas
+        .tipos
+        .iter()
+        .map(|l| TipoUsuario {
+            schema: campo(l, "esquema"),
+            nome: campo(l, "nome"),
+            tipo: campo(l, "tipo"),
+            valores: campo(l, "valores").lines().map(str::to_string).collect(),
+            base: campo(l, "base"),
+            regra: campo(l, "regra"),
+            nao_nulo: campo(l, "nao_nulo").eq_ignore_ascii_case("YES"),
+        })
+        .collect();
+    tipos.sort_by(|a, b| (a.schema.as_str(), a.nome.as_str()).cmp(&(b.schema.as_str(), b.nome.as_str())));
+    Diagrama { versao: Diagrama::VERSAO, tabelas, ligacoes, tipos, ..Default::default() }
+}
+
+// A ação da FK no formato do DDL ("" para NO ACTION)
+fn acao(texto: &str) -> String {
+    let t = texto.trim().to_uppercase();
+    if t == "NO ACTION" { String::new() } else { t }
+}
+
+// `CHECK ((valor >= 0))` → `(valor >= 0)` (o que vai dentro do CHECK do DDL)
+fn expressao_do_check(definicao: &str) -> String {
+    let d = definicao.trim();
+    let d = d.strip_prefix("CHECK").map(str::trim).unwrap_or(d);
+    let d = d.strip_suffix("NOT VALID").map(str::trim).unwrap_or(d);
+    d.strip_prefix('(').and_then(|r| r.strip_suffix(')')).map(str::trim).unwrap_or(d).to_string()
 }
 // #endregion
 
@@ -211,6 +283,7 @@ mod testes {
                 l(&[("nome", "fk"), ("esquema", "public"), ("tabela", "item"), ("coluna", "numero"), ("ref_esquema", "public"), ("ref_tabela", "pedido"), ("ref_coluna", "numero"), ("posicao", "2")]),
                 l(&[("nome", "fk"), ("esquema", "public"), ("tabela", "item"), ("coluna", "loja"), ("ref_esquema", "public"), ("ref_tabela", "pedido"), ("ref_coluna", "loja"), ("posicao", "1")]),
             ],
+            ..Default::default()
         };
         let d = montar(&linhas);
         let pedido = d.tabela("public.pedido").unwrap();
@@ -230,6 +303,7 @@ mod testes {
             colunas: vec![l(&[("tabela", "a"), ("nome", "id")]), l(&[("tabela", "b"), ("nome", "a_id")])],
             chaves: vec![l(&[("tabela", "a"), ("coluna", "id"), ("tipo", "PRIMARY KEY"), ("restricao", "pk")])],
             fks: vec![l(&[("nome", "f"), ("tabela", "b"), ("coluna", "a_id"), ("ref_tabela", "a"), ("ref_coluna", "")])],
+            ..Default::default()
         };
         assert_eq!(montar(&linhas).ligacoes[0].para_colunas, ["id"]);
     }

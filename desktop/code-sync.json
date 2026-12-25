@@ -2,20 +2,25 @@
   "revisions": {
     "frmBanco.btnAbrir_click": 2,
     "frmBanco.btnAplicar_click": 1,
+    "frmBanco.btnCancelarLeitura_click": 1,
     "frmBanco.btnCompactar_click": 1,
+    "frmBanco.btnConfirmaNao_click": 1,
+    "frmBanco.btnConfirmaNao_keyDown": 1,
+    "frmBanco.btnConfirmaSim_click": 1,
+    "frmBanco.btnConfirmaSim_keyDown": 1,
     "frmBanco.btnDdl_click": 1,
     "frmBanco.btnDesfazer_click": 1,
     "frmBanco.btnEnquadrar_click": 1,
     "frmBanco.btnEscolherSqlite_click": 2,
     "frmBanco.btnEsquecer_click": 1,
     "frmBanco.btnExcel_click": 1,
-    "frmBanco.btnExcluirTabela_click": 1,
+    "frmBanco.btnExcluirTabela_click": 2,
     "frmBanco.btnImportarSql_click": 2,
     "frmBanco.btnLer_click": 1,
     "frmBanco.btnMais_click": 1,
     "frmBanco.btnMenos_click": 1,
     "frmBanco.btnNovaTabela_click": 1,
-    "frmBanco.btnNovo_click": 1,
+    "frmBanco.btnNovo_click": 2,
     "frmBanco.btnOcultar_click": 1,
     "frmBanco.btnOrganizar_click": 1,
     "frmBanco.btnPdf_click": 1,
@@ -40,11 +45,13 @@
     "frmBanco.edtBusca_keyDown": 1,
     "frmBanco.edtFiltro_change": 1,
     "frmBanco.edtNomeTabela_keyDown": 1,
+    "frmBanco.edtPorta_change": 1,
     "frmBanco.estVazio_action": 1,
     "frmBanco.frmBanco_keyDown": 2,
     "frmBanco.frmBanco_show": 2,
     "frmBanco.lstTabelas_change": 1,
     "frmBanco.memColunas_keyDown": 1,
+    "frmBanco.tmrLeitura_timer": 1,
     "frmCodificar.btnCopiar_click": 3,
     "frmCodificar.btnInverter_click": 2,
     "frmCodificar.cmbFormato_change": 1,
@@ -62,9 +69,9 @@
     "frmCron.btnCopiar_click": 2,
     "frmCron.cmbAtalhos_change": 1,
     "frmCron.edtExpressao_change": 3,
-    "frmDiagram.btnAbrirCaminho_click": 2,
+    "frmDiagram.btnAbrirCaminho_click": 3,
     "frmDiagram.btnAvancar_click": 1,
-    "frmDiagram.btnCancelar_click": 1,
+    "frmDiagram.btnCancelar_click": 2,
     "frmDiagram.btnEscolher_click": 1,
     "frmDiagram.btnPng_click": 1,
     "frmDiagram.btnSvg_click": 1,
@@ -265,7 +272,12 @@
       "bindings": {
         "frmBanco/btnAbrir.on_click": "btnAbrir_click",
         "frmBanco/btnAplicar.on_click": "btnAplicar_click",
+        "frmBanco/btnCancelarLeitura.on_click": "btnCancelarLeitura_click",
         "frmBanco/btnCompactar.on_click": "btnCompactar_click",
+        "frmBanco/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+        "frmBanco/btnConfirmaNao.on_key_down": "btnConfirmaNao_keyDown",
+        "frmBanco/btnConfirmaSim.on_click": "btnConfirmaSim_click",
+        "frmBanco/btnConfirmaSim.on_key_down": "btnConfirmaSim_keyDown",
         "frmBanco/btnDdl.on_click": "btnDdl_click",
         "frmBanco/btnDesfazer.on_click": "btnDesfazer_click",
         "frmBanco/btnEnquadrar.on_click": "btnEnquadrar_click",
@@ -303,11 +315,13 @@
         "frmBanco/edtBusca.on_key_down": "edtBusca_keyDown",
         "frmBanco/edtFiltro.on_change": "edtFiltro_change",
         "frmBanco/edtNomeTabela.on_key_down": "edtNomeTabela_keyDown",
+        "frmBanco/edtPorta.on_change": "edtPorta_change",
         "frmBanco/estVazio.on_action": "estVazio_action",
         "frmBanco/frmBanco.on_key_down": "frmBanco_keyDown",
         "frmBanco/frmBanco.on_show": "frmBanco_show",
         "frmBanco/lstTabelas.on_change": "lstTabelas_change",
         "frmBanco/memColunas.on_key_down": "memColunas_keyDown",
+        "frmBanco/tmrLeitura.on_timer": "tmrLeitura_timer",
         "frmCodificar/btnCopiar.on_click": "btnCopiar_click",
         "frmCodificar/btnInverter.on_click": "btnInverter_click",
         "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
@@ -559,8 +573,28 @@
           "hash": "v2:7da50d22ca20a6b3",
           "seen": 1
         },
+        "frmBanco.btnCancelarLeitura_click": {
+          "hash": "v2:74ad64d77742baf1",
+          "seen": 1
+        },
         "frmBanco.btnCompactar_click": {
           "hash": "v2:a48c1f7145c1251b",
+          "seen": 1
+        },
+        "frmBanco.btnConfirmaNao_click": {
+          "hash": "v2:b514d99eee98eb5d",
+          "seen": 1
+        },
+        "frmBanco.btnConfirmaNao_keyDown": {
+          "hash": "v2:929c1cf210dc2c04",
+          "seen": 1
+        },
+        "frmBanco.btnConfirmaSim_click": {
+          "hash": "v2:d08c21269e9bcf98",
+          "seen": 1
+        },
+        "frmBanco.btnConfirmaSim_keyDown": {
+          "hash": "v2:929c1cf210dc2c04",
           "seen": 1
         },
         "frmBanco.btnDdl_click": {
@@ -588,8 +622,8 @@
           "seen": 1
         },
         "frmBanco.btnExcluirTabela_click": {
-          "hash": "v2:caa104839e94c8f5",
-          "seen": 1
+          "hash": "v2:8eed286622de9a60",
+          "seen": 2
         },
         "frmBanco.btnImportarSql_click": {
           "hash": "v2:c7a917d5d273e034",
@@ -612,8 +646,8 @@
           "seen": 1
         },
         "frmBanco.btnNovo_click": {
-          "hash": "v2:0951ebd3fe37b78a",
-          "seen": 1
+          "hash": "v2:9834386f91100ba5",
+          "seen": 2
         },
         "frmBanco.btnOcultar_click": {
           "hash": "v2:971e3541e75469bf",
@@ -711,6 +745,10 @@
           "hash": "v2:cbbfaff201bd96a0",
           "seen": 1
         },
+        "frmBanco.edtPorta_change": {
+          "hash": "v2:0a39e0b3bfed62a8",
+          "seen": 1
+        },
         "frmBanco.estVazio_action": {
           "hash": "v2:0951ebd3fe37b78a",
           "seen": 1
@@ -729,6 +767,10 @@
         },
         "frmBanco.memColunas_keyDown": {
           "hash": "v2:cbbfaff201bd96a0",
+          "seen": 1
+        },
+        "frmBanco.tmrLeitura_timer": {
+          "hash": "v2:4fe143103d0cc20c",
           "seen": 1
         },
         "frmCodificar.btnCopiar_click": {
@@ -800,16 +842,16 @@
           "seen": 3
         },
         "frmDiagram.btnAbrirCaminho_click": {
-          "hash": "v2:39eec8f1af8189f3",
-          "seen": 2
+          "hash": "v2:0eb62bbf5ce24d53",
+          "seen": 3
         },
         "frmDiagram.btnAvancar_click": {
           "hash": "v2:e9843e984c737e9f",
           "seen": 1
         },
         "frmDiagram.btnCancelar_click": {
-          "hash": "v2:6cb4ae834ed5beb5",
-          "seen": 1
+          "hash": "v2:8b06673a812de1bb",
+          "seen": 2
         },
         "frmDiagram.btnEscolher_click": {
           "hash": "v2:b372a4e10a5eb190",
@@ -1601,6 +1643,7 @@
     "btnAvancar",
     "btnBaixo",
     "btnCancelar",
+    "btnCancelarLeitura",
     "btnCima",
     "btnColarCurl",
     "btnCompactar",
@@ -2048,6 +2091,7 @@
     "tmrFilaPosts",
     "tmrGravar",
     "tmrJanela",
+    "tmrLeitura",
     "tmrProgresso",
     "tmrRunner",
     "tmrVigia",

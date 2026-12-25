@@ -1,8 +1,9 @@
 //! Importa um `.sql` de DDL (PostgreSQL, MySQL, SQL Server ou SQLite): `CREATE TABLE`, as
 //! restrições (PK, UNIQUE, FOREIGN KEY, REFERENCES), `ALTER TABLE ... ADD ... FOREIGN KEY` e
-//! `COMMENT ON`. O resto (índices, inserts, funções) é pulado e contado, sem erro.
+//! `COMMENT ON`, `CHECK`, `ON DELETE/UPDATE`, `CREATE INDEX` e `CREATE TYPE ... AS ENUM` /
+//! `CREATE DOMAIN`. O resto (inserts, funções) é pulado e contado, sem erro.
 
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
+use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario};
 
 // #region Tipos
 /// O resultado da importação e o que ficou de fora.
@@ -37,6 +38,16 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 criar_tabela(comando, &mut diagrama)?;
             }
             ["ALTER", "TABLE", ..] => alterar_tabela(comando, &mut diagrama),
+            ["CREATE", "INDEX", ..] | ["CREATE", "UNIQUE", "INDEX", ..] => {
+                if !criar_indice(comando, &mut diagrama) {
+                    pulados += 1;
+                }
+            }
+            ["CREATE", "TYPE", ..] | ["CREATE", "DOMAIN", ..] => {
+                if !criar_tipo(comando, &mut diagrama) {
+                    pulados += 1;
+                }
+            }
             ["COMMENT", "ON", ..] => comentario(comando, &mut diagrama),
             _ => pulados += 1,
         }
@@ -106,7 +117,13 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                 ligacoes.push(l);
             }
         }
-        "KEY" | "INDEX" | "CHECK" | "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
+        "CHECK" => {
+            if let Some(Pedaco::Grupo(g)) = def.get(1) {
+                let nome = if nome_restricao.is_empty() { format!("{}_check{}", tabela.nome, tabela.regras.len() + 1) } else { nome_restricao };
+                tabela.regras.push(Regra { nome, expressao: juntar(g) });
+            }
+        }
+        "KEY" | "INDEX" | "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
         _ if !nome_restricao.is_empty() => {}
         _ => campo(def, tabela, ligacoes),
     }
@@ -120,7 +137,9 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
     }
     let mut coluna = Coluna { nome: nome.clone(), nulo: true, ..Default::default() };
     let opcoes = ["NOT", "NULL", "PRIMARY", "UNIQUE", "DEFAULT", "REFERENCES", "COMMENT", "CONSTRAINT", "CHECK", "GENERATED", "AUTO_INCREMENT", "AUTOINCREMENT", "IDENTITY", "COLLATE", "CHARACTER", "ON"];
-    let fim_do_tipo = def[1..].iter().position(|p| palavra(p).is_some_and(|w| opcoes.contains(&w.as_str()))).map(|i| i + 1).unwrap_or(def.len());
+    // CHARACTER só encerra o tipo em `CHARACTER SET` (senão é `character varying(n)`)
+    let encerra = |def: &[Pedaco], j: usize| palavra(&def[j]).is_some_and(|w| opcoes.contains(&w.as_str()) && (w != "CHARACTER" || def.get(j + 1).and_then(palavra).as_deref() == Some("SET")));
+    let fim_do_tipo = (1..def.len()).find(|&j| encerra(def, j)).unwrap_or(def.len());
     coluna.tipo = juntar(&def[1..fim_do_tipo]);
     let mut i = fim_do_tipo;
     while i < def.len() {
@@ -140,7 +159,7 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 }
             }
             Some("DEFAULT") => {
-                let fim = def[i + 1..].iter().position(|p| palavra(p).is_some_and(|w| opcoes.contains(&w.as_str()))).map(|j| i + 1 + j).unwrap_or(def.len());
+                let fim = (i + 1..def.len()).find(|&j| encerra(def, j)).unwrap_or(def.len());
                 coluna.padrao = juntar(&def[i + 1..fim]);
                 i = fim;
                 continue;
@@ -150,12 +169,19 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                     coluna.comentario = t.clone();
                 }
             }
+            Some("CHECK") => {
+                if let Some(Pedaco::Grupo(g)) = def.get(i + 1) {
+                    tabela.regras.push(Regra { nome: format!("{}_{}_check", tabela.nome, nome), expressao: juntar(g) });
+                    i += 1;
+                }
+            }
             Some("REFERENCES") => {
                 if let Some((schema, alvo, depois)) = nome_qualificado(&def[i + 1..]) {
                     let para_colunas = match depois.first() {
                         Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
                         _ => Vec::new(),
                     };
+                    let (ao_excluir, ao_atualizar) = acoes(depois);
                     ligacoes.push(Ligacao {
                         nome: format!("fk_{}_{}", tabela.nome, nome),
                         de: tabela.id(),
@@ -163,6 +189,8 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                         para: id(&schema, &alvo),
                         para_colunas,
                         inferida: false,
+                        ao_excluir,
+                        ao_atualizar,
                     });
                 }
             }
@@ -247,7 +275,90 @@ fn chave_estrangeira(def: &[Pedaco], origem: &str, nome: String) -> Option<Ligac
         Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
         _ => Vec::new(),
     };
-    Some(Ligacao { nome, de: origem.to_string(), de_colunas, para: id(&schema, &alvo), para_colunas, inferida: false })
+    let (ao_excluir, ao_atualizar) = acoes(depois);
+    Some(Ligacao { nome, de: origem.to_string(), de_colunas, para: id(&schema, &alvo), para_colunas, inferida: false, ao_excluir, ao_atualizar })
+}
+
+// `ON DELETE CASCADE ON UPDATE SET NULL` depois do REFERENCES ("" quando NO ACTION)
+fn acoes(depois: &[Pedaco]) -> (String, String) {
+    let mut excluir = String::new();
+    let mut atualizar = String::new();
+    let mut i = 0;
+    while i + 2 < depois.len() + 1 {
+        if palavra(&depois[i]).as_deref() == Some("ON") {
+            let quando = depois.get(i + 1).and_then(palavra).unwrap_or_default();
+            let a = depois.get(i + 2).and_then(palavra).unwrap_or_default();
+            let acao = match a.as_str() {
+                "SET" => format!("SET {}", depois.get(i + 3).and_then(palavra).unwrap_or_default()),
+                "NO" => String::new(),
+                outro => outro.to_string(),
+            };
+            match quando.as_str() {
+                "DELETE" => excluir = acao,
+                "UPDATE" => atualizar = acao,
+                _ => {}
+            }
+            i += 2;
+        }
+        i += 1;
+        if i >= depois.len() {
+            break;
+        }
+    }
+    (excluir, atualizar)
+}
+
+// CREATE [UNIQUE] INDEX [CONCURRENTLY] [IF NOT EXISTS] nome ON [ONLY] tabela [USING m] (campos)
+fn criar_indice(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
+    let unico = comando.get(1).and_then(palavra).as_deref() == Some("UNIQUE");
+    let Some(on) = comando.iter().position(|p| palavra(p).as_deref() == Some("ON")) else { return false };
+    let nome = comando[..on].iter().rev().find(|p| matches!(p, Pedaco::Palavra(_) | Pedaco::Citado(_))).map(texto_de).unwrap_or_default();
+    let mut resto = &comando[on + 1..];
+    if resto.first().and_then(palavra).as_deref() == Some("ONLY") {
+        resto = &resto[1..];
+    }
+    let Some((schema, tabela, depois)) = nome_qualificado(resto) else { return false };
+    let Some(Pedaco::Grupo(g)) = depois.iter().find(|p| matches!(p, Pedaco::Grupo(_))) else { return false };
+    let partes: Vec<&[Pedaco]> = g.split(|p| *p == Pedaco::Simbolo(',')).collect();
+    // Só campos (com ASC/DESC no máximo): senão, índice de expressão
+    let simples = partes.iter().all(|p| !p.is_empty() && matches!(p[0], Pedaco::Palavra(_) | Pedaco::Citado(_)) && p[1..].iter().all(|x| matches!(palavra(x).as_deref(), Some("ASC" | "DESC"))));
+    let tem_where = depois.iter().any(|p| palavra(p).as_deref() == Some("WHERE"));
+    let colunas = if simples && !tem_where { partes.iter().map(|p| texto_de(&p[0])).collect() } else { Vec::new() };
+    let alvo = id(&schema, &tabela);
+    let Some(t) = diagrama.tabelas.iter_mut().find(|t| t.id() == alvo || (schema.is_empty() && t.nome == tabela)) else { return false };
+    t.indices.push(Indice { nome, colunas, unico, definicao: juntar(comando) });
+    true
+}
+
+// CREATE TYPE nome AS ENUM ('a', 'b') / CREATE DOMAIN nome [AS] base [NOT NULL] [CHECK (...)]
+fn criar_tipo(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
+    let dominio = comando.get(1).and_then(palavra).as_deref() == Some("DOMAIN");
+    let Some((schema, nome, depois)) = nome_qualificado(&comando[2..]) else { return false };
+    let depois = if depois.first().and_then(palavra).as_deref() == Some("AS") { &depois[1..] } else { depois };
+    let schema = if schema.is_empty() { "public".to_string() } else { schema };
+    let tipo = if dominio {
+        let fim = depois.iter().position(|p| matches!(palavra(p).as_deref(), Some("NOT" | "NULL" | "CHECK" | "DEFAULT" | "CONSTRAINT" | "COLLATE"))).unwrap_or(depois.len());
+        let regra_inicio = depois.iter().position(|p| palavra(p).as_deref() == Some("CHECK"));
+        TipoUsuario {
+            schema,
+            nome,
+            tipo: "dominio".into(),
+            base: juntar(&depois[..fim]),
+            regra: regra_inicio.map(|i| juntar(&depois[i..])).unwrap_or_default(),
+            nao_nulo: depois.windows(2).any(|w| palavra(&w[0]).as_deref() == Some("NOT") && palavra(&w[1]).as_deref() == Some("NULL")),
+            ..Default::default()
+        }
+    } else {
+        if depois.first().and_then(palavra).as_deref() != Some("ENUM") {
+            return false;
+        }
+        let Some(Pedaco::Grupo(g)) = depois.get(1) else { return false };
+        let valores = g.iter().filter_map(|p| if let Pedaco::Texto(t) = p { Some(t.clone()) } else { None }).collect();
+        TipoUsuario { schema, nome, tipo: "enum".into(), valores, ..Default::default() }
+    };
+    diagrama.tipos.retain(|t| !(t.schema == tipo.schema && t.nome == tipo.nome));
+    diagrama.tipos.push(tipo);
+    true
 }
 
 // O schema e o nome no começo (`a.b` ou só `b`) e o que vem depois
@@ -333,7 +444,7 @@ fn juntar(pedacos: &[Pedaco]) -> String {
             Pedaco::Simbolo(c) => c.to_string(),
             Pedaco::Grupo(g) => format!("({})", juntar(g).replace(" , ", ", ")),
         };
-        let cola = matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.']) || saida.is_empty();
+        let cola = matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_)) || saida.ends_with(['(', ':', '.', '[']) || saida.is_empty();
         if !cola {
             saida.push(' ');
         }
@@ -372,7 +483,8 @@ fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
             let (texto, fim) = ate_fechar(&c, i, ch, ch)?;
             saida.push(Pedaco::Citado(texto));
             i = fim;
-        } else if ch == '[' {
+        } else if ch == '[' && !(i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ')' | ']'))) {
+            // [nome] do SQL Server (depois de um tipo ou ARRAY, `[` é símbolo: `text[]`)
             let (texto, fim) = ate_fechar(&c, i, '[', ']')?;
             saida.push(Pedaco::Citado(texto));
             i = fim;
@@ -482,7 +594,7 @@ mod testes {
         assert_eq!(pedido.coluna("total").unwrap().comentario, "Em reais");
         assert_eq!(d.ligacoes.len(), 1);
         assert_eq!((d.ligacoes[0].de.as_str(), d.ligacoes[0].para.as_str()), ("vendas.pedido", "public.cliente"));
-        assert_eq!(r.pulados, 3);
+        assert_eq!(r.pulados, 2);
     }
 
     #[test]

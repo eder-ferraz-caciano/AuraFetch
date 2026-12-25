@@ -8,6 +8,7 @@ pub struct FrmBanco {
     pub dlgImportar: OpenDialog,
     pub dlgSqlite: OpenDialog,
     pub dlgExportar: SaveDialog,
+    pub tmrLeitura: Timer,
     pub stoBanco: LocalStorage,
     pub clpBanco: Clipboard,
     pub pnlTopo: FlowLayout,
@@ -21,6 +22,10 @@ pub struct FrmBanco {
     pub btnSvg: Button,
     pub btnPdf: Button,
     pub btnExcel: Button,
+    pub pnlConfirma: Panel,
+    pub lblConfirma: Label,
+    pub btnConfirmaNao: Button,
+    pub btnConfirmaSim: Button,
     pub edtQaCaminho: Edit,
     pub lblStatus: Label,
     pub pnlLateral: Panel,
@@ -41,6 +46,7 @@ pub struct FrmBanco {
     pub edtSenha: Edit,
     pub chkLembrar: CheckBox,
     pub btnLer: Button,
+    pub btnCancelarLeitura: Button,
     pub lblConexao: Label,
     pub lblSalvas: Label,
     pub pnlSalvas: Panel,
@@ -96,6 +102,7 @@ pub struct FrmBancoComponents {
     pub dlgImportar: OpenDialog,
     pub dlgSqlite: OpenDialog,
     pub dlgExportar: SaveDialog,
+    pub tmrLeitura: Timer,
     pub stoBanco: LocalStorage,
     pub clpBanco: Clipboard,
     pub pnlTopo: FlowLayout,
@@ -109,6 +116,10 @@ pub struct FrmBancoComponents {
     pub btnSvg: Button,
     pub btnPdf: Button,
     pub btnExcel: Button,
+    pub pnlConfirma: Panel,
+    pub lblConfirma: Label,
+    pub btnConfirmaNao: Button,
+    pub btnConfirmaSim: Button,
     pub edtQaCaminho: Edit,
     pub lblStatus: Label,
     pub pnlLateral: Panel,
@@ -129,6 +140,7 @@ pub struct FrmBancoComponents {
     pub edtSenha: Edit,
     pub chkLembrar: CheckBox,
     pub btnLer: Button,
+    pub btnCancelarLeitura: Button,
     pub lblConexao: Label,
     pub lblSalvas: Label,
     pub pnlSalvas: Panel,
@@ -193,6 +205,7 @@ impl FrmBanco {
             dlgImportar: OpenDialog { id: handles::resolve(ui, root, "dlgImportar", "OpenDialog", &mut problems) },
             dlgSqlite: OpenDialog { id: handles::resolve(ui, root, "dlgSqlite", "OpenDialog", &mut problems) },
             dlgExportar: SaveDialog { id: handles::resolve(ui, root, "dlgExportar", "SaveDialog", &mut problems) },
+            tmrLeitura: Timer { id: handles::resolve(ui, root, "tmrLeitura", "Timer", &mut problems) },
             stoBanco: LocalStorage { id: handles::resolve(ui, root, "stoBanco", "LocalStorage", &mut problems) },
             clpBanco: Clipboard { id: handles::resolve(ui, root, "clpBanco", "Clipboard", &mut problems) },
             pnlTopo: FlowLayout { id: handles::resolve(ui, root, "pnlTopo", "FlowLayout", &mut problems) },
@@ -206,6 +219,10 @@ impl FrmBanco {
             btnSvg: Button { id: handles::resolve(ui, root, "btnSvg", "Button", &mut problems) },
             btnPdf: Button { id: handles::resolve(ui, root, "btnPdf", "Button", &mut problems) },
             btnExcel: Button { id: handles::resolve(ui, root, "btnExcel", "Button", &mut problems) },
+            pnlConfirma: Panel { id: handles::resolve(ui, root, "pnlConfirma", "Panel", &mut problems) },
+            lblConfirma: Label { id: handles::resolve(ui, root, "lblConfirma", "Label", &mut problems) },
+            btnConfirmaNao: Button { id: handles::resolve(ui, root, "btnConfirmaNao", "Button", &mut problems) },
+            btnConfirmaSim: Button { id: handles::resolve(ui, root, "btnConfirmaSim", "Button", &mut problems) },
             edtQaCaminho: Edit { id: handles::resolve(ui, root, "edtQaCaminho", "Edit", &mut problems) },
             lblStatus: Label { id: handles::resolve(ui, root, "lblStatus", "Label", &mut problems) },
             pnlLateral: Panel { id: handles::resolve(ui, root, "pnlLateral", "Panel", &mut problems) },
@@ -226,6 +243,7 @@ impl FrmBanco {
             edtSenha: Edit { id: handles::resolve(ui, root, "edtSenha", "Edit", &mut problems) },
             chkLembrar: CheckBox { id: handles::resolve(ui, root, "chkLembrar", "CheckBox", &mut problems) },
             btnLer: Button { id: handles::resolve(ui, root, "btnLer", "Button", &mut problems) },
+            btnCancelarLeitura: Button { id: handles::resolve(ui, root, "btnCancelarLeitura", "Button", &mut problems) },
             lblConexao: Label { id: handles::resolve(ui, root, "lblConexao", "Label", &mut problems) },
             lblSalvas: Label { id: handles::resolve(ui, root, "lblSalvas", "Label", &mut problems) },
             pnlSalvas: Panel { id: handles::resolve(ui, root, "pnlSalvas", "Panel", &mut problems) },
@@ -280,6 +298,7 @@ impl FrmBanco {
             dlgImportar: instance.dlgImportar,
             dlgSqlite: instance.dlgSqlite,
             dlgExportar: instance.dlgExportar,
+            tmrLeitura: instance.tmrLeitura,
             stoBanco: instance.stoBanco,
             clpBanco: instance.clpBanco,
             pnlTopo: instance.pnlTopo,
@@ -293,6 +312,10 @@ impl FrmBanco {
             btnSvg: instance.btnSvg,
             btnPdf: instance.btnPdf,
             btnExcel: instance.btnExcel,
+            pnlConfirma: instance.pnlConfirma,
+            lblConfirma: instance.lblConfirma,
+            btnConfirmaNao: instance.btnConfirmaNao,
+            btnConfirmaSim: instance.btnConfirmaSim,
             edtQaCaminho: instance.edtQaCaminho,
             lblStatus: instance.lblStatus,
             pnlLateral: instance.pnlLateral,
@@ -313,6 +336,7 @@ impl FrmBanco {
             edtSenha: instance.edtSenha,
             chkLembrar: instance.chkLembrar,
             btnLer: instance.btnLer,
+            btnCancelarLeitura: instance.btnCancelarLeitura,
             lblConexao: instance.lblConexao,
             lblSalvas: instance.lblSalvas,
             pnlSalvas: instance.pnlSalvas,
@@ -423,8 +447,11 @@ impl FrmBanco {
             "btnSvg" => Some(self.btnSvg),
             "btnPdf" => Some(self.btnPdf),
             "btnExcel" => Some(self.btnExcel),
+            "btnConfirmaNao" => Some(self.btnConfirmaNao),
+            "btnConfirmaSim" => Some(self.btnConfirmaSim),
             "btnEscolherSqlite" => Some(self.btnEscolherSqlite),
             "btnLer" => Some(self.btnLer),
+            "btnCancelarLeitura" => Some(self.btnCancelarLeitura),
             "btnEsquecer" => Some(self.btnEsquecer),
             "btnSoFiltradas" => Some(self.btnSoFiltradas),
             "btnTodas" => Some(self.btnTodas),
@@ -559,6 +586,7 @@ impl FrmBanco {
     /// O Label deste form com o nome (`None` se não há um Label com ele).
     pub fn find_label(&self, name: &str) -> Option<Label> {
         match name {
+            "lblConfirma" => Some(self.lblConfirma),
             "lblStatus" => Some(self.lblStatus),
             "lblTipo" => Some(self.lblTipo),
             "lblServidor" => Some(self.lblServidor),
@@ -623,6 +651,7 @@ impl FrmBanco {
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).
     pub fn find_panel(&self, name: &str) -> Option<Panel> {
         match name {
+            "pnlConfirma" => Some(self.pnlConfirma),
             "pnlLateral" => Some(self.pnlLateral),
             "pnlServidor" => Some(self.pnlServidor),
             "pnlBanco" => Some(self.pnlBanco),
@@ -692,5 +721,18 @@ impl FrmBanco {
     /// O TabItem que disparou o evento (`None` se o `sender` não é um TabItem deste form).
     pub fn sender_as_tab_item(&self, ui: &Ui, sender: ComponentId) -> Option<TabItem> {
         self.find_tab_item(ui.name(sender)?)
+    }
+
+    /// O Timer deste form com o nome (`None` se não há um Timer com ele).
+    pub fn find_timer(&self, name: &str) -> Option<Timer> {
+        match name {
+            "tmrLeitura" => Some(self.tmrLeitura),
+            _ => None,
+        }
+    }
+
+    /// O Timer que disparou o evento (`None` se o `sender` não é um Timer deste form).
+    pub fn sender_as_timer(&self, ui: &Ui, sender: ComponentId) -> Option<Timer> {
+        self.find_timer(ui.name(sender)?)
     }
 }
