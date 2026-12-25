@@ -1001,6 +1001,9 @@ fn rotulos_usam_a_largura() {
     let rotulo = t.f.lblEditor.text(&t.h.ui);
     assert!(rotulo.contains(nome) && !rotulo.contains('…'), "{rotulo}");
     assert!(t.f.btnRodarSuite.hint(&t.h.ui).contains(nome));
+    // QA r9: o botão Rodar cresce com o nome (antes, 170 px fixos cortavam nomes curtos)
+    let botao = t.f.btnRodarSuite.text(&t.h.ui);
+    assert_eq!(botao, format!("Rodar \"{nome}\""));
     // Estreita: corta com "…" e sem passar da largura
     t.h.resize(760.0, 640.0);
     t.h.settle();

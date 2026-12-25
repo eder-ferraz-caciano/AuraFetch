@@ -1,8 +1,8 @@
 # Testes de API: relatório final
 
-Branch `feat/testes-api` (worktree `AuraFetch-testes-api`). Último commit: `94ca8ff`. Data: 2026-12-25.
+Branch `feat/testes-api` (worktree `AuraFetch-testes-api`). Último commit de código: ver `git log` (r9 incluída). Data: 2026-12-25.
 
-**Situação:** aprovado na r8, a rodada de confirmação às cegas. Não sobrou nenhum achado CRÍTICO, ALTO ou MÉDIO; ficaram 4 BAIXOS, listados abaixo. Os commits são todos locais, sem push.
+**Situação:** aprovado. A r9, de confirmação às cegas, deixou um único resíduo BAIXO, que também já está corrigido. Não há pendência conhecida. Os commits são todos locais, sem push.
 
 ## O que a tela entrega
 
@@ -38,26 +38,24 @@ Branch `feat/testes-api` (worktree `AuraFetch-testes-api`). Último commit: `94c
 | r5 | ca54d35 | fechar a janela pergunta, rascunho, conflito com o disco, URL codificada por lugar, anel de foco e `qa_foco` |
 | r6 | a594173 | rascunho com a impressão da origem, suíte apagada ou renomeada por fora, parser 100% em português, dois testes intermitentes corrigidos na causa |
 | r7 | 94ca8ff | rascunho órfão, ✓ com contraste 3:1, barra de conflito, CLI com ajuda, exportar pergunta antes de sobrescrever |
-| r8 | (nenhum) | confirmação: os 10 itens da r7 corrigidos, regressão ok |
+| r8 | 05476dc | confirmação da r7 (ok); os 4 BAIXOS corrigidos: aviso do rascunho ao salvar, Salvar na barra de conflito, rótulos na largura disponível, Tab da barra |
+| r9 | (último commit) | confirmação: 3 de 4 ok; resíduo (botão Rodar com largura fixa) corrigido: o botão cresce com o nome até 320 px |
 
 Os relatórios de cada rodada estão em `docs/qa/QA-testes-api-2026-12-25*.md` e não entram em commit.
 
 **Verificação do último commit:**
 - `aylis-tool check`: 0 erros e 0 avisos.
 - `cargo build`: sem avisos.
-- `cargo test`: 298/298.
-- `cargo test --features qa`: 299/299, em 10 execuções seguidas sem falha.
+- `cargo test`: 302/302.
+- `cargo test --features qa`: 303/303, em 10 execuções seguidas sem falha.
 
-## Pendências BAIXAS da r8 (não bloqueiam)
+## Pendências
 
-1. Depois de recuperar um rascunho e salvar, a nova edição volta a mostrar "↺ Rascunho recuperado". O aviso só some quando se troca de suíte.
-2. Com a barra "mudou no disco" aberta (conflito com o app aberto), o Salvar continua habilitado. Ele não grava nada, mas também não avisa.
-3. O rótulo do editor e o botão `Rodar "…"` cortam o texto antes do necessário.
-4. Na barra de pergunta, o Tab percorre os botões da direita para a esquerda.
+Nenhuma conhecida. Os 4 BAIXOS da r8 e o resíduo da r9 estão corrigidos, cada um com teste.
 
 ## Depende do Eder
 
-- **Push** da branch `feat/testes-api`. Os 13 commits são todos locais.
+- **Push** da branch `feat/testes-api`. Todos os commits são locais.
 - **Merge com `feat/desktop-aylis`.** Essa branch avançou depois que a `feat/testes-api` foi criada, então o merge (ou rebase) precisa ser feito e revisado por ele. Arquivos com mais chance de conflito:
   - `desktop/forms/principal.json`;
   - `desktop/rust/src/forms/principal.rs`;
@@ -65,4 +63,3 @@ Os relatórios de cada rodada estão em `docs/qa/QA-testes-api-2026-12-25*.md` e
   - os temas `desktop/themes/*.json`;
   - `desktop/rust/Cargo.toml`.
 - **Reportar ao Aylis** o bug documentado em `desktop/docs/bugs-aylis.md`: o `transition` apaga o anel de foco depois de `set_enabled` ou `set_text`.
-- Opcional: decidir se as 4 pendências BAIXAS entram antes do merge.

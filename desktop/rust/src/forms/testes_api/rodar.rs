@@ -208,6 +208,8 @@ impl FrmTestesApi {
         let suite = do_editor.or_else(|| self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone()));
         let suite = suite.filter(|_| aberta_ok);
         self.rotulo_rodar(ui, self.btnRodarSuite.id(), suite.as_deref(), "Rodar suíte", "Roda a suíte");
+        // Os botões mudaram de largura: o rótulo do editor ocupa o que sobrou
+        self.ajustar_rotulos(ui);
         let pasta = match &self.data.pasta {
             Some(p) => format!("{} · {}", p.display(), crate::compartilhado::texto::plural(self.data.suites.len(), "suíte", "suítes")),
             None => String::new(),
@@ -248,20 +250,24 @@ impl FrmTestesApi {
     // "Rodar "nome"" com o nome que cabe no botão; o inteiro na dica
     fn rotulo_rodar(&mut self, ui: &mut Ui, id: ComponentId, nome: Option<&str>, vazio: &str, dica: &str) {
         let Some(nome) = nome else {
+            let largura = if id == self.btnRodarSuite.id() { 170.0 } else { 150.0 };
+            let _ = ui.set_prop(id, "width", PropValue::Float(largura));
             let _ = ui.set_prop(id, "text", PropValue::String(vazio.into()));
             let _ = ui.set_prop(id, "hint", PropValue::String(String::new()));
             return;
         };
-        // A largura do layout (o botão encolhe com o texto: medir o atual daria um ciclo); o
-        // ícone e o padding ficam com uns 36 px
-        let largura = if id == self.btnRodarSuite.id() { 170.0 } else { 150.0 } - 36.0;
-        let aspas = caber(ui, id, &format!("Rodar \"{nome}\""), largura);
-        let texto = if aspas.ends_with('…') {
-            let curto = caber(ui, id, nome, largura - medir(ui, id, "Rodar \"\""));
-            format!("Rodar \"{curto}\"")
+        // O botão cresce com o nome até 320 px (QA r9: ficava em 170 fixos); passou disso, corta
+        let minimo = if id == self.btnRodarSuite.id() { 170.0 } else { 150.0 };
+        const MAXIMO: f32 = 320.0;
+        let cheio = format!("Rodar \"{nome}\"");
+        let texto = if medir(ui, id, &cheio) + 36.0 <= MAXIMO {
+            cheio
         } else {
-            aspas
+            let curto = caber(ui, id, nome, MAXIMO - 36.0 - medir(ui, id, "Rodar \"\""));
+            format!("Rodar \"{curto}\"")
         };
+        let largura: f32 = (medir(ui, id, &texto) + 36.0).clamp(minimo, MAXIMO);
+        let _ = ui.set_prop(id, "width", PropValue::Float(largura.ceil() as f64));
         let _ = ui.set_prop(id, "text", PropValue::String(texto));
         let _ = ui.set_prop(id, "hint", PropValue::String(format!("{dica} \"{nome}\"")));
     }
