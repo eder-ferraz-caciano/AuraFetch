@@ -22,7 +22,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
         format!(
             "O arquivo não é um JSON válido (linha {}, coluna {}).",
             e.line(),
-            e.column()
+            e.column().max(1)
         )
     })?;
     if valor

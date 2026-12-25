@@ -47,11 +47,15 @@ fn janela_minima() {
     let rotulo = f.btnRodarSuite.text(&h.ui);
     assert_eq!(rotulo, "Rodar \"Lento d…\"");
     h.ui.click(f.btnRodarTudo.id());
-    for _ in 0..40 {
+    // Espera o fim da execução (a thread roda em tempo real). "Rodando… 0 casos" também tem
+    // "casos": esperar por "casos" lia o resumo no meio da execução sob carga (intermitente)
+    let limite = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while std::time::Instant::now() < limite {
         h.advance(0.1);
         h.settle();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        if f.lblResumo.text(&h.ui).contains("casos") {
+        let r = f.lblResumo.text(&h.ui);
+        if r.contains("casos") && !r.starts_with("Rodando") {
             break;
         }
     }

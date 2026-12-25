@@ -64,6 +64,10 @@ impl FrmPrincipal {
     pub fn frmPrincipal_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
         // Antes de qualquer leitura do LocalStorage (tema, câmeras): a pasta de dados vale
         crate::compartilhado::armazenamento_local::instalar(ui);
+        // Sem aviso na tela, a pilha não entra no Tab
+        if let Some(t) = ui.get_mut::<ToastStack>(self.tstAvisos.id()) {
+            t.base.set_can_focus(false);
+        }
         self.mostrar_cabecalho(ui, self.navFerramentas.item_index(ui).max(0));
         // Fora do handler: aplicar o tema mexe no botão do próprio form
         ui.poster().post(|ui| {
@@ -335,6 +339,13 @@ impl FrmPrincipal {
         };
         aylis::prelude::McpTool::reply(ui, resposta);
         Ok(())
+    }
+
+    // Tira a pilha de avisos do Tab quando o último vence (e para de conferir)
+    pub fn tmrAvisos_timer(&mut self, ui: &mut Ui, sender: crate::generated::Timer) {
+        if !crate::compartilhado::avisos::atualizar_foco(ui) {
+            sender.set_enabled(ui, false);
+        }
     }
 }
 

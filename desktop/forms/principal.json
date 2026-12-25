@@ -12,6 +12,13 @@
     "children": [
       {
         "class": "Timer",
+        "name": "tmrAvisos",
+        "interval": 500,
+        "enabled": false,
+        "on_timer": "tmrAvisos_timer"
+      },
+      {
+        "class": "Timer",
         "name": "tmrJanela",
         "interval": 200,
         "enabled": true,

@@ -305,7 +305,11 @@
           "primary",
           2
         ]
-      }
+      },
+      "border": [
+        "text_muted",
+        2
+      ]
     }
   }
 }

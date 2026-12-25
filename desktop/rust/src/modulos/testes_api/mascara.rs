@@ -625,18 +625,31 @@ mod testes {
             .chars()
             .collect();
         let mut rng = rand::rng();
-        for _ in 0..400 {
+        // Os segredos que já acharam falha (aspas na ponta) rodam sempre, antes dos aleatórios
+        let fixos = ["\"\"{", "\"\"\"", "{\"\"", "\"a\"", "\"\"}x"].map(String::from);
+        let aleatorios = (0..400).map(|_| {
             let n = rng.random_range(3..14);
-            let s: String = (0..n)
+            (0..n)
                 .map(|_| alfabeto[rng.random_range(0..alfabeto.len())])
-                .collect();
+                .collect::<String>()
+        });
+        for s in fixos.into_iter().chain(aleatorios) {
             let formas = codificacoes(&s);
             let texto: String = formas.iter().map(|(_, f)| format!(" «{f}» \n")).collect();
             let limpo = mascarar_texto(&texto, &[s.clone()]);
             for (nome, f) in &formas {
-                // O pedaço codificado que tem o segredo inteiro não pode sobrar
+                // O pedaço codificado que tem o segredo inteiro não pode sobrar. Só o par de
+                // aspas de fora de um texto JSON sai (na forma pura, nada sai) (o trim_matches tirava todas: "\"\"{"
+                // virava "{", que aparece legítimo nas formas com objeto JSON — o falso
+                // positivo intermitente da r5)
+                let json = nome.contains("json") && !nome.contains("num campo");
+                let miolo = f
+                    .strip_prefix('"')
+                    .and_then(|x| x.strip_suffix('"'))
+                    .filter(|x| json && !x.is_empty())
+                    .unwrap_or(f);
                 assert!(
-                    !limpo.contains(f.trim_matches('"')),
+                    !limpo.contains(miolo),
                     "segredo {s:?} vazou como {nome} ({f}) em:\n{limpo}"
                 );
             }

@@ -587,3 +587,210 @@ fn grava_na_pasta_das_suites() {
     );
 }
 // #endregion
+
+// #region QA r6
+// Simula o app morto com o editor sujo: a tela some sem salvar nem fechar (a pasta fica)
+fn morrer_com(nome: &str, suite: &str, texto: &str) -> PathBuf {
+    let mut t = tela(nome);
+    t.escolher(suite);
+    t.editar(texto);
+    let dir = t.dir.clone();
+    std::mem::forget(t);
+    dir
+}
+
+// Reabre o app (outra tela, a mesma pasta de dados) na pasta de suítes
+fn reabrir(dir: PathBuf) -> Tela {
+    let mut app = aura_fetch::app_de_teste().expect("app");
+    FrmTestesApi::create(&mut app.ui).expect("tela");
+    let mut h = app.headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    let f = FrmTestesApi::components(&h.ui).unwrap();
+    let mut t = Tela { h, f, dir };
+    let pasta = t.dir.join("suites");
+    t.abrir_pasta(&pasta);
+    t
+}
+
+impl Tela {
+    // Deixa o timer da pasta (2 s) rodar
+    fn esperar_timer(&mut self) {
+        for _ in 0..25 {
+            self.h.advance(0.1);
+            self.h.settle();
+        }
+    }
+    fn barra(&self) -> String {
+        self.f.lblSujo.text(&self.h.ui)
+    }
+    fn nos(&self) -> Vec<String> {
+        self.h
+            .ui
+            .get::<TreeView>(self.f.trvSuites.id())
+            .unwrap()
+            .nodes()
+            .iter()
+            .map(|n| n.text.clone())
+            .collect()
+    }
+}
+
+// M1: o disco mudou depois do crash; o rascunho não passa por cima: Comparar, Usar o disco
+#[test]
+fn rascunho_com_disco_mudado() {
+    let rascunho = LENTO.replace("L1", "L1-RASCUNHO");
+    let dir = morrer_com("r6-disco", "Lento", &rascunho);
+    let externo = LENTO.replace("nome: Lento", "nome: LENTO-EXT");
+    std::fs::write(dir.join("suites/lento.yaml"), &externo).unwrap();
+    let mut t = reabrir(dir);
+    assert_eq!(
+        t.f.memSuite.text(&t.h.ui),
+        rascunho,
+        "o rascunho volta ao editor"
+    );
+    assert!(
+        t.perguntando() && t.barra().contains("mudou no disco depois do rascunho"),
+        "{}",
+        t.barra()
+    );
+    assert_eq!(t.f.btnSujoSalvar.text(&t.h.ui), "Manter rascunho");
+    // Comparar: diz onde difere e continua perguntando
+    t.h.ui.click(t.f.btnSujoCancelar.id());
+    t.h.settle();
+    assert!(
+        t.perguntando() && t.barra().contains("linha 1") && t.barra().contains("LENTO-EXT"),
+        "{}",
+        t.barra()
+    );
+    // Salvar não grava por cima enquanto a pergunta está aberta
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    assert_eq!(t.ler("lento.yaml"), externo);
+    // Usar o disco: o editor fica com o externo, sem rascunho
+    t.h.ui.click(t.f.btnSujoDescartar.id());
+    t.h.settle();
+    assert_eq!(t.f.memSuite.text(&t.h.ui), externo);
+    assert!(!t.perguntando());
+}
+
+// M1: Manter rascunho; o Salvar grava o rascunho (a escolha foi explícita)
+#[test]
+fn rascunho_mantido_sobre_disco_mudado() {
+    let rascunho = LENTO.replace("L1", "L1-MANTIDO");
+    let dir = morrer_com("r6-manter", "Lento", &rascunho);
+    std::fs::write(
+        dir.join("suites/lento.yaml"),
+        LENTO.replace("nome: Lento", "nome: EXT"),
+    )
+    .unwrap();
+    let mut t = reabrir(dir);
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    assert!(!t.perguntando());
+    assert_eq!(t.f.memSuite.text(&t.h.ui), rascunho);
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    assert_eq!(t.ler("lento.yaml"), rascunho);
+}
+
+// M2: ao reabrir, abre direto a suíte que tem rascunho (não a 1ª) e avisa
+#[test]
+fn reabrir_mostra_o_rascunho() {
+    let rascunho = LENTO.replace("L1", "L1-ESQUECIDO");
+    let dir = morrer_com("r6-reabrir", "Lento", &rascunho);
+    let t = reabrir(dir);
+    assert_eq!(
+        t.f.memSuite.text(&t.h.ui),
+        rascunho,
+        "abriu Lento (Html é a 1ª)"
+    );
+    assert!(t.selecionada().contains("Lento"), "{}", t.selecionada());
+    let avisos = aura_fetch::compartilhado::avisos::recentes(20);
+    assert!(
+        avisos
+            .iter()
+            .any(|(titulo, texto, _, _)| titulo.contains("rascunho") && texto.contains("lento")),
+        "{avisos:?}"
+    );
+    assert!(!t.perguntando(), "o disco não mudou: sem conflito");
+}
+
+// M3 e BAIXO: a suíte suja apagada por fora pergunta; Salvar como novo recria e a árvore a mostra
+#[test]
+fn apagada_por_fora_volta_ao_salvar() {
+    let mut t = tela("r6-apagada");
+    t.escolher("Lento");
+    let editado = LENTO.replace("L1", "L1-EDIT");
+    t.editar(&editado);
+    std::fs::remove_file(t.dir.join("suites/lento.yaml")).unwrap();
+    t.esperar_timer();
+    assert!(
+        t.perguntando() && t.barra().contains("apagada por fora"),
+        "{}",
+        t.barra()
+    );
+    assert_eq!(
+        t.f.memSuite.text(&t.h.ui),
+        editado,
+        "o editor não perde o texto"
+    );
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    assert_eq!(t.ler("lento.yaml"), editado);
+    assert!(t.nos().iter().any(|n| n.contains("Lento")), "{:?}", t.nos());
+    assert!(t.f.btnRodarSuite.enabled(&t.h.ui), "Rodar volta");
+    // Sem o timer: Salvar logo depois de apagar também pergunta (não recria calado)
+    t.editar(&LENTO);
+    std::fs::remove_file(t.dir.join("suites/lento.yaml")).unwrap();
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    assert!(
+        t.perguntando() && t.barra().contains("apagada por fora"),
+        "{}",
+        t.barra()
+    );
+    assert!(!t.dir.join("suites/lento.yaml").exists());
+}
+
+// BAIXO: renomeada por fora; Seguir o novo nome grava no arquivo novo (não duplica)
+#[test]
+fn renomeada_por_fora_segue_o_nome() {
+    let mut t = tela("r6-renomeada");
+    t.escolher("Lento");
+    let editado = LENTO.replace("L1", "L1-EDIT");
+    t.editar(&editado);
+    std::fs::rename(
+        t.dir.join("suites/lento.yaml"),
+        t.dir.join("suites/lento-novo.yaml"),
+    )
+    .unwrap();
+    t.esperar_timer();
+    assert!(
+        t.perguntando() && t.barra().contains("lento-novo.yaml"),
+        "{}",
+        t.barra()
+    );
+    assert_eq!(t.f.btnSujoDescartar.text(&t.h.ui), "Seguir o novo nome");
+    t.h.ui.click(t.f.btnSujoDescartar.id());
+    t.h.settle();
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    assert_eq!(t.arquivos(), vec!["html.yaml", "lento-novo.yaml"]);
+    assert_eq!(t.ler("lento-novo.yaml"), editado);
+    // Limpo: renomear por fora só avisa e segue
+    std::fs::rename(
+        t.dir.join("suites/lento-novo.yaml"),
+        t.dir.join("suites/lento-3.yaml"),
+    )
+    .unwrap();
+    t.esperar_timer();
+    assert!(!t.perguntando());
+    assert!(
+        aura_fetch::compartilhado::avisos::recentes(20)
+            .iter()
+            .any(|(titulo, _, _, _)| titulo.contains("renomeada"))
+    );
+    assert_eq!(t.f.memSuite.text(&t.h.ui), editado);
+}
+// #endregion

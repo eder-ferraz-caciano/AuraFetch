@@ -98,7 +98,16 @@ pub fn ler_argumentos(args: &[String]) -> Result<Comando, String> {
 pub fn carregar(alvos: &[PathBuf]) -> Result<Vec<Entrada>, String> {
     let mut entradas = Vec::new();
     for alvo in alvos {
-        let arquivos = if alvo.is_dir() {
+        // Caminho que não existe e parece pasta (termina em / ou não tem extensão de suíte):
+        // o erro diz "a pasta não existe" (QA r6: dizia "o arquivo não existe")
+        let parece_pasta = !alvo.exists()
+            && (alvo.to_string_lossy().ends_with(std::path::MAIN_SEPARATOR)
+                || alvo.to_string_lossy().ends_with('/')
+                || !matches!(
+                    alvo.extension().and_then(|e| e.to_str()),
+                    Some("yaml" | "yml" | "json")
+                ));
+        let arquivos = if alvo.is_dir() || parece_pasta {
             suite::arquivos_da_pasta(alvo)?
         } else {
             vec![alvo.clone()]

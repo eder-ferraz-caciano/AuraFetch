@@ -452,7 +452,7 @@ pub fn avisos(r: &Requisicao, pedido: &Pedido) -> Vec<String> {
         lista.push(format!(
             "O corpo não é um JSON válido (linha {}, coluna {}); vai assim mesmo.",
             e.line(),
-            e.column()
+            e.column().max(1)
         ));
     }
     for h in r.headers.iter().filter(|h| h.enabled) {
@@ -503,7 +503,7 @@ fn corpo(
                     format!(
                         "As variáveis do GraphQL não são JSON válido (linha {}, coluna {}).",
                         e.line(),
-                        e.column()
+                        e.column().max(1)
                     )
                 })?,
                 None => serde_json::json!({}),

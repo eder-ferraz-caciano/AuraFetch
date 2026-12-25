@@ -139,13 +139,14 @@
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_closeQuery": 2,
     "frmPrincipal.frmPrincipal_keyDown": 5,
-    "frmPrincipal.frmPrincipal_show": 5,
+    "frmPrincipal.frmPrincipal_show": 6,
     "frmPrincipal.mcpQaAvisos_execute": 2,
     "frmPrincipal.mcpQaCaptura_execute": 2,
-    "frmPrincipal.mcpQaFoco_execute": 1,
+    "frmPrincipal.mcpQaFoco_execute": 2,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
+    "frmPrincipal.tmrAvisos_timer": 1,
     "frmPrincipal.tmrErros_timer": 1,
     "frmPrincipal.tmrJanela_timer": 4,
     "frmRede.btnDns_click": 1,
@@ -215,7 +216,7 @@
     "frmTestesApi.frmTestesApi_resize": 1,
     "frmTestesApi.frmTestesApi_show": 2,
     "frmTestesApi.lstHistorico_change": 1,
-    "frmTestesApi.memSuite_change": 3,
+    "frmTestesApi.memSuite_change": 5,
     "frmTestesApi.memSuite_keyDown": 1,
     "frmTestesApi.tmrDisco_timer": 1,
     "frmTestesApi.tmrExecucao_timer": 1,
@@ -391,6 +392,7 @@
         "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
         "frmPrincipal/mcpQaFoco.on_execute": "mcpQaFoco_execute",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
+        "frmPrincipal/tmrAvisos.on_timer": "tmrAvisos_timer",
         "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
         "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
         "frmRede/btnDns.on_click": "btnDns_click",
@@ -1070,8 +1072,8 @@
           "seen": 5
         },
         "frmPrincipal.frmPrincipal_show": {
-          "hash": "v2:8c667600716dbef8",
-          "seen": 5
+          "hash": "v2:7d1e869996fdc17b",
+          "seen": 6
         },
         "frmPrincipal.mcpQaAvisos_execute": {
           "hash": "v2:2b99206a3341478a",
@@ -1082,8 +1084,8 @@
           "seen": 2
         },
         "frmPrincipal.mcpQaFoco_execute": {
-          "hash": "v2:714d1d87248c09d6",
-          "seen": 1
+          "hash": "v2:37f5339f2500ea72",
+          "seen": 2
         },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
@@ -1096,6 +1098,10 @@
         "frmPrincipal.navFerramentas_change": {
           "hash": "v2:637e2998264c1291",
           "seen": 3
+        },
+        "frmPrincipal.tmrAvisos_timer": {
+          "hash": "v2:97098b9d31f1e378",
+          "seen": 1
         },
         "frmPrincipal.tmrErros_timer": {
           "hash": "v2:4fcb12adbeed499d",
@@ -1374,8 +1380,8 @@
           "seen": 1
         },
         "frmTestesApi.memSuite_change": {
-          "hash": "v2:86158c92e4cabfe1",
-          "seen": 3
+          "hash": "v2:52ccfb60a2489b96",
+          "seen": 5
         },
         "frmTestesApi.memSuite_keyDown": {
           "hash": "v2:c1cf32a43b29a3c3",
@@ -1899,6 +1905,7 @@
     "tabWorkspace",
     "tabZplDpl",
     "tmrAoVivo",
+    "tmrAvisos",
     "tmrDisco",
     "tmrErros",
     "tmrExecucao",

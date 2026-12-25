@@ -72,4 +72,85 @@ fn todo_controle_mostra_o_foco() {
     assert!(sem_anel.is_empty(), "sem anel de foco: {sem_anel:?}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+// QA r6: a caixa desmarcada e sem foco tem borda visível (antes, todos os pixels eram o fundo),
+// nos dois temas
+#[test]
+fn caixa_desmarcada_aparece() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('0'),
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    for _ in 0..10 {
+        h.advance(0.1);
+        h.settle();
+    }
+    for tema in ["escuro", "claro"] {
+        let p = FrmPrincipal::components(&h.ui).unwrap();
+        let f = FrmTestesApi::components(&h.ui).unwrap();
+        h.ui.set_focus(p.btnTema.id());
+        h.advance(0.5);
+        let (img, w, _) = h.render_rgba().unwrap();
+        for chk in [f.chkPararNaFalha.id(), f.chkParalelo.id()] {
+            let r = h.ui.absolute_rect(chk).unwrap();
+            let px = |x: f32, y: f32| {
+                let i = (y as usize * w as usize + x as usize) * 4;
+                [img[i] as i32, img[i + 1] as i32, img[i + 2] as i32]
+            };
+            let fundo = px(r.x - 3.0, r.y + r.height / 2.0);
+            let mut borda = 0;
+            // Só a caixa (18 px a 1 px da esquerda, no meio da altura); o texto fica fora
+            let topo = r.y + ((r.height - 18.0) / 2.0).round();
+            for y in topo as usize..(topo + 18.0) as usize {
+                for x in (r.x + 1.0) as usize..(r.x + 19.0) as usize {
+                    let c = px(x as f32, y as f32);
+                    if (0..3).map(|k| (c[k] - fundo[k]).abs()).sum::<i32>() > 60 {
+                        borda += 1;
+                    }
+                }
+            }
+            assert!(
+                borda >= 30,
+                "tema {tema}: {} sem borda ({borda} px)",
+                h.ui.path_of(chk)
+            );
+        }
+        h.ui.click(p.btnTema.id());
+        h.advance(0.5);
+        h.settle();
+    }
+}
+
+// QA r6: o ToastStack vazio não é uma parada do Tab; com aviso na tela, é
+#[test]
+fn pilha_de_avisos_vazia_fora_do_tab() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    let p = FrmPrincipal::components(&h.ui).unwrap();
+    let raiz = h.ui.root_of(p.form.id());
+    let pilha = p.tstAvisos.id();
+    assert!(!h.ui.tab_order(raiz).contains(&pilha), "vazia no começo");
+    aura_fetch::compartilhado::avisos::erro(&mut h.ui, "Teste", "um aviso");
+    h.settle();
+    assert!(h.ui.tab_order(raiz).contains(&pilha), "com aviso");
+    h.ui.set_focus(pilha);
+    // O erro fica 5 s; depois o timer tira a pilha do Tab e o foco anda
+    for _ in 0..14 {
+        h.advance(0.5);
+        h.settle();
+    }
+    assert!(
+        !h.ui.tab_order(raiz).contains(&pilha),
+        "vazia depois do prazo"
+    );
+    assert_ne!(h.ui.focused(raiz), Some(pilha));
+}
 // #endregion

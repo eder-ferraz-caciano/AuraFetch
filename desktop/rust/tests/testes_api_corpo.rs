@@ -130,6 +130,54 @@ fn erros_da_suite_em_portugues() {
         !e.contains("did not find") && !e.contains("expected"),
         "{e}"
     );
+    // QA r6: nenhuma palavra em inglês nem "coluna 0" nos erros comuns de YAML/JSON
+    let ingles = regex::Regex::new(r"\b(or|and|while|found|could|did|not|find|expected|scanning|parsing|line|column|at|EOF|key|value|unknown|anchor|invalid|missing|type|duplicate|unexpected|character|end|stream)\b").unwrap();
+    let suites = [
+        "nome: X\ncasos:\n  - nome: A\n    pedido: { url: http://h }\nsolto\nmais: 1\n",
+        "nome: X\ncasos: [ { nome: A, pedido: { url: http://h } }\n",
+        "nome: X\ncasos: { a: 1\n",
+        "nome: 'aberto\n",
+        "nome: *sem\n",
+        "nome: a: b\n",
+        "nome: X\ncasos:\n- a\n b: 1\n",
+        "{\"nome\": \"X\", \"casos\": [1,]}",
+        "{\"nome\": \"X\"",
+    ];
+    for t in suites {
+        let e = suite::ler_texto(t, "s.yaml").unwrap_err();
+        assert!(
+            !ingles.is_match(&e) && !e.contains("coluna 0"),
+            "{t:?} → {e}"
+        );
+    }
+    for t in [
+        "{",
+        "{\"openapi\": \"3.0.0\", \"paths\": {\"a\": 1 \"b\"}",
+        "openapi: 3.0.0\npaths: {a: 1\n",
+        "[1,",
+    ] {
+        let e = aura_fetch::modulos::testes_api::importacao::importar(t).unwrap_err();
+        assert!(
+            !ingles.is_match(&e) && !e.contains("coluna 0"),
+            "{t:?} → {e}"
+        );
+    }
+    // QA r6: a CLI com pasta que não existe diz pasta; arquivo no lugar de pasta diz isso
+    use aura_fetch::modulos::testes_api::linha_de_comando::carregar;
+    let erro_de = |c: &str| match carregar(&[std::path::PathBuf::from(c)]) {
+        Err(e) => e,
+        Ok(_) => panic!("carregou {c}"),
+    };
+    for c in ["/nao/existe/", "/nao/existe"] {
+        let e = erro_de(c);
+        assert!(e.contains("a pasta não existe"), "{e}");
+    }
+    assert!(erro_de("/nao/existe/s.yaml").contains("o arquivo não existe"));
+    let arq = std::env::temp_dir().join(format!("af-arq-{}.yaml", std::process::id()));
+    std::fs::write(&arq, "nome: X\n").unwrap();
+    let e = suite::arquivos_da_pasta(&arq).unwrap_err();
+    assert!(e.contains("é um arquivo, não uma pasta"), "{e}");
+    std::fs::remove_file(&arq).ok();
     // O Virar teste copia uma suíte inteira, que abre sem erro
     let caso: suite::Caso =
         serde_yaml::from_str("nome: Login\npedido: { url: http://h }\n").unwrap();

@@ -83,6 +83,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.frmPrincipal_show", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_show));
     ui.register_handler("frmPrincipal.frmPrincipal_keyDown", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_keyDown));
     ui.register_handler("frmPrincipal.frmPrincipal_closeQuery", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_closeQuery));
+    ui.register_handler("frmPrincipal.tmrAvisos_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrAvisos_timer));
     ui.register_handler("frmPrincipal.tmrJanela_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrJanela_timer));
     ui.register_handler("frmPrincipal.tmrErros_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrErros_timer));
     ui.register_handler("frmPrincipal.mcpQa_error", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_error));

@@ -180,7 +180,7 @@ pub fn ler_texto(texto: &str, origem: &str) -> Result<Suite, String> {
     let suite: Suite = serde_yaml::from_str(texto).map_err(|e| {
         let local = e
             .location()
-            .map(|l| format!("linha {}, coluna {}: ", l.line(), l.column()))
+            .map(|l| format!("linha {}, coluna {}: ", l.line(), l.column().max(1)))
             .unwrap_or_default();
         let mut texto = traduzir_erro_yaml(&e.to_string());
         // A posição já vai na frente; o serde_yaml repete a mesma no fim
@@ -231,6 +231,7 @@ fn juntar_arquivos(pasta: &Path, lista: &mut Vec<PathBuf>, nivel: usize) -> Resu
     let entradas = std::fs::read_dir(pasta).map_err(|e| {
         let motivo = match e.kind() {
             std::io::ErrorKind::NotFound => "a pasta não existe".to_string(),
+            _ if pasta.is_file() => "é um arquivo, não uma pasta".to_string(),
             _ => crate::compartilhado::arquivo::erro(&e),
         };
         format!(
@@ -399,33 +400,112 @@ fn tipo_de_esquema_invalido(esquema: &Value) -> Option<String> {
 
 // Erros do serde_yaml em português, nos casos comuns
 pub fn traduzir_erro_yaml(erro: &str) -> String {
-    let mut texto = erro.to_string();
-    for (de, para) in [
-        (
-            "did not find expected key",
-            "faltou uma chave (nome: valor)",
-        ),
-        ("did not find expected node content", "faltou um valor"),
-        ("did not find expected ','", "faltou uma vírgula"),
-        (
-            "did not find expected ',' or ']'",
-            "faltou uma vírgula ou o ]",
-        ),
+    // A frase mais longa primeiro: "did not find expected ',' or '}'" antes de "expected"
+    // (QA r6: a ordem deixava "faltou uma vírgula or '}'" e "could not find esperava ':'")
+    let mut pares: Vec<(&str, &str)> = vec![
         (
             "did not find expected ',' or '}'",
-            "faltou uma vírgula ou o }",
+            "faltou uma vírgula ou o } que fecha",
+        ),
+        (
+            "did not find expected ',' or ']'",
+            "faltou uma vírgula ou o ] que fecha",
+        ),
+        (
+            "did not find expected '-' indicator",
+            "faltou o - do item da lista",
+        ),
+        ("did not find expected node content", "faltou um valor"),
+        (
+            "did not find expected key",
+            "faltou uma chave (confira a indentação)",
+        ),
+        ("did not find expected ','", "faltou uma vírgula"),
+        ("could not find expected ':'", "faltou o : (nome: valor)"),
+        (
+            "found character that cannot start any token",
+            "caractere que não pode começar um valor (TAB na indentação? use espaços)",
+        ),
+        (
+            "found a tab character that violates indentation",
+            "achei um TAB na indentação (use espaços)",
+        ),
+        (
+            "found a tab character",
+            "achei um TAB (use espaços na indentação)",
         ),
         ("found unexpected end of stream", "o arquivo acabou no meio"),
+        ("found unknown escape character", "escape desconhecido"),
+        ("found unexpected ':'", "\":\" fora do lugar"),
+        ("unknown anchor", "alias (*nome) sem a âncora (&nome)"),
+        ("recursion limit exceeded", "aninhamento fundo demais"),
+        ("repetition limit exceeded", "alias repetido demais"),
+        (
+            "found undefined alias",
+            "alias (*nome) sem a âncora (&nome)",
+        ),
+        ("found duplicate anchor", "âncora (&nome) repetida"),
         (
             "mapping values are not allowed in this context",
-            "\":\" fora de lugar",
+            "\":\" fora do lugar (ponha o valor entre aspas)",
         ),
-        ("found unknown escape character", "escape desconhecido"),
+        (
+            "block sequence entries are not allowed in this context",
+            "item de lista (-) fora do lugar",
+        ),
+        ("while scanning a simple key", "ao ler uma chave"),
+        ("while scanning a quoted scalar", "num texto entre aspas"),
+        (
+            "while scanning a block scalar",
+            "num texto de várias linhas",
+        ),
+        ("while scanning an anchor", "ao ler uma âncora"),
+        ("while scanning an alias", "ao ler um alias"),
+        ("while scanning a tag", "ao ler uma tag"),
+        (
+            "while scanning for the next token",
+            "ao ler o próximo valor",
+        ),
+        ("while parsing a flow mapping", "dentro de um { … }"),
+        ("while parsing a flow sequence", "dentro de um [ … ]"),
+        ("while parsing a block mapping", "num bloco de campos"),
+        ("while parsing a block collection", "numa lista"),
+        ("while parsing a flow node", "ao ler um valor"),
+        ("while parsing a block node", "ao ler um valor"),
+        ("while parsing a node", "ao ler um valor"),
+        ("while parsing", "ao ler"),
+        (
+            "EOF while parsing a value",
+            "o arquivo acabou antes de um valor",
+        ),
+        (
+            "EOF while parsing an object",
+            "o arquivo acabou dentro de um { … }",
+        ),
+        (
+            "EOF while parsing a list",
+            "o arquivo acabou dentro de um [ … ]",
+        ),
+        (
+            "EOF while parsing a string",
+            "o arquivo acabou dentro de um texto",
+        ),
         ("EOF while parsing", "o arquivo acabou no meio"),
-        ("expected value", "esperava um valor"),
-        ("key must be a string", "a chave precisa ser um texto"),
+        (
+            "control character (\\u0000-\\u001F) found while parsing a string",
+            "caractere de controle dentro de um texto",
+        ),
+        ("invalid escape", "escape inválido"),
+        ("invalid unicode code point", "código unicode inválido"),
+        ("invalid number", "número inválido"),
+        ("number out of range", "número grande demais"),
+        ("trailing characters", "sobrou texto depois do fim"),
         ("trailing comma", "vírgula sobrando"),
+        ("key must be a string", "a chave precisa ser um texto"),
+        ("duplicate field", "campo repetido"),
+        ("duplicate entry with key", "chave repetida"),
         ("unknown field", "campo desconhecido"),
+        ("unknown variant", "valor desconhecido"),
         (
             "expected struct Caso",
             "esperava um caso (com nome e pedido)",
@@ -446,61 +526,46 @@ pub fn traduzir_erro_yaml(erro: &str) -> String {
         ),
         ("expected a map", "esperava campos (chave: valor)"),
         ("expected a string", "esperava um texto"),
-        ("invalid type: string", "tipo errado: veio um texto"),
-        ("invalid type: sequence", "tipo errado: veio uma lista"),
-        ("invalid type: map", "tipo errado: vieram campos"),
-        ("invalid type: integer", "tipo errado: veio um número"),
-        (
-            "invalid value: integer `-",
-            "número negativo não vale aqui: `-",
-        ),
+        ("expected a boolean", "esperava true ou false"),
+        ("expected value", "esperava um valor"),
         ("expected u64", "esperava um número inteiro positivo"),
         ("expected u32", "esperava um número inteiro positivo"),
         ("expected usize", "esperava um número inteiro positivo"),
         ("expected f64", "esperava um número"),
-        ("expected a boolean", "esperava true ou false"),
-        ("while parsing a flow mapping", "dentro de um { … }"),
-        ("while parsing a flow sequence", "dentro de um [ … ]"),
-        ("while parsing a block mapping", "num bloco de campos"),
+        ("expected one of", "os campos aceitos são"),
+        ("invalid type: string", "tipo errado: veio um texto"),
+        ("invalid type: sequence", "tipo errado: veio uma lista"),
+        ("invalid type: map", "tipo errado: vieram campos"),
+        ("invalid type: integer", "tipo errado: veio um número"),
+        ("invalid type: boolean", "tipo errado: veio true/false"),
         (
-            "while scanning for the next token",
-            "ao ler o próximo valor",
+            "invalid type: floating point",
+            "tipo errado: veio um número",
         ),
+        ("invalid type: unit value", "tipo errado: veio vazio"),
+        ("invalid type", "tipo errado"),
         (
-            "did not find expected ',' or '}'",
-            "faltou uma vírgula ou o } que fecha",
-        ),
-        (
-            "did not find expected ',' or ']'",
-            "faltou uma vírgula ou o ] que fecha",
-        ),
-        (
-            "found character that cannot start any token",
-            "caractere que não pode começar um valor (TAB na indentação? use espaços)",
-        ),
-        (
-            "found a tab character",
-            "achei um TAB (use espaços na indentação)",
+            "invalid value: integer `-",
+            "número negativo não vale aqui: `-",
         ),
         ("invalid value", "valor inválido"),
-        ("expected one of", "os campos aceitos são"),
+        ("invalid length", "tamanho errado"),
         ("missing field", "falta o campo"),
-        ("invalid type", "tipo errado"),
         ("expected", "esperava"),
         ("at line", "na linha"),
         ("column", "coluna"),
-        (
-            "did not find expected key",
-            "faltou uma chave (confira a indentação)",
-        ),
-        (
-            "mapping values are not allowed in this context",
-            "\":\" fora do lugar (ponha o valor entre aspas)",
-        ),
-    ] {
+        (" or ", " ou "),
+        (" and ", " e "),
+    ];
+    pares.sort_by_key(|(de, _)| std::cmp::Reverse(de.len()));
+    let mut texto = erro.to_string();
+    for (de, para) in pares {
         texto = texto.replace(de, para);
     }
-    texto
+    // O serde_json conta a coluna a partir de 0 no fim do arquivo: começa em 1
+    regex::Regex::new(r"coluna 0\b")
+        .map(|r| r.replace_all(&texto, "coluna 1").into_owned())
+        .unwrap_or(texto)
 }
 // #endregion
 

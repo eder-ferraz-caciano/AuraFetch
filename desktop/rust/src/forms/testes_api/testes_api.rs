@@ -174,9 +174,12 @@ impl FrmTestesApi {
         // Fins de linha e o \n final não contam (QA r5: "não salvo" ficava com o texto de volta igual)
         self.data.sujo = pasta::normalizar(&value) != pasta::normalizar(&self.data.texto_salvo);
         // O rascunho de recuperação acompanha o buffer (some quando volta a ser igual ao arquivo)
-        if let Some(a) = &self.data.aberta {
+        // Durante a pergunta do rascunho, o arquivo dele guarda a base antiga (o disco de antes)
+        if let Some(a) = &self.data.aberta
+            && self.data.pendente != Some(pasta::Pendente::ConflitoRascunho)
+        {
             if self.data.sujo {
-                crate::modulos::testes_api::rascunho::gravar(a, &value);
+                crate::modulos::testes_api::rascunho::gravar(a, &value, &self.data.texto_salvo);
             } else {
                 crate::modulos::testes_api::rascunho::apagar(a);
             }

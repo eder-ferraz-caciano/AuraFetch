@@ -120,7 +120,7 @@ fn erro_json(erro: &serde_json::Error) -> String {
     format!(
         "O arquivo não é uma coleção do AuraFetch (JSON inválido na linha {}, coluna {}).",
         erro.line(),
-        erro.column()
+        erro.column().max(1)
     )
 }
 // #endregion
