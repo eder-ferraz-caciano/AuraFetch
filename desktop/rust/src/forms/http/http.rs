@@ -2729,7 +2729,7 @@ impl FrmHttp {
 // #region Auxiliares sem tela
 // O app foi aberto para QA automatizado (o mesmo token que liga o MCP)
 fn modo_qa() -> bool {
-    std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty())
+    cfg!(feature = "qa") && std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty())
 }
 
 // Mostra os campos e rótulos do tipo de auth nos controles dados

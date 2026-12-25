@@ -55,6 +55,9 @@ tungstenite = { version = "0.28", default-features = false, features = ["handsha
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,
 # rastro). Fica fora do app publicado.
 dev = ["aylis/dev"]
+# O MCP de QA (AURAFETCH_QA_TOKEN) e os atalhos de QA: só em builds de teste, nunca no
+# app publicado (cargo build --features qa).
+qa = []
 
 # Embute forms, temas e assets no executável (e o ícone no .exe do Windows).
 [build-dependencies]
@@ -94,3 +97,8 @@ aylis = { version = "0.26.0", default-features = false, features = ["skia-metal"
 [target.'cfg(target_os = "linux")'.dependencies.x11rb]
 version = "0.13"
 features = ["randr"]
+
+# O teste do modo QA só existe com a feature `qa`
+[[test]]
+name = "http_qa_caminho"
+required-features = ["qa"]

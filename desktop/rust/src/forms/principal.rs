@@ -67,7 +67,9 @@ impl FrmPrincipal {
         ui.poster().post(|ui| {
             let _ = restaurar_tema(ui);
         });
-        let tem_token = std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty());
+        // Só com a feature `qa`: o app publicado nunca liga o MCP, nem com a variável
+        let tem_token = cfg!(feature = "qa")
+            && std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty());
         if tem_token {
             // Outra porta para rodar duas instâncias de QA ao mesmo tempo (padrão: a do form)
             let porta = std::env::var("AURAFETCH_QA_PORTA")
