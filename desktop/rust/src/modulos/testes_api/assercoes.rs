@@ -1,7 +1,7 @@
 //! As asserções de um caso: cada uma vira uma linha verde ou vermelha, com o esperado, o
 //! obtido e, no corpo, o diff. Funções puras sobre a resposta (testáveis sem rede).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::suite::{Espera, RegraJson};
@@ -10,7 +10,8 @@ use crate::modulos::http::runner::no_caminho;
 
 // #region Tipos
 /// O resultado de uma asserção.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Verificacao {
     /// "status", "tempo", "header Content-Type", "json $.id igual"…
     pub descricao: String,

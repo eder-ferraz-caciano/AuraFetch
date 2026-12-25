@@ -705,6 +705,24 @@ impl FrmHttp {
     // #region Resposta
 
     // Copia o corpo da resposta (o texto inteiro, mesmo o que não coube na tela)
+    // Copia um caso de teste (YAML) que a resposta de agora passaria
+    pub fn btnVirarTeste_click(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Button,
+    ) -> Result<(), String> {
+        let Some(yaml) = self.caso_da_resposta() else {
+            return Ok(());
+        };
+        self.clpArea.copy_text(ui, &yaml)?;
+        crate::compartilhado::avisos::sucesso(
+            ui,
+            "Caso de teste copiado",
+            "Cole na lista casos: de uma suíte (tela Testes de API).",
+        );
+        Ok(())
+    }
+
     pub fn btnCopiarResposta_click(
         &mut self,
         ui: &mut Ui,

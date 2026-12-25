@@ -811,6 +811,24 @@
                         "style": "secondary",
                         "enabled": false,
                         "on_click": "btnCopiarResposta_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnVirarTeste",
+                        "text": "Virar teste",
+                        "align": "right",
+                        "width": 120,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "style": "secondary",
+                        "enabled": false,
+                        "icon": "material:fact_check",
+                        "hint": "Copia um caso de teste (YAML) que esta resposta passaria: o status, o tempo com folga e o esquema do JSON. Cole numa suíte da tela Testes de API.",
+                        "on_click": "btnVirarTeste_click"
                       }
                     ]
                   },

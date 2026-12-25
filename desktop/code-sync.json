@@ -47,29 +47,30 @@
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
-    "frmHttp.btnConfirmaSim_click": 4,
+    "frmHttp.btnConfirmaSim_click": 5,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
-    "frmHttp.btnCurlCriar_click": 2,
+    "frmHttp.btnCurlCriar_click": 3,
     "frmHttp.btnCurlFechar_click": 2,
     "frmHttp.btnDuplicar_click": 5,
-    "frmHttp.btnEnviar_click": 9,
+    "frmHttp.btnEnviar_click": 10,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
-    "frmHttp.btnExportar_click": 4,
+    "frmHttp.btnExportar_click": 5,
     "frmHttp.btnImportar_click": 3,
     "frmHttp.btnLimparConsole_click": 1,
     "frmHttp.btnLimparHistorico_click": 2,
     "frmHttp.btnNovaPasta_click": 1,
     "frmHttp.btnNovaRequisicao_click": 1,
-    "frmHttp.btnNovoAmbiente_click": 2,
+    "frmHttp.btnNovoAmbiente_click": 3,
     "frmHttp.btnRelatorio_click": 3,
-    "frmHttp.btnRodarRunner_click": 4,
+    "frmHttp.btnRodarRunner_click": 5,
     "frmHttp.btnSalvarResposta_click": 4,
+    "frmHttp.btnVirarTeste_click": 1,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
     "frmHttp.cmbAmbienteEditar_change": 1,
-    "frmHttp.cmbAmbiente_change": 2,
+    "frmHttp.cmbAmbiente_change": 3,
     "frmHttp.cmbApiKeyOndePasta_change": 1,
     "frmHttp.cmbApiKeyOnde_change": 1,
     "frmHttp.cmbAuthPasta_change": 1,
@@ -79,9 +80,9 @@
     "frmHttp.cmbMetodo_change": 4,
     "frmHttp.cmbRunnerPasso_change": 2,
     "frmHttp.dlgArquivo_select": 4,
-    "frmHttp.dlgExportar_select": 5,
+    "frmHttp.dlgExportar_select": 6,
     "frmHttp.dlgImportar_select": 2,
-    "frmHttp.dlgRelatorio_select": 3,
+    "frmHttp.dlgRelatorio_select": 4,
     "frmHttp.dlgSalvarResposta_select": 4,
     "frmHttp.edtAuth1_change": 2,
     "frmHttp.edtAuth2_change": 2,
@@ -93,8 +94,8 @@
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
-    "frmHttp.frmHttp_resize": 7,
-    "frmHttp.frmHttp_show": 4,
+    "frmHttp.frmHttp_resize": 8,
+    "frmHttp.frmHttp_show": 5,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
     "frmHttp.memGlobais_change": 1,
@@ -102,13 +103,13 @@
     "frmHttp.memHeadersPasta_change": 1,
     "frmHttp.memHeaders_change": 1,
     "frmHttp.memParams_change": 1,
-    "frmHttp.memRunner_change": 1,
+    "frmHttp.memRunner_change": 2,
     "frmHttp.memVariaveisAmbiente_change": 1,
     "frmHttp.memVariaveisPasta_change": 1,
     "frmHttp.tabResposta_change": 1,
     "frmHttp.tmrGravar_timer": 1,
-    "frmHttp.tmrRunner_timer": 4,
-    "frmHttp.tmrWs_timer": 2,
+    "frmHttp.tmrRunner_timer": 5,
+    "frmHttp.tmrWs_timer": 3,
     "frmHttp.trvColecao_change": 1,
     "frmHttp.trvColecao_collapse": 1,
     "frmHttp.trvColecao_expand": 1,
@@ -136,7 +137,7 @@
     "frmJwt.memToken_change": 2,
     "frmPrincipal.btnTema_click": 2,
     "frmPrincipal.cmdPaleta_select": 3,
-    "frmPrincipal.frmPrincipal_keyDown": 4,
+    "frmPrincipal.frmPrincipal_keyDown": 5,
     "frmPrincipal.frmPrincipal_show": 5,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
@@ -184,6 +185,33 @@
     "frmSenha.frmSenha_show": 1,
     "frmSenha.nbxTamanho_change": 2,
     "frmSenha.opcao_change": 2,
+    "frmTestesApi.btnAbrirPasta_click": 2,
+    "frmTestesApi.btnAceitarSnapshot_click": 1,
+    "frmTestesApi.btnCancelar_click": 1,
+    "frmTestesApi.btnCopiarResultado_click": 1,
+    "frmTestesApi.btnExportar_click": 2,
+    "frmTestesApi.btnImportar_click": 2,
+    "frmTestesApi.btnNovaSuite_click": 1,
+    "frmTestesApi.btnRodarCaso_click": 1,
+    "frmTestesApi.btnRodarSuite_click": 1,
+    "frmTestesApi.btnRodarTudo_click": 1,
+    "frmTestesApi.btnSalvar_click": 1,
+    "frmTestesApi.btnSegredoFechar_click": 1,
+    "frmTestesApi.btnSegredoGuardar_click": 1,
+    "frmTestesApi.btnSegredo_click": 1,
+    "frmTestesApi.cmbAmbiente_change": 1,
+    "frmTestesApi.dlgImportar_select": 1,
+    "frmTestesApi.dlgPasta_select": 1,
+    "frmTestesApi.dlgRelatorio_select": 1,
+    "frmTestesApi.edtSegredoValor_keyDown": 1,
+    "frmTestesApi.frmTestesApi_keyDown": 2,
+    "frmTestesApi.frmTestesApi_resize": 1,
+    "frmTestesApi.frmTestesApi_show": 1,
+    "frmTestesApi.lstHistorico_change": 1,
+    "frmTestesApi.memSuite_change": 2,
+    "frmTestesApi.tmrExecucao_timer": 1,
+    "frmTestesApi.trvResultado_change": 1,
+    "frmTestesApi.trvSuites_change": 1,
     "frmUuid.btnCopiar_click": 2,
     "frmUuid.btnGerar_click": 2,
     "frmUuid.cmbVersao_change": 1,
@@ -274,6 +302,7 @@
         "frmHttp/btnRelatorio.on_click": "btnRelatorio_click",
         "frmHttp/btnRodarRunner.on_click": "btnRodarRunner_click",
         "frmHttp/btnSalvarResposta.on_click": "btnSalvarResposta_click",
+        "frmHttp/btnVirarTeste.on_click": "btnVirarTeste_click",
         "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
         "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
         "frmHttp/cmbAmbiente.on_change": "cmbAmbiente_change",
@@ -417,6 +446,33 @@
         "frmSenha/frmSenha.on_show": "frmSenha_show",
         "frmSenha/nbxQuantidade.on_change": "nbxTamanho_change",
         "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
+        "frmTestesApi/btnAbrirPasta.on_click": "btnAbrirPasta_click",
+        "frmTestesApi/btnAceitarSnapshot.on_click": "btnAceitarSnapshot_click",
+        "frmTestesApi/btnCancelar.on_click": "btnCancelar_click",
+        "frmTestesApi/btnCopiarResultado.on_click": "btnCopiarResultado_click",
+        "frmTestesApi/btnExportar.on_click": "btnExportar_click",
+        "frmTestesApi/btnImportar.on_click": "btnImportar_click",
+        "frmTestesApi/btnNovaSuite.on_click": "btnNovaSuite_click",
+        "frmTestesApi/btnRodarCaso.on_click": "btnRodarCaso_click",
+        "frmTestesApi/btnRodarSuite.on_click": "btnRodarSuite_click",
+        "frmTestesApi/btnRodarTudo.on_click": "btnRodarTudo_click",
+        "frmTestesApi/btnSalvar.on_click": "btnSalvar_click",
+        "frmTestesApi/btnSegredo.on_click": "btnSegredo_click",
+        "frmTestesApi/btnSegredoFechar.on_click": "btnSegredoFechar_click",
+        "frmTestesApi/btnSegredoGuardar.on_click": "btnSegredoGuardar_click",
+        "frmTestesApi/cmbAmbiente.on_change": "cmbAmbiente_change",
+        "frmTestesApi/dlgImportar.on_select": "dlgImportar_select",
+        "frmTestesApi/dlgPasta.on_select": "dlgPasta_select",
+        "frmTestesApi/dlgRelatorio.on_select": "dlgRelatorio_select",
+        "frmTestesApi/edtSegredoValor.on_key_down": "edtSegredoValor_keyDown",
+        "frmTestesApi/frmTestesApi.on_key_down": "frmTestesApi_keyDown",
+        "frmTestesApi/frmTestesApi.on_resize": "frmTestesApi_resize",
+        "frmTestesApi/frmTestesApi.on_show": "frmTestesApi_show",
+        "frmTestesApi/lstHistorico.on_change": "lstHistorico_change",
+        "frmTestesApi/memSuite.on_change": "memSuite_change",
+        "frmTestesApi/tmrExecucao.on_timer": "tmrExecucao_timer",
+        "frmTestesApi/trvResultado.on_change": "trvResultado_change",
+        "frmTestesApi/trvSuites.on_change": "trvSuites_change",
         "frmUuid/btnCopiar.on_click": "btnCopiar_click",
         "frmUuid/btnGerar.on_click": "btnGerar_click",
         "frmUuid/chkMaiusculas.on_change": "formato_change",
@@ -628,8 +684,8 @@
           "seen": 1
         },
         "frmHttp.btnConfirmaSim_click": {
-          "hash": "v2:9becd4b407e0682e",
-          "seen": 4
+          "hash": "v2:976522d020c17e57",
+          "seen": 5
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -640,8 +696,8 @@
           "seen": 4
         },
         "frmHttp.btnCurlCriar_click": {
-          "hash": "v2:822d817f4e2c85c3",
-          "seen": 2
+          "hash": "v2:f328d5b7b36964cd",
+          "seen": 3
         },
         "frmHttp.btnCurlFechar_click": {
           "hash": "v2:9a3fa9d73fd9e787",
@@ -652,8 +708,8 @@
           "seen": 5
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:69b4da4493466e5f",
-          "seen": 9
+          "hash": "v2:28d1b40c67127caa",
+          "seen": 10
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -664,8 +720,8 @@
           "seen": 5
         },
         "frmHttp.btnExportar_click": {
-          "hash": "v2:12089a4329e426b8",
-          "seen": 4
+          "hash": "v2:35811c491745bd91",
+          "seen": 5
         },
         "frmHttp.btnImportar_click": {
           "hash": "v2:e11e900766ffbab8",
@@ -688,20 +744,24 @@
           "seen": 1
         },
         "frmHttp.btnNovoAmbiente_click": {
-          "hash": "v2:4e618e3de214647a",
-          "seen": 2
+          "hash": "v2:064f4b3a93e741fa",
+          "seen": 3
         },
         "frmHttp.btnRelatorio_click": {
           "hash": "v2:3925286e7344e598",
           "seen": 3
         },
         "frmHttp.btnRodarRunner_click": {
-          "hash": "v2:273c283b2d6edc80",
-          "seen": 4
+          "hash": "v2:8896220c19219dcc",
+          "seen": 5
         },
         "frmHttp.btnSalvarResposta_click": {
           "hash": "v2:57c533e12f4195a0",
           "seen": 4
+        },
+        "frmHttp.btnVirarTeste_click": {
+          "hash": "v2:f4dc89c2e012761a",
+          "seen": 1
         },
         "frmHttp.btnWsEnviar_click": {
           "hash": "v2:8876ecd8ac82b8b2",
@@ -716,8 +776,8 @@
           "seen": 1
         },
         "frmHttp.cmbAmbiente_change": {
-          "hash": "v2:69a34795edc49d2a",
-          "seen": 2
+          "hash": "v2:33baac6a0247131c",
+          "seen": 3
         },
         "frmHttp.cmbApiKeyOndePasta_change": {
           "hash": "v2:d3f4443680d7b7b6",
@@ -756,16 +816,16 @@
           "seen": 4
         },
         "frmHttp.dlgExportar_select": {
-          "hash": "v2:0503095505ed5564",
-          "seen": 5
+          "hash": "v2:002bb72870d470f0",
+          "seen": 6
         },
         "frmHttp.dlgImportar_select": {
           "hash": "v2:677b138e187f9362",
           "seen": 2
         },
         "frmHttp.dlgRelatorio_select": {
-          "hash": "v2:ce8bf8f1ee20d43e",
-          "seen": 3
+          "hash": "v2:41b68e032ffee380",
+          "seen": 4
         },
         "frmHttp.dlgSalvarResposta_select": {
           "hash": "v2:570a2398a6b337d6",
@@ -812,12 +872,12 @@
           "seen": 1
         },
         "frmHttp.frmHttp_resize": {
-          "hash": "v2:8b55c6c76b7653e1",
-          "seen": 7
+          "hash": "v2:3a58e74fc1a5f8c4",
+          "seen": 8
         },
         "frmHttp.frmHttp_show": {
-          "hash": "v2:412533342b5cb13a",
-          "seen": 4
+          "hash": "v2:d0870d93a85ab6f9",
+          "seen": 5
         },
         "frmHttp.lstHistorico_change": {
           "hash": "v2:8e3f6fbfcbd71bed",
@@ -848,8 +908,8 @@
           "seen": 1
         },
         "frmHttp.memRunner_change": {
-          "hash": "v2:1e49a75cf6e137cd",
-          "seen": 1
+          "hash": "v2:0145793d44ab8ec9",
+          "seen": 2
         },
         "frmHttp.memVariaveisAmbiente_change": {
           "hash": "v2:705dd8851c4b09ed",
@@ -868,12 +928,12 @@
           "seen": 1
         },
         "frmHttp.tmrRunner_timer": {
-          "hash": "v2:b73b32b0917a748c",
-          "seen": 4
+          "hash": "v2:493b33d5ef86f1f7",
+          "seen": 5
         },
         "frmHttp.tmrWs_timer": {
-          "hash": "v2:0156d2479a3d01e5",
-          "seen": 2
+          "hash": "v2:9310db2181d3dd84",
+          "seen": 3
         },
         "frmHttp.trvColecao_change": {
           "hash": "v2:1f44c3a7ee7d74e0",
@@ -984,8 +1044,8 @@
           "seen": 3
         },
         "frmPrincipal.frmPrincipal_keyDown": {
-          "hash": "v2:fbc2cd3e335e15b0",
-          "seen": 4
+          "hash": "v2:abfd6956d81dcb1d",
+          "seen": 5
         },
         "frmPrincipal.frmPrincipal_show": {
           "hash": "v2:8c667600716dbef8",
@@ -1175,6 +1235,114 @@
           "hash": "v2:9e7f13bfa3692fde",
           "seen": 2
         },
+        "frmTestesApi.btnAbrirPasta_click": {
+          "hash": "v2:9a7e099e2e173b58",
+          "seen": 2
+        },
+        "frmTestesApi.btnAceitarSnapshot_click": {
+          "hash": "v2:6a5c96dab4828cee",
+          "seen": 1
+        },
+        "frmTestesApi.btnCancelar_click": {
+          "hash": "v2:826f88bef46efb3d",
+          "seen": 1
+        },
+        "frmTestesApi.btnCopiarResultado_click": {
+          "hash": "v2:d9ce38362eea3c01",
+          "seen": 1
+        },
+        "frmTestesApi.btnExportar_click": {
+          "hash": "v2:646dfd25da7052d0",
+          "seen": 2
+        },
+        "frmTestesApi.btnImportar_click": {
+          "hash": "v2:b2d6f8fd73bd811b",
+          "seen": 2
+        },
+        "frmTestesApi.btnNovaSuite_click": {
+          "hash": "v2:0ee6e64930ce7e34",
+          "seen": 1
+        },
+        "frmTestesApi.btnRodarCaso_click": {
+          "hash": "v2:e4e8e9ef51369f76",
+          "seen": 1
+        },
+        "frmTestesApi.btnRodarSuite_click": {
+          "hash": "v2:e02e0459369e985e",
+          "seen": 1
+        },
+        "frmTestesApi.btnRodarTudo_click": {
+          "hash": "v2:7d5cd7155be9adfa",
+          "seen": 1
+        },
+        "frmTestesApi.btnSalvar_click": {
+          "hash": "v2:42278f1715f4b024",
+          "seen": 1
+        },
+        "frmTestesApi.btnSegredoFechar_click": {
+          "hash": "v2:b20754fee957370e",
+          "seen": 1
+        },
+        "frmTestesApi.btnSegredoGuardar_click": {
+          "hash": "v2:a2bf0dd99d795ead",
+          "seen": 1
+        },
+        "frmTestesApi.btnSegredo_click": {
+          "hash": "v2:6afddf46ce64d902",
+          "seen": 1
+        },
+        "frmTestesApi.cmbAmbiente_change": {
+          "hash": "v2:1c9d8cd5179625c2",
+          "seen": 1
+        },
+        "frmTestesApi.dlgImportar_select": {
+          "hash": "v2:62039054493b76a9",
+          "seen": 1
+        },
+        "frmTestesApi.dlgPasta_select": {
+          "hash": "v2:fe3b63f8892990fd",
+          "seen": 1
+        },
+        "frmTestesApi.dlgRelatorio_select": {
+          "hash": "v2:75cee269e023f3a4",
+          "seen": 1
+        },
+        "frmTestesApi.edtSegredoValor_keyDown": {
+          "hash": "v2:595ce5955507029c",
+          "seen": 1
+        },
+        "frmTestesApi.frmTestesApi_keyDown": {
+          "hash": "v2:68c8ddaa48001904",
+          "seen": 2
+        },
+        "frmTestesApi.frmTestesApi_resize": {
+          "hash": "v2:e39895f6016aced4",
+          "seen": 1
+        },
+        "frmTestesApi.frmTestesApi_show": {
+          "hash": "v2:f0b556f6da979486",
+          "seen": 1
+        },
+        "frmTestesApi.lstHistorico_change": {
+          "hash": "v2:ff1e691870c2002a",
+          "seen": 1
+        },
+        "frmTestesApi.memSuite_change": {
+          "hash": "v2:680e2d7a3d192fda",
+          "seen": 2
+        },
+        "frmTestesApi.tmrExecucao_timer": {
+          "hash": "v2:a3387241bfeb8f97",
+          "seen": 1
+        },
+        "frmTestesApi.trvResultado_change": {
+          "hash": "v2:e416e36ff7d85d39",
+          "seen": 1
+        },
+        "frmTestesApi.trvSuites_change": {
+          "hash": "v2:81798a843f1ba073",
+          "seen": 1
+        },
         "frmUuid.btnCopiar_click": {
           "hash": "v2:737769be7067c935",
           "seen": 2
@@ -1257,6 +1425,8 @@
   "components": [
     "bcdCodigo",
     "btnAbrirCaminho",
+    "btnAbrirPasta",
+    "btnAceitarSnapshot",
     "btnAoVivo",
     "btnArquivo",
     "btnAssinar",
@@ -1269,6 +1439,7 @@
     "btnCopiar",
     "btnCopiarCodigo",
     "btnCopiarResposta",
+    "btnCopiarResultado",
     "btnCurlCriar",
     "btnCurlFechar",
     "btnDescobrir",
@@ -1296,6 +1467,7 @@
     "btnModelo",
     "btnNovaPasta",
     "btnNovaRequisicao",
+    "btnNovaSuite",
     "btnNovoAmbiente",
     "btnPing",
     "btnPorta",
@@ -1310,16 +1482,23 @@
     "btnPtzSudoEste",
     "btnRelatorio",
     "btnRemover",
+    "btnRodarCaso",
     "btnRodarRunner",
     "btnRodarScript",
+    "btnRodarSuite",
+    "btnRodarTudo",
     "btnSalvar",
     "btnSalvarFoto",
     "btnSalvarLote",
     "btnSalvarResposta",
     "btnSalvarResumo",
     "btnSalvarTexto",
+    "btnSegredo",
+    "btnSegredoFechar",
+    "btnSegredoGuardar",
     "btnTema",
     "btnTestar",
+    "btnVirarTeste",
     "btnVisaoGeral",
     "btnWsEnviar",
     "btnWsLimpar",
@@ -1331,6 +1510,8 @@
     "chkMinusculas",
     "chkMultilinha",
     "chkNumeros",
+    "chkParalelo",
+    "chkPararNaFalha",
     "chkPonto",
     "chkSemAmbiguos",
     "chkSemHifens",
@@ -1388,6 +1569,8 @@
     "edtQaCaminho",
     "edtSalt",
     "edtSegredo",
+    "edtSegredoNome",
+    "edtSegredoValor",
     "edtTroca",
     "edtUrl",
     "edtWsMensagem",
@@ -1421,6 +1604,7 @@
     "frmRtsp",
     "frmSenha",
     "frmSenhaQuadro",
+    "frmTestesApi",
     "frmTexto",
     "frmUuid",
     "frmUuidQuadro",
@@ -1450,6 +1634,7 @@
     "lblDiagnostico",
     "lblDica",
     "lblDns",
+    "lblEditor",
     "lblForca",
     "lblGraphqlVars",
     "lblHistorico",
@@ -1487,6 +1672,7 @@
     "memCorpo",
     "memCurl",
     "memDatas",
+    "memDetalhe",
     "memDetalhes",
     "memDiagnostico",
     "memDiferenca",
@@ -1515,6 +1701,7 @@
     "memScript",
     "memSenhas",
     "memSubstituido",
+    "memSuite",
     "memTexto",
     "memToken",
     "memUuids",
@@ -1528,6 +1715,9 @@
     "nbxTamanho",
     "pilhaFerramentas",
     "pnlAcoesColecao",
+    "pnlAcoesResultado",
+    "pnlAcoesSuite",
+    "pnlAcoesSuites",
     "pnlAmbiente",
     "pnlAmbientesTopo",
     "pnlAuth",
@@ -1536,6 +1726,7 @@
     "pnlAuthPasta1",
     "pnlAuthPasta2",
     "pnlAuthPastaTipo",
+    "pnlBarra",
     "pnlBotoesPrevia",
     "pnlCabecalho",
     "pnlCabecalhoDatas",
@@ -1586,6 +1777,7 @@
     "pnlSegredo",
     "pnlSenha",
     "pnlStatus",
+    "pnlSuites",
     "pnlTamanho",
     "pnlTextos",
     "pnlTitulos",
@@ -1600,6 +1792,8 @@
     "splColecao",
     "splDivisao",
     "splResposta",
+    "splResultado",
+    "splSuites",
     "stoCameras",
     "stoPreferencias",
     "svgPrevia",
@@ -1611,6 +1805,7 @@
     "tabCodigo",
     "tabCodigos",
     "tabConsole",
+    "tabConteudo",
     "tabCorpoResposta",
     "tabCron",
     "tabDiff",
@@ -1629,16 +1824,19 @@
     "tabRegex",
     "tabRequisicao",
     "tabResposta",
+    "tabResultado",
     "tabRunnerPasta",
     "tabRunnerWorkspace",
     "tabScriptPasta",
     "tabSenha",
+    "tabSuite",
     "tabUuid",
     "tabVariaveisPasta",
     "tabWorkspace",
     "tabZplDpl",
     "tmrAoVivo",
     "tmrErros",
+    "tmrExecucao",
     "tmrFilaPosts",
     "tmrGravar",
     "tmrJanela",
@@ -1651,6 +1849,8 @@
     "trkVelocidade",
     "trkZoom",
     "trvColecao",
+    "trvResultado",
+    "trvSuites",
     "tstAvisos",
     "vidCamera"
   ]

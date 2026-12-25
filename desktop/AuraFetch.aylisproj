@@ -113,6 +113,11 @@
       "name": "frmZplDpl",
       "file": "forms/etiquetas/zpldpl.json",
       "auto_create": false
+    },
+    {
+      "name": "frmTestesApi",
+      "file": "forms/testes_api/testes_api.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/aurafetch-dark.json",

@@ -1,4 +1,4 @@
-//! Navega pelas 9 categorias de três jeitos (atalho Ctrl+1…9, paleta Ctrl+K e clique no
+//! Navega pelas 10 categorias de três jeitos (atalho Ctrl+1…9 e Ctrl+0, paleta Ctrl+K e clique no
 //! trilho) e confere, depois de cada troca, que o app continua respondendo: a tela certa, o
 //! cabeçalho certo e um evento novo do frmPrincipal ainda roda (a paleta abre e fecha).
 
@@ -64,13 +64,19 @@ fn conferir(h: &mut Headless, categoria: i64, como: &str) {
 // #endregion
 
 // #region Testes
-// Ctrl+1…9, ida e volta
+// Ctrl+1…9 e Ctrl+0 (a décima), ida e volta
 #[test]
 fn atalhos_navegam_e_o_app_responde() {
     let mut h = abrir();
-    for categoria in (0..9).chain((0..9).rev()) {
-        ctrl(&mut h, char::from(b'1' + categoria as u8));
-        conferir(&mut h, categoria, &format!("Ctrl+{}", categoria + 1));
+    let total = CABECALHOS.len() as i64;
+    for categoria in (0..total).chain((0..total).rev()) {
+        let tecla = if categoria == 9 {
+            '0'
+        } else {
+            char::from(b'1' + categoria as u8)
+        };
+        ctrl(&mut h, tecla);
+        conferir(&mut h, categoria, &format!("Ctrl+{tecla}"));
     }
 }
 
@@ -98,7 +104,8 @@ fn trilho_navega_e_o_app_responde() {
         .navFerramentas
         .id();
     let area = h.ui.absolute_rect(trilho).expect("trilho na tela");
-    for categoria in (0..9).rev().chain(0..9) {
+    let total = CABECALHOS.len() as i64;
+    for categoria in (0..total).rev().chain(0..total) {
         // Cada destino ocupa 68 pt a partir do topo do trilho (ícone e rótulo)
         let y = area.y + 34.0 + 68.0 * categoria as f32;
         // O trilho calcula as áreas de clique ao pintar: pinta antes, como a janela faria

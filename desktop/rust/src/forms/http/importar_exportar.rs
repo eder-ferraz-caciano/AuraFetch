@@ -241,4 +241,21 @@ impl FrmHttp {
         self.gravar_exportacao(ui, &destino);
     }
     // #endregion
+
+    // #region Virar teste
+    // O caso (em YAML, como item da lista casos:) da requisição aberta e da última resposta
+    pub(super) fn caso_da_resposta(&self) -> Option<String> {
+        let r = self.data.resposta.as_ref()?;
+        let requisicao = self.requisicao_atual()?;
+        let base = crate::modulos::testes_api::importacao::de_requisicao(requisicao);
+        let caso = crate::modulos::testes_api::importacao::de_resposta(
+            base.pedido,
+            &base.nome,
+            r.status,
+            r.tempo_ms,
+            &r.corpo,
+        );
+        crate::modulos::testes_api::importacao::caso_em_yaml(&caso).ok()
+    }
+    // #endregion
 }

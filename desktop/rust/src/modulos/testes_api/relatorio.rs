@@ -20,7 +20,7 @@ pub fn texto(e: &Execucao, cores: bool) -> String {
             let _ = writeln!(s, "  {vermelho}✗ a suíte não rodou: {erro}{fim}");
         }
         for c in &suite.casos {
-            let fase = match c.fase {
+            let fase = match c.fase.as_str() {
                 "antes" => "[antes] ",
                 "depois" => "[depois] ",
                 _ => "",
@@ -181,7 +181,7 @@ fn caso_html(c: &ResultadoCaso) -> String {
     } else {
         "✗"
     };
-    let fase = match c.fase {
+    let fase = match c.fase.as_str() {
         "antes" => "[antes] ",
         "depois" => "[depois] ",
         _ => "",
@@ -309,7 +309,7 @@ pub fn junit(e: &Execucao) -> String {
             );
         }
         for c in &suite.casos {
-            let nome = match c.fase {
+            let nome = match c.fase.as_str() {
                 "antes" => format!("[antes] {}", c.nome),
                 "depois" => format!("[depois] {}", c.nome),
                 _ => c.nome.clone(),
@@ -388,13 +388,13 @@ mod testes {
     fn exemplo() -> Execucao {
         let ok = ResultadoCaso {
             nome: "Lista".into(),
-            fase: "caso",
+            fase: "caso".into(),
             passou: true,
             ..Default::default()
         };
         let ruim = ResultadoCaso {
             nome: "Cria <animal>".into(),
-            fase: "caso",
+            fase: "caso".into(),
             verificacoes: vec![Verificacao {
                 descricao: "status".into(),
                 passou: false,
@@ -406,7 +406,7 @@ mod testes {
         };
         let pulado = ResultadoCaso {
             nome: "Apaga".into(),
-            fase: "caso",
+            fase: "caso".into(),
             pulado: Some("execução interrompida".into()),
             ..Default::default()
         };

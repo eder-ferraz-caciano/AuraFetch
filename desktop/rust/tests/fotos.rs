@@ -7,7 +7,7 @@ use aylis::prelude::handles::Handle;
 
 // #region Fotos
 /// As telas do trilho, na ordem dos itens: (índice, nome do arquivo, aba da categoria).
-const TELAS: [(i64, &str, Option<i64>); 17] = [
+const TELAS: [(i64, &str, Option<i64>); 18] = [
     (0, "diagram", None),
     (1, "ingest", None),
     (2, "rtsp", None),
@@ -25,6 +25,7 @@ const TELAS: [(i64, &str, Option<i64>); 17] = [
     (6, "validacao-cron", Some(2)),
     (7, "etiquetas-zpldpl", Some(0)),
     (8, "http", None),
+    (9, "testes-api", None),
 ];
 
 // Tira uma foto de cada tela no tamanho 1280×800

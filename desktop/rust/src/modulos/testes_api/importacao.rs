@@ -391,6 +391,14 @@ pub fn inferir_esquema(v: &Value, nivel: usize) -> Value {
 }
 // #endregion
 
+// #region YAML do caso
+// O caso como item de lista ("- nome: …"), recuado para colar debaixo de casos:
+pub fn caso_em_yaml(caso: &Caso) -> Result<String, String> {
+    let texto = serde_yaml::to_string(&vec![caso]).map_err(|e| format!("YAML: {e}"))?;
+    Ok(texto.lines().map(|l| format!("  {l}\n")).collect())
+}
+// #endregion
+
 // #region Testes
 #[cfg(test)]
 mod testes {
@@ -455,6 +463,11 @@ components:
             super::super::esquema::validar(&e, &serde_json::from_slice(corpo).unwrap()).is_empty()
         );
         assert!(!super::super::esquema::validar(&e, &json!({"dados": "x", "total": 1})).is_empty());
+        // O YAML colado debaixo de casos: lê de volta como suíte válida
+        let t = de_resposta(c.pedido.clone(), "Lista", 200, 40, corpo);
+        let yaml = format!("casos:\n{}", caso_em_yaml(&t).unwrap());
+        let s = super::super::suite::ler_texto(&yaml, "colado").unwrap();
+        assert_eq!(s.casos[0].espera.status, Some(json!(200)));
     }
 }
 // #endregion

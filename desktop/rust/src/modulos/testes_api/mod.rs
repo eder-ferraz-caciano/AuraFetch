@@ -26,6 +26,7 @@
 pub mod assercoes;
 pub mod esquema;
 pub mod execucao;
+pub mod exibicao;
 pub mod historico;
 pub mod importacao;
 pub mod linha_de_comando;

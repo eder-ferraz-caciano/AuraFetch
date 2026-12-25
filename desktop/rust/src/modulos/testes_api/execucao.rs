@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::assercoes::{self, Verificacao};
@@ -42,7 +42,8 @@ pub struct Entrada {
 }
 
 /// O que foi enviado (com os segredos mascarados).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct PedidoFeito {
     pub metodo: String,
     pub url: String,
@@ -51,7 +52,8 @@ pub struct PedidoFeito {
 }
 
 /// O que voltou (o corpo até 256 KB, com os segredos mascarados).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RespostaFeita {
     pub status: u16,
     pub tempo_ms: u128,
@@ -61,11 +63,12 @@ pub struct RespostaFeita {
 }
 
 /// O resultado de um caso.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ResultadoCaso {
     pub nome: String,
     /// antes, caso ou depois.
-    pub fase: &'static str,
+    pub fase: String,
     pub passou: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pulado: Option<String>,
@@ -82,7 +85,8 @@ pub struct ResultadoCaso {
 }
 
 /// O resultado de uma suíte.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ResultadoSuite {
     pub nome: String,
     pub arquivo: String,
@@ -95,7 +99,8 @@ pub struct ResultadoSuite {
 }
 
 /// Uma execução completa (o que vai para o histórico e os relatórios).
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Execucao {
     /// Quando começou (RFC 3339, horário local).
     pub inicio: String,
@@ -282,7 +287,7 @@ fn cancelado(o: &Opcoes) -> bool {
 fn pulado(caso: &Caso, motivo: &str) -> ResultadoCaso {
     ResultadoCaso {
         nome: caso.nome.clone(),
-        fase: "caso",
+        fase: "caso".into(),
         passou: false,
         pulado: Some(motivo.into()),
         ..Default::default()
@@ -299,7 +304,7 @@ fn rodar_caso(
     let inicio = Instant::now();
     let mut r = ResultadoCaso {
         nome: caso.nome.clone(),
-        fase,
+        fase: fase.into(),
         ..Default::default()
     };
     if let Some(motivo) = &caso.pular {

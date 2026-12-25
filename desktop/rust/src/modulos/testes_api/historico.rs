@@ -68,6 +68,13 @@ fn arquivos(pasta: &Path) -> Vec<PathBuf> {
     l
 }
 
+// Uma execução do histórico, inteira (para mostrar o resultado de novo)
+pub fn ler(arquivo: &Path) -> Result<Execucao, String> {
+    let texto =
+        std::fs::read_to_string(arquivo).map_err(|e| crate::compartilhado::arquivo::erro(&e))?;
+    serde_json::from_str(&texto).map_err(|e| format!("Histórico ilegível: {e}"))
+}
+
 // O histórico resumido, o mais novo primeiro (o arquivo ilegível é pulado)
 pub fn listar(pasta: &Path) -> Vec<Item> {
     let mut itens = Vec::new();
@@ -164,6 +171,7 @@ mod testes {
         assert_eq!(l.len(), LIMITE);
         assert_eq!((l[0].casos, l[0].falharam), (2, 1));
         assert_eq!(linha(&l[0]), "✗ 2026-12-25 03:00 · Animais · 1/2 ok · dev");
+        assert_eq!(ler(&l[0].arquivo).unwrap().suites[0].casos[1].nome, "b");
         std::fs::remove_dir_all(&pasta).ok();
     }
 }

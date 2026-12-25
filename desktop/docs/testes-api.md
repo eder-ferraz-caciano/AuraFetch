@@ -1,0 +1,105 @@
+# Testes de API
+
+O AuraFetch roda suítes de testes de API escritas em YAML (ou JSON), na tela **Testes de API** ou no terminal, sem abrir a janela. As suítes ficam no repositório do projeto testado, ao lado do código, e vão para o git junto com os snapshots.
+
+```bash
+aura_fetch testar testes-api/ --ambiente dev --junit relatorio.xml
+```
+
+Códigos de saída: `0` tudo passou · `1` algo falhou · `2` comando ou suíte inválidos.
+
+## A suíte
+
+```yaml
+nome: Animais
+variaveis:
+    brinco: "QA-{{$aleatorio}}"        # resolvida uma vez: vale o mesmo em todos os casos
+ambientes:
+    dev:     { base: http://127.0.0.1:3333, senha: env:MANEJO_SENHA }
+    homolog: { base: https://homolog.exemplo.dev, senha: chaveiro:manejo-homolog }
+antes:                                # preparo: falhou, os casos são pulados
+    - nome: Login
+      pedido: { metodo: POST, url: "{{base}}/auth/entrar", corpo: { email: ana@x, senha: "{{senha}}" } }
+      espera: { status: 200 }
+      extrair: { token: $.token }      # vale para os casos seguintes
+casos:
+    - nome: Lista
+      pedido:
+          url: "{{base}}/animais"
+          query: { busca: "{{brinco}}" }
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 2xx
+depois:                               # limpeza: roda mesmo com falha
+    - nome: Apaga
+      pedido: { metodo: DELETE, url: "{{base}}/animais/{{animal}}", headers: { Authorization: "Bearer {{token}}" } }
+```
+
+O exemplo completo, que roda contra a API do manejo-animais, está em [exemplos/testes-api/manejo-animais.yaml](exemplos/testes-api/manejo-animais.yaml).
+
+### Pedido
+
+| Campo | |
+|---|---|
+| `metodo` | GET (padrão), POST, PUT, PATCH, DELETE… |
+| `url` | aceita `{{variaveis}}` |
+| `headers`, `query` | mapas nome → valor |
+| `corpo` | objeto ou lista vira JSON (com `Content-Type`); texto vai como está |
+| `prazo_ms` | prazo da requisição (padrão 30 000) |
+
+### O que se espera (`espera`)
+
+| Campo | Exemplo |
+|---|---|
+| `status` | `200`, `"2xx"`, `"200-299"`, `[200, 204]` |
+| `tempo_max_ms` | `800` |
+| `headers` | `Content-Type: application/json` (exato), `{ contem: json }`, `{ regex: '^W/' }`, `{ existe: false }` |
+| `corpo_parcial` | o JSON da resposta contém este (objetos em parte) |
+| `corpo_igual` | o JSON da resposta é exatamente este |
+| `corpo_contem` | o corpo (texto) contém o trecho |
+| `json` | lista de regras `{ caminho: $.a[0].b, <comparador>: valor }` |
+| `esquema` | JSON Schema: type, required, properties, additionalProperties, items, enum, const, minimum/maximum, minLength/maxLength, minItems/maxItems, pattern, format (email, uuid, date, date-time), nullable, anyOf/oneOf/allOf |
+| `snapshot` | `true`: a primeira execução grava `__snapshots__/<suíte>/<caso>.json`; as seguintes comparam (id, token e datas ficam de fora) |
+
+Comparadores do `json` (um por regra): `igual`, `diferente`, `maior`, `menor`, `contem` (texto, item de lista ou parte de objeto), `regex`, `existe`, `tipo` (string, number, integer, boolean, object, array, null) e `tamanho`. O esperado também aceita `{{variaveis}}`.
+
+Em YAML de uma linha (`{ ... }`), ponha entre aspas o caminho que tem colchetes: `{ caminho: "$.itens[0].id", igual: 7 }`.
+
+### Extrair
+
+`extrair: { variavel: origem }`, em que a origem é um caminho JSON (`$.token`), `header:Location` ou `status`. Uma extração que não acha o valor vira uma falha do caso, e o próximo caso não falha sem explicação.
+
+### Variáveis e segredos
+
+A ordem é: as `variaveis` da suíte, depois as do ambiente (o ambiente vence), depois as extraídas. Valores especiais:
+
+- `chaveiro:nome` lê o segredo do chaveiro do sistema. Para guardar: `echo -n valor | aura_fetch segredo nome`, ou o botão **Segredo** da tela.
+- `env:NOME` lê a variável de ambiente (é o caminho para o CI).
+- `{{$uuid}}`, `{{$aleatorio}}` (6 dígitos), `{{$timestamp}}`, `{{$hoje}}` e `{{$agora}}`.
+
+Os segredos, os headers `Authorization`/`Cookie` e as variáveis extraídas com token/senha no nome aparecem como `•••` nos relatórios e no histórico.
+
+## Rodar
+
+| Opção | |
+|---|---|
+| `-a, --ambiente NOME` | o ambiente |
+| `-c, --caso NOME` | só um caso (o preparo e a limpeza rodam) |
+| `-p, --paralelo N` | até N suítes ao mesmo tempo (dentro da suíte a ordem é a do arquivo) |
+| `-f, --parar-na-falha` | para na primeira falha (a limpeza roda) |
+| `--atualizar-snapshots` | aceita as respostas de agora |
+| `--html ARQUIVO`, `--junit ARQUIVO` | relatórios |
+| `--sem-cores`, `--sem-historico` | |
+
+No GitHub Actions:
+
+```yaml
+- run: aura_fetch testar testes-api/ --ambiente dev --junit relatorio.xml
+  env: { MANEJO_SENHA: "${{ secrets.MANEJO_SENHA }}" }
+```
+
+No Windows, o executável publicado não tem console: rode os testes a partir de um build de desenvolvimento ou redirecione a saída para um arquivo.
+
+## Criar casos depressa
+
+Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status e o esquema da resposta), coleções Postman/Insomnia e curl. Na tela HTTP, **Transformar em teste** cria um caso a partir da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON.
