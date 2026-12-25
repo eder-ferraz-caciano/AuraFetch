@@ -23,6 +23,7 @@
     "frmBanco.btnSoFiltradas_click": 1,
     "frmBanco.btnSvg_click": 1,
     "frmBanco.btnTodas_click": 1,
+    "frmBanco.btnVoltarAba_click": 1,
     "frmBanco.chkInferidas_change": 1,
     "frmBanco.chkPlural_change": 1,
     "frmBanco.chkSchema_change": 1,
@@ -36,9 +37,11 @@
     "frmBanco.edtBusca_change": 1,
     "frmBanco.edtBusca_keyDown": 1,
     "frmBanco.edtFiltro_change": 1,
+    "frmBanco.edtNomeTabela_keyDown": 1,
     "frmBanco.estVazio_action": 1,
     "frmBanco.frmBanco_show": 1,
     "frmBanco.lstTabelas_change": 1,
+    "frmBanco.memColunas_keyDown": 1,
     "frmCodificar.btnCopiar_click": 3,
     "frmCodificar.btnInverter_click": 2,
     "frmCodificar.cmbFormato_change": 1,
@@ -94,7 +97,9 @@
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
+    "frmHttp.btnConfirmaNao_keyDown": 1,
     "frmHttp.btnConfirmaSim_click": 4,
+    "frmHttp.btnConfirmaSim_keyDown": 1,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
     "frmHttp.btnCurlCriar_click": 2,
@@ -144,6 +149,7 @@
     "frmHttp.frmHttp_show": 4,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
+    "frmHttp.memCurl_keyDown": 1,
     "frmHttp.memGlobais_change": 1,
     "frmHttp.memGraphqlVariaveis_change": 1,
     "frmHttp.memHeadersPasta_change": 1,
@@ -277,6 +283,7 @@
         "frmBanco/btnSoFiltradas.on_click": "btnSoFiltradas_click",
         "frmBanco/btnSvg.on_click": "btnSvg_click",
         "frmBanco/btnTodas.on_click": "btnTodas_click",
+        "frmBanco/btnVoltarAba.on_click": "btnVoltarAba_click",
         "frmBanco/chkInferidas.on_change": "chkInferidas_change",
         "frmBanco/chkPlural.on_change": "chkPlural_change",
         "frmBanco/chkSchema.on_change": "chkSchema_change",
@@ -290,9 +297,11 @@
         "frmBanco/edtBusca.on_change": "edtBusca_change",
         "frmBanco/edtBusca.on_key_down": "edtBusca_keyDown",
         "frmBanco/edtFiltro.on_change": "edtFiltro_change",
+        "frmBanco/edtNomeTabela.on_key_down": "edtNomeTabela_keyDown",
         "frmBanco/estVazio.on_action": "estVazio_action",
         "frmBanco/frmBanco.on_show": "frmBanco_show",
         "frmBanco/lstTabelas.on_change": "lstTabelas_change",
+        "frmBanco/memColunas.on_key_down": "memColunas_keyDown",
         "frmCodificar/btnCopiar.on_click": "btnCopiar_click",
         "frmCodificar/btnInverter.on_click": "btnInverter_click",
         "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
@@ -628,6 +637,10 @@
           "hash": "v2:edef4e11e2b369b5",
           "seen": 1
         },
+        "frmBanco.btnVoltarAba_click": {
+          "hash": "v2:1b9d07ca09aa9f91",
+          "seen": 1
+        },
         "frmBanco.chkInferidas_change": {
           "hash": "v2:06ce8b175dbcbfb2",
           "seen": 1
@@ -680,6 +693,10 @@
           "hash": "v2:e9173635ebb987ee",
           "seen": 1
         },
+        "frmBanco.edtNomeTabela_keyDown": {
+          "hash": "v2:cbbfaff201bd96a0",
+          "seen": 1
+        },
         "frmBanco.estVazio_action": {
           "hash": "v2:0951ebd3fe37b78a",
           "seen": 1
@@ -690,6 +707,10 @@
         },
         "frmBanco.lstTabelas_change": {
           "hash": "v2:74fb1962e8c0b1d9",
+          "seen": 1
+        },
+        "frmBanco.memColunas_keyDown": {
+          "hash": "v2:cbbfaff201bd96a0",
           "seen": 1
         },
         "frmCodificar.btnCopiar_click": {
@@ -913,16 +934,16 @@
           "seen": 1
         },
         "frmHttp.btnConfirmaNao_keyDown": {
-          "hash": "v2:2f28d01cda39ae44",
-          "seen": 0
+          "hash": "v2:929c1cf210dc2c04",
+          "seen": 1
         },
         "frmHttp.btnConfirmaSim_click": {
           "hash": "v2:9becd4b407e0682e",
           "seen": 4
         },
         "frmHttp.btnConfirmaSim_keyDown": {
-          "hash": "v2:2f28d01cda39ae44",
-          "seen": 0
+          "hash": "v2:929c1cf210dc2c04",
+          "seen": 1
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -1121,8 +1142,8 @@
           "seen": 3
         },
         "frmHttp.memCurl_keyDown": {
-          "hash": "v2:2f28d01cda39ae44",
-          "seen": 0
+          "hash": "v2:f3a9f12b480e0309",
+          "seen": 1
         },
         "frmHttp.memGlobais_change": {
           "hash": "v2:cb3df579eda96a11",
@@ -1642,6 +1663,7 @@
     "btnTodas",
     "btnVisaoGeral",
     "btnVoltar",
+    "btnVoltarAba",
     "btnWsEnviar",
     "btnWsLimpar",
     "chkCaixa",

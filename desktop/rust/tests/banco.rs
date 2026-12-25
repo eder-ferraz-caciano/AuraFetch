@@ -132,3 +132,38 @@ fn le_postgres_pela_tela() {
     h.settle();
 }
 // #endregion
+
+#[test]
+fn duplo_clique_abre_o_editor_e_volta_para_a_aba_de_antes() {
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    assert!(h.ui.click(f.btnNovo.id()));
+    h.settle();
+    f.edtNomeTabela.set_text(&mut h.ui, "lotes");
+    f.memColunas.set_text(&mut h.ui, "id serial pk");
+    assert!(h.ui.click(f.btnAplicar.id()));
+    h.settle();
+    let id = diagrama(&h).tabelas[0].id();
+    let canvas = h.ui.find("dgrDiagrama").expect("canvas");
+
+    // Da aba Tabelas: o duplo clique leva ao editor; o Esc no texto dos campos volta
+    f.tabLateral.set_tab_index(&mut h.ui, 1);
+    h.settle();
+    h.ui.fire(canvas, "on_open", &aylis::prelude::EventArgs::Text(id.clone()));
+    h.settle();
+    assert_eq!(f.tabLateral.tab_index(&h.ui), 2, "abriu o editor");
+    f.memColunas.set_focus(&mut h.ui);
+    h.press_with(KeyEvent { key: Key::Escape, ..Default::default() });
+    h.settle();
+    assert_eq!(f.tabLateral.tab_index(&h.ui), 1, "o Esc voltou para Tabelas");
+
+    // Da aba Conexão: o botão Voltar retorna para ela
+    f.tabLateral.set_tab_index(&mut h.ui, 0);
+    h.settle();
+    h.ui.fire(canvas, "on_open", &aylis::prelude::EventArgs::Text(id));
+    h.settle();
+    assert_eq!(f.tabLateral.tab_index(&h.ui), 2);
+    assert!(h.ui.click(f.btnVoltarAba.id()));
+    h.settle();
+    assert_eq!(f.tabLateral.tab_index(&h.ui), 0, "o Voltar voltou para Conexão");
+}

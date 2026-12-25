@@ -46,6 +46,8 @@ pub struct Data {
     /// O seletor de salvas foi mudado pelo código para este item: o `on_change` (que chega
     /// depois) não preenche os campos de novo.
     ignorar_salva: Option<i64>,
+    /// A aba de onde se veio ao abrir o editor (o Voltar e o Esc retornam a ela).
+    aba_anterior: Option<i64>,
 }
 // #endregion
 
@@ -168,6 +170,31 @@ impl FrmBanco {
     // #endregion
 
     // #region Edição
+    // Volta para a aba de onde o editor foi aberto
+    pub fn btnVoltarAba_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.voltar_da_edicao(ui);
+    }
+
+    // Esc no nome da tabela volta para a aba de antes
+    pub fn edtNomeTabela_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: KeyEvent) -> Result<(), String> {
+        self.esc_volta(ui, &value);
+        Ok(())
+    }
+
+    // Esc no texto dos campos volta para a aba de antes
+    pub fn memColunas_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: KeyEvent) -> Result<(), String> {
+        self.esc_volta(ui, &value);
+        Ok(())
+    }
+
+    // Esc sai do editor sem aplicar
+    fn esc_volta(&mut self, ui: &mut Ui, value: &KeyEvent) {
+        if value.key == Key::Escape {
+            self.voltar_da_edicao(ui);
+            ui.suppress_key();
+        }
+    }
+
     // Grava a tabela do editor no diagrama
     pub fn btnAplicar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         self.aplicar_edicao(ui);

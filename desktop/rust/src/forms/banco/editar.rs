@@ -40,7 +40,7 @@ impl FrmBanco {
         let nome = self.diagrama(ui).map(|d| d.nome_livre("tabela")).unwrap_or_else(|| "tabela_1".into());
         self.edtNomeTabela.set_text(ui, nome);
         self.memColunas.set_text(ui, "id serial pk\n");
-        self.tabLateral.set_tab_index(ui, 2);
+        self.abrir_editor(ui);
         self.edtNomeTabela.set_focus(ui);
     }
     // #endregion
@@ -93,4 +93,27 @@ impl FrmBanco {
         self.lblStatus.set_text(ui, format!("Tabela {id} excluída do diagrama (o banco não é alterado)."));
     }
     // #endregion
+
+    // #region Ida e volta
+    // Abre a aba Editar lembrando de onde se veio
+    pub(super) fn abrir_editor(&mut self, ui: &mut Ui) {
+        let atual = self.tabLateral.tab_index(ui);
+        if atual != ABA_EDITAR {
+            self.data.aba_anterior = Some(atual);
+        }
+        self.tabLateral.set_tab_index(ui, ABA_EDITAR);
+    }
+
+    // Volta à aba de antes (Tabelas, se o editor foi aberto direto) e devolve o foco ao diagrama
+    pub(super) fn voltar_da_edicao(&mut self, ui: &mut Ui) {
+        let aba = self.data.aba_anterior.take().unwrap_or(ABA_TABELAS);
+        self.tabLateral.set_tab_index(ui, aba);
+        if let Some(id) = self.data.canvas {
+            ui.set_focus(id);
+        }
+    }
+    // #endregion
 }
+
+const ABA_TABELAS: i64 = 1;
+const ABA_EDITAR: i64 = 2;

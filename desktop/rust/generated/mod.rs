@@ -344,10 +344,13 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmBanco.btnOcultar_click", aylis::prelude::instances::form_handler(FrmBanco::btnOcultar_click));
     ui.register_handler("frmBanco.btnCompactar_click", aylis::prelude::instances::form_handler(FrmBanco::btnCompactar_click));
     ui.register_handler("frmBanco.lstTabelas_change", aylis::prelude::instances::form_handler(FrmBanco::lstTabelas_change));
+    ui.register_handler("frmBanco.edtNomeTabela_keyDown", aylis::prelude::instances::form_handler(FrmBanco::edtNomeTabela_keyDown));
+    ui.register_handler("frmBanco.btnVoltarAba_click", aylis::prelude::instances::form_handler(FrmBanco::btnVoltarAba_click));
     ui.register_handler("frmBanco.btnAplicar_click", aylis::prelude::instances::form_handler(FrmBanco::btnAplicar_click));
     ui.register_handler("frmBanco.btnNovaTabela_click", aylis::prelude::instances::form_handler(FrmBanco::btnNovaTabela_click));
     ui.register_handler("frmBanco.btnExcluirTabela_click", aylis::prelude::instances::form_handler(FrmBanco::btnExcluirTabela_click));
     ui.register_handler("frmBanco.btnDdl_click", aylis::prelude::instances::form_handler(FrmBanco::btnDdl_click));
+    ui.register_handler("frmBanco.memColunas_keyDown", aylis::prelude::instances::form_handler(FrmBanco::memColunas_keyDown));
     ui.register_handler("frmBanco.btnMenos_click", aylis::prelude::instances::form_handler(FrmBanco::btnMenos_click));
     ui.register_handler("frmBanco.btnMais_click", aylis::prelude::instances::form_handler(FrmBanco::btnMais_click));
     ui.register_handler("frmBanco.btnEnquadrar_click", aylis::prelude::instances::form_handler(FrmBanco::btnEnquadrar_click));

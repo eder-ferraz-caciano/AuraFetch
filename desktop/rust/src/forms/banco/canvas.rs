@@ -31,7 +31,7 @@ impl FrmBanco {
             let id = args.text().map(str::to_string);
             ui.with_form::<FrmBanco>(dono, move |form, ui| {
                 form.tabela_escolhida(ui, id);
-                form.tabLateral.set_tab_index(ui, 2);
+                form.abrir_editor(ui);
                 form.memColunas.set_focus(ui);
             });
         });

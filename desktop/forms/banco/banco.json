@@ -638,6 +638,7 @@
                       0
                     ],
                     "placeholder": "public.clientes",
+                    "on_key_down": "edtNomeTabela_keyDown",
                     "height": 34
                   },
                   {
@@ -667,6 +668,16 @@
                         ],
                         "v_align": "center",
                         "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnVoltarAba",
+                            "text": "‹ Voltar",
+                            "hint": "Volta para a aba de antes (Esc)",
+                            "height": 34,
+                            "style": "secondary",
+                            "on_click": "btnVoltarAba_click",
+                            "width": 96
+                          },
                           {
                             "class": "Button",
                             "name": "btnAplicar",
@@ -743,7 +754,8 @@
                       0,
                       0
                     ],
-                    "language": "sql"
+                    "language": "sql",
+                    "on_key_down": "memColunas_keyDown"
                   }
                 ]
               }
