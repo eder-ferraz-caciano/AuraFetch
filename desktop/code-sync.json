@@ -52,7 +52,7 @@
     "frmHttp.btnCopiarResposta_click": 4,
     "frmHttp.btnCurlCriar_click": 2,
     "frmHttp.btnCurlFechar_click": 2,
-    "frmHttp.btnDuplicar_click": 4,
+    "frmHttp.btnDuplicar_click": 5,
     "frmHttp.btnEnviar_click": 9,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
@@ -94,7 +94,7 @@
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
     "frmHttp.frmHttp_resize": 7,
-    "frmHttp.frmHttp_show": 3,
+    "frmHttp.frmHttp_show": 4,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
     "frmHttp.memGlobais_change": 1,
@@ -146,7 +146,7 @@
     "frmRede.btnDns_click": 1,
     "frmRede.btnMeuIp_click": 1,
     "frmRede.btnPing_click": 2,
-    "frmRede.btnPorta_click": 3,
+    "frmRede.btnPorta_click": 4,
     "frmRede.edtHost_keyDown": 1,
     "frmRede.edtPorta_keyDown": 1,
     "frmRede.memResultado_change": 1,
@@ -196,7 +196,7 @@
     "frmZplDpl.btnImprimir_click": 3,
     "frmZplDpl.btnLabelary_click": 1,
     "frmZplDpl.btnModelo_click": 2,
-    "frmZplDpl.cmbLinguagem_change": 5,
+    "frmZplDpl.cmbLinguagem_change": 6,
     "frmZplDpl.cmbTamanho_change": 2,
     "frmZplDpl.edtDado_change": 3,
     "frmZplDpl.edtImpressora_keyDown": 1,
@@ -648,8 +648,8 @@
           "seen": 2
         },
         "frmHttp.btnDuplicar_click": {
-          "hash": "v2:9938efa28f58e70d",
-          "seen": 4
+          "hash": "v2:88a13e7192f358ee",
+          "seen": 5
         },
         "frmHttp.btnEnviar_click": {
           "hash": "v2:69b4da4493466e5f",
@@ -816,8 +816,8 @@
           "seen": 7
         },
         "frmHttp.frmHttp_show": {
-          "hash": "v2:f92e4838ad19ad2a",
-          "seen": 3
+          "hash": "v2:412533342b5cb13a",
+          "seen": 4
         },
         "frmHttp.lstHistorico_change": {
           "hash": "v2:8e3f6fbfcbd71bed",
@@ -1024,8 +1024,8 @@
           "seen": 2
         },
         "frmRede.btnPorta_click": {
-          "hash": "v2:826afd2c3d3933e3",
-          "seen": 3
+          "hash": "v2:c5ebe3dcfe51b33f",
+          "seen": 4
         },
         "frmRede.edtHost_keyDown": {
           "hash": "v2:19a668dfe11f0487",
@@ -1224,8 +1224,8 @@
           "seen": 2
         },
         "frmZplDpl.cmbLinguagem_change": {
-          "hash": "v2:35a666a42ce2102a",
-          "seen": 5
+          "hash": "v2:628f1e3f26b45bf4",
+          "seen": 6
         },
         "frmZplDpl.cmbTamanho_change": {
           "hash": "v2:fd0f593b526e877b",
