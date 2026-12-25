@@ -78,7 +78,10 @@ fn atalhos_navegam_e_o_app_responde() {
 #[test]
 fn paleta_navega_e_o_app_responde() {
     let mut h = abrir();
-    for (id, nome, _, descricao, ..) in FERRAMENTAS.iter().filter(|(id, ..)| *id != "tema") {
+    for (id, nome, _, descricao, ..) in FERRAMENTAS
+        .iter()
+        .filter(|(id, ..)| !matches!(*id, "tema" | "atalhos"))
+    {
         ctrl(&mut h, 'k');
         h.type_text(descricao);
         h.settle();

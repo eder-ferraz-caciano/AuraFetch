@@ -7,7 +7,10 @@ use aylis::prelude::*;
 
 use crate::compartilhado::paleta::CABECALHOS;
 use crate::compartilhado::tema;
-use crate::generated::{FrmEtiquetas, FrmGeradores, FrmPrincipal, FrmTexto, FrmValidacao};
+use crate::generated::{
+    FrmDiagram, FrmEtiquetas, FrmGeradores, FrmHttp, FrmIngest, FrmPrincipal, FrmRede, FrmRtsp,
+    FrmSenha, FrmTexto, FrmUuid, FrmValidacao, FrmZplDpl,
+};
 
 /// O estado do form: cada janela aberta dele tem o seu (`self.data`).
 #[derive(Default)]
@@ -36,6 +39,9 @@ impl FrmPrincipal {
             }
             self.pilhaFerramentas.set_tab_index(ui, value);
             self.mostrar_cabecalho(ui, value);
+            let _ = self
+                .stoPreferencias
+                .write(ui, CHAVE_FERRAMENTA, &value.to_string());
         }
     }
 
@@ -64,9 +70,13 @@ impl FrmPrincipal {
     pub fn frmPrincipal_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
         // Antes de qualquer leitura do LocalStorage (tema, câmeras): a pasta de dados vale
         crate::compartilhado::armazenamento_local::instalar(ui);
+        // O trilho com a altura de todos os itens: numa janela baixa, a caixa em volta rola
+        let itens = self.navFerramentas.items(ui).len() as f32;
+        self.navFerramentas.set_height(ui, (itens * ALTURA_ITEM_TRILHO + 24.0) as f64);
         self.mostrar_cabecalho(ui, self.navFerramentas.item_index(ui).max(0));
         // Fora do handler: aplicar o tema mexe no botão do próprio form
         ui.poster().post(|ui| {
+            restaurar_ultima_sessao(ui);
             let _ = restaurar_tema(ui);
         });
         // Só com a feature `qa`: o app publicado nunca liga o MCP, nem com a variável
@@ -106,9 +116,43 @@ impl FrmPrincipal {
                 self.mostrar_paleta(ui, !aberta);
                 ui.suppress_key();
             }
+            Key::Escape if self.pnlAjuda.visible(ui) => {
+                self.mostrar_ajuda(ui, false);
+                ui.suppress_key();
+            }
             Key::Escape if self.pnlPaleta.visible(ui) => {
                 self.mostrar_paleta(ui, false);
                 ui.suppress_key();
+            }
+            Key::F(1) => {
+                let aberta = self.pnlAjuda.visible(ui);
+                self.mostrar_ajuda(ui, !aberta);
+                ui.suppress_key();
+            }
+            Key::Char('/') if ctrl => {
+                let aberta = self.pnlAjuda.visible(ui);
+                self.mostrar_ajuda(ui, !aberta);
+                ui.suppress_key();
+            }
+            // Ctrl+Enter: a ação principal da tela (de qualquer campo, até de um editor)
+            Key::Enter if ctrl => {
+                let atual = self.navFerramentas.item_index(ui);
+                if let Some(botao) = acao_principal(ui, atual) {
+                    ui.poster().post(move |ui| {
+                        ui.click(botao);
+                    });
+                    ui.suppress_key();
+                }
+            }
+            // Esc: cancela o que a tela estiver fazendo (só se houver algo a cancelar)
+            Key::Escape => {
+                let atual = self.navFerramentas.item_index(ui);
+                if let Some(botao) = acao_cancelar(ui, atual) {
+                    ui.poster().post(move |ui| {
+                        ui.click(botao);
+                    });
+                    ui.suppress_key();
+                }
             }
             Key::Char(c @ '1'..='9') if ctrl => {
                 agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
@@ -127,6 +171,10 @@ impl FrmPrincipal {
         value: aylis::prelude::PaletteSelection,
     ) {
         self.mostrar_paleta(ui, false);
+        if value.id == "atalhos" {
+            self.mostrar_ajuda(ui, true);
+            return;
+        }
         if value.id == "tema" {
             ui.poster().post(|ui| {
                 let _ = alternar_tema(ui);
@@ -244,6 +292,35 @@ impl FrmPrincipal {
             self.tmrJanela.set_enabled(ui, false);
         }
     }
+
+    // Ao fechar: guarda o tamanho da janela para a próxima abertura
+    pub fn frmPrincipal_close(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        let (l, a) = (self.form.width(ui), self.form.height(ui));
+        let _ = self
+            .stoPreferencias
+            .write(ui, CHAVE_JANELA, &format!("{}x{}", l.round(), a.round()));
+    }
+
+    // Fecha o painel de atalhos
+    pub fn btnFecharAjuda_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.mostrar_ajuda(ui, false);
+    }
+
+    // Mostra (centralizado) ou esconde o painel de atalhos
+    fn mostrar_ajuda(&self, ui: &mut Ui, mostrar: bool) {
+        if mostrar {
+            self.mostrar_paleta(ui, false);
+            let (l, a) = (self.form.width(ui), self.form.height(ui));
+            self.pnlAjuda.set_left(ui, ((l - 560.0) / 2.0).max(0.0));
+            self.pnlAjuda.set_top(ui, ((a - 470.0) / 2.0).max(0.0));
+            self.lblAtalhos
+                .set_text(ui, crate::compartilhado::teclas::AJUDA);
+        }
+        self.pnlAjuda.set_visible(ui, mostrar);
+        if mostrar {
+            self.btnFecharAjuda.set_focus(ui);
+        }
+    }
 }
 
 // #region Navegação
@@ -257,7 +334,7 @@ pub fn agendar_navegacao(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
 
 // Abre a categoria do trilho (o on_change dele troca a pilha e o cabeçalho) e a aba, se veio
 pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
-    if !(0..9).contains(&categoria) {
+    if !(0..CABECALHOS.len() as i64).contains(&categoria) {
         return;
     }
     let Some(principal) = FrmPrincipal::components(ui) else {
@@ -275,6 +352,99 @@ pub fn navegar(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
 }
 // #endregion
 
+// #region Atalhos da tela aberta
+// O botão da ação principal de cada ferramenta (Ctrl+Enter); None: a tela não tem uma
+fn acao_principal(ui: &mut Ui, ferramenta: i64) -> Option<ComponentId> {
+    match ferramenta {
+        1 => FrmIngest::components(ui).map(|f| f.btnAbrirCaminho.id()),
+        2 => FrmRtsp::components(ui).map(|f| f.btnTestar.id()),
+        3 => FrmRede::components(ui).map(|f| f.btnPing.id()),
+        5 => match FrmGeradores::components(ui)?.tabFerramentas.tab_index(ui) {
+            0 => FrmUuid::components(ui).map(|f| f.btnGerar.id()),
+            1 => FrmSenha::components(ui).map(|f| f.btnGerar.id()),
+            _ => None,
+        },
+        8 => FrmHttp::components(ui).map(|f| f.btnEnviar.id()),
+        _ => None,
+    }
+}
+
+// O botão que cancela o que está rodando (Esc); None: nada rodando
+fn acao_cancelar(ui: &mut Ui, ferramenta: i64) -> Option<ComponentId> {
+    match ferramenta {
+        0 => FrmDiagram::components(ui)
+            .filter(|f| f.btnCancelar.visible(ui))
+            .map(|f| f.btnCancelar.id()),
+        1 => FrmIngest::components(ui)
+            .filter(|f| f.btnCancelar.visible(ui))
+            .map(|f| f.btnCancelar.id()),
+        8 => FrmHttp::components(ui)
+            .filter(|f| f.btnEnviar.text(ui) == "Cancelar")
+            .map(|f| f.btnEnviar.id()),
+        _ => None,
+    }
+}
+
+/// Campos que voltam preenchidos na próxima abertura: (chave, onde fica).
+const CAMPOS_LEMBRADOS: [&str; 3] = ["rede.host", "ingest.pasta", "etiquetas.impressora"];
+
+// Guarda o último valor usado num campo (Ping, Gerar, Imprimir) para a próxima abertura
+pub fn lembrar(ui: &mut Ui, chave: &str, valor: &str) {
+    debug_assert!(CAMPOS_LEMBRADOS.contains(&chave), "{chave}");
+    if let Some(p) = FrmPrincipal::components(ui) {
+        let _ = p.stoPreferencias.write(ui, &format!("ultimo.{chave}"), valor.trim());
+    }
+}
+
+// Preenche os campos vazios com o último valor usado (as telas nascem quando abertas)
+pub fn restaurar_campos(ui: &mut Ui) {
+    let Some(p) = FrmPrincipal::components(ui) else {
+        return;
+    };
+    for chave in CAMPOS_LEMBRADOS {
+        let Ok(valor) = p.stoPreferencias.read(ui, &format!("ultimo.{chave}"), "") else {
+            continue;
+        };
+        if valor.is_empty() {
+            continue;
+        }
+        let campo = match chave {
+            "rede.host" => FrmRede::components(ui).map(|f| f.edtHost),
+            "ingest.pasta" => FrmIngest::components(ui).map(|f| f.edtCaminho),
+            _ => FrmZplDpl::components(ui).map(|f| f.edtImpressora),
+        };
+        if let Some(campo) = campo
+            && campo.text(ui).is_empty()
+        {
+            campo.set_text(ui, valor);
+        }
+    }
+}
+
+// Reabre na ferramenta e no tamanho de janela da última vez
+fn restaurar_ultima_sessao(ui: &mut Ui) {
+    let Some(principal) = FrmPrincipal::components(ui) else {
+        return;
+    };
+    if let Ok(janela) = principal.stoPreferencias.read(ui, CHAVE_JANELA, "")
+        && let Some((l, a)) = janela.split_once('x')
+        && let (Ok(l), Ok(a)) = (l.parse::<f64>(), a.parse::<f64>())
+        && (760.0..=8000.0).contains(&l)
+        && (600.0..=8000.0).contains(&a)
+    {
+        principal.form.set_width(ui, l);
+        principal.form.set_height(ui, a);
+    }
+    restaurar_campos(ui);
+    if let Ok(ultima) = principal.stoPreferencias.read(ui, CHAVE_FERRAMENTA, "")
+        && let Ok(i) = ultima.parse::<i64>()
+        && i > 0
+    {
+        navegar(ui, i, None);
+    }
+}
+// #endregion
+
 // #region Tema
 // Troca o tema e o rótulo do botão (que diz para onde vai)
 pub fn alternar_tema(ui: &mut Ui) -> Result<(), String> {
@@ -288,8 +458,15 @@ pub fn alternar_tema(ui: &mut Ui) -> Result<(), String> {
     Ok(())
 }
 
+/// Altura de cada item do NavigationRail do Aylis (pílula, rótulo e respiro).
+const ALTURA_ITEM_TRILHO: f32 = 68.0;
+
 /// A chave da preferência de tema no LocalStorage do frmPrincipal.
 const CHAVE_TEMA: &str = "tema";
+/// A última ferramenta aberta (volta aberta na próxima vez).
+const CHAVE_FERRAMENTA: &str = "ferramenta";
+/// O tamanho da janela ao fechar ("1200x800").
+const CHAVE_JANELA: &str = "janela";
 
 // Volta o tema que o usuário escolheu da última vez (sem escolha: o escuro)
 pub fn restaurar_tema(ui: &mut Ui) -> Result<(), String> {

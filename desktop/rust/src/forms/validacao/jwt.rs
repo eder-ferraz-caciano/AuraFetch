@@ -159,6 +159,16 @@ impl FrmJwt {
         self.lblSituacao.set_text(ui, situacao);
     }
     // #endregion
+
+    // #region Tamanho
+    // As datas ficam com um terço da largura (entre 240 e 460 px) ao lado do cabeçalho
+    pub fn frmJwt_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if let Some(r) = ui.absolute_rect(self.form.id()) {
+            self.memDatas
+                .set_width(ui, (r.width as f64 / 3.0).round().clamp(240.0, 460.0));
+        }
+    }
+    // #endregion
 }
 
 // Agora em segundos desde 1970

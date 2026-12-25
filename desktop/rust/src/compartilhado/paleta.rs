@@ -33,7 +33,7 @@ pub const CABECALHOS: [(&str, &str); 9] = [
 ];
 
 /// (id, nome, categoria, descrição, ícone, atalho)
-pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 18] = [
+pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 19] = [
     (
         "0",
         "Diagram",
@@ -171,6 +171,14 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 18] = [
         "contrast",
         "Ctrl+Shift+L",
     ),
+    (
+        "atalhos",
+        "Atalhos do teclado",
+        "App",
+        "Lista os atalhos de todas as telas",
+        "key",
+        "F1",
+    ),
 ];
 
 // A lista em JSON para o `items` da paleta
@@ -195,7 +203,10 @@ mod testes {
 
     #[test]
     fn ids_validos() {
-        for (id, ..) in FERRAMENTAS.iter().filter(|(id, ..)| *id != "tema") {
+        for (id, ..) in FERRAMENTAS
+            .iter()
+            .filter(|(id, ..)| !matches!(*id, "tema" | "atalhos"))
+        {
             assert!(id.split('.').all(|p| p.parse::<i64>().is_ok()), "{id}");
         }
         assert!(comandos().starts_with('['));

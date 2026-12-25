@@ -23,6 +23,7 @@ impl FrmRede {
     // Quatro pings no host e o tempo médio
     pub fn btnPing_click(&mut self, ui: &mut Ui, sender: Button) {
         let host = self.edtHost.text(ui);
+        crate::generated::principal::lembrar(ui, "rede.host", &host);
         let trabalho = move || {
             ping::pingar(&host, 4).map(|(saida, media)| match media {
                 Some(media) => format!("Média: {}\n\n{saida}", ping::ms(media)),
@@ -35,6 +36,7 @@ impl FrmRede {
     // Abre a porta TCP do campo
     pub fn btnPorta_click(&mut self, ui: &mut Ui, sender: Button) {
         let host = self.edtHost.text(ui);
+        crate::generated::principal::lembrar(ui, "rede.host", &host);
         // Porta vazia: usa a da URL (http://h:47380/x → 47380; https → 443)
         if self.edtPorta.text(ui).trim().is_empty()
             && let Some(p) = crate::compartilhado::rede::porta_do_host(&host)
@@ -68,6 +70,7 @@ impl FrmRede {
     // Consulta o registro DNS escolhido
     pub fn btnDns_click(&mut self, ui: &mut Ui, sender: Button) {
         let host = self.edtHost.text(ui);
+        crate::generated::principal::lembrar(ui, "rede.host", &host);
         let indice = usize::try_from(self.cmbTipoDns.item_index(ui)).unwrap_or(0);
         let tipo = consultas::TIPOS_DNS.get(indice).copied().unwrap_or("A");
         self.rodar(ui, sender, "Consultando o DNS…", move || {
@@ -142,5 +145,10 @@ impl FrmRede {
             Estado::Pronto
         };
         estados::mostrar(ui, self.estVazio.id(), self.memResultado.id(), estado);
+    }
+
+    // Ao aparecer: os campos vazios voltam com o último valor usado
+    pub fn frmRede_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        ui.poster().post(crate::generated::principal::restaurar_campos);
     }
 }

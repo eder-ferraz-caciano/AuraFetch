@@ -54,7 +54,7 @@ impl FrmHttp {
         };
         let (largura, altura) = (f64::from(r.width), f64::from(r.height));
         if largura > 0.0 {
-            let colecao = (largura * 0.27).clamp(170.0, 340.0).round();
+            let colecao = (largura * 0.26).clamp(160.0, 340.0).round();
             self.pnlColecao.set_width(ui, colecao);
             // GraphQL: as variáveis ao lado da query (embaixo, a query ficava com 0–17 px)
             let editor = largura - colecao - 120.0;

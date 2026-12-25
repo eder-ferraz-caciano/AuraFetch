@@ -309,6 +309,7 @@
         ]
       }
     ],
-    "on_resize": "frmZplDpl_resize"
+    "on_resize": "frmZplDpl_resize",
+    "on_show": "frmZplDpl_show"
   }
 }
