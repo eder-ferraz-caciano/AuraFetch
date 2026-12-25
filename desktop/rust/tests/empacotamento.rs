@@ -53,9 +53,15 @@ fn rpm_pede_o_gstreamer() {
 fn url_e_classe_da_janela() {
     let spec = ler("empacotamento/linux/aurafetch.spec");
     assert!(spec.contains("URL:            https://github.com/eder-ferraz-caciano/AuraFetch\n"));
-    assert!(!spec.contains("URL:            https://github.com/\n"), "URL de exemplo");
+    assert!(
+        !spec.contains("URL:            https://github.com/\n"),
+        "URL de exemplo"
+    );
     let atalho = ler("empacotamento/linux/aurafetch.desktop");
     assert!(atalho.contains("StartupWMClass=aura-fetch\n"));
     let projeto = ler("AuraFetch.aylisproj");
-    assert!(projeto.contains("\"name\": \"AuraFetch\""), "a classe vem deste nome");
+    assert!(
+        projeto.contains("\"name\": \"AuraFetch\""),
+        "a classe vem deste nome"
+    );
 }
