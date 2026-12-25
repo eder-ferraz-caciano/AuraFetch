@@ -48,6 +48,15 @@ pub struct Data {
     ignorar_salva: Option<i64>,
     /// A aba de onde se veio ao abrir o editor (o Voltar e o Esc retornam a ela).
     aba_anterior: Option<i64>,
+    /// O tipo de banco mostrado nos campos (para saber de qual se trocou).
+    tipo_anterior: Option<crate::modulos::banco::conexao::TipoBanco>,
+    /// O campo Banco do outro lado (servidor ↔ arquivo SQLite) enquanto o tipo está trocado.
+    banco_do_outro: String,
+    /// Os estados anteriores do diagrama (Ctrl+Z) e os desfeitos (Ctrl+Shift+Z).
+    desfazer: Vec<crate::modulos::banco::modelo::Diagrama>,
+    refazer: Vec<crate::modulos::banco::modelo::Diagrama>,
+    /// O diagrama como estava na última mudança registrada.
+    ultimo: Option<crate::modulos::banco::modelo::Diagrama>,
 }
 // #endregion
 
@@ -61,7 +70,39 @@ impl FrmBanco {
             self.criar_canvas(ui);
             self.carregar_conexoes(ui);
             self.tipo_mudou(ui);
+            self.preparar_qa(ui);
         }
+    }
+
+    // Desfaz a última mudança no diagrama
+    pub fn btnDesfazer_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.desfazer(ui);
+    }
+
+    // Refaz o que foi desfeito
+    pub fn btnRefazer_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.refazer(ui);
+    }
+
+    // Ctrl+Z e Ctrl+Shift+Z (ou Ctrl+Y) no diagrama; nos campos de texto, ficam com o campo
+    pub fn frmBanco_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Form, value: KeyEvent) -> Result<(), String> {
+        if !value.modifiers.ctrl || value.modifiers.alt {
+            return Ok(());
+        }
+        let raiz = ui.root_of(self.form.id);
+        let digitando = ui.focused(raiz).and_then(|f| ui.class_name(f)).is_some_and(|c| matches!(c, "Edit" | "Memo" | "CodeEditor"));
+        if digitando {
+            return Ok(());
+        }
+        let tratou = match value.key {
+            Key::Char('z' | 'Z') if value.modifiers.shift => self.refazer(ui),
+            Key::Char('y' | 'Y') => self.refazer(ui),
+            Key::Char('z' | 'Z') => self.desfazer(ui),
+            _ => return Ok(()),
+        };
+        let _ = tratou;
+        ui.suppress_key();
+        Ok(())
     }
 
     // Começar do zero: um diagrama vazio com uma tabela de exemplo no editor
@@ -83,6 +124,10 @@ impl FrmBanco {
 
     // Escolhe o arquivo do SQLite
     pub fn btnEscolherSqlite_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(caminho) = self.caminho_qa(ui) {
+            self.edtBanco.set_text(ui, caminho);
+            return;
+        }
         self.dlgSqlite.execute(ui);
     }
 
@@ -220,6 +265,10 @@ impl FrmBanco {
     // #region Arquivos
     // Abre um diagrama salvo (.json)
     pub fn btnAbrir_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(caminho) = self.caminho_qa(ui) {
+            self.abrir_arquivo(ui, &caminho);
+            return;
+        }
         self.dlgAbrir.execute(ui);
     }
 
@@ -237,6 +286,10 @@ impl FrmBanco {
 
     // Importa um DDL (.sql)
     pub fn btnImportarSql_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(caminho) = self.caminho_qa(ui) {
+            self.importar_sql(ui, &caminho);
+            return;
+        }
         self.dlgImportar.execute(ui);
     }
 

@@ -156,3 +156,85 @@ fn desce_tres_niveis_e_volta_ate_a_raiz() {
     assert_eq!(grafo_visivel(&h, &f), raiz, "Backspace volta fora dos campos de texto");
 }
 // #endregion
+
+#[cfg(test)]
+mod erros_nao_apagam_o_projeto {
+    use super::*;
+
+    // Abre o src e desce até um arquivo: Voltar fica habilitado
+    fn aberto_e_navegado() -> (Headless, FrmDiagramComponents, aylis::prelude::ComponentId) {
+        let mut h = abrir();
+        let f = FrmDiagram::components(&h.ui).expect("tela");
+        analisar(&mut h, &f, concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
+        let raiz = grafo_visivel(&h, &f);
+        clicar_no(&mut h, raiz, "pasta:modulos/diagram");
+        let pasta = grafo_visivel(&h, &f);
+        clicar_no(&mut h, pasta, "arquivo:modulos/diagram/grafo.rs");
+        assert!(f.btnVoltar.enabled(&h.ui));
+        let atual = grafo_visivel(&h, &f);
+        (h, f, atual)
+    }
+
+    // O mapa, o lugar e o histórico continuam
+    fn continua(h: &Headless, f: &FrmDiagramComponents, grafo: aylis::prelude::ComponentId, caso: &str) {
+        assert!(f.pnlGrafos.visible(&h.ui) && !f.estVazio.visible(&h.ui), "{caso}: o mapa sumiu");
+        assert_eq!(grafo_visivel(h, f), grafo, "{caso}: mudou de lugar");
+        assert!(f.btnVoltar.enabled(&h.ui), "{caso}: perdeu o histórico");
+        let rotulo = f.lblPasta.text(&h.ui);
+        assert!(rotulo.starts_with('✖') && rotulo.contains("continua aberto"), "{caso}: {rotulo}");
+    }
+
+    #[test]
+    fn caminho_errado_vazio_ou_em_branco_mantem_o_mapa() {
+        let (mut h, f, grafo) = aberto_e_navegado();
+        let vazia = std::env::temp_dir().join(format!("aurafetch-diagram-vazia-{}", std::process::id()));
+        std::fs::create_dir_all(&vazia).unwrap();
+        for (caso, caminho) in [("inexistente", "/nao/existe".to_string()), ("em branco", "   ".into()), ("vazia", vazia.to_string_lossy().into_owned())] {
+            f.edtCaminho.set_text(&mut h.ui, caminho);
+            assert!(h.ui.click(f.btnAbrirCaminho.id()));
+            for _ in 0..100 {
+                h.settle();
+                if !f.btnCancelar.visible(&h.ui) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(30));
+            }
+            h.settle();
+            continua(&h, &f, grafo, caso);
+        }
+        let _ = std::fs::remove_dir(&vazia);
+        // E o histórico ainda funciona
+        assert!(h.ui.click(f.btnVoltar.id()));
+        h.settle();
+        assert_ne!(grafo_visivel(&h, &f), grafo);
+    }
+
+    #[test]
+    fn cancelar_mantem_o_mapa_anterior() {
+        let (mut h, f, grafo) = aberto_e_navegado();
+        f.edtCaminho.set_text(&mut h.ui, env!("CARGO_MANIFEST_DIR"));
+        assert!(h.ui.click(f.btnAbrirCaminho.id()));
+        assert!(f.btnCancelar.visible(&h.ui));
+        assert!(h.ui.click(f.btnCancelar.id()));
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        h.settle();
+        continua(&h, &f, grafo, "cancelar");
+    }
+
+    #[test]
+    fn o_filtro_e_da_tela_e_vale_ao_voltar_e_avancar() {
+        let (mut h, f, arquivo) = aberto_e_navegado();
+        f.edtFiltro.set_text(&mut h.ui, "analise");
+        h.ui.fire(f.edtFiltro.id(), "on_change", &aylis::prelude::EventArgs::Text("analise".into()));
+        h.settle();
+        assert!(h.ui.click(f.btnVoltar.id()));
+        h.settle();
+        assert_eq!(f.edtFiltro.text(&h.ui), "analise", "o filtro continua ao voltar");
+        let pasta = grafo_visivel(&h, &f);
+        let nos = h.ui.get::<aylis::controls::NodeGraph>(pasta).unwrap().nodes().len();
+        assert!(nos >= 1 && f.lblDetalhes.text(&h.ui).starts_with("Filtro:"), "o filtro foi aplicado na pasta: {}", f.lblDetalhes.text(&h.ui));
+        alt(&mut h, Key::Right);
+        assert_eq!(grafo_visivel(&h, &f), arquivo);
+        assert_eq!(f.edtFiltro.text(&h.ui), "analise");
+    }
+}

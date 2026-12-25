@@ -63,6 +63,11 @@ impl TipoBanco {
         }
     }
 
+    // O tipo pelo nome do arquivo do diagrama (`origem`)
+    pub fn de_chave(chave: &str) -> Option<TipoBanco> {
+        TipoBanco::TODOS.into_iter().find(|t| t.chave() == chave)
+    }
+
     // A porta padrão
     pub fn porta_padrao(self) -> u16 {
         match self {
@@ -89,6 +94,9 @@ impl TipoBanco {
 impl Conexao {
     // A chave da senha no chaveiro: `tipo://usuario@host:porta/banco` (sem a senha)
     pub fn chave(&self) -> String {
+        if self.tipo == TipoBanco::Sqlite {
+            return format!("sqlite://{}", self.banco);
+        }
         format!("{}://{}@{}:{}/{}", self.tipo.chave(), self.usuario, self.host, self.porta_efetiva(), self.banco)
     }
 
@@ -98,6 +106,17 @@ impl Conexao {
             return format!("SQLite — {}", self.banco);
         }
         format!("{} — {}@{}:{}/{}", self.tipo.rotulo(), self.usuario, self.host, self.porta_efetiva(), self.banco)
+    }
+
+    // Só o que o tipo usa: o SQLite é só o caminho do arquivo (sem host, porta, usuário)
+    pub fn normalizada(mut self) -> Conexao {
+        if self.tipo == TipoBanco::Sqlite {
+            self.host.clear();
+            self.porta = 0;
+            self.usuario.clear();
+            self.lembrar_senha = false;
+        }
+        self
     }
 
     // A porta escolhida ou a padrão
@@ -149,21 +168,57 @@ impl Conexao {
             TipoBanco::Sqlserver => None,
         };
         if let Some(sql) = somente_leitura {
-            db.execute(sql, &[]).map_err(|e| format!("não foi possível abrir a sessão só leitura: {e}"))?;
+            db.execute(sql, &[]).map_err(|e| format!("não foi possível abrir a sessão só leitura: {}.", limpar_erro(&e.to_string())))?;
         }
         Ok(db)
     }
 }
 
+// A porta digitada: vazia é a padrão; fora de 1..65535 é erro
+pub fn ler_porta(texto: &str) -> Result<u16, String> {
+    let texto = texto.trim();
+    if texto.is_empty() {
+        return Ok(0);
+    }
+    match texto.parse::<u32>() {
+        Ok(p) if (1..=65535).contains(&p) => Ok(p as u16),
+        _ => Err(format!("A porta \"{texto}\" não vale: use um número de 1 a 65535 (ou deixe vazio para a padrão).")),
+    }
+}
+
+// O texto do erro do driver sem o que é interno: o nome do pool ("diagrama: "), o
+// `DriverError { … }` do Rust e o "(os error N)"
+pub fn limpar_erro(erro: &str) -> String {
+    // O SQL que o driver anexa (" em: SELECT ...") não serve para quem usa a tela
+    let erro = erro.split(" em: ").next().unwrap_or(erro);
+    let mut texto = erro.trim().to_string();
+    while let Some(resto) = texto.strip_prefix("diagrama:") {
+        texto = resto.trim().to_string();
+    }
+    for envoltorio in ["DriverError {", "DriverError{", "Error {", "Io(", "Db("] {
+        if let Some(i) = texto.find(envoltorio) {
+            let dentro = texto[i + envoltorio.len()..].trim().trim_end_matches(['}', ')']).trim().to_string();
+            texto = format!("{}{}", &texto[..i], dentro);
+        }
+    }
+    if let Some(i) = texto.find(" (os error") {
+        if let Some(fim) = texto[i..].find(')') {
+            texto.replace_range(i..i + fim + 1, "");
+        }
+    }
+    texto.replace('`', "").trim().trim_end_matches('.').to_string()
+}
+
 // A mensagem do driver em português, sem a senha
 fn traduzir_erro(erro: &str) -> String {
+    let erro = &limpar_erro(erro);
     let minusculo = erro.to_lowercase();
     if minusculo.contains("password") || minusculo.contains("authentication") || minusculo.contains("login failed") || minusculo.contains("access denied") {
         "o banco recusou o usuário ou a senha.".into()
     } else if minusculo.contains("refused") || minusculo.contains("timed out") || minusculo.contains("timeout") {
-        format!("não foi possível chegar ao banco (o servidor está no ar e a porta está certa?): {erro}")
+        format!("não foi possível chegar ao banco (o servidor está no ar e a porta está certa?). Detalhe: {erro}.")
     } else {
-        format!("falha ao conectar: {erro}")
+        format!("falha ao conectar: {erro}.")
     }
 }
 // #endregion
@@ -209,6 +264,35 @@ fn traduzir_chaveiro(erro: keyring::Error) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn porta_validada() {
+        assert_eq!(ler_porta(""), Ok(0));
+        assert_eq!(ler_porta(" 5442 "), Ok(5442));
+        assert!(ler_porta("abc").unwrap_err().contains("1 a 65535"));
+        assert!(ler_porta("99999").is_err());
+        assert!(ler_porta("0").is_err());
+    }
+
+    #[test]
+    fn erro_sem_detalhe_interno() {
+        let e = limpar_erro("diagrama: DriverError { Could not connect to address `127.0.0.1:3306': Connection refused (os error 111) }");
+        assert_eq!(e, "Could not connect to address 127.0.0.1:3306': Connection refused");
+        assert_eq!(limpar_erro("diagrama: Connection refused (os error 111)"), "Connection refused");
+        assert_eq!(limpar_erro("terminating connection due to administrator command (57P01) em: SELECT 1"), "terminating connection due to administrator command (57P01)");
+        let t = traduzir_erro("diagrama: Connection refused (os error 111)");
+        assert!(!t.contains("diagrama:") && !t.contains("os error"), "{t}");
+    }
+
+    #[test]
+    fn sqlite_so_tem_o_caminho() {
+        let c = Conexao { tipo: TipoBanco::Sqlite, host: "127.0.0.1".into(), porta: 5442, banco: "/x/t.db".into(), usuario: "manejo".into(), lembrar_senha: true }.normalizada();
+        assert_eq!(c, Conexao { tipo: TipoBanco::Sqlite, banco: "/x/t.db".into(), ..Default::default() });
+        assert_eq!(c.chave(), "sqlite:///x/t.db");
+        let pg = Conexao { tipo: TipoBanco::Postgres, host: "h".into(), porta: 1, banco: "b".into(), usuario: "u".into(), lembrar_senha: true };
+        assert_eq!(pg.clone().normalizada(), pg);
+        assert_eq!(TipoBanco::de_chave("sqlite"), Some(TipoBanco::Sqlite));
+    }
 
     #[test]
     fn chave_sem_senha_e_porta_padrao() {

@@ -1,6 +1,11 @@
 //! A navegação da tela: cada lugar aberto (visão geral, pasta, arquivo) tem o próprio grafo,
-//! guardado no histórico. Voltar só mostra o grafo anterior de novo, com o zoom, a posição e
-//! o filtro de quando saiu dele.
+//! guardado no histórico. Voltar só mostra o grafo anterior de novo, com o zoom e a posição
+//! de quando saiu dele.
+//!
+//! O filtro é da tela, não do lugar: o texto do campo vale para qualquer nível aberto (ao
+//! voltar, avançar ou descer, o mesmo filtro é aplicado ao grafo mostrado), até ser apagado
+//! ou um projeto novo ser aberto. A trilha volta no histórico até o lugar clicado (como
+//! apertar Voltar várias vezes): o caminho à frente continua no Avançar.
 
 use aylis::prelude::handles::Handle;
 #[allow(unused_imports)]
@@ -20,6 +25,7 @@ pub struct Nivel {
     pub grafo: NodeGraph,
     /// O que foi desenhado (sem o filtro), para filtrar e exportar.
     pub visao: Diagrama,
+    /// O filtro já aplicado neste grafo (o da tela é aplicado ao mostrar o lugar).
     pub filtro: String,
 }
 // #endregion
@@ -106,7 +112,7 @@ impl FrmDiagram {
         self.ir_para(ui, local);
     }
 
-    // O filtro vale para o lugar atual (e volta com ele)
+    // Aplica o filtro da tela no grafo do lugar atual
     pub(super) fn filtrar(&mut self, ui: &mut Ui, texto: String) {
         let Some((_, nivel)) = self.data.historico.atual_mut() else { return };
         if nivel.filtro == texto {
@@ -125,13 +131,10 @@ impl FrmDiagram {
     // Mostra só o grafo do lugar atual e acerta filtro, detalhes, trilha e botões
     fn mostrar_atual(&mut self, ui: &mut Ui) {
         let Some((local, nivel)) = self.data.historico.atual() else { return };
-        let (local, grafo, filtro) = (local.clone(), nivel.grafo, nivel.filtro.clone());
+        let (local, grafo) = (local.clone(), nivel.grafo);
         let grafos: Vec<NodeGraph> = self.data.historico.guardados().map(|n| n.grafo).collect();
         for g in grafos {
             let _ = ui.set_prop(g.id(), "visible", g == grafo);
-        }
-        if self.edtFiltro.text(ui) != filtro {
-            self.edtFiltro.set_text(ui, filtro);
         }
         if let Some(projeto) = self.data.projeto.as_ref() {
             let (titulo, texto) = match &local {
@@ -142,6 +145,8 @@ impl FrmDiagram {
             self.lblDetalhes.set_text(ui, titulo);
             self.memDetalhes.set_text(ui, texto);
         }
+        let filtro = self.edtFiltro.text(ui);
+        self.filtrar(ui, filtro);
         // O foco no grafo: as teclas de navegação (Backspace, Alt+←/→) já valem
         ui.set_focus(grafo.id());
         self.atualizar_navegacao(ui);

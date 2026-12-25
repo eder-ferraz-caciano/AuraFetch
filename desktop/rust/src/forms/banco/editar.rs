@@ -13,7 +13,7 @@ impl FrmBanco {
     // Põe a tabela no editor
     pub(super) fn abrir_no_editor(&mut self, ui: &mut Ui, id: &str) {
         let Some(d) = self.diagrama(ui) else { return };
-        self.edtNomeTabela.set_text(ui, id.to_string());
+        self.edtNomeTabela.set_text(ui, edicao::nome_para_texto(&d, id));
         self.memColunas.set_text(ui, edicao::para_texto(&d, id));
         self.data.editando = Some(id.to_string());
         self.btnExcluirTabela.set_enabled(ui, true);
@@ -90,7 +90,10 @@ impl FrmBanco {
         self.limpar_editor(ui);
         self.atualizar_lista(ui);
         self.salvar_visao(ui);
-        self.lblStatus.set_text(ui, format!("Tabela {id} excluída do diagrama (o banco não é alterado)."));
+        if let Some(id) = self.data.canvas {
+            ui.set_focus(id);
+        }
+        self.lblStatus.set_text(ui, format!("Tabela {id} excluída do diagrama (o banco não é alterado; Ctrl+Z desfaz)."));
     }
     // #endregion
 

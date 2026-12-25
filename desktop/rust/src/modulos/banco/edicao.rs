@@ -5,12 +5,16 @@
 use crate::modulos::banco::modelo::{Coluna, Diagrama, Ligacao, Tabela};
 
 // #region Texto da tabela
-// Os campos da tabela no formato do editor (com as FKs reais da tabela)
+// Os campos da tabela no formato do editor (com as FKs reais da tabela). Tipos e defaults
+// saem como estão no banco: o `aplicar` lê de volta exatamente o mesmo.
 pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
     let Some(t) = diagrama.tabela(id) else { return String::new() };
     let mut linhas = Vec::new();
     for c in &t.colunas {
-        let mut partes = vec![c.nome.clone(), if c.tipo.is_empty() { "text".into() } else { c.tipo.replace(' ', "_") }];
+        let mut partes = vec![identificador(&c.nome)];
+        if !c.tipo.is_empty() {
+            partes.push(c.tipo.clone());
+        }
         if c.pk {
             partes.push("pk".into());
         }
@@ -21,10 +25,12 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
             partes.push("unique".into());
         }
         if !c.padrao.is_empty() {
-            partes.push(format!("default {}", c.padrao.replace(' ', "")));
+            partes.push(format!("default {}", c.padrao));
         }
         if let Some(l) = diagrama.ligacoes.iter().find(|l| l.de == id && l.de_colunas.len() == 1 && l.de_colunas[0] == c.nome) {
-            partes.push(format!("-> {}.{}", l.para, l.para_colunas.first().cloned().unwrap_or_else(|| "id".into())));
+            let alvo = diagrama.tabela(&l.para).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| l.para.clone());
+            let campo = l.para_colunas.first().cloned().unwrap_or_else(|| "id".into());
+            partes.push(format!("-> {alvo}.{}", identificador(&campo)));
         }
         if !c.comentario.is_empty() {
             partes.push(format!("# {}", c.comentario));
@@ -32,6 +38,25 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
         linhas.push(partes.join(" "));
     }
     linhas.join("\n")
+}
+
+// O nome da tabela para o campo do editor (entre aspas o que não for identificador simples)
+pub fn nome_para_texto(diagrama: &Diagrama, id: &str) -> String {
+    diagrama.tabela(id).map(|t| nome_qualificado(&t.schema, &t.nome)).unwrap_or_else(|| id.to_string())
+}
+
+// `schema.nome`, cada parte com aspas quando precisa
+fn nome_qualificado(schema: &str, nome: &str) -> String {
+    if schema.is_empty() { identificador(nome) } else { format!("{}.{}", identificador(schema), identificador(nome)) }
+}
+
+// O identificador como se escreve no editor: simples ou entre aspas duplas
+pub fn identificador(nome: &str) -> String {
+    if valido(nome) && !PALAVRAS.contains(&nome.to_lowercase().as_str()) {
+        nome.to_string()
+    } else {
+        format!("\"{}\"", nome.replace('"', "\"\""))
+    }
 }
 // #endregion
 
@@ -51,12 +76,16 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
     if nome.is_empty() {
         return Err("Dê um nome à tabela.".into());
     }
-    let (schema, tabela_nome) = match nome.split_once('.') {
-        Some((s, t)) => (s.trim().to_string(), t.trim().to_string()),
-        None => (id_antigo.and_then(|i| diagrama.tabela(i)).map(|t| t.schema.clone()).unwrap_or_default(), nome.to_string()),
+    let invalido = || format!("\"{nome}\" não é um nome de tabela válido (letras, números e _, ou entre aspas duplas).");
+    let partes = separar_qualificado(nome).ok_or_else(invalido)?;
+    let antiga = id_antigo.and_then(|i| diagrama.tabela(i)).cloned();
+    let (schema, tabela_nome) = match partes.as_slice() {
+        [s, t] => (s.clone(), t.clone()),
+        [t] => (antiga.as_ref().map(|t| t.schema.clone()).unwrap_or_default(), t.clone()),
+        _ => return Err(invalido()),
     };
-    if !valido(&tabela_nome) || (!schema.is_empty() && !valido(&schema)) {
-        return Err(format!("\"{nome}\" não é um nome de tabela válido (letras, números e _)."));
+    if tabela_nome.is_empty() {
+        return Err(invalido());
     }
     let mut colunas = Vec::new();
     let mut refs = Vec::new();
@@ -65,9 +94,13 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         if linha.is_empty() || linha.starts_with("--") {
             continue;
         }
-        let (coluna, alvo) = ler_linha(linha).map_err(|e| format!("Linha {}: {e}", n + 1))?;
-        if colunas.iter().any(|c: &Coluna| c.nome.eq_ignore_ascii_case(&coluna.nome)) {
+        let (mut coluna, alvo) = ler_linha(linha).map_err(|e| format!("Linha {}: {e}", n + 1))?;
+        if colunas.iter().any(|c: &Coluna| c.nome == coluna.nome) {
             return Err(format!("Linha {}: o campo \"{}\" está repetido.", n + 1, coluna.nome));
+        }
+        // Sem tipo: o campo que já era sem tipo (SQLite) continua assim; o novo vira text
+        if coluna.tipo.is_empty() && !antiga.as_ref().and_then(|t| t.colunas.iter().find(|c| c.nome == coluna.nome)).is_some_and(|c| c.tipo.is_empty()) {
+            coluna.tipo = "text".into();
         }
         if let Some(alvo) = alvo {
             refs.push((coluna.nome.clone(), alvo));
@@ -83,28 +116,51 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
         return Err(format!("Já existe a tabela {id_novo}."));
     }
 
-    // Mantém posição e visão; renomeia as ligações que apontavam para ela
-    let (x, y, oculta, compacta, comentario, view) = match id_antigo.and_then(|i| diagrama.tabela(i)) {
-        Some(t) => (t.x, t.y, t.oculta, t.compacta, t.comentario.clone(), t.view),
+    // Mantém posição, visão e o lugar na lista; renomeia as ligações que apontavam para ela
+    let nova = match &antiga {
+        Some(t) => Tabela { x: t.x, y: t.y, oculta: t.oculta, compacta: t.compacta, comentario: t.comentario.clone(), view: t.view, ..nova },
         None => {
             let l = crate::modulos::banco::layout::limites(diagrama);
             let x = if diagrama.tabelas.is_empty() { 40.0 } else { l.x + l.largura + 80.0 };
-            (x, 40.0, false, false, String::new(), false)
+            Tabela { x, y: 40.0, ..nova }
         }
     };
-    let nova = Tabela { x, y, oculta, compacta, comentario, view, ..nova };
+    let saidas_antigas: Vec<Ligacao> = id_antigo.map(|a| diagrama.ligacoes.iter().filter(|l| l.de == a).cloned().collect()).unwrap_or_default();
+    match id_antigo.and_then(|a| diagrama.tabelas.iter().position(|t| t.id() == a)) {
+        Some(i) => diagrama.tabelas[i] = nova,
+        None => diagrama.tabelas.push(nova),
+    }
     if let Some(antigo) = id_antigo {
-        diagrama.tabelas.retain(|t| t.id() != antigo);
-        diagrama.ligacoes.retain(|l| l.de != antigo);
         for l in diagrama.ligacoes.iter_mut().filter(|l| l.para == antigo) {
             l.para = id_novo.clone();
         }
     }
-    diagrama.tabelas.push(nova);
-    for (campo, alvo) in refs {
-        let (tabela_alvo, campo_alvo) = resolver_alvo(diagrama, &alvo, &id_novo)?;
-        diagrama.ligacoes.push(Ligacao {
-            nome: format!("fk_{}_{}", id_novo.rsplit('.').next().unwrap_or(&id_novo), campo),
+
+    // As FKs que saem dela: as do texto (com o nome que já tinham) e as compostas que continuam valendo
+    let tabela = diagrama.tabela(&id_novo).cloned().unwrap_or_default();
+    let mut saidas = Vec::new();
+    let mut texto_usado = vec![false; refs.len()];
+    let alvos: Vec<(String, String)> = refs.iter().map(|(_, alvo)| resolver_alvo(diagrama, alvo, &id_novo)).collect::<Result<_, _>>()?;
+    for antiga in &saidas_antigas {
+        let para = if Some(antiga.para.as_str()) == id_antigo { id_novo.clone() } else { antiga.para.clone() };
+        if antiga.de_colunas.len() > 1 {
+            if antiga.de_colunas.iter().all(|c| tabela.colunas.iter().any(|k| &k.nome == c)) {
+                saidas.push(Ligacao { de: id_novo.clone(), para, ..antiga.clone() });
+            }
+            continue;
+        }
+        let achada = refs.iter().zip(&alvos).position(|((campo, _), (t, c))| antiga.de_colunas.first() == Some(campo) && *t == para && antiga.para_colunas.first() == Some(c));
+        if let Some(i) = achada.filter(|i| !texto_usado[*i]) {
+            texto_usado[i] = true;
+            saidas.push(Ligacao { de: id_novo.clone(), para, ..antiga.clone() });
+        }
+    }
+    for (i, ((campo, _), (tabela_alvo, campo_alvo))) in refs.into_iter().zip(alvos).enumerate() {
+        if texto_usado[i] {
+            continue;
+        }
+        saidas.push(Ligacao {
+            nome: format!("fk_{}_{}", tabela.nome, campo),
             de: id_novo.clone(),
             de_colunas: vec![campo],
             para: tabela_alvo,
@@ -112,42 +168,48 @@ fn aplicar_em(diagrama: &mut Diagrama, id_antigo: Option<&str>, nome: &str, text
             inferida: false,
         });
     }
+    let primeira = id_antigo.and_then(|a| diagrama.ligacoes.iter().position(|l| l.de == a)).unwrap_or(diagrama.ligacoes.len());
+    if let Some(antigo) = id_antigo {
+        diagrama.ligacoes.retain(|l| l.de != antigo);
+    }
+    let primeira = primeira.min(diagrama.ligacoes.len());
+    diagrama.ligacoes.splice(primeira..primeira, saidas);
     Ok(id_novo)
 }
 
+// As palavras do editor (um campo com um desses nomes vai entre aspas)
+const PALAVRAS: [&str; 5] = ["pk", "null", "unique", "default", "->"];
+
 // Uma linha: o campo e, se houver, o alvo da FK (`tabela.campo`)
 fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
-    let (corpo, comentario) = match linha.split_once('#') {
-        Some((c, k)) => (c.trim(), k.trim().to_string()),
-        None => (linha, String::new()),
-    };
-    let mut partes = corpo.split_whitespace();
-    let nome = partes.next().ok_or("falta o nome do campo")?.to_string();
-    if !valido(&nome) {
-        return Err(format!("\"{nome}\" não é um nome de campo válido."));
+    let (partes, comentario) = pedacos(linha)?;
+    let mut partes = partes.into_iter().peekable();
+    let bruto = partes.next().ok_or("falta o nome do campo")?;
+    let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido (use aspas duplas para espaço ou acento)."))?;
+    let eh_palavra = |p: &String| PALAVRAS.contains(&p.to_lowercase().as_str()) || p.starts_with("->");
+    // O tipo vai até a primeira palavra do editor (aceita `timestamp with time zone`)
+    let mut tipo = Vec::new();
+    while let Some(p) = partes.next_if(|p| !eh_palavra(p)) {
+        tipo.push(p);
     }
-    let tipo = partes.next().map(|t| t.replace('_', " ")).filter(|t| !t.starts_with("->")).unwrap_or_else(|| "text".into());
-    let mut coluna = Coluna { nome, tipo, nulo: false, comentario, ..Default::default() };
+    let mut coluna = Coluna { nome, tipo: tipo.join(" "), nulo: false, comentario, ..Default::default() };
     let mut alvo = None;
-    let resto: Vec<&str> = partes.collect();
-    let mut i = 0;
-    while i < resto.len() {
-        match resto[i].to_lowercase().as_str() {
+    while let Some(p) = partes.next() {
+        match p.to_lowercase().as_str() {
             "pk" => coluna.pk = true,
             "null" => coluna.nulo = true,
             "unique" => coluna.unico = true,
             "default" => {
-                i += 1;
-                coluna.padrao = resto.get(i).ok_or("default sem valor")?.to_string();
+                let mut valor = vec![partes.next().ok_or("default sem valor")?];
+                while let Some(p) = partes.next_if(|p| !eh_palavra(p)) {
+                    valor.push(p);
+                }
+                coluna.padrao = valor.join(" ");
             }
-            "->" => {
-                i += 1;
-                alvo = Some(resto.get(i).ok_or("-> sem a tabela de destino")?.to_string());
-            }
-            outro if outro.starts_with("->") => alvo = Some(outro[2..].to_string()),
-            outro => return Err(format!("não entendi \"{outro}\" (use pk, null, unique, default ou ->)")),
+            "->" => alvo = Some(partes.next().ok_or("-> sem a tabela de destino")?),
+            _ if p.starts_with("->") => alvo = Some(p[2..].to_string()),
+            _ => return Err(format!("não entendi \"{p}\" (use pk, null, unique, default ou ->)")),
         }
-        i += 1;
     }
     if coluna.pk {
         coluna.nulo = false;
@@ -155,13 +217,94 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     Ok((coluna, alvo))
 }
 
+// Os pedaços da linha separados por espaço, sem quebrar aspas ('texto', "nome") nem
+// parênteses; o que vem depois de um `#` solto é o comentário
+fn pedacos(linha: &str) -> Result<(Vec<String>, String), String> {
+    let mut partes = Vec::new();
+    let mut atual = String::new();
+    let mut aspas: Option<char> = None;
+    let mut nivel = 0i32;
+    let mut chars = linha.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match (aspas, c) {
+            (Some(a), _) if c == a => {
+                aspas = None;
+                atual.push(c);
+            }
+            (Some(_), _) => atual.push(c),
+            (None, '\'' | '"') => {
+                aspas = Some(c);
+                atual.push(c);
+            }
+            (None, '(') => {
+                nivel += 1;
+                atual.push(c);
+            }
+            (None, ')') => {
+                nivel -= 1;
+                atual.push(c);
+            }
+            (None, '#') if nivel == 0 => {
+                if !atual.is_empty() {
+                    partes.push(std::mem::take(&mut atual));
+                }
+                return Ok((partes, linha[i + 1..].trim().to_string()));
+            }
+            (None, c) if c.is_whitespace() && nivel == 0 => {
+                if !atual.is_empty() {
+                    partes.push(std::mem::take(&mut atual));
+                }
+            }
+            (None, c) => atual.push(c),
+        }
+    }
+    if aspas.is_some() {
+        return Err("aspas sem fechar".into());
+    }
+    if !atual.is_empty() {
+        partes.push(atual);
+    }
+    Ok((partes, String::new()))
+}
+
+// Um identificador simples ou entre aspas duplas ("" dentro vira ")
+fn ler_identificador(bruto: &str) -> Option<String> {
+    if let Some(dentro) = bruto.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
+        let nome = dentro.replace("\"\"", "\"");
+        return (!nome.is_empty()).then_some(nome);
+    }
+    valido(bruto).then(|| bruto.to_string())
+}
+
+// `a.b.c` separado nos pontos fora das aspas, cada parte já sem aspas
+pub fn separar_qualificado(texto: &str) -> Option<Vec<String>> {
+    let mut partes = Vec::new();
+    let mut atual = String::new();
+    let mut aspas = false;
+    for c in texto.trim().chars() {
+        match c {
+            '"' => {
+                aspas = !aspas;
+                atual.push(c);
+            }
+            '.' if !aspas => partes.push(ler_identificador(std::mem::take(&mut atual).trim())?),
+            _ => atual.push(c),
+        }
+    }
+    if aspas {
+        return None;
+    }
+    partes.push(ler_identificador(atual.trim())?);
+    Some(partes)
+}
+
 // `tabela.campo`, `schema.tabela.campo` ou só `tabela` (vai para a PK dela)
 fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(String, String), String> {
-    let partes: Vec<&str> = alvo.split('.').collect();
+    let partes = separar_qualificado(alvo).ok_or_else(|| format!("\"{alvo}\" não é um destino válido (tabela.campo)."))?;
     let candidatos: Vec<(String, Option<String>)> = match partes.as_slice() {
-        [t] => vec![(t.to_string(), None)],
-        [a, b] => vec![(format!("{a}.{b}"), None), (a.to_string(), Some(b.to_string()))],
-        [s, t, c] => vec![(format!("{s}.{t}"), Some(c.to_string()))],
+        [t] => vec![(t.clone(), None)],
+        [a, b] => vec![(format!("{a}.{b}"), None), (a.clone(), Some(b.clone()))],
+        [s, t, c] => vec![(format!("{s}.{t}"), Some(c.clone()))],
         _ => vec![],
     };
     for (tabela, campo) in candidatos {
@@ -179,12 +322,18 @@ fn resolver_alvo(diagrama: &Diagrama, alvo: &str, propria: &str) -> Result<(Stri
             return Ok((t.id(), campo));
         }
     }
-    Err(format!("a tabela de destino \"{alvo}\" não existe no diagrama."))
+    // A tabela que faltou é o destino sem o campo (o `.id` do fim não faz parte do nome)
+    let tabela = match partes.as_slice() {
+        [t] | [t, _] => t.clone(),
+        [s, t, _] => format!("{s}.{t}"),
+        _ => alvo.to_string(),
+    };
+    Err(format!("a tabela de destino \"{tabela}\" não existe no diagrama."))
 }
 
-// Nome simples de identificador
+// Nome simples de identificador (sem aspas)
 fn valido(nome: &str) -> bool {
-    !nome.is_empty() && nome.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '$')
+    !nome.is_empty() && nome.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') && !nome.starts_with(|c: char| c.is_ascii_digit())
 }
 // #endregion
 
@@ -223,9 +372,75 @@ mod testes {
         assert!(aplicar(&mut d, None, "a", "").is_err());
         assert!(aplicar(&mut d, None, "a", "id int\nid int").unwrap_err().contains("repetido"));
         assert!(aplicar(&mut d, None, "a", "x int -> nada").unwrap_err().contains("não existe"));
-        assert!(aplicar(&mut d, None, "a", "x int chave").unwrap_err().contains("Linha 1"));
+        assert!(aplicar(&mut d, None, "a", "x int pk chave").unwrap_err().contains("Linha 1"));
         aplicar(&mut d, None, "a", "id int pk").unwrap();
         assert!(aplicar(&mut d, None, "a", "id int").unwrap_err().contains("Já existe"));
+        let e = aplicar(&mut d, None, "b", "x int -> naoexiste.id").unwrap_err();
+        assert!(e.contains("\"naoexiste\" não existe"), "{e}");
+        assert!(aplicar(&mut d, None, "c", "x text default 'sem fim").unwrap_err().contains("aspas"));
+    }
+
+    // Um diagrama como o lido do banco: tipos com _ e espaço, defaults com espaço, nomes
+    // com espaço e acento, FK composta e FK com nome do banco
+    fn lido_do_banco() -> Diagrama {
+        let col = |nome: &str, tipo: &str| Coluna { nome: nome.into(), tipo: tipo.into(), nulo: true, ..Default::default() };
+        let mut animal = Tabela { schema: "public".into(), nome: "animal".into(), comentario: "Os animais".into(), x: 300.0, y: 20.0, ..Default::default() };
+        animal.colunas = vec![
+            Coluna { pk: true, nulo: false, padrao: "nextval('animal_id_seq'::regclass)".into(), ..col("id", "integer") },
+            col("sit", "tipo_animal"),
+            Coluna { padrao: "'em aberto'::text".into(), ..col("obs", "text") },
+            Coluna { padrao: "'a b'::character varying".into(), ..col("rotulo", "character varying(40)") },
+            Coluna { padrao: "now()".into(), nulo: false, ..col("em", "timestamp with time zone") },
+            Coluna { comentario: "Com # no meio".into(), ..col("coluna ção", "") },
+            col("🐄 emoji", "TEXT"),
+            col("pk", "int"),
+            col("lote_id", "integer"),
+            col("par_a", "int"),
+            col("par_b", "int"),
+            Coluna { unico: true, ..col("Brinco", "numeric(10, 2)") },
+        ];
+        let lote = Tabela { schema: "public".into(), nome: "lote".into(), colunas: vec![Coluna { pk: true, nulo: false, ..col("id", "integer") }], ..Default::default() };
+        let estranha = Tabela { schema: "dados".into(), nome: "Tabela Com Espaço".into(), colunas: vec![Coluna { pk: true, nulo: false, ..col("a", "int") }, col("b", "int")], ..Default::default() };
+        Diagrama {
+            tabelas: vec![lote, animal, estranha],
+            ligacoes: vec![
+                Ligacao { nome: "animal_lote_fkey".into(), de: "public.animal".into(), de_colunas: vec!["lote_id".into()], para: "public.lote".into(), para_colunas: vec!["id".into()], inferida: false },
+                Ligacao { nome: "par_fk".into(), de: "public.animal".into(), de_colunas: vec!["par_a".into(), "par_b".into()], para: "dados.Tabela Com Espaço".into(), para_colunas: vec!["a".into(), "b".into()], inferida: false },
+            ],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn ler_e_aplicar_sem_mudar_nada_nao_muda_o_diagrama() {
+        let original = lido_do_banco();
+        for t in original.tabelas.clone() {
+            let mut d = original.clone();
+            let id = t.id();
+            let nome = nome_para_texto(&d, &id);
+            let texto = para_texto(&d, &id);
+            assert_eq!(aplicar(&mut d, Some(&id), &nome, &texto).unwrap(), id, "{nome}\n{texto}");
+            assert_eq!(d, original, "Aplicar sem mudança alterou {id}:\n{texto}");
+        }
+        let texto = para_texto(&original, "public.animal");
+        assert!(texto.contains("sit tipo_animal null"), "{texto}");
+        assert!(texto.contains("default 'em aberto'::text"), "{texto}");
+        assert!(texto.contains("\"coluna ção\" null # Com # no meio"), "{texto}");
+        assert!(texto.contains("\"pk\" int null"), "{texto}");
+        assert_eq!(nome_para_texto(&original, "dados.Tabela Com Espaço"), "dados.\"Tabela Com Espaço\"");
+    }
+
+    #[test]
+    fn aceita_default_com_espaco_e_nomes_entre_aspas() {
+        let mut d = Diagrama::default();
+        let id = aplicar(&mut d, None, "\"Minha Tabela\"", "id serial pk\nobs text default 'em aberto'\nsit tipo_animal\n\"ção é\" text").unwrap();
+        assert_eq!(id, "Minha Tabela");
+        let t = d.tabela(&id).unwrap();
+        assert_eq!(t.coluna("obs").unwrap().padrao, "'em aberto'");
+        assert_eq!(t.coluna("sit").unwrap().tipo, "tipo_animal");
+        assert!(t.coluna("ção é").is_some());
+        aplicar(&mut d, None, "x", "id int pk\nm int -> \"Minha Tabela\".id").unwrap();
+        assert_eq!(d.ligacoes[0].para, "Minha Tabela");
     }
 }
 // #endregion

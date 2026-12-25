@@ -21,6 +21,8 @@ use historico::Nivel;
 #[derive(Default)]
 pub struct Data {
     projeto: Option<Projeto>,
+    /// A linha de resumo do projeto aberto (volta ao rótulo quando um erro não o substitui).
+    resumo: String,
     /// Os lugares visitados, cada um com o próprio grafo (zoom e posição preservados).
     historico: Historico<Nivel>,
     /// Os botões da trilha (raiz › pasta › arquivo), refeitos a cada lugar.
@@ -65,13 +67,12 @@ impl FrmDiagram {
         match crate::compartilhado::arquivos::ler_pasta(&self.edtCaminho.text(ui)) {
             Ok(caminho) => self.abrir(ui, caminho.to_string_lossy().into_owned()),
             Err(erro) => {
-                // Caminho inválido: cancela a leitura em andamento e limpa tudo, como um erro de leitura
+                // Caminho inválido: cancela a leitura em andamento; o projeto aberto continua
                 if let Some(anterior) = self.data.varredura.take() {
                     anterior.cancelar();
                 }
                 self.data.geracao += 1;
-                self.receber_analise(ui, "", Err(erro.clone()));
-                self.lblPasta.set_text(ui, format!("✖ {erro}"));
+                self.receber_analise(ui, "", Err(erro));
             }
         }
     }
@@ -136,7 +137,9 @@ impl FrmDiagram {
         match resultado {
             // Pasta sem arquivo de texto: estado vazio, como no Ingest
             Ok(projeto) if projeto.arquivos.is_empty() => {
-                self.data.projeto = None;
+                if self.manter_aberto(ui, &format!("{pasta} não tem arquivo de texto (está vazia ou só tem binários)")) {
+                    return;
+                }
                 self.lblPasta
                     .set_text(ui, format!("{pasta} — nenhum arquivo de texto"));
                 self.estado(
@@ -164,7 +167,8 @@ impl FrmDiagram {
                 );
                 let ciclos = analise::ciclos(&projeto).len();
                 let resumo = if ciclos > 0 { format!("{resumo} — ⚠ {ciclos} ciclo(s) de dependência (em vermelho)") } else { resumo };
-                self.lblPasta.set_text(ui, resumo);
+                self.lblPasta.set_text(ui, resumo.clone());
+                self.data.resumo = resumo;
                 let mut em_ciclo: std::collections::BTreeSet<String> = analise::em_ciclo(&projeto).into_iter().map(|a| format!("arquivo:{a}")).collect();
                 em_ciclo.extend(analise::pastas_em_ciclo(&projeto).into_iter().map(|p| format!("pasta:{p}")));
                 self.data.em_ciclo = em_ciclo;
@@ -177,8 +181,10 @@ impl FrmDiagram {
                 self.recomecar(ui);
             }
             Err(erro) => {
-                // Nada do projeto anterior fica na tela depois de um erro
-                self.data.projeto = None;
+                // Um erro não apaga o projeto aberto: avisa e continua no mesmo lugar
+                if self.manter_aberto(ui, &erro) {
+                    return;
+                }
                 self.recomecar(ui);
                 self.memDetalhes.set_text(ui, "");
                 self.lblPasta.set_text(ui, format!("✖ {erro}"));
@@ -187,6 +193,19 @@ impl FrmDiagram {
         }
     }
 
+    // Com um projeto aberto, um erro (ou o Cancelar) só avisa: o mapa, o lugar e o histórico
+    // continuam como estavam. false: não havia projeto aberto
+    fn manter_aberto(&mut self, ui: &mut Ui, aviso: &str) -> bool {
+        if self.data.projeto.is_none() {
+            return false;
+        }
+        self.estado(ui, Estado::Pronto);
+        self.lblPasta.set_text(ui, format!("✖ {aviso} — continua aberto: {}", self.data.resumo));
+        if let Some((_, nivel)) = self.data.historico.atual() {
+            ui.set_focus(nivel.grafo.id());
+        }
+        true
+    }
     // #endregion
 
     // O botão do estado vazio: o mesmo que "Escolher pasta…"
@@ -223,6 +242,9 @@ impl FrmDiagram {
         }
         self.data.geracao += 1;
         self.fim_da_leitura(ui);
+        if self.manter_aberto(ui, "Leitura cancelada") {
+            return;
+        }
         self.lblPasta.set_text(ui, "Cancelado.");
         self.estado(
             ui,

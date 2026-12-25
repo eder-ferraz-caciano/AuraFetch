@@ -115,7 +115,7 @@ impl FrmBanco {
     pub(super) fn novo_diagrama(&mut self, ui: &mut Ui) {
         let diagrama = Diagrama { nome: "Novo diagrama".into(), versao: Diagrama::VERSAO, ..Default::default() };
         self.carregar(ui, diagrama, String::new(), "do zero");
-        self.lblStatus.set_text(ui, "Diagrama novo: escreva os campos na aba Editar e clique em Aplicar. Salve em JSON para versionar.");
+        self.lblStatus.set_text(ui, "Diagrama novo (Ctrl+Z volta ao anterior): escreva os campos na aba Editar e clique em Aplicar. Salve em JSON para versionar.");
         self.nova_tabela(ui);
         self.edtNomeTabela.set_text(ui, "clientes");
         self.memColunas.set_text(ui, "id serial pk\nnome varchar(120)\nemail varchar(160) unique\ncriado_em timestamp default now()");
@@ -127,7 +127,7 @@ impl FrmBanco {
     pub(super) fn mudar_opcoes(&mut self, ui: &mut Ui, mudanca: impl FnOnce(&mut Opcoes)) {
         self.com_canvas(ui, |c| c.alterar(|d| mudanca(&mut d.opcoes)));
         if let Some(d) = self.diagrama(ui) {
-            let origem = if d.origem.is_empty() { "do zero" } else { d.origem.as_str() };
+            let origem = rotulo_origem(&d.origem);
             self.lblStatus.set_text(ui, resumo(&d, origem));
         }
         self.atualizar_lista(ui);
@@ -136,6 +136,12 @@ impl FrmBanco {
 
     // Grava o layout do projeto (posições, ocultas, opções)
     pub(super) fn salvar_visao(&mut self, ui: &mut Ui) {
+        self.registrar(ui);
+        self.gravar_visao(ui);
+    }
+
+    // Só grava o layout (sem entrar no histórico do desfazer)
+    fn gravar_visao(&mut self, ui: &mut Ui) {
         if self.data.projeto.is_empty() {
             return;
         }
@@ -145,6 +151,79 @@ impl FrmBanco {
         }
     }
 
+    // #endregion
+
+    // #region Desfazer
+    // Guarda o estado anterior se o diagrama mudou desde a última vez
+    fn registrar(&mut self, ui: &mut Ui) {
+        let Some(atual) = self.diagrama(ui) else { return };
+        match self.data.ultimo.replace(atual.clone()) {
+            Some(antes) if antes != atual => {
+                self.data.desfazer.push(antes);
+                if self.data.desfazer.len() > LIMITE_DESFAZER {
+                    self.data.desfazer.remove(0);
+                }
+                self.data.refazer.clear();
+            }
+            _ => {}
+        }
+        self.mostrar_desfazer(ui);
+    }
+
+    // Os botões Desfazer/Refazer acompanham o histórico
+    fn mostrar_desfazer(&self, ui: &mut Ui) {
+        self.btnDesfazer.set_enabled(ui, !self.data.desfazer.is_empty());
+        self.btnRefazer.set_enabled(ui, !self.data.refazer.is_empty());
+    }
+
+    // Ctrl+Z: volta ao estado anterior (true se havia o que desfazer)
+    pub(super) fn desfazer(&mut self, ui: &mut Ui) -> bool {
+        self.registrar(ui);
+        let Some(antes) = self.data.desfazer.pop() else {
+            self.lblStatus.set_text(ui, "Nada para desfazer.");
+            return false;
+        };
+        if let Some(atual) = self.data.ultimo.take() {
+            self.data.refazer.push(atual);
+        }
+        self.restaurar(ui, antes, "Desfeito (Ctrl+Shift+Z refaz).");
+        true
+    }
+
+    // Ctrl+Shift+Z (ou Ctrl+Y): refaz o que foi desfeito
+    pub(super) fn refazer(&mut self, ui: &mut Ui) -> bool {
+        let Some(depois) = self.data.refazer.pop() else {
+            self.lblStatus.set_text(ui, "Nada para refazer.");
+            return false;
+        };
+        if let Some(atual) = self.data.ultimo.take() {
+            self.data.desfazer.push(atual);
+        }
+        self.restaurar(ui, depois, "Refeito.");
+        true
+    }
+
+    // Põe um estado do histórico no diagrama
+    fn restaurar(&mut self, ui: &mut Ui, diagrama: Diagrama, aviso: &str) {
+        self.data.ultimo = Some(diagrama.clone());
+        let vazio = diagrama.tabelas.is_empty();
+        self.com_canvas(ui, |c| {
+            c.definir(diagrama);
+            c.selecionar(None, false);
+        });
+        if !vazio && self.estVazio.visible(ui) {
+            crate::compartilhado::estados::mostrar(ui, self.estVazio.id(), self.pnlDesenho.id(), crate::compartilhado::estados::Estado::Pronto);
+        }
+        self.limpar_editor(ui);
+        self.atualizar_schemas(ui);
+        self.atualizar_lista(ui);
+        self.gravar_visao(ui);
+        self.mostrar_desfazer(ui);
+        self.lblStatus.set_text(ui, aviso);
+    }
+    // #endregion
+
+    // #region Zoom
     // O zoom atual no rótulo
     pub(super) fn mostrar_zoom(&self, ui: &mut Ui) {
         if let Some(zoom) = self.com_canvas(ui, |c| c.zoom()) {
@@ -172,7 +251,7 @@ impl FrmBanco {
                 self.abrir_no_editor(ui, &id);
             }
             None => {
-                let origem = if d.origem.is_empty() { "do zero" } else { d.origem.as_str() };
+                let origem = rotulo_origem(&d.origem);
                 self.lblStatus.set_text(ui, resumo(&d, origem));
             }
         }
@@ -208,6 +287,15 @@ impl FrmBanco {
 }
 
 // #region Auxiliares
+// O nome do banco de origem como a tela mostra ("SQLite", não "sqlite")
+fn rotulo_origem(origem: &str) -> &str {
+    match crate::modulos::banco::conexao::TipoBanco::de_chave(origem) {
+        Some(t) => t.rotulo(),
+        None if origem.is_empty() => "do zero",
+        None => origem,
+    }
+}
+
 // A frase do status com os números do diagrama
 fn resumo(d: &Diagrama, origem: &str) -> String {
     let reais = d.ligacoes.len();
@@ -225,3 +313,6 @@ fn resumo(d: &Diagrama, origem: &str) -> String {
     texto
 }
 // #endregion
+
+/// Quantos passos o Ctrl+Z guarda.
+const LIMITE_DESFAZER: usize = 50;

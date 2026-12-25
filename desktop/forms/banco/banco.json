@@ -8,6 +8,8 @@
     "height": 720,
     "padding": 8,
     "on_show": "frmBanco_show",
+    "key_preview": true,
+    "on_key_down": "frmBanco_keyDown",
     "children": [
       {
         "class": "OpenDialog",
@@ -72,6 +74,28 @@
           },
           {
             "class": "Button",
+            "name": "btnDesfazer",
+            "text": "Desfazer",
+            "hint": "Desfaz a última mudança no diagrama (Ctrl+Z)",
+            "height": 34,
+            "style": "secondary",
+            "enabled": false,
+            "on_click": "btnDesfazer_click",
+            "width": 96
+          },
+          {
+            "class": "Button",
+            "name": "btnRefazer",
+            "text": "Refazer",
+            "hint": "Refaz o que foi desfeito (Ctrl+Shift+Z)",
+            "height": 34,
+            "style": "secondary",
+            "enabled": false,
+            "on_click": "btnRefazer_click",
+            "width": 90
+          },
+          {
+            "class": "Button",
             "name": "btnAbrir",
             "text": "Abrir…",
             "height": 34,
@@ -133,6 +157,20 @@
             "on_click": "btnExcel_click",
             "width": 168
           }
+        ]
+      },
+      {
+        "class": "Edit",
+        "name": "edtQaCaminho",
+        "align": "top",
+        "height": 34,
+        "visible": false,
+        "placeholder": "QA: caminho para Abrir, Salvar, Importar, Exportar, DDL e SQLite sem diálogo",
+        "margins": [
+          0,
+          6,
+          0,
+          0
         ]
       },
       {

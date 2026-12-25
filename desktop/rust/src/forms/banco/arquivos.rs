@@ -9,6 +9,23 @@ use crate::modulos::banco::ddl::{self, Dialeto};
 use crate::modulos::banco::{cena, importar, modelo, planilha};
 
 impl FrmBanco {
+    // #region Modo QA
+    // O caminho do campo de QA (só aparece com a feature `qa` e o token): os botões de
+    // arquivo usam ele em vez do diálogo nativo, que o MCP de QA não alcança
+    pub(super) fn caminho_qa(&self, ui: &Ui) -> Option<String> {
+        if !self.edtQaCaminho.visible(ui) {
+            return None;
+        }
+        Some(self.edtQaCaminho.text(ui).trim().to_string()).filter(|c| !c.is_empty())
+    }
+
+    // Mostra o campo de QA quando o app foi aberto para QA automatizado
+    pub(super) fn preparar_qa(&mut self, ui: &mut Ui) {
+        let qa = cfg!(feature = "qa") && std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty());
+        self.edtQaCaminho.set_visible(ui, qa);
+    }
+    // #endregion
+
     // #region Abrir e importar
     // Lê um diagrama salvo
     pub(super) fn abrir_arquivo(&mut self, ui: &mut Ui, caminho: &str) {
@@ -61,6 +78,10 @@ impl FrmBanco {
             Formato::DdlPostgres => ("SQL|*.sql", format!("{base}-postgres.sql"), "Salvar o DDL do PostgreSQL"),
             Formato::DdlMysql => ("SQL|*.sql", format!("{base}-mysql.sql"), "Salvar o DDL do MySQL"),
         };
+        if let Some(caminho) = self.caminho_qa(ui) {
+            self.exportar(ui, &caminho, formato);
+            return;
+        }
         self.data.exportar = Some(formato);
         self.dlgExportar.set_filter(ui, filtro);
         self.dlgExportar.set_file_name(ui, arquivo);

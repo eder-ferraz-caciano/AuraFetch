@@ -25,18 +25,36 @@ impl FrmBanco {
         Conexao {
             tipo: self.tipo(ui),
             host: self.edtHost.text(ui).trim().to_string(),
-            porta: self.edtPorta.text(ui).trim().parse().unwrap_or(0),
+            porta: conexao_banco::ler_porta(&self.edtPorta.text(ui)).unwrap_or(0),
             banco: self.edtBanco.text(ui).trim().to_string(),
             usuario: self.edtUsuario.text(ui).trim().to_string(),
             lembrar_senha: self.chkLembrar.checked(ui),
         }
+        .normalizada()
     }
 
-    // Troca de tipo: a porta padrão no placeholder e os campos que o SQLite não usa
+    // Troca de tipo: a porta padrão no campo, os campos que o SQLite não usa e o campo Banco
+    // de cada um (o caminho do arquivo não vai parar no nome do banco do servidor, e vice-versa)
     pub(super) fn tipo_mudou(&mut self, ui: &mut Ui) {
         let tipo = self.tipo(ui);
+        let anterior = self.data.tipo_anterior.replace(tipo);
         let sqlite = tipo == TipoBanco::Sqlite;
-        self.edtPorta.set_placeholder(ui, tipo.porta_padrao().to_string());
+        if let Some(antes) = anterior.filter(|a| *a != tipo) {
+            let era_sqlite = antes == TipoBanco::Sqlite;
+            if era_sqlite != sqlite {
+                let guardado = std::mem::take(&mut self.data.banco_do_outro);
+                self.data.banco_do_outro = self.edtBanco.text(ui);
+                self.edtBanco.set_text(ui, guardado);
+            }
+            // A porta que era a padrão do tipo anterior vira a padrão do novo
+            let porta = self.edtPorta.text(ui);
+            if porta.trim().is_empty() || porta.trim() == antes.porta_padrao().to_string() {
+                self.edtPorta.set_text(ui, if sqlite { String::new() } else { tipo.porta_padrao().to_string() });
+            }
+        } else if !sqlite && self.edtPorta.text(ui).trim().is_empty() {
+            self.edtPorta.set_text(ui, tipo.porta_padrao().to_string());
+        }
+        self.edtPorta.set_placeholder(ui, format!("{} (padrão)", tipo.porta_padrao()));
         for id in [self.pnlServidor.id(), self.lblServidor.id(), self.lblUsuario.id(), self.edtUsuario.id(), self.edtSenha.id(), self.chkLembrar.id()] {
             let _ = ui.set_prop(id, "visible", !sqlite);
         }
@@ -50,6 +68,13 @@ impl FrmBanco {
     // Conecta (só leitura) e lê o catálogo em segundo plano
     pub(super) fn ler_schema(&mut self, ui: &mut Ui) {
         let conexao = self.conexao_da_tela(ui);
+        if conexao.tipo != TipoBanco::Sqlite {
+            if let Err(erro) = conexao_banco::ler_porta(&self.edtPorta.text(ui)) {
+                self.lblConexao.set_text(ui, format!("⚠ {erro}"));
+                self.edtPorta.set_focus(ui);
+                return;
+            }
+        }
         if let Err(erro) = conexao.validar() {
             self.lblConexao.set_text(ui, format!("⚠ {erro}"));
             return;
@@ -123,7 +148,14 @@ impl FrmBanco {
     // Lê a lista salva e preenche o seletor
     pub(super) fn carregar_conexoes(&mut self, ui: &mut Ui) {
         let texto = self.stoBanco.read(ui, CHAVE_CONEXOES, "[]").unwrap_or_default();
-        self.data.conexoes = serde_json::from_str(&texto).unwrap_or_default();
+        // Normaliza e tira repetidas (as salvas antes de o SQLite ignorar host e porta)
+        let lidas: Vec<Conexao> = serde_json::from_str(&texto).unwrap_or_default();
+        self.data.conexoes.clear();
+        for c in lidas.into_iter().map(Conexao::normalizada) {
+            if !self.data.conexoes.iter().any(|j| j.chave() == c.chave()) {
+                self.data.conexoes.push(c);
+            }
+        }
         self.mostrar_conexoes(ui);
     }
 
@@ -155,9 +187,10 @@ impl FrmBanco {
         };
         let indice = TipoBanco::TODOS.iter().position(|t| *t == c.tipo).unwrap_or(0);
         self.cmbTipo.set_item_index(ui, indice as i64);
+        self.data.tipo_anterior = Some(c.tipo);
         self.tipo_mudou(ui);
         self.edtHost.set_text(ui, c.host.clone());
-        self.edtPorta.set_text(ui, if c.porta == 0 { String::new() } else { c.porta.to_string() });
+        self.edtPorta.set_text(ui, if c.tipo == TipoBanco::Sqlite { String::new() } else { c.porta_efetiva().to_string() });
         self.edtBanco.set_text(ui, c.banco.clone());
         self.edtUsuario.set_text(ui, c.usuario.clone());
         self.chkLembrar.set_checked(ui, c.lembrar_senha);

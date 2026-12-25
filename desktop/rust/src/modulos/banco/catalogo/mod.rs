@@ -66,7 +66,7 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
 
 // Roda uma consulta e devolve as linhas em texto
 fn consultar(db: &Db, sql: &str, oque: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
-    let linhas = db.query(sql, &[]).map_err(|e| format!("não foi possível ler as {oque} do catálogo: {e}"))?;
+    let linhas = db.query(sql, &[]).map_err(|e| format!("não foi possível ler as {oque} do catálogo: {}. A leitura foi interrompida; leia de novo.", crate::modulos::banco::conexao::limpar_erro(&e.to_string())))?;
     Ok(linhas.iter().map(linha_em_texto).collect())
 }
 

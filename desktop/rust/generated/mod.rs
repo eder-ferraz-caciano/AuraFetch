@@ -317,11 +317,14 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmZplDpl.btnLabelary_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnLabelary_click));
     ui.register_form_class("frmBanco", FrmBanco::bind);
     ui.register_handler("frmBanco.frmBanco_show", aylis::prelude::instances::form_handler(FrmBanco::frmBanco_show));
+    ui.register_handler("frmBanco.frmBanco_keyDown", aylis::prelude::instances::form_handler(FrmBanco::frmBanco_keyDown));
     ui.register_handler("frmBanco.dlgAbrir_select", aylis::prelude::instances::form_handler(FrmBanco::dlgAbrir_select));
     ui.register_handler("frmBanco.dlgImportar_select", aylis::prelude::instances::form_handler(FrmBanco::dlgImportar_select));
     ui.register_handler("frmBanco.dlgSqlite_select", aylis::prelude::instances::form_handler(FrmBanco::dlgSqlite_select));
     ui.register_handler("frmBanco.dlgExportar_select", aylis::prelude::instances::form_handler(FrmBanco::dlgExportar_select));
     ui.register_handler("frmBanco.btnNovo_click", aylis::prelude::instances::form_handler(FrmBanco::btnNovo_click));
+    ui.register_handler("frmBanco.btnDesfazer_click", aylis::prelude::instances::form_handler(FrmBanco::btnDesfazer_click));
+    ui.register_handler("frmBanco.btnRefazer_click", aylis::prelude::instances::form_handler(FrmBanco::btnRefazer_click));
     ui.register_handler("frmBanco.btnAbrir_click", aylis::prelude::instances::form_handler(FrmBanco::btnAbrir_click));
     ui.register_handler("frmBanco.btnSalvar_click", aylis::prelude::instances::form_handler(FrmBanco::btnSalvar_click));
     ui.register_handler("frmBanco.btnImportarSql_click", aylis::prelude::instances::form_handler(FrmBanco::btnImportarSql_click));
