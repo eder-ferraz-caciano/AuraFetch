@@ -51,7 +51,7 @@ O exemplo completo, que roda contra a API do manejo-animais, está em [exemplos/
 
 | Campo | Exemplo |
 |---|---|
-| `status` | `200`, `"2xx"`, `"200-299"`, `[200, 204]` |
+| `status` | `200`, `"2xx"`, `"200-299"`, `[200, 204]`. Sem `status`, 4xx e 5xx contam como falha (escreva `status: 404` se for o esperado) |
 | `tempo_max_ms` | `800` |
 | `headers` | `Content-Type: application/json` (exato), `{ contem: json }`, `{ regex: '^W/' }`, `{ existe: false }` |
 | `corpo_parcial` | o JSON da resposta contém este (objetos em parte) |

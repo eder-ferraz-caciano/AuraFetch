@@ -152,6 +152,24 @@ pub fn testar(args: &[String]) -> i32 {
         so_caso: comando.caso.clone(),
         ..Default::default()
     };
+    // Ambiente que nenhuma suíte tem é erro de comando (2), não falha de teste
+    if let Some(amb) = &comando.ambiente
+        && !entradas.iter().any(|e| e.suite.ambientes.contains_key(amb))
+    {
+        let mut todos: Vec<&str> = entradas
+            .iter()
+            .flat_map(|e| e.suite.ambientes.keys().map(String::as_str))
+            .collect();
+        todos.sort();
+        todos.dedup();
+        let lista = if todos.is_empty() {
+            "nenhum".to_string()
+        } else {
+            todos.join(", ")
+        };
+        eprintln!("Nenhuma suíte tem o ambiente \"{amb}\" (há: {lista}).");
+        return 2;
+    }
     if let Some(nome) = &comando.caso
         && !entradas
             .iter()

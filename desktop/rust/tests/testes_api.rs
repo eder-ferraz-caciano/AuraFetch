@@ -322,8 +322,11 @@ fn linha_de_comando_sai_com_o_codigo_certo() {
     assert_eq!(r.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&r.stderr).contains("falta a url"));
     let r = rodar(&[ok.to_str().unwrap(), "-a", "prod"]);
-    assert_eq!(r.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&r.stdout).contains("não tem o ambiente \"prod\" (tem: dev)"));
+    assert_eq!(r.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&r.stderr)
+            .contains("Nenhuma suíte tem o ambiente \"prod\" (há: dev)")
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
 // #endregion

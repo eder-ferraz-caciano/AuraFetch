@@ -125,8 +125,17 @@ pub fn comparadores(r: &RegraJson) -> Result<(), String> {
 pub fn avaliar(espera: &Espera, r: &Resposta) -> Vec<Verificacao> {
     let mut v = Vec::new();
     let json: Option<Value> = serde_json::from_slice(&r.corpo).ok();
-    if let Some(s) = &espera.status {
-        v.push(status(s, r.status));
+    match &espera.status {
+        Some(s) => v.push(status(s, r.status)),
+        // Sem status pedido, 4xx e 5xx são falha (como no Runner): um login com a senha
+        // errada não passa calado
+        None => v.push(Verificacao {
+            descricao: "status (padrão)".into(),
+            passou: r.status < 400,
+            esperado: "< 400".into(),
+            obtido: r.status.to_string(),
+            diff: Vec::new(),
+        }),
     }
     if let Some(max) = espera.tempo_max_ms {
         let ms = r.tempo_us as f64 / 1000.0;
@@ -540,7 +549,8 @@ mod testes {
                 json: vec![regra(y)],
                 ..Default::default()
             };
-            let v = &avaliar(&espera, &r)[0];
+            let todas = avaliar(&espera, &r);
+            let v = todas.last().unwrap();
             assert_eq!(v.passou, quer, "{y}: {v:?}");
         }
         assert!(
