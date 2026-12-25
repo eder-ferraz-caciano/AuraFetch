@@ -19,6 +19,22 @@ use crate::modulos::http::modelo::{
 };
 use crate::modulos::http::{armazenamento, intercambio, montagem, pares, runner, websocket};
 
+// #region Assuntos
+// Os auxiliares de cada assunto da tela, num arquivo cada (os handlers ficam aqui)
+mod arvore;
+mod editor;
+mod pasta_workspace;
+mod historico;
+mod tela_envio;
+mod resposta;
+mod gravacao;
+mod auxiliares;
+mod importar_exportar;
+mod tela_websocket;
+mod tela_runner;
+mod confirmacao;
+// #endregion
+
 // #region Estado
 /// O estado da tela: a coleção carregada, o nó aberto, o envio em andamento e o console.
 #[derive(Default)]
@@ -263,38 +279,6 @@ impl FrmHttp {
         self.lembrar_ramo(ui, false);
     }
 
-    // Guarda no nó se o ramo ficou aberto
-    fn lembrar_ramo(&mut self, ui: &mut Ui, aberto: bool) {
-        let caminho = ui
-            .get::<TreeView>(self.trvColecao.id())
-            .and_then(|t| t.last_toggled());
-        let Some(id) = caminho.and_then(|c| exibicao::id_de(&self.data.caminhos, &c)) else {
-            return;
-        };
-        if let Some(no) = modelo::achar_mut(&mut self.data.banco.collection, &id) {
-            no.expanded = Some(aberto);
-            self.agendar_gravacao(ui);
-        }
-    }
-
-    // Refaz a árvore a partir da coleção e mantém o nó aberto escolhido
-    fn redesenhar_arvore(&mut self, ui: &mut Ui) {
-        let (nos, caminhos) = exibicao::arvore(&self.data.banco.collection);
-        let escolhido = self
-            .data
-            .atual
-            .as_deref()
-            .and_then(|id| exibicao::caminho_de(&caminhos, id));
-        self.data.caminhos = caminhos;
-        if let Some(arvore) = ui.get_mut::<TreeView>(self.trvColecao.id()) {
-            arvore.set_nodes(nos);
-            arvore.set_selected_path(escolhido);
-        }
-        ui.invalidate();
-        let tem = self.data.atual.is_some();
-        self.btnDuplicar.set_enabled(ui, tem);
-        self.btnExcluir.set_enabled(ui, tem);
-    }
     // #endregion
 
     // #region Coleção
@@ -330,114 +314,9 @@ impl FrmHttp {
         self.pedir_exclusao(ui);
     }
 
-    // Põe um nó novo na pasta ou workspace do nó aberto (sem workspace, cria um)
-    fn incluir(&mut self, ui: &mut Ui, no: No) {
-        if self.data.banco.collection.is_empty() {
-            self.data
-                .banco
-                .collection
-                .push(modelo::novo_workspace("Meu workspace"));
-        }
-        let aberto = self
-            .data
-            .atual
-            .as_deref()
-            .and_then(|id| modelo::achar(&self.data.banco.collection, id))
-            .cloned();
-        let destino = match aberto {
-            Some(n) if n.tipo != "request" => n.id,
-            Some(n) => self
-                .pai_de(&n.id)
-                .unwrap_or_else(|| self.data.banco.collection[0].id.clone()),
-            None => self.data.banco.collection[0].id.clone(),
-        };
-        let novo = no.id.clone();
-        let _ = modelo::inserir(&mut self.data.banco.collection, &destino, no);
-        self.depois_de_mudar(ui, Some(novo));
-    }
-
-    // O id do pai de um nó
-    fn pai_de(&self, id: &str) -> Option<String> {
-        let trilha = modelo::caminho(&self.data.banco.collection, id);
-        trilha.len().checked_sub(2).map(|i| trilha[i].id.clone())
-    }
-
-    // Depois de criar, duplicar ou excluir: grava, redesenha e abre o nó
-    fn depois_de_mudar(&mut self, ui: &mut Ui, abrir: Option<String>) {
-        self.gravar_agora(ui);
-        self.data.atual = abrir.clone();
-        self.redesenhar_arvore(ui);
-        self.abrir(ui, abrir);
-    }
     // #endregion
 
     // #region Editor
-    // Mostra o nó no editor do tipo dele (requisição, pasta, workspace) ou o estado vazio
-    fn abrir(&mut self, ui: &mut Ui, id: Option<String>) {
-        // Trocar de item não cancela o envio nem fecha o WebSocket: os dois ficam presos à
-        // requisição deles, e a resposta (ou a conversa) volta quando ela é reaberta
-        self.data.atual = id.clone();
-        self.fechar_confirmacao(ui);
-        self.edtQaCaminho.set_visible(ui, modo_qa());
-        self.mostrar_sem_resposta(ui);
-        let no = id
-            .as_deref()
-            .and_then(|i| modelo::achar(&self.data.banco.collection, i))
-            .cloned();
-        self.redesenhar_arvore(ui);
-        self.mostrar_ambientes_do_workspace(ui);
-        let Some(no) = no else {
-            self.painel(ui, "");
-            return;
-        };
-        self.edtNome.set_text(ui, no.name.clone());
-        self.painel(ui, &no.tipo);
-        match no.tipo.as_str() {
-            "folder" => self.abrir_pasta(ui, &no),
-            "workspace" => self.abrir_workspace(ui, &no),
-            _ => {
-                if let Some(r) = no.request.as_ref() {
-                    self.abrir_requisicao(ui, r);
-                    // Depois do editor: preencher o método não pode apagar a resposta guardada
-                    if r.method != "WS" {
-                        self.restaurar_resposta(ui);
-                    }
-                }
-            }
-        }
-    }
-
-    // Preenche o editor da requisição
-    fn abrir_requisicao(&mut self, ui: &mut Ui, r: &Requisicao) {
-        // Método fora da lista (arquivo editado à mão): avisa, o envio recusa com mensagem
-        if !METODOS.contains(&r.method.to_uppercase().as_str()) {
-            self.aviso(
-                ui,
-                &format!(
-                    "⚠ Método {} não suportado: escolha um no combo.",
-                    crate::compartilhado::texto::valor(&r.method)
-                ),
-            );
-        }
-        let metodo = METODOS
-            .iter()
-            .position(|m| *m == r.method.to_uppercase())
-            .unwrap_or(0);
-        self.cmbMetodo.set_item_index(ui, metodo as i64);
-        self.edtUrl.set_text(ui, r.url.clone());
-        self.memParams
-            .set_text(ui, pares::escrever_params(&r.query_params, &r.params));
-        self.memHeaders
-            .set_text(ui, pares::escrever(&r.headers, ": "));
-        let auth = AUTH.iter().position(|a| *a == r.auth.tipo).unwrap_or(0);
-        self.cmbAuth.set_item_index(ui, auth as i64);
-        self.mostrar_auth(ui, r);
-        let corpo = CORPOS.iter().position(|c| *c == r.body_type).unwrap_or(1);
-        self.cmbCorpo.set_item_index(ui, corpo as i64);
-        self.mostrar_corpo(ui, r);
-        self.aviso(ui, "");
-        self.modo_ws(ui, r.method == "WS");
-    }
 
     // Muda o nome do nó (e da requisição) e a árvore
     pub fn edtNome_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
@@ -577,24 +456,6 @@ impl FrmHttp {
         }
     }
 
-    // Os campos da auth da requisição, com o que a pasta passa quando é herdada
-    fn mostrar_auth(&self, ui: &mut Ui, r: &Requisicao) {
-        let dica = match r.auth.tipo.as_str() {
-            "inherit" => {
-                let id = self.data.atual.clone().unwrap_or_default();
-                let herdada = montagem::auth_herdada(&self.data.banco, &id);
-                match herdada.tipo.as_str() {
-                    "none" => {
-                        "Herdando da pasta: nenhuma pasta acima define autenticação.".to_string()
-                    }
-                    tipo => format!("Herdando da pasta: {}.", nome_auth(tipo)),
-                }
-            }
-            "none" => "Sem autenticação.".to_string(),
-            _ => "Use {{variavel}} para não deixar o segredo na requisição.".to_string(),
-        };
-        mostrar_auth_em(ui, self.controles_requisicao(), &r.auth, &dica);
-    }
     // #endregion
 
     // #region Corpo
@@ -662,96 +523,9 @@ impl FrmHttp {
         }
     }
 
-    // O editor do corpo de cada tipo (JSON, formulário em linhas, arquivo, nada)
-    fn mostrar_corpo(&self, ui: &mut Ui, r: &Requisicao) {
-        let binario = r.body_type == "binary";
-        let graphql = r.body_type == "graphql";
-        self.pnlGraphqlVars.set_visible(ui, graphql);
-        if graphql {
-            self.memGraphqlVariaveis
-                .set_text(ui, r.graphql_variables.clone().unwrap_or_default());
-        }
-        self.edtArquivo.set_visible(ui, binario);
-        self.btnArquivo.set_visible(ui, binario);
-        self.edtArquivo.set_text(
-            ui,
-            r.binary_file
-                .as_ref()
-                .map(|a| a.path.clone())
-                .unwrap_or_default(),
-        );
-        let (texto, sintaxe, dica, editavel) = match r.body_type.as_str() {
-            "json" => (
-                r.body.clone(),
-                "json",
-                "Corpo JSON (aceita {{variaveis}})",
-                true,
-            ),
-            "urlencoded" => (
-                pares::escrever_form(&r.form_data),
-                "",
-                "Uma linha por campo: chave = valor. # desliga a linha.",
-                true,
-            ),
-            "form-data" => (
-                pares::escrever_form(&r.form_data),
-                "",
-                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo. # desliga a linha.",
-                true,
-            ),
-            "text" => (
-                r.body.clone(),
-                "",
-                "Corpo em texto puro (text/plain; aceita {{variaveis}})",
-                true,
-            ),
-            "xml" => (
-                r.body.clone(),
-                "xml",
-                "Corpo XML (application/xml; aceita {{variaveis}})",
-                true,
-            ),
-            "graphql" => (
-                r.graphql_query.clone().unwrap_or_default(),
-                "graphql",
-                "query { usuario(id: $id) { nome } } (vai como JSON {query, variables})",
-                true,
-            ),
-            "binary" => (
-                String::new(),
-                "",
-                "O corpo é o arquivo escolhido acima (até 50 MB).",
-                false,
-            ),
-            _ => (String::new(), "", "Sem corpo.", false),
-        };
-        crate::compartilhado::realce::sintaxe_segura(ui, self.memCorpo.id(), sintaxe, &texto);
-        let _ = ui.set_prop(self.memCorpo.id(), "placeholder", dica);
-        let _ = ui.set_prop(self.memCorpo.id(), "read_only", !editavel);
-        self.memCorpo.set_text(ui, texto);
-    }
     // #endregion
 
     // #region Pasta
-    // Preenche o editor da pasta: auth, headers e variáveis que ela passa
-    fn abrir_pasta(&mut self, ui: &mut Ui, no: &No) {
-        let config = no.folder_config.clone().unwrap_or_default();
-        let auth = AUTH
-            .iter()
-            .position(|a| *a == config.auth.tipo)
-            .unwrap_or(1);
-        self.cmbAuthPasta.set_item_index(ui, auth as i64);
-        self.mostrar_auth_pasta(ui, &config.auth);
-        self.memHeadersPasta.set_text(
-            ui,
-            pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
-        );
-        self.abrir_runner(ui, no);
-        self.memVariaveisPasta.set_text(
-            ui,
-            pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
-        );
-    }
 
     // Troca o tipo de auth da pasta
     pub fn cmbAuthPasta_change(
@@ -842,48 +616,9 @@ impl FrmHttp {
         }
     }
 
-    // Os campos da auth da pasta (herdar = o que a pasta de cima passa)
-    fn mostrar_auth_pasta(&self, ui: &mut Ui, auth: &Auth) {
-        let dica = match auth.tipo.as_str() {
-            "inherit" | "none" => "As requisições desta pasta usam a auth da pasta de cima (se houver).".to_string(),
-            _ => "As requisições com Auth \"Herdar da pasta\" usam esta. Use {{variavel}} para o segredo.".to_string(),
-        };
-        mostrar_auth_em(ui, self.controles_pasta(), auth, &dica);
-    }
     // #endregion
 
     // #region Workspace e ambientes
-    // Preenche o editor do workspace: ambientes, globais e histórico
-    fn abrir_workspace(&mut self, ui: &mut Ui, no: &No) {
-        self.abrir_runner(ui, no);
-        let config = no.workspace_config.clone().unwrap_or_default();
-        let ativo = config.active_environment_id.clone();
-        let editar = ativo.or_else(|| config.environments.first().map(|a| a.id.clone()));
-        self.mostrar_ambiente_editado(ui, editar);
-        self.memGlobais
-            .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
-        self.mostrar_historico(ui);
-    }
-
-    // O combo de cima: os ambientes do workspace do nó aberto e o ativo
-    fn mostrar_ambientes_do_workspace(&mut self, ui: &mut Ui) {
-        let config = self
-            .workspace_atual()
-            .and_then(|w| w.workspace_config.clone())
-            .unwrap_or_default();
-        let mut nomes = vec!["Sem ambiente".to_string()];
-        nomes.extend(config.environments.iter().map(|a| nome_ambiente(a)));
-        self.data.ambientes_ids = config.environments.iter().map(|a| a.id.clone()).collect();
-        let indice = config
-            .active_environment_id
-            .as_deref()
-            .and_then(|id| self.data.ambientes_ids.iter().position(|a| a == id))
-            .map_or(0, |i| i + 1);
-        self.cmbAmbiente.set_items(ui, &nomes);
-        self.cmbAmbiente.set_item_index(ui, indice as i64);
-        self.cmbAmbiente
-            .set_enabled(ui, self.workspace_atual().is_some());
-    }
 
     // Trocou o ambiente ativo
     pub fn cmbAmbiente_change(
@@ -1017,75 +752,9 @@ impl FrmHttp {
         }
     }
 
-    // Mostra um ambiente no editor (nome e variáveis)
-    fn mostrar_ambiente_editado(&mut self, ui: &mut Ui, id: Option<String>) {
-        let ambientes = self.ambientes();
-        let nomes: Vec<String> = ambientes.iter().map(nome_ambiente).collect();
-        let indice = id
-            .as_deref()
-            .and_then(|i| ambientes.iter().position(|a| a.id == i));
-        let ambiente = indice.and_then(|i| ambientes.get(i)).cloned();
-        self.data.ambiente_editado = ambiente.as_ref().map(|a| a.id.clone());
-        self.cmbAmbienteEditar.set_items(ui, &nomes);
-        self.cmbAmbienteEditar
-            .set_item_index(ui, indice.map_or(-1, |i| i as i64));
-        let tem = ambiente.is_some();
-        self.edtNomeAmbiente.set_enabled(ui, tem);
-        self.btnExcluirAmbiente.set_enabled(ui, tem);
-        let _ = ui.set_prop(self.memVariaveisAmbiente.id(), "read_only", !tem);
-        self.edtNomeAmbiente.set_text(
-            ui,
-            ambiente
-                .as_ref()
-                .map(|a| a.name.clone())
-                .unwrap_or_default(),
-        );
-        self.memVariaveisAmbiente.set_text(
-            ui,
-            ambiente
-                .map(|a| pares::escrever_variaveis(&a.variables))
-                .unwrap_or_default(),
-        );
-    }
-
-    // Os ambientes do workspace do nó aberto
-    fn ambientes(&self) -> Vec<Ambiente> {
-        self.workspace_atual()
-            .and_then(|w| w.workspace_config.as_ref())
-            .map(|c| c.environments.clone())
-            .unwrap_or_default()
-    }
-
-    // O ambiente ativo do workspace do nó aberto
-    fn ambiente_do_atual(&self) -> Option<Ambiente> {
-        self.workspace_atual().and_then(montagem::ambiente_ativo)
-    }
-
-    // Altera o ambiente editado; diz se mudou
-    fn alterar_ambiente(&mut self, mudar: impl FnOnce(&mut Ambiente) -> bool) -> bool {
-        let Some(id) = self.data.ambiente_editado.clone() else {
-            return false;
-        };
-        self.workspace_atual_mut()
-            .and_then(|w| w.workspace_config.as_mut())
-            .and_then(|c| c.environments.iter_mut().find(|a| a.id == id))
-            .is_some_and(mudar)
-    }
     // #endregion
 
     // #region Histórico e console
-    // A lista do histórico do workspace do nó aberto
-    fn mostrar_historico(&mut self, ui: &mut Ui) {
-        let historico = self
-            .workspace_atual()
-            .and_then(|w| w.workspace_config.as_ref())
-            .map(|c| c.history.clone())
-            .unwrap_or_default();
-        self.data.historico_ids = historico.iter().map(|h| h.request_id.clone()).collect();
-        let linhas: Vec<String> = historico.iter().map(linha_historico).collect();
-        self.lstHistorico.set_items(ui, &linhas);
-        self.btnLimparHistorico.set_enabled(ui, !linhas.is_empty());
-    }
 
     // Clicou num envio do histórico: abre a requisição (se ainda existe)
     pub fn lstHistorico_change(
@@ -1122,18 +791,6 @@ impl FrmHttp {
         self.memConsole.set_text(ui, "");
     }
 
-    // Escreve uma linha no console (com a hora)
-    fn log(&mut self, ui: &mut Ui, texto: &str) {
-        let hora = chrono::Local::now().format("%H:%M:%S").to_string();
-        for linha in texto.lines() {
-            self.data.console.push_back(format!("{hora}  {linha}"));
-        }
-        while self.data.console.len() > CONSOLE_MAXIMO {
-            self.data.console.pop_front();
-        }
-        let tudo: Vec<&str> = self.data.console.iter().map(String::as_str).collect();
-        self.memConsole.set_text(ui, tudo.join("\n"));
-    }
     // #endregion
 
     // #region Envio
@@ -1252,25 +909,6 @@ impl FrmHttp {
         );
     }
 
-    // Cancela a espera: a tela volta na hora e a resposta, se chegar, é descartada (o ureq não
-    // interrompe uma requisição em andamento; o socket fecha sozinho no prazo)
-    fn cancelar_envio(&mut self, ui: &mut Ui) {
-        self.data.geracao += 1;
-        if let Some(sinal) = self.data.cancelar_envio.take() {
-            sinal.store(true, std::sync::atomic::Ordering::SeqCst);
-        }
-        self.enviando(ui, None);
-        self.lblStatus.set_text(ui, "Cancelado.");
-        self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
-    }
-
-    // Enquanto espera, o Enviar vira Cancelar (um clique nunca dispara outra requisição)
-    fn enviando(&mut self, ui: &mut Ui, requisicao: Option<String>) {
-        self.data.em_voo = requisicao;
-        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
-        self.modo_ws(ui, ws);
-    }
-
     /// Quantas respostas ficam guardadas por requisição (as mais recentes).
     const RESPOSTAS_GUARDADAS: usize = 10;
     /// Acima disso, só as 2 respostas mais novas guardam o corpo.
@@ -1278,197 +916,9 @@ impl FrmHttp {
     /// Marca, no começo do texto, a resposta descartada (não é erro).
     const DESCARTADA: &'static str = "\u{1}";
 
-    // Guarda a resposta (ou o erro) da requisição, substituindo a anterior dela
-    fn guardar_resposta(&mut self, id: &str, resultado: Result<Resposta, String>) {
-        self.data.ultimas.retain(|(i, _)| i != id);
-        // Memória: só as 2 últimas guardam um corpo grande inteiro (8 envios de 5,7 MB
-        // deixavam o app em 240 MB); as mais antigas viram um aviso para enviar de novo
-        let total = self.data.ultimas.len();
-        for (_, guardada) in self.data.ultimas.iter_mut().take(total.saturating_sub(1)) {
-            if let Ok(r) = guardada
-                && r.corpo.len() > Self::CORPO_GUARDADO
-            {
-                let tamanho =
-                    format!("{:.1}", r.corpo.len() as f64 / 1_048_576.0).replace('.', ",");
-                *guardada = Err(format!(
-                    "{}A resposta ({tamanho} MB) não ficou guardada, para economizar memória.",
-                    Self::DESCARTADA
-                ));
-            }
-        }
-        self.data.ultimas.push((id.to_string(), resultado));
-        let sobra = self
-            .data
-            .ultimas
-            .len()
-            .saturating_sub(Self::RESPOSTAS_GUARDADAS);
-        self.data.ultimas.drain(..sobra);
-    }
-
-    // Mostra o que a requisição aberta já tem: envio em andamento, resposta ou erro guardado
-    fn restaurar_resposta(&mut self, ui: &mut Ui) {
-        let Some(atual) = self.data.atual.clone() else {
-            return;
-        };
-        if self.data.em_voo.as_ref() == Some(&atual) {
-            self.lblStatus.set_text(ui, "Enviando…");
-            estados::mostrar(
-                ui,
-                self.estResposta.id(),
-                self.memResposta.id(),
-                Estado::Carregando("Esperando a resposta (Cancelar interrompe a espera)."),
-            );
-            return;
-        }
-        let guardada = self
-            .data
-            .ultimas
-            .iter()
-            .find(|(i, _)| *i == atual)
-            .map(|(_, r)| r.clone());
-        match guardada {
-            Some(Ok(resposta)) => self.mostrar_resposta(ui, resposta),
-            Some(Err(aviso)) if aviso.starts_with(Self::DESCARTADA) => {
-                // Descartada para economizar memória: informação, com "Enviar de novo"
-                let aviso = &aviso[Self::DESCARTADA.len()..];
-                self.mostrar_sem_resposta(ui);
-                estados::mostrar(
-                    ui,
-                    self.estResposta.id(),
-                    self.memResposta.id(),
-                    Estado::Info {
-                        titulo: "Resposta não guardada",
-                        texto: aviso,
-                        acao: "Enviar de novo",
-                    },
-                );
-                self.lblStatus.set_text(ui, aviso);
-            }
-            Some(Err(erro)) => {
-                self.mostrar_sem_resposta(ui);
-                estados::mostrar(
-                    ui,
-                    self.estResposta.id(),
-                    self.memResposta.id(),
-                    Estado::Erro(&erro),
-                );
-                self.lblStatus.set_text(ui, format!("✖ {erro}"));
-            }
-            None => {}
-        }
-    }
-
-    // Guarda o envio no histórico do workspace
-    fn registrar_historico(&mut self, id: &str, metodo: &str, url: &str, status: i64) {
-        let nome = modelo::achar(&self.data.banco.collection, id)
-            .map(|n| n.name.clone())
-            .unwrap_or_default();
-        let workspace = modelo::caminho(&self.data.banco.collection, id)
-            .first()
-            .map(|w| w.id.clone());
-        let Some(w) =
-            workspace.and_then(|w| modelo::achar_mut(&mut self.data.banco.collection, &w))
-        else {
-            return;
-        };
-        let config = w.workspace_config.get_or_insert_with(Default::default);
-        config.history.insert(
-            0,
-            Historico {
-                id: modelo::novo_id(),
-                request_id: id.to_string(),
-                request_name: nome,
-                method: metodo.to_string(),
-                url: url.to_string(),
-                timestamp: crate::compartilhado::datas::agora_iso(),
-                status,
-            },
-        );
-        config.history.truncate(HISTORICO_MAXIMO);
-    }
     // #endregion
 
     // #region Resposta
-    // Mostra status, corpo (ou imagem) e headers
-    fn mostrar_resposta(&mut self, ui: &mut Ui, resposta: Resposta) {
-        self.lblStatus.set_text(ui, exibicao::status(&resposta));
-        let imagem = resposta.tipo == "image";
-        self.estResposta.set_visible(ui, false);
-        self.imgResposta.set_visible(ui, imagem);
-        self.memResposta.set_visible(ui, !imagem);
-        if imagem {
-            self.imgResposta.set_image_bytes(ui, &resposta.corpo);
-        }
-        let texto = exibicao::corpo(&resposta);
-        crate::compartilhado::realce::sintaxe_segura(
-            ui,
-            self.memResposta.id(),
-            exibicao::sintaxe(&resposta),
-            &texto,
-        );
-        self.memResposta.set_text(ui, texto);
-        self.memHeadersResposta
-            .set_text(ui, exibicao::headers(&resposta));
-        self.btnCopiarResposta
-            .set_enabled(ui, !resposta.corpo.is_empty());
-        self.btnSalvarResposta
-            .set_enabled(ui, !resposta.corpo.is_empty());
-        self.data.resposta = Some(resposta);
-    }
-
-    // Volta ao estado "sem resposta"
-    // Falhou antes de sair: o motivo fica na área da resposta (aba Corpo), no aviso, no status e
-    // num toast; a resposta anterior some
-    fn falha_antes_do_envio(&mut self, ui: &mut Ui, erro: &str) {
-        self.log(ui, &format!("✖ {erro}"));
-        self.mostrar_sem_resposta(ui);
-        self.tabResposta.set_tab_index(ui, 0);
-        estados::mostrar(
-            ui,
-            self.estResposta.id(),
-            self.memResposta.id(),
-            Estado::Erro(&format!("Não enviado: {erro}")),
-        );
-        // O motivo curto no status (a primeira frase, até 70 letras)
-        let curto: String = erro
-            .split(": ")
-            .next()
-            .unwrap_or(erro)
-            .trim_end_matches('.')
-            .chars()
-            .take(70)
-            .collect();
-        self.lblStatus.set_text(ui, format!("✖ Não enviado: {curto}"));
-        self.aviso(ui, &format!("✖ {erro}"));
-        crate::compartilhado::avisos::erro(ui, "Não enviado", erro);
-    }
-
-    // Retorno de importar/exportar: fica à vista no painel da coleção (e vai para o Console)
-    fn aviso_colecao(&mut self, ui: &mut Ui, texto: &str) {
-        self.log(ui, texto);
-        self.lblColecaoAviso.set_text(ui, texto);
-        self.lblColecaoAviso.set_visible(ui, !texto.is_empty());
-    }
-
-    fn mostrar_sem_resposta(&mut self, ui: &mut Ui) {
-        self.data.resposta = None;
-        estados::mostrar(
-            ui,
-            self.estResposta.id(),
-            self.memResposta.id(),
-            Estado::Vazio {
-                titulo: "Sem resposta ainda",
-                texto: "Clique em Enviar (ou Enter na URL) para ver o status, o tempo, o corpo e os headers.",
-                icone: "material:send",
-            },
-        );
-        self.imgResposta.set_visible(ui, false);
-        self.lblStatus.set_text(ui, "Resposta");
-        self.memResposta.set_text(ui, "");
-        self.memHeadersResposta.set_text(ui, "");
-        self.btnCopiarResposta.set_enabled(ui, false);
-        self.btnSalvarResposta.set_enabled(ui, false);
-    }
 
     // Copia o corpo da resposta (o texto inteiro, mesmo o que não coube na tela)
     pub fn btnCopiarResposta_click(
@@ -1537,145 +987,16 @@ impl FrmHttp {
     // #endregion
 
     // #region Gravação
-    // Grava daqui a pouco (várias teclas viram uma gravação)
-    fn agendar_gravacao(&mut self, ui: &mut Ui) {
-        self.tmrGravar.set_enabled(ui, false);
-        self.tmrGravar.set_enabled(ui, true);
-        self.atualizar_codigo(ui);
-    }
 
     // A pausa acabou: grava
     pub fn tmrGravar_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         self.gravar_agora(ui);
     }
 
-    // Grava a coleção agora (sem arquivo válido, não grava por cima)
-    fn gravar_agora(&mut self, ui: &mut Ui) {
-        self.tmrGravar.set_enabled(ui, false);
-        if self.data.arquivo.as_os_str().is_empty() {
-            return;
-        }
-        // No arquivo, só a marca: as senhas e tokens vão para o chaveiro do sistema
-        let (copia, aviso) = crate::modulos::http::segredos::para_gravar(&self.data.banco);
-        if let Some(aviso) = aviso
-            && !self.data.aviso_cofre
-        {
-            self.data.aviso_cofre = true;
-            self.aviso(ui, &format!("⚠ {aviso}"));
-            self.log(ui, &format!("⚠ {aviso}"));
-        }
-        if let Err(erro) = armazenamento::gravar(&self.data.arquivo, &copia) {
-            self.aviso(ui, &format!("✖ {erro}"));
-            self.log(ui, &format!("✖ {erro}"));
-        }
-    }
     // #endregion
 
     // #region Auxiliares
-    // O nó aberto, para alterar
-    fn no_atual_mut(&mut self) -> Option<&mut No> {
-        let id = self.data.atual.clone()?;
-        modelo::achar_mut(&mut self.data.banco.collection, &id)
-    }
 
-    // A requisição aberta
-    fn requisicao_atual(&self) -> Option<&Requisicao> {
-        let id = self.data.atual.as_deref()?;
-        modelo::achar(&self.data.banco.collection, id)?
-            .request
-            .as_ref()
-    }
-
-    // A configuração da pasta aberta
-    fn pasta_atual(&self) -> Option<&ConfigPasta> {
-        let id = self.data.atual.as_deref()?;
-        modelo::achar(&self.data.banco.collection, id)?
-            .folder_config
-            .as_ref()
-    }
-
-    // O workspace do nó aberto
-    fn workspace_atual(&self) -> Option<&No> {
-        let id = self.data.atual.as_deref()?;
-        modelo::caminho(&self.data.banco.collection, id)
-            .first()
-            .copied()
-    }
-
-    // O workspace do nó aberto, para alterar
-    fn workspace_atual_mut(&mut self) -> Option<&mut No> {
-        let id = self.workspace_atual()?.id.clone();
-        modelo::achar_mut(&mut self.data.banco.collection, &id)
-    }
-
-    // Altera a requisição aberta; diz se algo mudou
-    fn alterar(&mut self, mudar: impl FnOnce(&mut Requisicao) -> bool) -> bool {
-        self.no_atual_mut()
-            .and_then(|n| n.request.as_mut())
-            .is_some_and(mudar)
-    }
-
-    // Altera a configuração da pasta aberta; diz se algo mudou
-    fn alterar_pasta(&mut self, mudar: impl FnOnce(&mut ConfigPasta) -> bool) -> bool {
-        self.no_atual_mut()
-            .filter(|n| n.tipo == "folder")
-            .map(|n| n.folder_config.get_or_insert_with(ConfigPasta::default))
-            .is_some_and(mudar)
-    }
-
-    // A linha de aviso em cima do editor (vazia some)
-    fn aviso(&self, ui: &mut Ui, texto: &str) {
-        self.lblAviso.set_text(ui, texto);
-        self.lblAviso.set_visible(ui, !texto.is_empty());
-    }
-
-    // Mostra o painel do tipo do nó (requisição, pasta, workspace) ou o estado vazio
-    fn painel(&self, ui: &mut Ui, tipo: &str) {
-        self.estVazio.set_visible(ui, tipo.is_empty());
-        self.pnlNome.set_visible(ui, !tipo.is_empty());
-        self.pnlRequisicao.set_visible(ui, tipo == "request");
-        if tipo != "request" {
-            self.pnlWs.set_visible(ui, false);
-        }
-        self.pnlPasta.set_visible(ui, tipo == "folder");
-        self.pnlWorkspace.set_visible(ui, tipo == "workspace");
-        let dica = match tipo {
-            "folder" => "Nome da pasta",
-            "workspace" => "Nome do workspace",
-            _ => "Nome da requisição",
-        };
-        let _ = ui.set_prop(self.edtNome.id(), "placeholder", dica);
-    }
-
-    // Os controles da auth da requisição
-    fn controles_requisicao(&self) -> ControlesAuth {
-        ControlesAuth {
-            tipo: self.cmbAuth,
-            onde: self.cmbApiKeyOnde,
-            painel1: self.pnlAuth1,
-            painel2: self.pnlAuth2,
-            rotulo1: self.lblAuth1,
-            rotulo2: self.lblAuth2,
-            campo1: self.edtAuth1,
-            campo2: self.edtAuth2,
-            dica: self.lblAuthHerdada,
-        }
-    }
-
-    // Os controles da auth da pasta
-    fn controles_pasta(&self) -> ControlesAuth {
-        ControlesAuth {
-            tipo: self.cmbAuthPasta,
-            onde: self.cmbApiKeyOndePasta,
-            painel1: self.pnlAuthPasta1,
-            painel2: self.pnlAuthPasta2,
-            rotulo1: self.lblAuthPasta1,
-            rotulo2: self.lblAuthPasta2,
-            campo1: self.edtAuthPasta1,
-            campo2: self.edtAuthPasta2,
-            dica: self.lblAuthPastaDica,
-        }
-    }
     // #endregion
 
     // #region Importar e exportar
@@ -1720,32 +1041,6 @@ impl FrmHttp {
             None => {}
         }
         self.dlgImportar.execute(ui);
-    }
-
-    // Modo QA (AURAFETCH_QA_TOKEN): o campo de caminho troca os diálogos nativos, que o MCP
-    // não alcança; fora do modo QA o campo nem aparece
-    // None: abre o diálogo; Some(None): caminho recusado (já avisado); Some(Some(c)): usa c
-    fn caminho_qa(&mut self, ui: &mut Ui) -> Option<Option<String>> {
-        if !modo_qa() {
-            return None;
-        }
-        let caminho = self.edtQaCaminho.text(ui).trim().to_string();
-        if caminho.is_empty() {
-            // Vazio: o diálogo abre, e o aviso antigo ("✔ … salvo em") não fica parecendo o novo
-            self.aviso_colecao(
-                ui,
-                "Campo de QA vazio: escolha o arquivo na janela que abriu.",
-            );
-            return None;
-        }
-        if !std::path::Path::new(&caminho).is_absolute() {
-            self.aviso_colecao(
-                ui,
-                "✖ O caminho de QA precisa ser absoluto (começar com /): relativo gravaria na pasta de trabalho do app.",
-            );
-            return Some(None);
-        }
-        Some(Some(caminho))
     }
 
     // Lê o arquivo e junta os workspaces dele à coleção (nada é apagado)
@@ -1872,64 +1167,6 @@ impl FrmHttp {
         self.gravar_exportacao(ui, &destino);
     }
 
-    // Grava o export só para o dono (0600: pode ter tokens e senhas)
-    fn gravar_exportacao(&mut self, ui: &mut Ui, destino: &str) {
-        self.exportar_em(ui, destino, false);
-    }
-
-    // Grava o export; sem `com_segredos`, as senhas e tokens ficam de fora e a barra oferece
-    // exportar de novo com eles
-    fn exportar_em(&mut self, ui: &mut Ui, destino: &str, com_segredos: bool) {
-        let destino = destino.to_string();
-        let workspace = self
-            .workspace_atual()
-            .map(|w| (w.id.clone(), w.name.clone(), contar(w)));
-        let id = workspace.as_ref().map(|w| w.0.clone());
-        let segredos = if com_segredos {
-            0
-        } else {
-            crate::modulos::http::segredos::contar(&self.data.banco)
-        };
-        let resultado = intercambio::exportar(&self.data.banco, id.as_deref(), com_segredos)
-            .and_then(|texto| {
-            crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
-        });
-        match resultado {
-            Ok(()) => {
-                // Diz o que foi: o workspace e quantas requisições, ou a coleção toda
-                let oque = match &workspace {
-                    Some((_, nome, n)) => format!(
-                        "workspace \"{}\" ({})",
-                        crate::compartilhado::texto::valor(nome),
-                        crate::compartilhado::texto::plural(*n, "requisição", "requisições")
-                    ),
-                    None => "a coleção inteira".to_string(),
-                };
-                let fora = match segredos {
-                    0 if com_segredos => " (com senhas e tokens)".to_string(),
-                    0 => String::new(),
-                    n => format!(
-                        " ({} de fora)",
-                        crate::compartilhado::texto::plural(n, "senha/token", "senhas/tokens")
-                    ),
-                };
-                self.aviso_colecao(ui, &format!("✔ Exportado {oque}{fora} em {destino}"));
-                crate::compartilhado::avisos::sucesso(ui, &format!("Exportado {oque}"), &destino);
-                if segredos > 0 {
-                    self.confirmar(
-                        ui,
-                        Acao::ExportarComSegredos(destino.clone()),
-                        "O export saiu sem senhas e tokens. Exportar de novo com eles?",
-                        "Incluir segredos",
-                    );
-                }
-            }
-            Err(erro) => {
-                self.aviso_colecao(ui, &format!("✖ Não exportou: {erro}"));
-                crate::compartilhado::avisos::erro(ui, "Não exportou", &erro);
-            }
-        }
-    }
     // #endregion
 
     // #region Código
@@ -1968,99 +1205,9 @@ impl FrmHttp {
         Ok(())
     }
 
-    // Gera o snippet da requisição aberta na linguagem escolhida
-    fn atualizar_codigo(&mut self, ui: &mut Ui) {
-        // Só quando a aba Código está à vista (Corpo, Headers, Console, Código)
-        if self.tabResposta.tab_index(ui) != 3 {
-            return;
-        }
-        let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
-        else {
-            self.memCodigoGerado.set_text(ui, "");
-            return;
-        };
-        let (texto, sintaxe) = match montagem::montar(&self.data.banco, &id, &r) {
-            Ok(p) => match self.cmbCodigo.item_index(ui) {
-                1 => (intercambio::para_fetch(&p), "javascript"),
-                2 => (intercambio::para_python(&p), "python"),
-                _ => (intercambio::para_curl(&p), "shell"),
-            },
-            Err(erro) => (format!("# {erro}"), "shell"),
-        };
-        crate::compartilhado::realce::sintaxe_segura(
-            ui,
-            self.memCodigoGerado.id(),
-            sintaxe,
-            &texto,
-        );
-        self.memCodigoGerado.set_text(ui, texto);
-    }
     // #endregion
 
     // #region WebSocket
-    // Conecta o WebSocket da requisição aberta (ou desconecta, se já está conectado)
-    fn alternar_ws(&mut self, ui: &mut Ui, id: String, r: Requisicao) {
-        // Desconectar vale em qualquer estado (conectando, conectado ou travado): fecha e libera já
-        if let Some(c) = self.data.ws.take() {
-            let _ = c.comandos.send(websocket::Comando::Fechar);
-            let era_esta = self.ws_aberto();
-            // A conexão era de outra requisição: o histórico dela diz por que fechou
-            let motivo = if era_esta {
-                "Desconectado.".to_string()
-            } else {
-                format!(
-                    "Desconectado: a requisição \"{}\" conectou (uma conexão WebSocket por vez).",
-                    crate::compartilhado::texto::valor(&r.name)
-                )
-            };
-            self.log(ui, &format!("WebSocket: {motivo}"));
-            self.anotar_ws(ui, "info", &motivo);
-            self.ws_terminou(ui, "Desconectado");
-            // Era a conexão de outra requisição (uma por vez): fecha aquela e conecta esta
-            if era_esta {
-                return;
-            }
-            self.redesenhar_arvore(ui);
-        }
-        let pedido = match montagem::montar(
-            &self.data.banco,
-            &id,
-            &Requisicao {
-                method: "GET".into(),
-                body_type: "none".into(),
-                ..r.clone()
-            },
-        ) {
-            Ok(p) => p,
-            Err(erro) => return self.falha_antes_do_envio(ui, &erro),
-        };
-        // ureq não monta ws://, mas a montagem só troca variáveis, query e headers
-        let url = pedido.url.clone();
-        self.log(
-            ui,
-            &format!(
-                "🔌 Conectando em {}",
-                crate::compartilhado::texto::valor(&url)
-            ),
-        );
-        // A requisição dona primeiro: a anotação vai para ela, não para a conexão anterior
-        self.data.ws_req = Some(id.clone());
-        self.anotar_ws(ui, "info", &format!("Conectando em {url}…"));
-        self.data.ws = Some(websocket::conectar(
-            &url,
-            &pedido.headers,
-            envio::PRAZO_PADRAO,
-        ));
-        self.data.ws_req = Some(id);
-        self.btnEnviar.set_text(ui, "Desconectar");
-        self.lblStatus.set_text(ui, "Conectando…");
-        self.tmrWs.set_enabled(ui, true);
-    }
-
-    // A requisição do WebSocket é a que está aberta no editor
-    fn ws_aberto(&self) -> bool {
-        self.data.ws_req.is_some() && self.data.ws_req == self.data.atual
-    }
 
     // Lê os eventos da conexão (a cada 100 ms)
     pub fn tmrWs_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
@@ -2105,24 +1252,6 @@ impl FrmHttp {
         }
     }
 
-    // A conexão acabou: volta os botões
-    fn ws_terminou(&mut self, ui: &mut Ui, status: &str) {
-        let aberto = self.ws_aberto();
-        self.data.ws = None;
-        self.data.ws_fechando = None;
-        self.data.ws_conectada = false;
-        self.tmrWs.set_enabled(ui, false);
-        // A requisição aberta é outra: o status e os botões dela não mudam
-        if !aberto {
-            return;
-        }
-        self.btnWsEnviar.set_enabled(ui, false);
-        self.lblStatus.set_text(ui, status);
-        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
-        self.btnEnviar
-            .set_text(ui, if ws { "Conectar" } else { "Enviar" });
-    }
-
     // Enter na mensagem envia
     pub fn edtWsMensagem_keyDown(
         &mut self,
@@ -2161,99 +1290,6 @@ impl FrmHttp {
         self.mostrar_ws(ui);
     }
 
-    // Guarda uma mensagem na requisição conectada (as últimas 200) e mostra
-    fn anotar_ws(&mut self, ui: &mut Ui, tipo: &str, texto: &str) {
-        let Some(id) = self.data.ws_req.clone() else {
-            return;
-        };
-        let Some(r) = modelo::achar_mut(&mut self.data.banco.collection, &id)
-            .and_then(|n| n.request.as_mut())
-        else {
-            return;
-        };
-        let lista = r.ws_messages.get_or_insert_with(Vec::new);
-        lista.push(modelo::MensagemWs {
-            id: modelo::novo_id(),
-            tipo: tipo.into(),
-            text: websocket::cortar(texto),
-            timestamp: chrono::Utc::now().timestamp_millis(),
-        });
-        let sobra = lista.len().saturating_sub(WS_MAXIMO);
-        lista.drain(..sobra);
-        if self.data.atual.as_deref() == Some(id.as_str()) {
-            self.mostrar_ws(ui);
-        }
-        self.agendar_gravacao(ui);
-    }
-
-    // Mostra as mensagens da requisição aberta no lugar do corpo da resposta
-    fn mostrar_ws(&mut self, ui: &mut Ui) {
-        let linhas: Vec<String> = self
-            .requisicao_atual()
-            .and_then(|r| r.ws_messages.clone())
-            .unwrap_or_default()
-            .iter()
-            .map(linha_ws)
-            .collect();
-        if linhas.is_empty() {
-            estados::mostrar(
-                ui,
-                self.estResposta.id(),
-                self.memResposta.id(),
-                Estado::Vazio {
-                    titulo: "Sem mensagens",
-                    texto: "Clique em Conectar; as mensagens enviadas (→) e recebidas (←) aparecem aqui.",
-                    icone: "material:swap_horiz",
-                },
-            );
-        } else {
-            self.estResposta.set_visible(ui, false);
-            self.memResposta.set_visible(ui, true);
-        }
-        crate::compartilhado::realce::sintaxe_segura(ui, self.memResposta.id(), "", "");
-        self.memResposta.set_text(ui, linhas.join("\n"));
-        self.btnWsLimpar.set_enabled(ui, !linhas.is_empty());
-    }
-
-    // Mostra o editor certo para WS (Params e Headers sim; Body e Auth não)
-    fn modo_ws(&mut self, ui: &mut Ui, ws: bool) {
-        self.pnlWs.set_visible(ui, ws);
-        let ligada = self.data.ws.is_some() && self.ws_aberto();
-        let conectada = ligada && self.data.ws_conectada;
-        self.btnWsEnviar.set_enabled(ui, conectada);
-        self.btnEnviar.set_text(
-            ui,
-            if ligada {
-                "Desconectar"
-            } else if self.data.em_voo.is_some() && self.data.em_voo == self.data.atual {
-                "Cancelar"
-            } else if ws {
-                "Conectar"
-            } else {
-                "Enviar"
-            },
-        );
-        let _ = ui.set_prop(
-            self.tabCorpoResposta.id(),
-            "caption",
-            if ws { "Mensagens" } else { "Corpo" },
-        );
-        self.btnCopiarResposta.set_visible(ui, !ws);
-        self.btnSalvarResposta.set_visible(ui, !ws);
-        if ws {
-            self.lblStatus.set_text(
-                ui,
-                if conectada {
-                    "✔ Conectado"
-                } else if ligada {
-                    "Conectando…"
-                } else {
-                    "WebSocket"
-                },
-            );
-            self.mostrar_ws(ui);
-        }
-    }
     // #endregion
 
     // #region GraphQL
@@ -2271,122 +1307,6 @@ impl FrmHttp {
     // #endregion
 
     // #region Runner
-    // Abre o Runner do nó (pasta ou workspace): o painel vai para a aba dele e é preenchido
-    fn abrir_runner(&mut self, ui: &mut Ui, no: &No) {
-        let aba = if no.tipo == "folder" {
-            self.tabRunnerPasta.id()
-        } else {
-            self.tabRunnerWorkspace.id()
-        };
-        let _ = ui.set_parent(self.pnlRunner.id(), Some(aba));
-        let texto = if no.tipo == "folder" {
-            no.folder_config.as_ref().and_then(|c| c.runner.clone())
-        } else {
-            no.workspace_config.as_ref().and_then(|c| c.runner.clone())
-        };
-        self.memRunner
-            .set_text(ui, texto.clone().unwrap_or_default());
-        // O primeiro item é o rótulo; os outros, as requisições daqui de dentro
-        let nomes: Vec<String> = std::iter::once(ROTULO_INSERIR_PASSO.to_string())
-            .chain(runner::nomes_de_requisicoes(&self.data.banco, &no.id))
-            .collect();
-        self.cmbRunnerPasso.set_items(ui, &nomes);
-        self.cmbRunnerPasso.set_item_index(ui, 0);
-        // Script antigo guardado: não roda mais, precisa virar passos
-        // Script antigo guardado na pasta, ou linhas que a conversão deixou comentadas
-        let antigo = no
-            .folder_config
-            .as_ref()
-            .and_then(|c| c.setup_script.as_deref())
-            .is_some_and(|t| !t.trim().is_empty())
-            || texto
-                .as_deref()
-                .is_some_and(|t| t.contains("# não convertido:"));
-        self.lblRunnerAviso.set_text(
-            ui,
-            if antigo {
-                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), guardado sem executar: o que ficou como \"# não convertido\" precisa ser refeito como passos do Runner."
-            } else {
-                ""
-            },
-        );
-        self.lblRunnerAviso.set_visible(ui, antigo);
-        self.mostrar_estado_runner(ui);
-    }
-
-    // Botão, resumo e relatório conforme o Runner do nó aberto (rodando, com relatório ou novo)
-    fn mostrar_estado_runner(&mut self, ui: &mut Ui) {
-        let atual = self.data.atual.clone().unwrap_or_default();
-        let rodando_aqui = self.data.execucao.as_ref().is_some_and(|e| e.dono == atual);
-        let rodando_outro = self.data.execucao.is_some() && !rodando_aqui;
-        self.btnRodarRunner
-            .set_text(ui, if rodando_aqui { "Parar" } else { "Rodar" });
-        let _ = ui.set_prop(
-            self.btnRodarRunner.id(),
-            "icon",
-            if rodando_aqui {
-                "material:stop"
-            } else {
-                "material:play_arrow"
-            },
-        );
-        self.btnRodarRunner.set_enabled(ui, !rodando_outro);
-        if let Some(e) = self.data.execucao.as_ref().filter(|e| e.dono == atual) {
-            let texto = e.linhas.join("\n");
-            self.memRelatorio.set_text(ui, texto);
-            let progresso = format!("Rodando… {}/{}", e.feitos, e.total);
-            self.lblRunner.set_text(ui, progresso);
-            self.btnRelatorio.set_enabled(ui, false);
-            return;
-        }
-        match self.data.relatorio.as_ref().filter(|r| r.dono == atual) {
-            Some(r) => {
-                let (linhas, resumo) = (r.linhas.join("\n"), runner::resumo(&r.relatorio));
-                self.memRelatorio.set_text(ui, linhas);
-                self.lblRunner.set_text(ui, resumo);
-                self.btnRelatorio.set_enabled(ui, true);
-            }
-            None => {
-                self.memRelatorio.set_text(ui, "");
-                self.btnRelatorio.set_enabled(ui, false);
-                let texto = self.memRunner.text(ui);
-                self.validar_runner(ui, &texto);
-                if rodando_outro {
-                    self.lblRunner
-                        .set_text(ui, "Outro Runner está rodando: espere ele terminar.");
-                }
-            }
-        }
-    }
-
-    // Resume no rótulo se o texto do Runner está certo (ou a primeira linha errada)
-    fn validar_runner(&mut self, ui: &mut Ui, texto: &str) {
-        let resumo = if texto.trim().is_empty() {
-            "Passos declarativos: requisições, extrações e asserções. Nada de código.".to_string()
-        } else {
-            match runner::analisar(texto) {
-                Ok(p) => format!(
-                    "✔ {}{}",
-                    crate::compartilhado::texto::plural(p.passos.len(), "passo", "passos"),
-                    if p.repetir > 1 {
-                        format!(", {} vezes", p.repetir)
-                    } else {
-                        String::new()
-                    }
-                ),
-                Err(erros) => format!(
-                    "✖ {}{}",
-                    erros[0],
-                    if erros.len() > 1 {
-                        format!(" (+{})", erros.len() - 1)
-                    } else {
-                        String::new()
-                    }
-                ),
-            }
-        };
-        self.lblRunner.set_text(ui, resumo);
-    }
 
     // Guarda o texto do Runner na pasta ou no workspace aberto
     pub fn memRunner_change(
@@ -2532,22 +1452,6 @@ impl FrmHttp {
         self.mostrar_estado_runner(ui);
     }
 
-    // O texto tem erros (ou passos sem requisição): lista no relatório, sem rodar nada
-    fn runner_com_erros(&mut self, ui: &mut Ui, erros: &[String]) {
-        self.data.relatorio = None;
-        let titulo = format!(
-            "✖ O Runner não rodou: {}.",
-            crate::compartilhado::texto::plural(erros.len(), "erro", "erros")
-        );
-        self.lblRunner.set_text(ui, titulo.clone());
-        let texto = std::iter::once(titulo)
-            .chain(erros.iter().cloned())
-            .collect::<Vec<_>>()
-            .join("\n");
-        self.memRelatorio.set_text(ui, texto);
-        self.btnRelatorio.set_enabled(ui, false);
-    }
-
     // Lê o andamento do Runner (a cada 100 ms) e fecha quando termina
     pub fn tmrRunner_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         let Some(e) = self.data.execucao.as_mut() else {
@@ -2580,48 +1484,6 @@ impl FrmHttp {
                 self.mostrar_estado_runner(ui)
             }
             None => {}
-        }
-    }
-
-    // Grava as variáveis na coleção, guarda o relatório e avisa
-    fn runner_terminou(
-        &mut self,
-        ui: &mut Ui,
-        dono: String,
-        relatorio: runner::Relatorio,
-        gravacoes: Vec<runner::Gravacao>,
-    ) {
-        self.tmrRunner.set_enabled(ui, false);
-        let mut linhas = self
-            .data
-            .execucao
-            .take()
-            .map(|e| e.linhas)
-            .unwrap_or_default();
-        for g in &gravacoes {
-            runner::gravar(&mut self.data.banco, &dono, &g.variavel, &g.valor, g.escopo);
-        }
-        let resumo = runner::resumo(&relatorio);
-        linhas.push(String::new());
-        linhas.push(resumo.clone());
-        self.log(ui, &format!("Runner: {resumo}"));
-        if relatorio.passos_com_falha == 0 && !relatorio.interrompido {
-            crate::compartilhado::avisos::sucesso(ui, "Runner", &resumo);
-        } else {
-            crate::compartilhado::avisos::erro(ui, "Runner", &resumo);
-        }
-        self.data.relatorio = Some(UltimoRelatorio {
-            dono: dono.clone(),
-            relatorio,
-            linhas,
-        });
-        if !gravacoes.is_empty() {
-            self.agendar_gravacao(ui);
-        }
-        // O nó aberto mostra as variáveis novas (o Runner fica com o relatório)
-        if self.data.atual.is_some() {
-            let atual = self.data.atual.clone();
-            self.abrir(ui, atual);
         }
     }
 
@@ -2663,34 +1525,6 @@ impl FrmHttp {
         self.gravar_relatorio(ui, &destino);
     }
 
-    // Grava o relatório em JSON (0600: pode ter tokens extraídos)
-    fn gravar_relatorio(&mut self, ui: &mut Ui, destino: &str) {
-        // Só o relatório da pasta (ou workspace) aberta: nunca o de outra
-        let Some(r) = self
-            .data
-            .relatorio
-            .as_ref()
-            .filter(|r| Some(&r.dono) == self.data.atual.as_ref())
-        else {
-            return self.aviso_colecao(
-                ui,
-                "✖ Não há relatório desta pasta para exportar: rode o Runner dela primeiro.",
-            );
-        };
-        let resultado = serde_json::to_string_pretty(&r.relatorio)
-            .map_err(|e| e.to_string())
-            .and_then(|t| crate::compartilhado::arquivo::gravar_privado(destino, t.as_bytes()));
-        match resultado {
-            Ok(()) => {
-                self.aviso_colecao(ui, &format!("✔ Relatório salvo em {destino}"));
-                crate::compartilhado::avisos::sucesso(ui, "Relatório salvo", destino);
-            }
-            Err(e) => {
-                self.aviso_colecao(ui, &format!("✖ Não salvou o relatório: {e}"));
-                crate::compartilhado::avisos::erro(ui, "Não salvou o relatório", &e);
-            }
-        }
-    }
     // #endregion
 
     /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
@@ -2765,45 +1599,6 @@ impl FrmHttp {
         }
     }
 
-    // Mostra a barra de confirmação no topo do editor (sem diálogo do sistema)
-    fn confirmar(&mut self, ui: &mut Ui, acao: Acao, pergunta: &str, botao: &str) {
-        self.data.confirmar = Some(acao);
-        self.lblConfirma.set_text(ui, pergunta);
-        self.btnConfirmaSim.set_text(ui, botao);
-        self.pnlConfirma.set_visible(ui, true);
-        ui.set_focus(self.btnConfirmaNao.id());
-    }
-
-    // Esconde a barra e esquece o pedido
-    fn fechar_confirmacao(&mut self, ui: &mut Ui) {
-        self.data.confirmar = None;
-        self.pnlConfirma.set_visible(ui, false);
-    }
-
-    // Pede para excluir o nó aberto
-    fn pedir_exclusao(&mut self, ui: &mut Ui) {
-        let Some(id) = self.data.atual.clone() else {
-            return;
-        };
-        let Some(no) = modelo::achar(&self.data.banco.collection, &id) else {
-            return;
-        };
-        let quantas = crate::compartilhado::texto::plural(
-            contar_requisicoes(no),
-            "requisição",
-            "requisições",
-        );
-        let o_que = match no.tipo.as_str() {
-            "request" => format!("a requisição \"{}\"", no.name),
-            "folder" => format!("a pasta \"{}\" ({quantas})", no.name),
-            _ => format!(
-                "o workspace \"{}\" ({quantas}, ambientes e histórico)",
-                no.name
-            ),
-        };
-        let pergunta = format!("Excluir {o_que}? Não dá para desfazer.");
-        self.confirmar(ui, Acao::ExcluirNo(id), &pergunta, "Excluir");
-    }
     // #endregion
 }
 

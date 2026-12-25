@@ -1,0 +1,134 @@
+//! Envio: os auxiliares da tela do HTTP.
+
+#[allow(unused_imports)]
+use super::*;
+
+impl FrmHttp {
+    // Cancela a espera: a tela volta na hora e a resposta, se chegar, é descartada (o ureq não
+    // interrompe uma requisição em andamento; o socket fecha sozinho no prazo)
+    pub(super) fn cancelar_envio(&mut self, ui: &mut Ui) {
+        self.data.geracao += 1;
+        if let Some(sinal) = self.data.cancelar_envio.take() {
+            sinal.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        self.enviando(ui, None);
+        self.lblStatus.set_text(ui, "Cancelado.");
+        self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
+    }
+
+    // Enquanto espera, o Enviar vira Cancelar (um clique nunca dispara outra requisição)
+    pub(super) fn enviando(&mut self, ui: &mut Ui, requisicao: Option<String>) {
+        self.data.em_voo = requisicao;
+        let ws = self.requisicao_atual().is_some_and(|r| r.method == "WS");
+        self.modo_ws(ui, ws);
+    }
+
+    // Guarda a resposta (ou o erro) da requisição, substituindo a anterior dela
+    pub(super) fn guardar_resposta(&mut self, id: &str, resultado: Result<Resposta, String>) {
+        self.data.ultimas.retain(|(i, _)| i != id);
+        // Memória: só as 2 últimas guardam um corpo grande inteiro (8 envios de 5,7 MB
+        // deixavam o app em 240 MB); as mais antigas viram um aviso para enviar de novo
+        let total = self.data.ultimas.len();
+        for (_, guardada) in self.data.ultimas.iter_mut().take(total.saturating_sub(1)) {
+            if let Ok(r) = guardada
+                && r.corpo.len() > Self::CORPO_GUARDADO
+            {
+                let tamanho =
+                    format!("{:.1}", r.corpo.len() as f64 / 1_048_576.0).replace('.', ",");
+                *guardada = Err(format!(
+                    "{}A resposta ({tamanho} MB) não ficou guardada, para economizar memória.",
+                    Self::DESCARTADA
+                ));
+            }
+        }
+        self.data.ultimas.push((id.to_string(), resultado));
+        let sobra = self
+            .data
+            .ultimas
+            .len()
+            .saturating_sub(Self::RESPOSTAS_GUARDADAS);
+        self.data.ultimas.drain(..sobra);
+    }
+
+    // Mostra o que a requisição aberta já tem: envio em andamento, resposta ou erro guardado
+    pub(super) fn restaurar_resposta(&mut self, ui: &mut Ui) {
+        let Some(atual) = self.data.atual.clone() else {
+            return;
+        };
+        if self.data.em_voo.as_ref() == Some(&atual) {
+            self.lblStatus.set_text(ui, "Enviando…");
+            estados::mostrar(
+                ui,
+                self.estResposta.id(),
+                self.memResposta.id(),
+                Estado::Carregando("Esperando a resposta (Cancelar interrompe a espera)."),
+            );
+            return;
+        }
+        let guardada = self
+            .data
+            .ultimas
+            .iter()
+            .find(|(i, _)| *i == atual)
+            .map(|(_, r)| r.clone());
+        match guardada {
+            Some(Ok(resposta)) => self.mostrar_resposta(ui, resposta),
+            Some(Err(aviso)) if aviso.starts_with(Self::DESCARTADA) => {
+                // Descartada para economizar memória: informação, com "Enviar de novo"
+                let aviso = &aviso[Self::DESCARTADA.len()..];
+                self.mostrar_sem_resposta(ui);
+                estados::mostrar(
+                    ui,
+                    self.estResposta.id(),
+                    self.memResposta.id(),
+                    Estado::Info {
+                        titulo: "Resposta não guardada",
+                        texto: aviso,
+                        acao: "Enviar de novo",
+                    },
+                );
+                self.lblStatus.set_text(ui, aviso);
+            }
+            Some(Err(erro)) => {
+                self.mostrar_sem_resposta(ui);
+                estados::mostrar(
+                    ui,
+                    self.estResposta.id(),
+                    self.memResposta.id(),
+                    Estado::Erro(&erro),
+                );
+                self.lblStatus.set_text(ui, format!("✖ {erro}"));
+            }
+            None => {}
+        }
+    }
+
+    // Guarda o envio no histórico do workspace
+    pub(super) fn registrar_historico(&mut self, id: &str, metodo: &str, url: &str, status: i64) {
+        let nome = modelo::achar(&self.data.banco.collection, id)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
+        let workspace = modelo::caminho(&self.data.banco.collection, id)
+            .first()
+            .map(|w| w.id.clone());
+        let Some(w) =
+            workspace.and_then(|w| modelo::achar_mut(&mut self.data.banco.collection, &w))
+        else {
+            return;
+        };
+        let config = w.workspace_config.get_or_insert_with(Default::default);
+        config.history.insert(
+            0,
+            Historico {
+                id: modelo::novo_id(),
+                request_id: id.to_string(),
+                request_name: nome,
+                method: metodo.to_string(),
+                url: url.to_string(),
+                timestamp: crate::compartilhado::datas::agora_iso(),
+                status,
+            },
+        );
+        config.history.truncate(HISTORICO_MAXIMO);
+    }
+}

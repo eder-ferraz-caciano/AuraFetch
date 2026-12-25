@@ -1,0 +1,161 @@
+//! Editor, Auth da requisição, Corpo, GraphQL: os auxiliares da tela do HTTP.
+
+#[allow(unused_imports)]
+use super::*;
+
+impl FrmHttp {
+    // Mostra o nó no editor do tipo dele (requisição, pasta, workspace) ou o estado vazio
+    pub(super) fn abrir(&mut self, ui: &mut Ui, id: Option<String>) {
+        // Trocar de item não cancela o envio nem fecha o WebSocket: os dois ficam presos à
+        // requisição deles, e a resposta (ou a conversa) volta quando ela é reaberta
+        self.data.atual = id.clone();
+        self.fechar_confirmacao(ui);
+        self.edtQaCaminho.set_visible(ui, modo_qa());
+        self.mostrar_sem_resposta(ui);
+        let no = id
+            .as_deref()
+            .and_then(|i| modelo::achar(&self.data.banco.collection, i))
+            .cloned();
+        self.redesenhar_arvore(ui);
+        self.mostrar_ambientes_do_workspace(ui);
+        let Some(no) = no else {
+            self.painel(ui, "");
+            return;
+        };
+        self.edtNome.set_text(ui, no.name.clone());
+        self.painel(ui, &no.tipo);
+        match no.tipo.as_str() {
+            "folder" => self.abrir_pasta(ui, &no),
+            "workspace" => self.abrir_workspace(ui, &no),
+            _ => {
+                if let Some(r) = no.request.as_ref() {
+                    self.abrir_requisicao(ui, r);
+                    // Depois do editor: preencher o método não pode apagar a resposta guardada
+                    if r.method != "WS" {
+                        self.restaurar_resposta(ui);
+                    }
+                }
+            }
+        }
+    }
+
+    // Preenche o editor da requisição
+    pub(super) fn abrir_requisicao(&mut self, ui: &mut Ui, r: &Requisicao) {
+        // Método fora da lista (arquivo editado à mão): avisa, o envio recusa com mensagem
+        if !METODOS.contains(&r.method.to_uppercase().as_str()) {
+            self.aviso(
+                ui,
+                &format!(
+                    "⚠ Método {} não suportado: escolha um no combo.",
+                    crate::compartilhado::texto::valor(&r.method)
+                ),
+            );
+        }
+        let metodo = METODOS
+            .iter()
+            .position(|m| *m == r.method.to_uppercase())
+            .unwrap_or(0);
+        self.cmbMetodo.set_item_index(ui, metodo as i64);
+        self.edtUrl.set_text(ui, r.url.clone());
+        self.memParams
+            .set_text(ui, pares::escrever_params(&r.query_params, &r.params));
+        self.memHeaders
+            .set_text(ui, pares::escrever(&r.headers, ": "));
+        let auth = AUTH.iter().position(|a| *a == r.auth.tipo).unwrap_or(0);
+        self.cmbAuth.set_item_index(ui, auth as i64);
+        self.mostrar_auth(ui, r);
+        let corpo = CORPOS.iter().position(|c| *c == r.body_type).unwrap_or(1);
+        self.cmbCorpo.set_item_index(ui, corpo as i64);
+        self.mostrar_corpo(ui, r);
+        self.aviso(ui, "");
+        self.modo_ws(ui, r.method == "WS");
+    }
+
+    // Os campos da auth da requisição, com o que a pasta passa quando é herdada
+    pub(super) fn mostrar_auth(&self, ui: &mut Ui, r: &Requisicao) {
+        let dica = match r.auth.tipo.as_str() {
+            "inherit" => {
+                let id = self.data.atual.clone().unwrap_or_default();
+                let herdada = montagem::auth_herdada(&self.data.banco, &id);
+                match herdada.tipo.as_str() {
+                    "none" => {
+                        "Herdando da pasta: nenhuma pasta acima define autenticação.".to_string()
+                    }
+                    tipo => format!("Herdando da pasta: {}.", nome_auth(tipo)),
+                }
+            }
+            "none" => "Sem autenticação.".to_string(),
+            _ => "Use {{variavel}} para não deixar o segredo na requisição.".to_string(),
+        };
+        mostrar_auth_em(ui, self.controles_requisicao(), &r.auth, &dica);
+    }
+
+    // O editor do corpo de cada tipo (JSON, formulário em linhas, arquivo, nada)
+    pub(super) fn mostrar_corpo(&self, ui: &mut Ui, r: &Requisicao) {
+        let binario = r.body_type == "binary";
+        let graphql = r.body_type == "graphql";
+        self.pnlGraphqlVars.set_visible(ui, graphql);
+        if graphql {
+            self.memGraphqlVariaveis
+                .set_text(ui, r.graphql_variables.clone().unwrap_or_default());
+        }
+        self.edtArquivo.set_visible(ui, binario);
+        self.btnArquivo.set_visible(ui, binario);
+        self.edtArquivo.set_text(
+            ui,
+            r.binary_file
+                .as_ref()
+                .map(|a| a.path.clone())
+                .unwrap_or_default(),
+        );
+        let (texto, sintaxe, dica, editavel) = match r.body_type.as_str() {
+            "json" => (
+                r.body.clone(),
+                "json",
+                "Corpo JSON (aceita {{variaveis}})",
+                true,
+            ),
+            "urlencoded" => (
+                pares::escrever_form(&r.form_data),
+                "",
+                "Uma linha por campo: chave = valor. # desliga a linha.",
+                true,
+            ),
+            "form-data" => (
+                pares::escrever_form(&r.form_data),
+                "",
+                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo. # desliga a linha.",
+                true,
+            ),
+            "text" => (
+                r.body.clone(),
+                "",
+                "Corpo em texto puro (text/plain; aceita {{variaveis}})",
+                true,
+            ),
+            "xml" => (
+                r.body.clone(),
+                "xml",
+                "Corpo XML (application/xml; aceita {{variaveis}})",
+                true,
+            ),
+            "graphql" => (
+                r.graphql_query.clone().unwrap_or_default(),
+                "graphql",
+                "query { usuario(id: $id) { nome } } (vai como JSON {query, variables})",
+                true,
+            ),
+            "binary" => (
+                String::new(),
+                "",
+                "O corpo é o arquivo escolhido acima (até 50 MB).",
+                false,
+            ),
+            _ => (String::new(), "", "Sem corpo.", false),
+        };
+        crate::compartilhado::realce::sintaxe_segura(ui, self.memCorpo.id(), sintaxe, &texto);
+        let _ = ui.set_prop(self.memCorpo.id(), "placeholder", dica);
+        let _ = ui.set_prop(self.memCorpo.id(), "read_only", !editavel);
+        self.memCorpo.set_text(ui, texto);
+    }
+}

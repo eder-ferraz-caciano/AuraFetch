@@ -1,0 +1,122 @@
+//! Pasta, Workspace e ambientes: os auxiliares da tela do HTTP.
+
+#[allow(unused_imports)]
+use super::*;
+
+impl FrmHttp {
+    // Preenche o editor da pasta: auth, headers e variáveis que ela passa
+    pub(super) fn abrir_pasta(&mut self, ui: &mut Ui, no: &No) {
+        let config = no.folder_config.clone().unwrap_or_default();
+        let auth = AUTH
+            .iter()
+            .position(|a| *a == config.auth.tipo)
+            .unwrap_or(1);
+        self.cmbAuthPasta.set_item_index(ui, auth as i64);
+        self.mostrar_auth_pasta(ui, &config.auth);
+        self.memHeadersPasta.set_text(
+            ui,
+            pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
+        );
+        self.abrir_runner(ui, no);
+        self.memVariaveisPasta.set_text(
+            ui,
+            pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
+        );
+    }
+
+    // Os campos da auth da pasta (herdar = o que a pasta de cima passa)
+    pub(super) fn mostrar_auth_pasta(&self, ui: &mut Ui, auth: &Auth) {
+        let dica = match auth.tipo.as_str() {
+            "inherit" | "none" => "As requisições desta pasta usam a auth da pasta de cima (se houver).".to_string(),
+            _ => "As requisições com Auth \"Herdar da pasta\" usam esta. Use {{variavel}} para o segredo.".to_string(),
+        };
+        mostrar_auth_em(ui, self.controles_pasta(), auth, &dica);
+    }
+
+    // Preenche o editor do workspace: ambientes, globais e histórico
+    pub(super) fn abrir_workspace(&mut self, ui: &mut Ui, no: &No) {
+        self.abrir_runner(ui, no);
+        let config = no.workspace_config.clone().unwrap_or_default();
+        let ativo = config.active_environment_id.clone();
+        let editar = ativo.or_else(|| config.environments.first().map(|a| a.id.clone()));
+        self.mostrar_ambiente_editado(ui, editar);
+        self.memGlobais
+            .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
+        self.mostrar_historico(ui);
+    }
+
+    // O combo de cima: os ambientes do workspace do nó aberto e o ativo
+    pub(super) fn mostrar_ambientes_do_workspace(&mut self, ui: &mut Ui) {
+        let config = self
+            .workspace_atual()
+            .and_then(|w| w.workspace_config.clone())
+            .unwrap_or_default();
+        let mut nomes = vec!["Sem ambiente".to_string()];
+        nomes.extend(config.environments.iter().map(|a| nome_ambiente(a)));
+        self.data.ambientes_ids = config.environments.iter().map(|a| a.id.clone()).collect();
+        let indice = config
+            .active_environment_id
+            .as_deref()
+            .and_then(|id| self.data.ambientes_ids.iter().position(|a| a == id))
+            .map_or(0, |i| i + 1);
+        self.cmbAmbiente.set_items(ui, &nomes);
+        self.cmbAmbiente.set_item_index(ui, indice as i64);
+        self.cmbAmbiente
+            .set_enabled(ui, self.workspace_atual().is_some());
+    }
+
+    // Mostra um ambiente no editor (nome e variáveis)
+    pub(super) fn mostrar_ambiente_editado(&mut self, ui: &mut Ui, id: Option<String>) {
+        let ambientes = self.ambientes();
+        let nomes: Vec<String> = ambientes.iter().map(nome_ambiente).collect();
+        let indice = id
+            .as_deref()
+            .and_then(|i| ambientes.iter().position(|a| a.id == i));
+        let ambiente = indice.and_then(|i| ambientes.get(i)).cloned();
+        self.data.ambiente_editado = ambiente.as_ref().map(|a| a.id.clone());
+        self.cmbAmbienteEditar.set_items(ui, &nomes);
+        self.cmbAmbienteEditar
+            .set_item_index(ui, indice.map_or(-1, |i| i as i64));
+        let tem = ambiente.is_some();
+        self.edtNomeAmbiente.set_enabled(ui, tem);
+        self.btnExcluirAmbiente.set_enabled(ui, tem);
+        let _ = ui.set_prop(self.memVariaveisAmbiente.id(), "read_only", !tem);
+        self.edtNomeAmbiente.set_text(
+            ui,
+            ambiente
+                .as_ref()
+                .map(|a| a.name.clone())
+                .unwrap_or_default(),
+        );
+        self.memVariaveisAmbiente.set_text(
+            ui,
+            ambiente
+                .map(|a| pares::escrever_variaveis(&a.variables))
+                .unwrap_or_default(),
+        );
+    }
+
+    // Os ambientes do workspace do nó aberto
+    pub(super) fn ambientes(&self) -> Vec<Ambiente> {
+        self.workspace_atual()
+            .and_then(|w| w.workspace_config.as_ref())
+            .map(|c| c.environments.clone())
+            .unwrap_or_default()
+    }
+
+    // O ambiente ativo do workspace do nó aberto
+    pub(super) fn ambiente_do_atual(&self) -> Option<Ambiente> {
+        self.workspace_atual().and_then(montagem::ambiente_ativo)
+    }
+
+    // Altera o ambiente editado; diz se mudou
+    pub(super) fn alterar_ambiente(&mut self, mudar: impl FnOnce(&mut Ambiente) -> bool) -> bool {
+        let Some(id) = self.data.ambiente_editado.clone() else {
+            return false;
+        };
+        self.workspace_atual_mut()
+            .and_then(|w| w.workspace_config.as_mut())
+            .and_then(|c| c.environments.iter_mut().find(|a| a.id == id))
+            .is_some_and(mudar)
+    }
+}

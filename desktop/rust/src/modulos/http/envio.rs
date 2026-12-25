@@ -498,7 +498,10 @@ mod testes {
     fn redirecionamento_no_mesmo_host_mantem_headers() {
         let de = "http://127.0.0.1:8080/a";
         let h = vec![("X-API-Key".to_string(), "k".to_string())];
-        assert_eq!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:8080/b"), h);
+        assert_eq!(
+            headers_no_redirecionamento(&h, de, "http://127.0.0.1:8080/b"),
+            h
+        );
         assert!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:9090/b").is_empty());
     }
 }
