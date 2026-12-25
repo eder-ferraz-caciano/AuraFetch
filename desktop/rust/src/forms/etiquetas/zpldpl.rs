@@ -69,16 +69,27 @@ impl FrmZplDpl {
             return;
         }
         let (largura, altura) = self.tamanho_cm(ui);
+        let antes = self.data.lista.len();
         let feito = conversao::converter(&self.data.lista, nova, largura, altura);
         self.data.escrito = feito.codigo.clone();
         self.memCodigo.set_text(ui, feito.codigo);
         self.ler(ui);
         let nomes = |l: Linguagem| if l == Linguagem::Zpl { "ZPL" } else { "DPL" };
+        // Se a contagem mudou (início/fim e configurações de cada linguagem), diz as duas
+        let depois = self.data.lista.len();
+        let contagem = if depois == antes {
+            crate::compartilhado::texto::plural(depois, "elemento", "elementos")
+        } else {
+            format!(
+                "{} viraram {depois}: início, fim e configurações próprios de {}",
+                crate::compartilhado::texto::plural(antes, "elemento", "elementos"),
+                nomes(nova)
+            )
+        };
         let mut situacao = format!(
-            "✔ Convertido de {} para {} ({})",
+            "✔ Convertido de {} para {} ({contagem})",
             antiga.map_or("", nomes),
-            nomes(nova),
-            crate::compartilhado::texto::plural(self.data.lista.len(), "elemento", "elementos")
+            nomes(nova)
         );
         for aviso in feito.avisos {
             situacao.push_str(&format!(" · ⚠ {aviso}"));

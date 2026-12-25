@@ -94,9 +94,16 @@ fn rotulo_config(e: &Elemento) -> String {
         "LL" | "H" => format!("Altura: {} dots", e.valor),
         "c" => format!("Largura: {} pol", e.valor),
         "D" => format!("Densidade: {}", e.valor),
+        // Nomes que um leigo entende, com o comando entre parênteses
+        "CI" if e.valor == "28" => "Codificação UTF-8, com acentos (^CI28)".into(),
+        "CI" => format!("Codificação de caracteres (^CI{})", e.valor),
+        "PR" => format!("Velocidade de impressão (^PR{})", e.valor),
+        "MD" => format!("Escuridão da impressão (^MD{})", e.valor),
+        "LH" => format!("Origem da etiqueta (^LH{})", e.valor),
+        "PQ" => format!("Quantidade de cópias (^PQ{})", e.valor),
         "STX" => "Início".into(),
         "ETX" => "Fim".into(),
-        outro => format!("Config {outro}"),
+        outro => format!("Configuração ({outro}{})", e.valor),
     }
 }
 
@@ -124,6 +131,14 @@ pub fn mover(e: &mut Elemento, dx: i32, dy: i32) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // O ^CI28 aparece com um nome que um leigo entende
+    #[test]
+    fn config_ci_legivel() {
+        let l = crate::modulos::etiquetas::zpl::ler("^XA\n^CI28\n^XZ");
+        let ci = l.iter().find(|e| e.chave == "CI").expect("CI");
+        assert_eq!(rotulo(ci), "Codificação UTF-8, com acentos (^CI28)");
+    }
 
     #[test]
     fn move_e_rotula() {
