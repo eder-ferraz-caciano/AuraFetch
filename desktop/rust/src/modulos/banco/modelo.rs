@@ -102,6 +102,9 @@ pub struct Coluna {
     pub seq_inicio: Option<i64>,
     pub seq_passo: Option<i64>,
     pub seq_atual: Option<i64>,
+    /// MySQL: `ON UPDATE CURRENT_TIMESTAMP` (o valor do ON UPDATE; vazio quando não tem).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub ao_atualizar: String,
 }
 
 /// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).
@@ -268,6 +271,26 @@ pub fn de_json(texto: &str) -> Result<Diagrama, String> {
             diagrama.versao,
             Diagrama::VERSAO
         ));
+    }
+    // A mesma tabela duas vezes (sem schema é o public; o nome sem aspas não diferencia
+    // maiúsculas): o DDL sairia com dois CREATE TABLE
+    let mut vistas = std::collections::BTreeSet::new();
+    for t in &diagrama.tabelas {
+        let schema = if t.schema.is_empty() {
+            "public"
+        } else {
+            t.schema.as_str()
+        };
+        if !vistas.insert(format!(
+            "{}.{}",
+            schema.to_lowercase(),
+            t.nome.to_lowercase()
+        )) {
+            return Err(format!(
+                "o diagrama tem a tabela {}.{} duas vezes.",
+                schema, t.nome
+            ));
+        }
     }
     Ok(diagrama)
 }

@@ -14,7 +14,8 @@ pub const CONSULTAS: Consultas = Consultas {
               AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
               AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp%'",
     colunas: "SELECT n.nspname::text AS esquema, c.relname::text AS tabela, a.attname::text AS nome, \
-              format_type(a.atttypid, a.atttypmod) AS tipo, \
+              format_type(a.atttypid, a.atttypmod) || CASE WHEN a.attcollation <> 0 AND a.attcollation <> ty.typcollation \
+              THEN ' COLLATE ' || quote_ident(co.collname) ELSE '' END AS tipo, \
               CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS nulo, \
               CASE WHEN a.attgenerated = 's' THEN '' ELSE COALESCE(pg_get_expr(d.adbin, d.adrelid), '') END AS padrao, \
               CASE WHEN a.attgenerated = 's' THEN COALESCE(pg_get_expr(d.adbin, d.adrelid), '') ELSE '' END AS gerada, \
@@ -27,7 +28,10 @@ pub const CONSULTAS: Consultas = Consultas {
               LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum \
               LEFT JOIN pg_depend dep ON a.attidentity <> '' AND dep.refclassid = 'pg_class'::regclass \
               AND dep.refobjid = c.oid AND dep.refobjsubid = a.attnum AND dep.deptype = 'i' AND dep.classid = 'pg_class'::regclass \
-              LEFT JOIN pg_sequence s ON s.seqrelid = dep.objid \
+              LEFT JOIN pg_depend dd ON a.attidentity = '' AND dd.classid = 'pg_attrdef'::regclass AND dd.objid = d.oid \
+              AND dd.refclassid = 'pg_class'::regclass AND dd.deptype = 'n' \
+              LEFT JOIN pg_sequence s ON s.seqrelid = COALESCE(dep.objid, dd.refobjid) \
+              JOIN pg_type ty ON ty.oid = a.atttypid LEFT JOIN pg_collation co ON co.oid = a.attcollation \
               LEFT JOIN pg_class sc ON sc.oid = s.seqrelid LEFT JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
               LEFT JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = sc.relname \
               WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \

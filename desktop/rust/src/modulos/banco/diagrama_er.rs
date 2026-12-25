@@ -77,6 +77,8 @@ impl Default for DiagramaEr {
 impl DiagramaEr {
     /// Zoom mínimo e máximo.
     const ZOOM_MIN: f32 = 0.08;
+    /// O tamanho máximo do minimapa (largura, altura), sem a moldura.
+    const MINIMAPA: (f32, f32) = (200.0, 130.0);
     const ZOOM_MAX: f32 = 3.0;
 
     // O diagrama mostrado
@@ -161,13 +163,43 @@ impl DiagramaEr {
             return;
         }
         let margem = 40.0;
-        let zoom = ((b.width - margem * 2.0) / limites.largura)
-            .min((b.height - margem * 2.0) / limites.altura);
-        self.zoom = zoom.clamp(Self::ZOOM_MIN, 1.2);
+        let encaixe = |largura: f32, altura: f32| {
+            ((largura - margem * 2.0) / limites.largura)
+                .min((altura - margem * 2.0) / limites.altura)
+        };
+        // O minimapa fica no canto de baixo à direita: as tabelas cabem ao lado dele ou acima
+        // dele (o que der o zoom maior), nunca por baixo
+        let (largura, altura) = match self.tamanho_minimapa(b.width, b.height) {
+            Some((w, h)) => {
+                let ao_lado = encaixe(b.width - w, b.height);
+                let acima = encaixe(b.width, b.height - h);
+                if ao_lado >= acima {
+                    (b.width - w, b.height)
+                } else {
+                    (b.width, b.height - h)
+                }
+            }
+            None => (b.width, b.height),
+        };
+        self.zoom = encaixe(largura, altura).clamp(Self::ZOOM_MIN, 1.2);
         self.desloc = (
-            (b.width - limites.largura * self.zoom) / 2.0 - limites.x * self.zoom,
-            (b.height - limites.altura * self.zoom) / 2.0 - limites.y * self.zoom,
+            (largura - limites.largura * self.zoom) / 2.0 - limites.x * self.zoom,
+            (altura - limites.altura * self.zoom) / 2.0 - limites.y * self.zoom,
         );
+    }
+
+    // O espaço que o minimapa ocupa no canto (com a moldura e a folga), quando ele aparece
+    fn tamanho_minimapa(&self, largura: f32, altura: f32) -> Option<(f32, f32)> {
+        let visiveis = self.diagrama.tabelas.iter().filter(|t| !t.oculta).count();
+        if !self.minimapa || visiveis <= 1 || largura <= 420.0 || altura <= 260.0 {
+            return None;
+        }
+        let limites = layout::limites(&self.diagrama);
+        let escala = (Self::MINIMAPA.0 / limites.largura).min(Self::MINIMAPA.1 / limites.altura);
+        Some((
+            limites.largura * escala + 22.0,
+            limites.altura * escala + 22.0,
+        ))
     }
 
     // Aproxima ou afasta em torno do centro (botões +/-)
@@ -546,12 +578,10 @@ impl Component for DiagramaEr {
 
         // Minimapa
         *self.area_minimapa.borrow_mut() = None;
-        let tabelas_visiveis = self.diagrama.tabelas.iter().filter(|t| !t.oculta).count();
-        if self.minimapa && tabelas_visiveis > 1 && r.width > 420.0 && r.height > 260.0 {
+        if self.tamanho_minimapa(r.width, r.height).is_some() {
             let limites = layout::limites(&self.diagrama);
-            let largura_max = 200.0;
-            let altura_max = 130.0;
-            let escala = (largura_max / limites.largura).min(altura_max / limites.altura);
+            let escala =
+                (Self::MINIMAPA.0 / limites.largura).min(Self::MINIMAPA.1 / limites.altura);
             let (w, h) = (limites.largura * escala, limites.altura * escala);
             let area = RectF::new(r.width - w - 16.0, r.height - h - 16.0, w, h);
             let moldura = RectF::new(area.x - 6.0, area.y - 6.0, w + 12.0, h + 12.0);
@@ -774,3 +804,59 @@ impl Component for DiagramaEr {
     }
 }
 // #endregion
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modulos::banco::modelo::{Coluna, Tabela};
+
+    #[test]
+    fn enquadrar_deixa_o_canto_do_minimapa_livre() {
+        // Uma grade de tabelas com o formato da área: sem a reserva, a do canto de baixo à
+        // direita ficaria por baixo do minimapa
+        let mut d = Diagrama::default();
+        for i in 0..4 {
+            for j in 0..3 {
+                d.tabelas.push(Tabela {
+                    nome: format!("t{i}{j}"),
+                    x: i as f32 * 300.0,
+                    y: j as f32 * 260.0,
+                    colunas: vec![Coluna {
+                        nome: "id".into(),
+                        tipo: "int".into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                });
+            }
+        }
+        let mut er = DiagramaEr::default();
+        er.definir(d);
+        er.enquadrar();
+        let b = er.base.bounds();
+        let (w, h) = er
+            .tamanho_minimapa(b.width, b.height)
+            .expect("o minimapa aparece");
+        let mini = (b.width - w, b.height - h);
+        for t in er.diagrama.tabelas.clone() {
+            let c = er.caixa_de(&t);
+            let (x0, y0) = (c.x * er.zoom + er.desloc.0, c.y * er.zoom + er.desloc.1);
+            let (x1, y1) = (x0 + c.largura * er.zoom, y0 + c.altura * er.zoom);
+            assert!(
+                x0 >= 0.0 && y0 >= 0.0 && x1 <= b.width && y1 <= b.height,
+                "{} fora da área",
+                t.nome
+            );
+            assert!(
+                x1 <= mini.0 || y1 <= mini.1,
+                "{} fica por baixo do minimapa",
+                t.nome
+            );
+        }
+        // Sem minimapa, a área inteira
+        er.minimapa = false;
+        let antes = er.zoom;
+        er.enquadrar();
+        assert!(er.zoom >= antes);
+    }
+}

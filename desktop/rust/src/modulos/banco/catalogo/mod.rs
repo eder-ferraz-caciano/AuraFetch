@@ -228,6 +228,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 seq_inicio: campo(l, "seq_inicio").parse().ok(),
                 seq_passo: campo(l, "seq_passo").parse().ok(),
                 seq_atual: campo(l, "seq_atual").parse().ok(),
+                ao_atualizar: campo(l, "ao_atualizar"),
                 ..Default::default()
             });
         }

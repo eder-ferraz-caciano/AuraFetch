@@ -27,6 +27,34 @@ enum Pedaco {
 // #endregion
 
 // #region Importação
+// O dialeto do script pelos sinais dele: crase, ENGINE= e AUTO_INCREMENT são do MySQL; `::`,
+// CREATE TYPE/DOMAIN/SCHEMA e serial, do Postgres ("" quando não dá para saber)
+fn dialeto_do_script(sql: &str) -> &'static str {
+    let m = sql.to_uppercase();
+    if sql.contains('`')
+        || m.contains("ENGINE=")
+        || m.contains("ENGINE =")
+        || m.contains("AUTO_INCREMENT")
+    {
+        "mysql"
+    } else if sql.contains("::")
+        || [
+            "CREATE TYPE",
+            "CREATE DOMAIN",
+            "CREATE SCHEMA",
+            "SERIAL",
+            "AS IDENTITY",
+            "CREATE SEQUENCE",
+        ]
+        .iter()
+        .any(|s| m.contains(s))
+    {
+        "postgres"
+    } else {
+        ""
+    }
+}
+
 // Lê o DDL e monta o diagrama
 pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     let pedacos = agrupar(&mut tokens(sql)?.into_iter())?;
@@ -36,6 +64,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         ..Default::default()
     };
     let mut pulados = 0;
+    let mut sequencias: Vec<(String, Option<i64>, Option<i64>)> = Vec::new();
     for comando in pedacos
         .split(|p| *p == Pedaco::Simbolo(';'))
         .filter(|c| !c.is_empty())
@@ -60,6 +89,49 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 }
             }
             ["COMMENT", "ON", ..] => comentario(comando, &mut diagrama),
+            // A view entra como view (o DDL avisa que não a cria), em vez de sumir
+            ["CREATE", "VIEW", ..]
+            | ["CREATE", "OR", "REPLACE", "VIEW"]
+            | ["CREATE", "MATERIALIZED", "VIEW", ..] => {
+                let depois = comando
+                    .iter()
+                    .position(|p| palavra(p).as_deref() == Some("VIEW"))
+                    .map_or(comando.len(), |i| i + 1);
+                if let Some((schema, nome, _)) = nome_qualificado(&comando[depois..]) {
+                    diagrama.tabelas.retain(|t| t.id() != id(&schema, &nome));
+                    diagrama.tabelas.push(Tabela {
+                        schema,
+                        nome,
+                        view: true,
+                        ..Default::default()
+                    });
+                } else {
+                    pulados += 1;
+                }
+            }
+            // A sequência: o início e o passo, para o campo que a usa no DEFAULT nextval
+            ["CREATE", "SEQUENCE", ..] => {
+                let depois = &comando[2..];
+                let depois = if depois.first().and_then(palavra).as_deref() == Some("IF") {
+                    &depois[3.min(depois.len())..]
+                } else {
+                    depois
+                };
+                if let Some((schema, nome, resto)) = nome_qualificado(depois) {
+                    let (inicio, passo) = opcoes_sequencia(resto);
+                    sequencias.push((
+                        if schema.is_empty() {
+                            nome
+                        } else {
+                            format!("{schema}.{nome}")
+                        },
+                        inicio,
+                        passo,
+                    ));
+                } else {
+                    pulados += 1;
+                }
+            }
             _ => pulados += 1,
         }
     }
@@ -67,6 +139,32 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         return Err("o arquivo não tem nenhum CREATE TABLE.".into());
     }
     resolver_referencias(&mut diagrama);
+    for (nome, inicio, passo) in &sequencias {
+        for c in diagrama
+            .tabelas
+            .iter_mut()
+            .flat_map(|t| t.colunas.iter_mut())
+        {
+            let p = c.padrao.to_lowercase();
+            if p.starts_with(&format!("nextval('{}'", nome.to_lowercase())) {
+                (c.seq_inicio, c.seq_passo) = (*inicio, *passo);
+            }
+        }
+    }
+    diagrama.origem = dialeto_do_script(sql).into();
+    // MySQL: o ENUM/SET fica como o catálogo de lá escreve (a barra dentro do valor escapada)
+    if diagrama.origem == "mysql" {
+        for c in diagrama
+            .tabelas
+            .iter_mut()
+            .flat_map(|t| t.colunas.iter_mut())
+        {
+            let t = c.tipo.trim_start().to_lowercase();
+            if (t.starts_with("enum") || t.starts_with("set")) && c.tipo.contains('\\') {
+                c.tipo = c.tipo.replace('\\', "\\\\");
+            }
+        }
+    }
     Ok(Importado { diagrama, pulados })
 }
 
@@ -194,23 +292,59 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                 });
             }
         }
-        // MySQL: `KEY nome (campos)` / `INDEX nome (campos)` dentro do CREATE TABLE
-        "KEY" | "INDEX" => {
-            let colunas = colunas_do_grupo(def);
-            let nome = match def.get(1) {
+        // MySQL: `[FULLTEXT|SPATIAL] KEY nome (campos)` dentro do CREATE TABLE; o de prefixo
+        // (`nome(10)`), o de expressão e o FULLTEXT levam a definição (para o MySQL)
+        "KEY" | "INDEX" | "FULLTEXT" | "SPATIAL" => {
+            let tipo = if matches!(chave.as_str(), "FULLTEXT" | "SPATIAL") {
+                format!("{chave} ")
+            } else {
+                String::new()
+            };
+            let resto = if tipo.is_empty() {
+                &def[1..]
+            } else {
+                &def[1..]
+            };
+            let resto = match resto.first().and_then(palavra).as_deref() {
+                Some("KEY" | "INDEX") => &resto[1..],
+                _ => resto,
+            };
+            let Some(Pedaco::Grupo(g)) = resto.iter().find(|p| matches!(p, Pedaco::Grupo(_)))
+            else {
+                return;
+            };
+            let especial = !tipo.is_empty() || g.iter().any(|p| matches!(p, Pedaco::Grupo(_)));
+            let colunas: Vec<String> = g
+                .split(|p| *p == Pedaco::Simbolo(','))
+                .filter_map(|p| match p.first() {
+                    Some(q @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) => Some(texto_de(q)),
+                    _ => None,
+                })
+                .collect();
+            let nome = match resto.first() {
                 Some(p @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) => texto_de(p),
                 _ => format!("{}_{}_idx", tabela.nome, colunas.join("_")),
             };
-            if !colunas.is_empty() {
-                tabela.indices.push(Indice {
-                    nome,
-                    colunas,
-                    unico: false,
-                    definicao: String::new(),
-                });
-            }
+            let expressao = g
+                .split(|p| *p == Pedaco::Simbolo(','))
+                .any(|p| matches!(p.first(), Some(Pedaco::Grupo(_))));
+            tabela.indices.push(Indice {
+                definicao: if especial {
+                    format!(
+                        "CREATE {tipo}INDEX {} ON {} ({})",
+                        juntar(&[Pedaco::Citado(nome.clone())]),
+                        juntar(&[Pedaco::Citado(tabela.nome.clone())]),
+                        juntar(g)
+                    )
+                } else {
+                    String::new()
+                },
+                nome,
+                colunas: if expressao { Vec::new() } else { colunas },
+                unico: false,
+            });
         }
-        "EXCLUDE" | "FULLTEXT" | "SPATIAL" | "PERIOD" => {}
+        "EXCLUDE" | "PERIOD" => {}
         _ if !nome_restricao.is_empty() => {}
         _ => campo(def, tabela, ligacoes),
     }
@@ -268,6 +402,27 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 coluna.nulo = false;
             }
             Some("UNIQUE") => coluna.unico = true,
+            // COLLATE nome: fica no tipo (como o catálogo lê)
+            Some("COLLATE") => {
+                if let Some(p @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) = def.get(i + 1) {
+                    coluna.tipo = format!(
+                        "{} COLLATE {}",
+                        coluna.tipo,
+                        juntar(std::slice::from_ref(p))
+                    );
+                    i += 1;
+                }
+            }
+            // MySQL: ON UPDATE CURRENT_TIMESTAMP[(n)]
+            Some("ON") if def.get(i + 1).and_then(palavra).as_deref() == Some("UPDATE") => {
+                let mut fim = i + 3;
+                if matches!(def.get(fim), Some(Pedaco::Grupo(_))) {
+                    fim += 1;
+                }
+                coluna.ao_atualizar = juntar(&def[(i + 2).min(def.len())..fim.min(def.len())]);
+                i = fim;
+                continue;
+            }
             // GENERATED { ALWAYS | BY DEFAULT } AS IDENTITY [(opções)] e
             // GENERATED ALWAYS AS (expr) [STORED | VIRTUAL]
             Some("GENERATED") => {
@@ -346,7 +501,7 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                     };
                     let (ao_excluir, ao_atualizar) = acoes(depois);
                     ligacoes.push(Ligacao {
-                        nome: format!("fk_{}_{}", tabela.nome, nome),
+                        nome: format!("{}_{}_fkey", tabela.nome, nome),
                         de: tabela.id(),
                         de_colunas: vec![nome.clone()],
                         para: id(&schema, &alvo),

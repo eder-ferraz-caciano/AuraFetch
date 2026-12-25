@@ -141,6 +141,11 @@ impl FrmBanco {
             Formato::DdlPostgres => Ok(ddl::gerar(&d, Dialeto::Postgres).into_bytes()),
             Formato::DdlMysql => Ok(ddl::gerar(&d, Dialeto::Mysql).into_bytes()),
         };
+        // Os avisos do topo do DDL (o que mudou ou ficou de fora) vão para o status
+        let avisos = match &bytes {
+            Ok(b) if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) => ddl::avisos(&String::from_utf8_lossy(b)),
+            _ => 0,
+        };
         let gravado = bytes.and_then(|b| std::fs::write(caminho, b).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, caminho)));
         if gravado.is_ok() {
             if formato == Formato::Json {
@@ -153,13 +158,21 @@ impl FrmBanco {
                 let _ = self.clpBanco.copy_text(ui, &ddl::gerar(&d, dialeto));
             }
         }
-        let extra = if matches!(formato, Formato::DdlPostgres | Formato::DdlMysql) { " (e copiado)" } else { "" };
-        self.exportado(ui, caminho, gravado, extra);
+        let extra = match formato {
+            Formato::DdlPostgres | Formato::DdlMysql if avisos > 0 => format!(" (e copiado), com {avisos} aviso(s) no topo do script: confira"),
+            Formato::DdlPostgres | Formato::DdlMysql => " (e copiado)".to_string(),
+            _ => String::new(),
+        };
+        self.exportado(ui, caminho, gravado, &extra);
     }
 
     // O fim da exportação: o status e o aviso
     fn exportado(&mut self, ui: &mut Ui, caminho: &str, gravado: Result<(), String>, extra: &str) {
         match gravado {
+            Ok(()) if extra.contains("aviso(s)") => {
+                self.lblStatus.set_text(ui, format!("⚠ Salvo em {caminho}{extra}"));
+                crate::compartilhado::avisos::erro(ui, "Exportado com avisos", &format!("{caminho}{extra}"));
+            }
             Ok(()) => {
                 self.lblStatus.set_text(ui, format!("✓ Salvo em {caminho}{extra}"));
                 crate::compartilhado::avisos::sucesso(ui, "Exportado", caminho);

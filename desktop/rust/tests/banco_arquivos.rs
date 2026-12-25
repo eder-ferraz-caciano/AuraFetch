@@ -216,6 +216,28 @@ fn exporta_cada_formato_pelo_campo_de_qa_e_confere_o_arquivo() {
         "{sql}"
     );
     assert!(sql.contains("REFERENCES lotes (id)"), "{sql}");
+    // Sem perda, o status diz "Salvo"; com objeto de fora, diz quantos avisos o topo tem
+    let status = f.lblStatus.text(&h.ui);
+    let n = aura_fetch::modulos::banco::ddl::avisos(&sql);
+    if n == 0 {
+        assert!(status.starts_with("✓ Salvo"), "{status}");
+    } else {
+        assert!(
+            status.starts_with("⚠ Salvo") && status.contains(&format!("{n} aviso(s)")),
+            "{status}"
+        );
+    }
+    f.cmbDialeto.set_item_index(&mut h.ui, 1);
+    com_caminho(&mut h, &f, f.btnDdl.id(), &p.join("d-my.sql"));
+    let my = std::fs::read_to_string(p.join("d-my.sql")).expect("ddl mysql");
+    let n = aura_fetch::modulos::banco::ddl::avisos(&my);
+    assert!(n > 0, "o enum de schema vira ENUM com aviso: {my}");
+    let status = f.lblStatus.text(&h.ui);
+    assert!(
+        status.starts_with("⚠ Salvo") && status.contains(&format!("{n} aviso(s)")),
+        "{status}"
+    );
+    f.cmbDialeto.set_item_index(&mut h.ui, 0);
 
     // JSON: salvar e abrir dá o mesmo diagrama
     let antes = diagrama(&h);

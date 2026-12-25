@@ -198,6 +198,21 @@ fn aplicar_em(
                 coluna.seq_passo = velha.seq_passo;
             }
         }
+        if let Some(velha) = antiga.as_ref().and_then(|t| t.coluna(&coluna.nome)) {
+            // A sequência própria (DEFAULT nextval igual ao de antes): o início, o passo e o
+            // último valor ficam, como na identidade
+            if velha.identidade.is_empty()
+                && !coluna.padrao.is_empty()
+                && velha.padrao.trim() == coluna.padrao.trim()
+            {
+                (coluna.seq_inicio, coluna.seq_passo, coluna.seq_atual) =
+                    (velha.seq_inicio, velha.seq_passo, velha.seq_atual);
+            }
+            // O ON UPDATE do MySQL não tem como ser escrito no editor: fica com o mesmo tipo
+            if velha.tipo.trim().eq_ignore_ascii_case(coluna.tipo.trim()) {
+                coluna.ao_atualizar = velha.ao_atualizar.clone();
+            }
+        }
         colunas.push(coluna);
     }
     if colunas.is_empty() {
@@ -526,8 +541,19 @@ fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
                 || b.split('.')
                     .all(|p| !p.is_empty() && (valido(p) || p.starts_with('"'))))
     };
-    let sobra = tipo[1..]
-        .iter()
+    // `COLLATE nome` no fim do tipo também vale (como o catálogo lê)
+    let mut resto: Vec<&String> = tipo[1..].iter().collect();
+    if let Some(i) = resto.iter().position(|t| t.eq_ignore_ascii_case("collate"))
+        && i + 2 == resto.len()
+        && (valido(resto[i + 1])
+            || (resto[i + 1].starts_with('"')
+                && resto[i + 1].ends_with('"')
+                && resto[i + 1].len() > 2))
+    {
+        resto.truncate(i);
+    }
+    let sobra = resto
+        .into_iter()
         .find(|t| !CONTINUA_TIPO.contains(&base(t).to_lowercase().as_str()));
     if !palavra_ok(primeiro) || sobra.is_some() {
         let tudo = tipo.join(" ");
@@ -559,10 +585,19 @@ fn validar_tipo(nome: &str, tipo: &[String]) -> Result<(), String> {
 fn conferir_combinacoes(colunas: &[Coluna]) -> Result<(), String> {
     let nomes: Vec<String> = colunas.iter().map(|c| c.nome.to_lowercase()).collect();
     for c in colunas {
-        let base = c.tipo.trim().to_lowercase();
+        // O `unsigned` do MySQL e os inteiros de lá (tinyint, mediumint) também valem
+        let base = c.tipo.trim().to_lowercase().replace(" unsigned", "");
         if !c.identidade.is_empty()
             && ![
-                "smallint", "int", "integer", "bigint", "int2", "int4", "int8",
+                "smallint",
+                "int",
+                "integer",
+                "bigint",
+                "int2",
+                "int4",
+                "int8",
+                "tinyint",
+                "mediumint",
             ]
             .contains(&base.as_str())
         {
@@ -678,6 +713,15 @@ fn conferir_seguro(
         seguro::expressao(gerada, Postgres, Uso::Campos(nomes))
             .or_else(|e| seguro::expressao(gerada, Mysql, Uso::Campos(nomes)).map_err(|_| e))
             .map_err(|e| format!("a expressão calculada foi recusada: {e}."))?;
+        // Sem campo nenhum, o Postgres nem sabe a collation de lower(chr(39)): é um DEFAULT
+        let fora_de_aspas: String = gerada.split('\'').step_by(2).collect::<Vec<_>>().join(" ");
+        let palavras: Vec<String> = fora_de_aspas
+            .split(|ch: char| !(ch.is_alphanumeric() || ch == '_' || ch == '"'))
+            .map(|p| p.trim_matches('"').to_lowercase())
+            .collect();
+        if !nomes.iter().any(|n| palavras.contains(&n.to_lowercase())) {
+            return Err("a expressão calculada não usa nenhum campo da tabela (para um valor fixo, use default).".into());
+        }
     }
     Ok(())
 }
@@ -802,6 +846,67 @@ fn conferir_padrao(tipo: &str, padrao: &str) -> Result<(), String> {
         return Err(format!(
             "o default {padrao} não é verdadeiro/falso (use true ou false), e o campo é boolean."
         ));
+    }
+    let args: Vec<u64> = t
+        .find('(')
+        .and_then(|i| t[i + 1..].split(')').next())
+        .map(|a| a.split(',').filter_map(|n| n.trim().parse().ok()).collect())
+        .unwrap_or_default();
+    // Texto maior que o varchar(n)/char(n): o banco recusaria (value too long)
+    if matches!(
+        base,
+        "varchar" | "character varying" | "char" | "character" | "nvarchar" | "nchar"
+    ) && padrao.starts_with('\'')
+        && let Some(&n) = args.first()
+        && literal.replace("''", "'").chars().count() as u64 > n
+    {
+        return Err(format!(
+            "o default {padrao} não cabe num {tipo} (mais de {n} caracteres)."
+        ));
+    }
+    // numeric(p,s): a parte inteira tem no máximo p - s dígitos
+    if matches!(base, "numeric" | "decimal")
+        && let Some(&p) = args.first()
+        && let Ok(v) = literal.trim().parse::<f64>()
+    {
+        let s = args.get(1).copied().unwrap_or(0);
+        let inteiros = format!("{:.0}", v.abs().trunc())
+            .trim_start_matches('0')
+            .len() as u64;
+        if inteiros > p.saturating_sub(s) {
+            return Err(format!(
+                "o default {padrao} não cabe num {tipo} (no máximo {} dígito(s) antes da vírgula).",
+                p.saturating_sub(s)
+            ));
+        }
+    }
+    // Data, hora e data-hora: o texto tem de ser uma data (AAAA-MM-DD...) ou uma das palavras
+    // que o Postgres aceita
+    let de_tempo = matches!(base, "date" | "datetime" | "time" | "year")
+        || base.starts_with("timestamp")
+        || base.starts_with("time ");
+    if de_tempo && padrao.starts_with('\'') {
+        let l = literal.trim().to_lowercase();
+        let palavra = [
+            "now",
+            "today",
+            "tomorrow",
+            "yesterday",
+            "epoch",
+            "infinity",
+            "-infinity",
+            "allballs",
+        ]
+        .contains(&l.as_str());
+        let comeca_com_numero = l.chars().next().is_some_and(|c| c.is_ascii_digit());
+        let so_permitidos = l
+            .chars()
+            .all(|c| c.is_ascii_digit() || " -:./+tz".contains(c));
+        if !palavra && !(comeca_com_numero && so_permitidos) {
+            return Err(format!(
+                "o default {padrao} não é uma data/hora válida (use AAAA-MM-DD, HH:MM:SS ou now)."
+            ));
+        }
     }
     Ok(())
 }

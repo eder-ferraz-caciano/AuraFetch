@@ -108,6 +108,7 @@ const FUNCOES: &[&str] = &[
     "to_hex",
     "sha256",
     "concat_ws",
+    "to_tsvector",
     "format",
     "make_date",
     "num_nonnulls",
@@ -347,6 +348,17 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
             }
             conferir(expr, d, uso)
         }
+        Expr::Collate { expr, collation } => {
+            if collation.0.len() > 2
+                || collation
+                    .0
+                    .iter()
+                    .any(|p| !matches!(p, ObjectNamePart::Identifier(_)))
+            {
+                return Err("collation estranha".into());
+            }
+            conferir(expr, d, uso)
+        }
         Expr::TypedString(t) => match &t.value.value {
             Value::SingleQuotedString(_) => Ok(()),
             _ => Err("valor com tipo mal escrito".into()),
@@ -571,6 +583,34 @@ pub fn pedacos_validos(texto: &str) -> Result<(), String> {
     fichas_com(texto, Dialeto::Postgres, true).map(|_| ())
 }
 
+/// O que o Postgres não aceita numa coluna calculada (tem de ser IMMUTABLE): concat (é
+/// STABLE), as funções de tempo, e o `CAST(… AS CHAR)` do MySQL, que lá é char(1) e cortaria.
+pub fn imutavel_pg(texto: &str) -> Result<(), String> {
+    let fichas = fichas_com(texto, Dialeto::Postgres, true)?;
+    let palavras: Vec<String> = fichas
+        .iter()
+        .filter_map(|f| match f {
+            Token::Word(w) if w.quote_style.is_none() => Some(w.value.to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    if let Some(w) = palavras.iter().find(|w| {
+        VOLATEIS.contains(&w.as_str()) || matches!(w.as_str(), "concat" | "concat_ws" | "to_char")
+    }) {
+        return Err(format!("{w}() não é IMMUTABLE no Postgres"));
+    }
+    if palavras
+        .windows(2)
+        .any(|w| w[0] == "as" && (w[1] == "char" || w[1] == "character"))
+    {
+        let sem_tamanho = !texto.to_lowercase().replace(' ', "").contains("aschar(");
+        if sem_tamanho {
+            return Err("CAST(… AS CHAR) no Postgres é char(1) e cortaria o texto".into());
+        }
+    }
+    Ok(())
+}
+
 /// Se a expressão concatena com `||` (fora de texto).
 pub fn tem_concatenacao(texto: &str) -> bool {
     Tokenizer::new(&PostgreSqlDialect {}, texto)
@@ -690,10 +730,18 @@ fn comando_permitido(s: &Statement, texto: &str) -> bool {
             .iter()
             .all(|o| matches!(o, sqlparser::ast::AlterTableOperation::AddConstraint { .. })),
         // Só o setval que continua a identidade
-        Statement::Query(_) => texto
-            .trim_start()
-            .to_lowercase()
-            .starts_with("select setval(pg_get_serial_sequence("),
+        Statement::Query(_) => {
+            texto
+                .trim_start()
+                .to_lowercase()
+                .starts_with("select setval(pg_get_serial_sequence(")
+                || (texto
+                    .trim_start()
+                    .to_lowercase()
+                    .starts_with("select setval('")
+                    && matches!(s, Statement::Query(q) if q.to_string().matches('(').count() == 1))
+        }
+        Statement::CreateSequence { .. } => true,
         _ => false,
     }
 }
@@ -715,6 +763,27 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
             _ => {}
         }
     }
+    // MySQL: o CREATE FULLTEXT/SPATIAL INDEX (que o parser não lê) é conferido como um
+    // CREATE INDEX comum, sem a palavra
+    let palavras: Vec<String> = fichas
+        .iter()
+        .filter(|f| !matches!(f, Token::Whitespace(_)))
+        .take(3)
+        .map(|f| f.to_string().to_uppercase())
+        .collect();
+    let sem_tipo;
+    let texto = if d == Dialeto::Mysql
+        && palavras.len() == 3
+        && palavras[0] == "CREATE"
+        && (palavras[1] == "FULLTEXT" || palavras[1] == "SPATIAL")
+        && palavras[2] == "INDEX"
+    {
+        let i = texto.to_uppercase().find(&palavras[1]).unwrap_or(0);
+        sem_tipo = format!("{}{}", &texto[..i], &texto[i + palavras[1].len()..]);
+        sem_tipo.as_str()
+    } else {
+        texto
+    };
     let comandos = Parser::parse_sql(dia.as_ref(), texto).map_err(|e| e.to_string())?;
     match comandos.as_slice() {
         [s] if comando_permitido(s, texto) => Ok(()),
@@ -724,8 +793,59 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
 }
 
 /// Divide o script nos comandos (nos `;` de fora de aspas e comentários), cada um com o seu
-/// `;`. As linhas de comentário entre eles ficam de fora.
+/// `;`, pelas regras do PostgreSQL. As linhas de comentário entre eles ficam de fora.
 pub fn dividir(script: &str) -> Vec<(usize, usize)> {
+    dividir_em(script, Dialeto::Postgres)
+}
+
+/// Divide o script nos comandos pelo tokenizador do dialeto (o `E'\''` do Postgres e a `\'`
+/// do MySQL ficam dentro do texto). Se o tokenizador não ler o script, divide à mão.
+pub fn dividir_em(script: &str, d: Dialeto) -> Vec<(usize, usize)> {
+    let dia = dialeto(d);
+    let Ok(fichas) = Tokenizer::new(dia.as_ref(), script).tokenize_with_location() else {
+        return dividir_a_mao(script);
+    };
+    // Linha e coluna (em caracteres, a partir de 1) para o byte no texto
+    let inicios: Vec<usize> = std::iter::once(0)
+        .chain(script.match_indices('\n').map(|(i, _)| i + 1))
+        .collect();
+    let byte = |linha: u64, coluna: u64| -> usize {
+        let Some(&ini) = inicios.get(linha.saturating_sub(1) as usize) else {
+            return script.len();
+        };
+        script[ini..]
+            .char_indices()
+            .nth(coluna.saturating_sub(1) as usize)
+            .map_or(script.len(), |(i, _)| ini + i)
+    };
+    let mut saida = Vec::new();
+    let mut inicio: Option<usize> = None;
+    for f in &fichas {
+        match &f.token {
+            Token::Whitespace(
+                Whitespace::Space
+                | Whitespace::Tab
+                | Whitespace::Newline
+                | Whitespace::SingleLineComment { .. },
+            ) => {}
+            Token::SemiColon => {
+                if let Some(s) = inicio.take() {
+                    saida.push((s, byte(f.span.end.line, f.span.end.column)));
+                }
+            }
+            _ => {
+                inicio.get_or_insert_with(|| byte(f.span.start.line, f.span.start.column));
+            }
+        }
+    }
+    if let Some(s) = inicio {
+        saida.push((s, script.len()));
+    }
+    saida
+}
+
+// A divisão à mão (aspas dobradas, comentários), para o que o tokenizador não lê
+fn dividir_a_mao(script: &str) -> Vec<(usize, usize)> {
     let c: Vec<char> = script.chars().collect();
     let bytes: Vec<usize> = script
         .char_indices()
@@ -803,6 +923,291 @@ pub fn comentario(texto: &str) -> String {
 /// diagrama, a tabela é FORÇOSAMENTE a dona (`destino`, já escrita para o dialeto), as
 /// expressões e o WHERE passam pela mesma conferência das outras expressões (lista de funções,
 /// sem subconsulta, só campos da tabela) e o INCLUDE e o WITH (fillfactor...) ficam.
+/// O que muda com o tempo (ou depende do catálogo): não entra em índice.
+const VOLATEIS: &[&str] = &[
+    "now",
+    "current_timestamp",
+    "current_date",
+    "current_time",
+    "localtimestamp",
+    "localtime",
+    "statement_timestamp",
+    "clock_timestamp",
+    "transaction_timestamp",
+    "random",
+    "gen_random_uuid",
+    "uuid",
+    "nextval",
+    "regclass",
+    "sysdate",
+    "curdate",
+    "curtime",
+    "utc_timestamp",
+];
+
+/// Se a definição do índice é só um índice comum pelos campos (btree, sem WHERE, INCLUDE,
+/// WITH, classe de operador, COLLATE ou NULLS NOT DISTINCT): aí os campos dizem tudo.
+pub fn indice_simples(definicao: &str) -> bool {
+    use sqlparser::ast::IndexType;
+    let texto = definicao.trim().trim_end_matches(';');
+    let Ok(v) = Parser::parse_sql(&PostgreSqlDialect {}, texto) else {
+        return false;
+    };
+    let [Statement::CreateIndex(ci)] = v.as_slice() else {
+        return false;
+    };
+    matches!(ci.using, None | Some(IndexType::BTree))
+        && ci.include.is_empty()
+        && ci.predicate.is_none()
+        && ci.with.is_empty()
+        && ci.nulls_distinct.is_none()
+        && ci.columns.iter().all(|c| {
+            c.operator_class.is_none()
+                && matches!(c.column.expr, Expr::Identifier(_))
+                && c.column.options.sort.is_none()
+                && c.column.options.nulls_first.is_none()
+        })
+}
+
+/// Um índice do MySQL lido do catálogo ou do .sql (`CREATE [UNIQUE|FULLTEXT|SPATIAL] INDEX n
+/// ON t (campo, campo(10), (expr))`), reescrito pelos pedaços: preso à tabela dona, cada
+/// campo da tabela e cada expressão conferida.
+pub fn indice_mysql(
+    definicao: &str,
+    dono: &str,
+    destino: &str,
+    nome: &str,
+    campos: &[String],
+) -> Result<String, String> {
+    let texto = definicao.trim().trim_end_matches(';');
+    let fichas: Vec<Token> = Tokenizer::new(&MySqlDialect {}, texto)
+        .tokenize()
+        .map_err(|e| format!("não é SQL válido ({})", e.message))?
+        .into_iter()
+        .filter(|f| {
+            !matches!(
+                f,
+                Token::Whitespace(Whitespace::Space | Whitespace::Tab | Whitespace::Newline)
+            )
+        })
+        // O nome entre aspas duplas (do .sql importado) é o mesmo que entre crases
+        .map(|f| match f {
+            Token::DoubleQuotedString(t) => Token::make_word(&t, Some('`')),
+            outro => outro,
+        })
+        .collect();
+    if fichas
+        .iter()
+        .any(|f| matches!(f, Token::SemiColon | Token::Whitespace(_)))
+    {
+        return Err("tem ; ou comentário".into());
+    }
+    let palavra = |i: usize| match fichas.get(i) {
+        Some(Token::Word(w)) if w.quote_style.is_none() => w.value.to_uppercase(),
+        _ => String::new(),
+    };
+    let mut i = 0;
+    if palavra(i) != "CREATE" {
+        return Err("não é um CREATE INDEX do MySQL".into());
+    }
+    i += 1;
+    let tipo = match palavra(i).as_str() {
+        k @ ("UNIQUE" | "FULLTEXT" | "SPATIAL") => {
+            i += 1;
+            format!("{k} ")
+        }
+        _ => String::new(),
+    };
+    if palavra(i) != "INDEX" {
+        return Err("não é um CREATE INDEX do MySQL".into());
+    }
+    i += 2; // INDEX nome (o nome sai do diagrama)
+    if palavra(i) != "ON" {
+        return Err("não é um CREATE INDEX do MySQL".into());
+    }
+    i += 1;
+    // A tabela: [schema.]nome, e tem de ser a dona
+    let mut tabela = String::new();
+    while let Some(Token::Word(w)) = fichas.get(i) {
+        tabela = w.value.clone();
+        i += 1;
+        if fichas.get(i) == Some(&Token::Period) {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    if !tabela.eq_ignore_ascii_case(dono) {
+        return Err(format!(
+            "o índice é de outra tabela ({tabela}), não de {dono}"
+        ));
+    }
+    if fichas.get(i) != Some(&Token::LParen) || fichas.last() != Some(&Token::RParen) {
+        return Err("a lista de campos do índice está mal escrita".into());
+    }
+    let corpo = &fichas[i + 1..fichas.len() - 1];
+    // Os itens separados nas vírgulas de fora dos parênteses
+    let mut itens: Vec<&[Token]> = Vec::new();
+    let (mut nivel, mut ini) = (0, 0);
+    for (j, f) in corpo.iter().enumerate() {
+        match f {
+            Token::LParen => nivel += 1,
+            Token::RParen => nivel -= 1,
+            Token::Comma if nivel == 0 => {
+                itens.push(&corpo[ini..j]);
+                ini = j + 1;
+            }
+            _ => {}
+        }
+    }
+    itens.push(&corpo[ini..]);
+    let mut saida = Vec::new();
+    for item in itens {
+        let (item, ordem) = match item.last() {
+            Some(Token::Word(w))
+                if w.quote_style.is_none()
+                    && ["ASC", "DESC"].contains(&w.value.to_uppercase().as_str()) =>
+            {
+                (
+                    &item[..item.len() - 1],
+                    format!(" {}", w.value.to_uppercase()),
+                )
+            }
+            _ => (item, String::new()),
+        };
+        let texto = match item {
+            [Token::Word(w)] => {
+                let c = campos
+                    .iter()
+                    .find(|c| c.eq_ignore_ascii_case(&w.value))
+                    .ok_or_else(|| format!("o campo {} não é desta tabela", w.value))?;
+                crate::modulos::banco::ddl::ident(c, Dialeto::Mysql)
+            }
+            [
+                Token::Word(w),
+                Token::LParen,
+                Token::Number(n, _),
+                Token::RParen,
+            ] => {
+                let c = campos
+                    .iter()
+                    .find(|c| c.eq_ignore_ascii_case(&w.value))
+                    .ok_or_else(|| format!("o campo {} não é desta tabela", w.value))?;
+                let n: u32 = n
+                    .parse()
+                    .map_err(|_| "prefixo do índice estranho".to_string())?;
+                format!(
+                    "{}({n})",
+                    crate::modulos::banco::ddl::ident(c, Dialeto::Mysql)
+                )
+            }
+            [Token::LParen, meio @ .., Token::RParen] => {
+                let e: String = meio
+                    .iter()
+                    .map(|t| t.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if meio.iter().any(|t| matches!(t, Token::Word(w) if w.quote_style.is_none() && VOLATEIS.contains(&w.value.to_lowercase().as_str()))) {
+                    return Err("expressão que muda com o tempo não vale em índice".into());
+                }
+                format!("({})", expressao(&e, Dialeto::Mysql, Uso::Campos(campos))?)
+            }
+            _ => return Err("item do índice mal escrito".into()),
+        };
+        saida.push(format!("{texto}{ordem}"));
+    }
+    Ok(format!(
+        "CREATE {tipo}INDEX {nome} ON {destino} ({});",
+        saida.join(", ")
+    ))
+}
+
+/// O índice do MySQL escrito para o Postgres (crase vira aspas duplas), ou por que não dá:
+/// o FULLTEXT e o prefixo (`campo(10)`) não existem lá.
+pub fn indice_mysql_para_pg(definicao: &str) -> Result<String, String> {
+    let fichas = Tokenizer::new(&MySqlDialect {}, definicao)
+        .tokenize()
+        .map_err(|e| format!("não é SQL válido ({})", e.message))?;
+    let palavras: Vec<String> = fichas
+        .iter()
+        .filter_map(|f| match f {
+            Token::Word(w) if w.quote_style.is_none() => Some(w.value.to_uppercase()),
+            _ => None,
+        })
+        .collect();
+    if palavras.iter().any(|w| w == "FULLTEXT" || w == "SPATIAL") {
+        return Err("o FULLTEXT/SPATIAL do MySQL não tem igual no Postgres (lá seria um GIN sobre to_tsvector)".into());
+    }
+    let sem_espaco: Vec<&Token> = fichas
+        .iter()
+        .filter(|f| !matches!(f, Token::Whitespace(_)))
+        .collect();
+    if sem_espaco.windows(4).any(|w| matches!(w, [Token::Word(p), Token::LParen, Token::Number(..), Token::RParen] if p.quote_style.is_some())) {
+        return Err("o prefixo do MySQL (campo(n)) não existe no Postgres".into());
+    }
+    Ok(fichas
+        .into_iter()
+        .map(|f| match f {
+            Token::Word(w) if w.quote_style == Some('`') => {
+                format!("\"{}\"", w.value.replace('"', "\"\""))
+            }
+            outro => outro.to_string(),
+        })
+        .collect())
+}
+
+/// Por que um índice do Postgres não vai inteiro para o MySQL (para o aviso).
+pub fn por_que_nao_mysql(definicao: &str) -> String {
+    use sqlparser::ast::IndexType;
+    let Ok(v) = Parser::parse_sql(
+        &PostgreSqlDialect {},
+        definicao.trim().trim_end_matches(';'),
+    ) else {
+        return "a definição não foi entendida".into();
+    };
+    let [Statement::CreateIndex(ci)] = v.as_slice() else {
+        return "a definição não foi entendida".into();
+    };
+    let mut motivos = Vec::new();
+    if let Some(u) = ci.using.as_ref().filter(|u| !matches!(u, IndexType::BTree)) {
+        motivos.push(format!("USING {u}"));
+    }
+    if ci.predicate.is_some() {
+        motivos.push("WHERE (índice parcial)".to_string());
+    }
+    if !ci.include.is_empty() {
+        motivos.push("INCLUDE".to_string());
+    }
+    if ci.nulls_distinct == Some(false) {
+        motivos.push("NULLS NOT DISTINCT".to_string());
+    }
+    if !ci.with.is_empty() {
+        motivos.push("WITH (…)".to_string());
+    }
+    if ci.columns.iter().any(|c| c.operator_class.is_some()) {
+        motivos.push("classe de operador".to_string());
+    }
+    if ci
+        .columns
+        .iter()
+        .any(|c| matches!(c.column.expr, Expr::Collate { .. }))
+    {
+        motivos.push("COLLATE".to_string());
+    }
+    if ci
+        .columns
+        .iter()
+        .any(|c| !matches!(c.column.expr, Expr::Identifier(_) | Expr::Collate { .. }))
+    {
+        motivos.push("expressão".to_string());
+    }
+    if motivos.is_empty() {
+        "a definição não foi entendida".into()
+    } else {
+        format!("o MySQL não tem {}", motivos.join(", "))
+    }
+}
+
 pub fn indice(
     definicao: &str,
     dono: (&str, &str),
@@ -828,6 +1233,26 @@ pub fn indice(
         )
     }) {
         return Err("tem ; comentário ou $$".into());
+    }
+    // Índice só aceita o que não muda com o tempo (o Postgres exige IMMUTABLE)
+    if let Some(w) = fichas.iter().find_map(|f| match f {
+        Token::Word(w)
+            if w.quote_style.is_none() && VOLATEIS.contains(&w.value.to_lowercase().as_str()) =>
+        {
+            Some(w.value.clone())
+        }
+        _ => None,
+    }) {
+        return Err(format!("{w} muda com o tempo e não vale em índice"));
+    }
+    // E'…' e U&'…' como nas outras expressões: o texto com escape não entra
+    if fichas.iter().any(|f| {
+        matches!(
+            f,
+            Token::EscapedStringLiteral(_) | Token::UnicodeStringLiteral(_)
+        )
+    }) {
+        return Err("o símbolo E'…' ou U&'…' não vale aqui (use '…' com aspas dobradas)".into());
     }
     let comandos = Parser::parse_sql(dia.as_ref(), texto)
         .map_err(|e| format!("não é um CREATE INDEX ({e})"))?;
@@ -915,8 +1340,13 @@ pub fn indice(
                 right,
             } => {
                 matches!(left.as_ref(), Expr::Identifier(i) if PARAMETROS.contains(&i.value.to_lowercase().as_str()))
-                    && matches!(right.as_ref(), Expr::Value(v) if matches!(v.value, Value::Number(..) | Value::Boolean(_) | Value::SingleQuotedString(_)))
-                    || matches!(right.as_ref(), Expr::Identifier(i) if ["on", "off", "true", "false", "auto"].contains(&i.value.to_lowercase().as_str()))
+                    // O pg_get_indexdef escreve o número entre aspas (`fillfactor='70'`)
+                    && (matches!(right.as_ref(), Expr::Value(v) if match &v.value {
+                        Value::Number(..) | Value::Boolean(_) => true,
+                        Value::SingleQuotedString(t) => !t.is_empty() && t.len() <= 20 && (t.chars().all(|c| c.is_ascii_digit()) || ["on", "off", "true", "false", "auto"].contains(&t.to_lowercase().as_str())),
+                        _ => false,
+                    })
+                    || matches!(right.as_ref(), Expr::Identifier(i) if ["on", "off", "true", "false", "auto"].contains(&i.value.to_lowercase().as_str())))
             }
             _ => false,
         };

@@ -9,17 +9,22 @@ pub const CONSULTAS: Consultas = Consultas {
               FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
     // O default literal volta entre aspas, com a barra quadruplicada: o `normalizar` tira um
     // nível (o escape do information_schema) e o leitor do MySQL tira outro
-    colunas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS nome, COLUMN_TYPE AS tipo, \
+    colunas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS nome, \
+              CONCAT(COLUMN_TYPE, CASE WHEN c.COLLATION_NAME IS NOT NULL AND c.COLLATION_NAME <> (SELECT t.TABLE_COLLATION \
+              FROM information_schema.TABLES t WHERE t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME) \
+              THEN CONCAT(' COLLATE ', c.COLLATION_NAME) ELSE '' END) AS tipo, \
               IS_NULLABLE AS nulo, \
               CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' OR COLUMN_DEFAULT IS NULL THEN '' \
               WHEN EXTRA LIKE '%DEFAULT_GENERATED%' THEN COLUMN_DEFAULT \
               WHEN DATA_TYPE IN ('tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double', 'bit', 'year') THEN COLUMN_DEFAULT \
+              WHEN DATA_TYPE IN ('binary', 'varbinary', 'tinyblob', 'blob', 'mediumblob', 'longblob') AND COLUMN_DEFAULT LIKE '0x%' THEN COLUMN_DEFAULT \
               ELSE CONCAT('''', REPLACE(REPLACE(COLUMN_DEFAULT, '\\\\', '\\\\\\\\\\\\\\\\'), '''', ''''''), '''') END AS padrao, \
               CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
               CASE WHEN EXTRA LIKE '%VIRTUAL GENERATED%' THEN 'YES' ELSE '' END AS gerada_virtual, \
               CASE WHEN EXTRA LIKE '%auto_increment%' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
               CASE WHEN EXTRA LIKE '%auto_increment%' THEN (SELECT CAST(t.AUTO_INCREMENT - 1 AS CHAR) FROM information_schema.TABLES t \
               WHERE t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME) ELSE '' END AS seq_atual, \
+              CASE WHEN EXTRA LIKE '%on update %' THEN TRIM(SUBSTRING(EXTRA, LOCATE('on update ', EXTRA) + 10)) ELSE '' END AS ao_atualizar, \
               COALESCE(COLUMN_COMMENT, '') AS comentario, ORDINAL_POSITION AS ordem \
               FROM information_schema.COLUMNS c WHERE TABLE_SCHEMA = DATABASE()",
     chaves: "SELECT k.TABLE_SCHEMA AS esquema, k.TABLE_NAME AS tabela, k.COLUMN_NAME AS coluna, \
@@ -47,10 +52,17 @@ pub const CONSULTAS: Consultas = Consultas {
          AND t.CONSTRAINT_NAME = c.CONSTRAINT_NAME AND t.CONSTRAINT_TYPE = 'CHECK' \
          WHERE c.CONSTRAINT_SCHEMA = DATABASE()",
     ),
-    // Os índices que não são de PK, único nem FK (esses o MySQL cria com o nome da restrição)
+    // Os índices que não são de PK, único nem FK (esses o MySQL cria com o nome da restrição);
+    // o FULLTEXT, o de prefixo e o de expressão levam a definição (para o MySQL de destino)
     indices: Some(
         "SELECT s.TABLE_SCHEMA AS esquema, s.TABLE_NAME AS tabela, s.INDEX_NAME AS nome, \
-         CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'YES' ELSE 'NO' END AS unico, '' AS definicao, \
+         CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'YES' ELSE 'NO' END AS unico, \
+         CASE WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') OR MAX(s.SUB_PART) IS NOT NULL OR SUM(s.EXPRESSION IS NOT NULL) > 0 THEN \
+         CONCAT('CREATE ', CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'UNIQUE ' WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') THEN CONCAT(MAX(s.INDEX_TYPE), ' ') ELSE '' END, \
+         'INDEX `', REPLACE(s.INDEX_NAME, '`', '``'), '` ON `', REPLACE(s.TABLE_NAME, '`', '``'), '` (', \
+         GROUP_CONCAT(CASE WHEN s.EXPRESSION IS NOT NULL THEN CONCAT('(', s.EXPRESSION, ')') \
+         ELSE CONCAT('`', REPLACE(s.COLUMN_NAME, '`', '``'), '`', COALESCE(CONCAT('(', s.SUB_PART, ')'), '')) END ORDER BY s.SEQ_IN_INDEX SEPARATOR ', '), ')') \
+         ELSE '' END AS definicao, \
          COALESCE(GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX SEPARATOR '\\n'), '') AS colunas, \
          CASE WHEN SUM(s.COLUMN_NAME IS NULL) > 0 THEN 'YES' ELSE 'NO' END AS expressao \
          FROM information_schema.STATISTICS s \

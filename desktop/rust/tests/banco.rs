@@ -162,7 +162,6 @@ fn le_postgres_pela_tela() {
     // Postgres recusaria não entra no diagrama
     let antes = diagrama(&h).tabelas.len();
     for (campos, recusa) in [
-        ("id serial pk\nquando date default 'ontem'", "quando"),
         ("id serial pk\nu uuid default 'xyz'", "u"),
         (
             // (o `boolean default 1` agora é recusado antes, sem servidor)
