@@ -34,7 +34,7 @@ pub struct Rascunho {
 pub fn impressao(texto: &str) -> String {
     let normal = texto.replace("\r\n", "\n");
     let mut h: u64 = 0xcbf29ce484222325;
-    for b in normal.trim_end().bytes() {
+    for b in normal.trim_end_matches('\n').bytes() {
         h ^= b as u64;
         h = h.wrapping_mul(0x100000001b3);
     }
@@ -103,6 +103,31 @@ pub fn com_rascunho<'a>(suites: impl IntoIterator<Item = &'a Path>) -> Vec<PathB
         .collect()
 }
 
+// Os rascunhos de suítes desta pasta cujo arquivo não existe mais (sumiu com o app fechado):
+// (caminho de origem, texto), para oferecer recuperar ou descartar
+pub fn orfaos(pasta: &Path) -> Vec<(PathBuf, String)> {
+    dados().map(|d| orfaos_em(&d, pasta)).unwrap_or_default()
+}
+
+// Os órfãos numa pasta de dados escolhida
+pub fn orfaos_em(pasta_dados: &Path, pasta: &Path) -> Vec<(PathBuf, String)> {
+    let Ok(lista) = std::fs::read_dir(pasta_dados.join("testes-api").join("rascunhos")) else {
+        return Vec::new();
+    };
+    let mut v: Vec<(PathBuf, String)> = lista
+        .flatten()
+        .filter_map(|e| {
+            let j: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(e.path()).ok()?).ok()?;
+            let origem = PathBuf::from(j["arquivo"].as_str()?);
+            (origem.starts_with(pasta) && !origem.exists())
+                .then(|| Some((origem, j["texto"].as_str()?.to_string())))?
+        })
+        .collect();
+    v.sort();
+    v
+}
+
 // Apaga o rascunho (salvou ou descartou)
 pub fn apagar(suite: &Path) {
     if let Some(d) = dados() {
@@ -137,6 +162,12 @@ mod testes {
         assert_eq!(ler_em(&d, Path::new("/p/b.yaml"), "x"), None);
         // QA r6: o disco mudou depois do rascunho (git pull com o app morto)
         assert!(ler_em(&d, a, "nome: EXTERNO").unwrap().disco_mudou);
+        // QA r7: rascunho de um arquivo que não existe mais aparece como órfão da pasta
+        assert_eq!(
+            orfaos_em(&d, Path::new("/p")),
+            vec![(a.to_path_buf(), "nome: A2".to_string())]
+        );
+        assert!(orfaos_em(&d, Path::new("/outra")).is_empty());
         // Só o dono lê (pode ter segredo digitado)
         #[cfg(unix)]
         {

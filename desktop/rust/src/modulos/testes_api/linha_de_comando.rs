@@ -50,6 +50,13 @@ pub struct Comando {
 // #endregion
 
 // #region Entrada
+// A ajuda do aura_fetch inteiro: abrir a janela, testar e segredo
+pub fn ajuda_geral() -> String {
+    format!(
+        "AuraFetch\n\nUso:\n  aura_fetch                  abre a janela\n  aura_fetch testar ...       roda suítes de testes de API no terminal\n  aura_fetch segredo NOME     guarda um segredo no chaveiro do sistema\n  aura_fetch ajuda            esta ajuda\n\n{AJUDA}"
+    )
+}
+
 // Os argumentos depois de "testar" viram o comando
 pub fn ler_argumentos(args: &[String]) -> Result<Comando, String> {
     let mut c = Comando {

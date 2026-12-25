@@ -37,6 +37,8 @@ pub struct Data {
     assinatura: Vec<(PathBuf, Option<std::time::SystemTime>, u64)>,
     /// O buffer veio de um rascunho de recuperação (o app morreu com mudança não salva).
     aviso_rascunho: bool,
+    /// "Depois" na pergunta do rascunho órfão: não pergunta de novo até reabrir a pasta.
+    orfaos_adiados: bool,
     /// Quando Suíte ou Importar criou o último arquivo (o clique duplo não cria dois).
     ultima_criacao: Option<f64>,
     /// Quando o 1º Cancelar foi clicado (um 2º colado nele não pula a limpeza).
@@ -290,7 +292,8 @@ impl FrmTestesApi {
 
     // Grava o relatório no formato da extensão (.xml: JUnit; o resto: HTML)
     pub fn dlgRelatorio_select(&mut self, ui: &mut Ui, _sender: crate::generated::SaveDialog, value: String) {
-        self.salvar_relatorio(ui, PathBuf::from(value));
+        // O diálogo do sistema já perguntou se sobrescreve
+        self.gravar_relatorio(ui, PathBuf::from(value));
     }
 
     // Copia o resumo em texto (o mesmo do terminal)

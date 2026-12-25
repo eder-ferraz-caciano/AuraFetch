@@ -86,6 +86,30 @@ fn abre_importa_e_exporta_por_caminho_no_modo_qa() {
     let xml = std::fs::read_to_string(&junit).expect("exportou sem diálogo");
     assert!(xml.contains("<testsuites"), "{xml}");
 
+    // QA r7: exportar por cima de um relatório existente pergunta; Cancelar não grava,
+    // Sobrescrever grava
+    std::fs::write(&junit, "ANTIGO").unwrap();
+    digitar(&mut h, &junit);
+    h.ui.click(f.btnExportar.id());
+    h.settle();
+    assert!(
+        f.pnlSujo.visible(&h.ui) && f.lblSujo.text(&h.ui).contains("já existe"),
+        "{}",
+        f.lblSujo.text(&h.ui)
+    );
+    h.ui.click(f.btnSujoCancelar.id());
+    h.settle();
+    assert_eq!(std::fs::read_to_string(&junit).unwrap(), "ANTIGO");
+    h.ui.click(f.btnExportar.id());
+    h.settle();
+    h.ui.click(f.btnSujoSalvar.id());
+    h.settle();
+    assert!(
+        std::fs::read_to_string(&junit)
+            .unwrap()
+            .contains("<testsuites")
+    );
+
     // Caminho relativo é recusado (não grava na pasta de trabalho)
     digitar(&mut h, std::path::Path::new("relativo.xml"));
     h.ui.click(f.btnExportar.id());

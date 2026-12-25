@@ -767,7 +767,7 @@ fn renomeada_por_fora_segue_o_nome() {
     .unwrap();
     t.esperar_timer();
     assert!(
-        t.perguntando() && t.barra().contains("lento-novo.yaml"),
+        t.perguntando() && t.barra().contains("\"lento-novo\""),
         "{}",
         t.barra()
     );
@@ -792,5 +792,161 @@ fn renomeada_por_fora_segue_o_nome() {
             .any(|(titulo, _, _, _)| titulo.contains("renomeada"))
     );
     assert_eq!(t.f.memSuite.text(&t.h.ui), editado);
+}
+// #endregion
+
+// #region QA r7
+impl Tela {
+    // O texto da barra cabe no rótulo (sem corte) com a janela de 1280
+    fn barra_cabe(&mut self) -> bool {
+        let _ = self.h.render_rgba();
+        let id = self.f.lblSujo.id();
+        let largura = self.h.ui.absolute_rect(id).unwrap().width;
+        let estilo = aylis::prelude::TextStyle {
+            font: self.h.ui.font_of(id),
+            ..Default::default()
+        };
+        self.h.ui.measure_text(&self.barra(), &estilo).width <= largura
+    }
+}
+
+// M1: o arquivo sumiu com o app fechado; o rascunho órfão é oferecido e nada some sem resposta
+#[test]
+fn rascunho_orfao() {
+    let rascunho = LENTO.replace("L1", "L1-ORFAO");
+    let dir = morrer_com("r7-orfao", "Lento", &rascunho);
+    std::fs::remove_file(dir.join("suites/lento.yaml")).unwrap();
+    // Depois: não apaga nada e não pergunta de novo nesta pasta
+    let mut t = reabrir(dir.clone());
+    assert!(
+        t.perguntando()
+            && t.barra().contains("lento.yaml")
+            && t.barra().contains("não existe mais"),
+        "{}",
+        t.barra()
+    );
+    assert!(t.barra_cabe(), "barra cortada: {}", t.barra());
+    t.h.ui.click(t.f.btnSujoCancelar.id());
+    t.h.settle();
+    assert!(!t.perguntando());
+    std::mem::forget(t);
+    // Reabrir pergunta de novo; Recuperar grava lento.yaml com o rascunho e abre
+    let mut t = reabrir(dir.clone());
+    assert!(t.perguntando());
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    assert_eq!(t.ler("lento.yaml"), rascunho);
+    assert_eq!(t.f.memSuite.text(&t.h.ui), rascunho);
+    assert!(t.nos().iter().any(|n| n.contains("Lento")));
+    std::mem::forget(t);
+    // Recuperado, não é mais órfão
+    let t = reabrir(dir);
+    assert!(!t.perguntando(), "{}", t.barra());
+}
+
+// M1: Descartar o órfão é escolha do usuário; depois a pasta abre sem pergunta
+#[test]
+fn rascunho_orfao_descartado() {
+    let dir = morrer_com("r7-orfao-d", "Lento", &LENTO.replace("L1", "L1-X"));
+    std::fs::remove_file(dir.join("suites/lento.yaml")).unwrap();
+    let mut t = reabrir(dir.clone());
+    t.h.ui.click(t.f.btnSujoDescartar.id());
+    t.h.settle();
+    assert!(!t.perguntando());
+    assert_eq!(t.arquivos(), vec!["html.yaml"]);
+    std::mem::forget(t);
+    let t = reabrir(dir);
+    assert!(!t.perguntando());
+}
+
+// BAIXOs: barra do rascunho cabe, Comparar some depois de usado, Salvar desabilitado e avisando;
+// o Rodar usa o nome do rascunho
+#[test]
+fn barra_do_rascunho() {
+    let rascunho = LENTO.replace("nome: Lento", "nome: RASC-7");
+    let dir = morrer_com("r7-barra", "Lento", &rascunho);
+    std::fs::write(
+        dir.join("suites/lento.yaml"),
+        LENTO.replace("nome: Lento", "nome: EXT-7"),
+    )
+    .unwrap();
+    let mut t = reabrir(dir);
+    assert!(t.barra_cabe(), "barra cortada: {}", t.barra());
+    assert!(!t.f.btnSalvar.enabled(&t.h.ui), "Salvar espera a resposta");
+    t.h.ui.click(t.f.btnSujoCancelar.id());
+    t.h.settle();
+    assert!(t.barra_cabe(), "comparação cortada: {}", t.barra());
+    assert!(
+        !t.f.btnSujoCancelar.visible(&t.h.ui),
+        "Comparar some depois de usado"
+    );
+    // Salvar com a barra aberta avisa
+    t.h.ui
+        .fire(t.f.btnSalvar.id(), "on_click", &EventArgs::None);
+    t.h.settle();
+    assert!(
+        aura_fetch::compartilhado::avisos::recentes(5)
+            .iter()
+            .any(|(titulo, _, _, _)| titulo.contains("barra acima"))
+    );
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    assert!(t.f.btnSalvar.enabled(&t.h.ui) && t.f.btnSujoCancelar.visible(&t.h.ui));
+    let rotulo = t.f.btnRodarSuite.text(&t.h.ui);
+    assert!(rotulo.contains("RASC"), "{rotulo}");
+}
+
+// BAIXO: a mensagem de campo desconhecido não é cortada no rótulo (e a inteira fica na dica)
+#[test]
+fn campo_desconhecido_inteiro() {
+    let mut t = tela("r7-campo");
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("    pedido:", "    pediddo_com_nome_comprido_demais:"));
+    let rotulo = t.f.lblEditor.text(&t.h.ui);
+    assert!(
+        rotulo.contains("campo desconhecido") && !rotulo.contains("caracteres)"),
+        "{rotulo}"
+    );
+}
+
+// BAIXO: só espaços no fim já marcam o editor como sujo (a mudança não se perde)
+#[test]
+fn espacos_marcam_sujo() {
+    let mut t = tela("r7-espacos");
+    t.escolher("Lento");
+    t.editar(&format!("{LENTO}    "));
+    assert!(t.f.btnSalvar.enabled(&t.h.ui));
+    assert!(t.f.lblEditor.text(&t.h.ui).contains("não salvo"));
+}
+
+// BAIXO: o toast do renomear e a barra nomeiam a suíte do mesmo jeito
+#[test]
+fn renomear_mesmo_nome() {
+    let mut t = tela("r7-nome");
+    t.escolher("Lento");
+    std::fs::rename(
+        t.dir.join("suites/lento.yaml"),
+        t.dir.join("suites/lento-ren.yaml"),
+    )
+    .unwrap();
+    t.esperar_timer();
+    let aviso = aura_fetch::compartilhado::avisos::recentes(10)
+        .into_iter()
+        .find(|(titulo, _, _, _)| titulo.contains("renomeada"))
+        .unwrap()
+        .1;
+    assert!(aviso.contains("\"lento-ren\""), "{aviso}");
+    t.editar(&LENTO.replace("L1", "L1-E"));
+    std::fs::rename(
+        t.dir.join("suites/lento-ren.yaml"),
+        t.dir.join("suites/lento-ren2.yaml"),
+    )
+    .unwrap();
+    t.esperar_timer();
+    assert!(
+        t.barra().contains("\"lento-ren\"") && t.barra().contains("\"lento-ren2\""),
+        "{}",
+        t.barra()
+    );
 }
 // #endregion

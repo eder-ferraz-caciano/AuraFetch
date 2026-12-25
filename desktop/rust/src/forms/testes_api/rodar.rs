@@ -5,7 +5,7 @@
 use super::*;
 
 use crate::modulos::testes_api::execucao::{self, Entrada, Opcoes};
-use crate::modulos::testes_api::{relatorio, variaveis};
+use crate::modulos::testes_api::{relatorio, suite, variaveis};
 
 /// O que rodar: tudo, uma suíte ou um caso dela.
 #[derive(Debug, Clone, Default)]
@@ -145,6 +145,17 @@ impl FrmTestesApi {
 
     // Grava o relatório (.xml: JUnit; o resto: HTML)
     pub(super) fn salvar_relatorio(&mut self, ui: &mut Ui, arquivo: PathBuf) {
+        // Já existe: pergunta antes (o diálogo do sistema pergunta sozinho; o caminho de QA, não)
+        if arquivo.exists() {
+            let nome = arquivo.file_name().unwrap_or_default().to_string_lossy().to_string();
+            self.perguntar_sobrescrever(ui, format!("\"{nome}\" já existe. Sobrescrever?"), arquivo);
+            return;
+        }
+        self.gravar_relatorio(ui, arquivo);
+    }
+
+    // Grava o relatório sem perguntar
+    pub(super) fn gravar_relatorio(&mut self, ui: &mut Ui, arquivo: PathBuf) {
         let Some(e) = &self.data.execucao else { return };
         let junit = arquivo.extension().is_some_and(|x| x.eq_ignore_ascii_case("xml"));
         let texto = if junit { relatorio::junit(e) } else { relatorio::html(e) };
@@ -195,7 +206,9 @@ impl FrmTestesApi {
         };
         self.btnRodarCaso.set_text(ui, rotulo);
         // O botão diz qual suíte roda (antes rodava "a aberta" sem dizer qual)
-        let suite = self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone());
+        // Com o editor sujo (um rascunho, por exemplo), o Rodar grava antes: o nome é o do editor
+        let do_editor = self.data.sujo.then(|| suite::ler_texto(&self.memSuite.text(ui), "editor").ok().map(|s| s.nome)).flatten().filter(|n| !n.trim().is_empty());
+        let suite = do_editor.or_else(|| self.carregada_aberta().and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone()));
         self.btnRodarSuite.set_hint(ui, suite.as_deref().map(|n| format!("Roda a suíte \"{n}\"")).unwrap_or_default());
         self.btnRodarSuite.set_text(ui, match suite {
             Some(n) if aberta_ok => format!("Rodar \"{}\"", rotulo_curto(&n, 8)),

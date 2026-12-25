@@ -173,11 +173,42 @@ fn erros_da_suite_em_portugues() {
         assert!(e.contains("a pasta não existe"), "{e}");
     }
     assert!(erro_de("/nao/existe/s.yaml").contains("o arquivo não existe"));
+    // Pasta sem permissão de leitura diz pasta (root lê tudo: só confere quando dá para testar)
+    let fechada = std::env::temp_dir().join(format!("af-fechada-{}", std::process::id()));
+    std::fs::create_dir_all(&fechada).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fechada, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read_dir(&fechada).is_err() {
+            let e = suite::arquivos_da_pasta(&fechada).unwrap_err();
+            assert!(e.contains("sem permissão para ler a pasta"), "{e}");
+        }
+        std::fs::set_permissions(&fechada, std::fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    std::fs::remove_dir_all(&fechada).ok();
     let arq = std::env::temp_dir().join(format!("af-arq-{}.yaml", std::process::id()));
     std::fs::write(&arq, "nome: X\n").unwrap();
     let e = suite::arquivos_da_pasta(&arq).unwrap_err();
     assert!(e.contains("é um arquivo, não uma pasta"), "{e}");
     std::fs::remove_file(&arq).ok();
+    // QA r7: colchete aberto diz o que falta; importar vazio diz vazio; OpenAPI na ordem da spec
+    let e = suite::ler_texto("nome: [\ncasos: []\n", "s.yaml").unwrap_err();
+    assert!(e.contains("linha 1") && e.contains("falta o ]"), "{e}");
+    let e = suite::ler_texto(
+        "nome: X\ncasos: [ { nome: A, pedido: { url: http://h } }\n",
+        "s.yaml",
+    )
+    .unwrap_err();
+    assert!(e.contains("falta o ]") || e.contains("falta o }"), "{e}");
+    for vazio in ["", "  \n", "\u{feff}"] {
+        let e = aura_fetch::modulos::testes_api::importacao::importar(vazio).unwrap_err();
+        assert_eq!(e, "O arquivo está vazio.");
+    }
+    let spec = "openapi: 3.0.0\npaths:\n  /v:\n    get: { summary: Saúde }\n  /itens/{id}:\n    get: { summary: Item por id }\n  /itens:\n    post: { summary: Criar item }\n";
+    let (s, _) = aura_fetch::modulos::testes_api::importacao::importar(spec).unwrap();
+    let nomes: Vec<&str> = s.casos.iter().map(|c| c.nome.as_str()).collect();
+    assert_eq!(nomes, ["Saúde", "Item por id", "Criar item"]);
     // O Virar teste copia uma suíte inteira, que abre sem erro
     let caso: suite::Caso =
         serde_yaml::from_str("nome: Login\npedido: { url: http://h }\n").unwrap();

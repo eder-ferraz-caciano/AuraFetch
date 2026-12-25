@@ -309,7 +309,14 @@
       "border": [
         "text_muted",
         2
-      ]
+      ],
+      "checked": {
+        "fill": "primary",
+        "border": [
+          "primary",
+          2
+        ]
+      }
     }
   }
 }

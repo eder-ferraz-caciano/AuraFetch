@@ -210,7 +210,7 @@
     "frmTestesApi.cmbAmbiente_change": 1,
     "frmTestesApi.dlgImportar_select": 1,
     "frmTestesApi.dlgPasta_select": 1,
-    "frmTestesApi.dlgRelatorio_select": 1,
+    "frmTestesApi.dlgRelatorio_select": 2,
     "frmTestesApi.edtSegredoValor_keyDown": 1,
     "frmTestesApi.frmTestesApi_keyDown": 4,
     "frmTestesApi.frmTestesApi_resize": 1,
@@ -1356,8 +1356,8 @@
           "seen": 1
         },
         "frmTestesApi.dlgRelatorio_select": {
-          "hash": "v2:75cee269e023f3a4",
-          "seen": 1
+          "hash": "v2:19613b506c063828",
+          "seen": 2
         },
         "frmTestesApi.edtSegredoValor_keyDown": {
           "hash": "v2:595ce5955507029c",

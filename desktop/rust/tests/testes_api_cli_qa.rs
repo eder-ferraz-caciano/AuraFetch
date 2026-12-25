@@ -382,3 +382,21 @@ fn segredo_codificado_nao_vaza() {
     std::fs::remove_dir_all(&dir).ok();
 }
 // #endregion
+
+// QA r7: --help, -h e ajuda mostram a ajuda no terminal (rc 0) e não abrem a janela
+#[test]
+fn ajuda_sem_janela() {
+    let dir = pasta("ajuda");
+    for arg in ["--help", "-h", "ajuda"] {
+        let mut c = comando(&dir);
+        c.arg(arg).env("DISPLAY", "").env("WAYLAND_DISPLAY", "");
+        let saida = c.output().expect("roda");
+        let texto = String::from_utf8_lossy(&saida.stdout);
+        assert_eq!(saida.status.code(), Some(0), "{arg}: {texto}");
+        assert!(
+            texto.contains("aura_fetch testar") && texto.contains("segredo"),
+            "{arg}: {texto}"
+        );
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}

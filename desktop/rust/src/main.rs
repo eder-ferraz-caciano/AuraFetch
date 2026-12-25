@@ -10,6 +10,14 @@ fn main() -> Result<(), aylis::Error> {
         Some("testar") => std::process::exit(
             aura_fetch::modulos::testes_api::linha_de_comando::testar(&args[1..]),
         ),
+        // Ajuda no terminal, sem abrir a janela (QA r7: --help abria a janela e "ajuda" era erro)
+        Some("--help" | "-h" | "--ajuda" | "ajuda" | "help") => {
+            print!(
+                "{}",
+                aura_fetch::modulos::testes_api::linha_de_comando::ajuda_geral()
+            );
+            std::process::exit(0);
+        }
         Some("segredo") => std::process::exit(
             aura_fetch::modulos::testes_api::linha_de_comando::segredo(&args[1..]),
         ),

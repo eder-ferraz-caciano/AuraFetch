@@ -177,6 +177,7 @@ pub fn ler_texto(texto: &str, origem: &str) -> Result<Suite, String> {
             "{origem}: o arquivo está vazio (uma suíte precisa de casos)."
         ));
     }
+    let texto_original = texto;
     let suite: Suite = serde_yaml::from_str(texto).map_err(|e| {
         let local = e
             .location()
@@ -186,6 +187,13 @@ pub fn ler_texto(texto: &str, origem: &str) -> Result<Suite, String> {
         // A posição já vai na frente; o serde_yaml repete a mesma no fim
         if let Some(l) = e.location() {
             texto = texto.replace(&format!(" na linha {} coluna {}", l.line(), l.column()), "");
+        }
+        // Um [ ou { sem fechar: diz isso (QA r7: "nome: [" dava "tipo errado: veio uma lista")
+        if let Some((linha, abre)) = colchete_aberto(texto_original) {
+            let fecha = if abre == '[' { ']' } else { '}' };
+            return format!(
+                "{origem}: linha {linha}: o {abre} não fecha (falta o {fecha}) · {texto}"
+            );
         }
         format!("{origem}: {local}{texto}")
     })?;
@@ -232,6 +240,8 @@ fn juntar_arquivos(pasta: &Path, lista: &mut Vec<PathBuf>, nivel: usize) -> Resu
         let motivo = match e.kind() {
             std::io::ErrorKind::NotFound => "a pasta não existe".to_string(),
             _ if pasta.is_file() => "é um arquivo, não uma pasta".to_string(),
+            // QA r7: /root/ dizia "sem permissão para acessar o arquivo"
+            std::io::ErrorKind::PermissionDenied => "sem permissão para ler a pasta".to_string(),
             _ => crate::compartilhado::arquivo::erro(&e),
         };
         format!(
@@ -396,6 +406,32 @@ fn tipo_de_esquema_invalido(esquema: &Value) -> Option<String> {
         Value::Array(l) => l.iter().find_map(tipo_de_esquema_invalido),
         _ => None,
     }
+}
+
+// O primeiro [ ou { que não fecha (fora de aspas e comentários): (linha, caractere)
+fn colchete_aberto(texto: &str) -> Option<(usize, char)> {
+    let mut pilha: Vec<(usize, char)> = Vec::new();
+    for (n, linha) in texto.lines().enumerate() {
+        let mut aspas: Option<char> = None;
+        let mut anterior = ' ';
+        for c in linha.chars() {
+            match aspas {
+                Some(q) if c == q => aspas = None,
+                Some(_) => {}
+                None => match c {
+                    '"' | '\'' => aspas = Some(c),
+                    '#' if anterior.is_whitespace() => break,
+                    '[' | '{' => pilha.push((n + 1, c)),
+                    ']' | '}' => {
+                        pilha.pop();
+                    }
+                    _ => {}
+                },
+            }
+            anterior = c;
+        }
+    }
+    pilha.first().copied()
 }
 
 // Erros do serde_yaml em português, nos casos comuns

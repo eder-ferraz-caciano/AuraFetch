@@ -10,7 +10,7 @@ use super::suite::{CampoMultipart, Caso, Espera, Pedido, Suite};
 use crate::modulos::http::modelo::{No, Requisicao};
 
 // #region OpenAPI / Swagger
-// Uma suíte com um caso por operação (GET primeiro); a base vira a variável {{base}}
+// Uma suíte com um caso por operação, na ordem da spec; a base vira a variável {{base}}
 pub fn de_openapi(texto: &str) -> Result<Suite, String> {
     let doc: Value = serde_yaml::from_str(texto.strip_prefix('\u{feff}').unwrap_or(texto))
         .map_err(|e| {
@@ -59,7 +59,7 @@ pub fn de_openapi(texto: &str) -> Result<Suite, String> {
             casos.push(caso_da_operacao(&doc, rota, metodo, op, versao));
         }
     }
-    casos.sort_by_key(|c: &Caso| (c.pedido.metodo != "GET", c.pedido.url.clone()));
+    // Na ordem da spec (QA r7: ordenar por método e URL embaralhava o que o autor organizou)
     let mut usados = std::collections::HashSet::new();
     for mut c in casos {
         // Nomes únicos (operationId repetido ou ausente)
@@ -542,7 +542,11 @@ fn de_insomnia(v: &Value) -> Result<Suite, String> {
 // Converte o arquivo (curl, OpenAPI, Postman, Insomnia), troca os segredos por variáveis e diz
 // o que falta preencher para a suíte rodar
 pub fn importar(texto: &str) -> Result<(Suite, Vec<String>), String> {
-    let t = texto.trim_start();
+    let t = texto.trim_start_matches('\u{feff}').trim_start();
+    // QA r7: o vazio dizia "não é um JSON válido (linha 1, coluna 1)"
+    if t.is_empty() {
+        return Err("O arquivo está vazio.".into());
+    }
     let mut suite = if t.starts_with("curl") {
         let caso = de_curl(t)?;
         Suite {

@@ -51,6 +51,11 @@ pub enum Pendente {
     /// A suíte aberta e suja sumiu do disco (apagada ou renomeada para o caminho dado):
     /// Salvar como novo, Seguir o novo nome (ou Descartar) ou Cancelar.
     Sumiu(Option<PathBuf>),
+    /// Rascunho de um arquivo que sumiu com o app fechado: Recuperar como nova suíte,
+    /// Descartar ou Depois (nada é apagado sem a resposta).
+    Orfao(PathBuf),
+    /// O relatório já existe (caminho do modo QA): Sobrescrever ou Cancelar.
+    Sobrescrever(PathBuf),
 }
 
 /// A resposta da barra de mudança não salva.
@@ -91,6 +96,8 @@ impl FrmTestesApi {
             let nomes: Vec<String> = com.iter().map(|a| suite::nome_do_arquivo(a)).collect();
             crate::compartilhado::avisos::aviso(ui, "Há rascunho não salvo", &format!("em {}", nomes.join(", ")));
         }
+        self.data.orfaos_adiados = false;
+        self.oferecer_orfao(ui);
         self.limpar_resultado(ui);
     }
 
@@ -238,7 +245,7 @@ impl FrmTestesApi {
             Pendente::Importar(a) => format!("importar {}", a.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
             Pendente::Nova => "criar uma suíte nova".into(),
             Pendente::Fechar => "fechar o AuraFetch".into(),
-            Pendente::Conflito | Pendente::ConflitoRascunho | Pendente::Sumiu(_) => String::new(),
+            _ => String::new(),
         };
         self.lblSujo.set_text(ui, format!("\"{nome}\" tem mudança não salva. Salvar antes de {o_que}?"));
         self.pnlSujo.set_visible(ui, true);
@@ -256,6 +263,14 @@ impl FrmTestesApi {
             Pendente::Conflito => return self.decidir_conflito(ui, decisao),
             Pendente::ConflitoRascunho => return self.decidir_conflito_rascunho(ui, decisao),
             Pendente::Sumiu(novo) => return self.decidir_sumiu(ui, decisao, novo),
+            Pendente::Orfao(origem) => return self.decidir_orfao(ui, decisao, origem),
+            Pendente::Sobrescrever(destino) => {
+                self.esconder_barra(ui);
+                if matches!(decisao, Decisao::Salvar) {
+                    self.gravar_relatorio(ui, destino);
+                }
+                return;
+            }
             _ => {}
         }
         match decisao {
@@ -298,7 +313,7 @@ impl FrmTestesApi {
                     });
                 }
             }
-            Pendente::Conflito | Pendente::ConflitoRascunho | Pendente::Sumiu(_) => {}
+            _ => {}
         }
     }
 
@@ -308,6 +323,11 @@ impl FrmTestesApi {
         self.btnSujoSalvar.set_text(ui, "Salvar");
         self.btnSujoDescartar.set_text(ui, "Descartar");
         self.btnSujoCancelar.set_text(ui, "Cancelar");
+        self.btnSujoDescartar.set_visible(ui, true);
+        self.btnSujoCancelar.set_visible(ui, true);
+        self.lblSujo.set_hint(ui, String::new());
+        let texto = self.memSuite.text(ui);
+        self.conferir_editor(ui, &texto);
     }
 
     // Mostra a barra com a pergunta e os textos dos três botões
@@ -316,14 +336,64 @@ impl FrmTestesApi {
         self.btnSujoSalvar.set_text(ui, botoes[0]);
         self.btnSujoDescartar.set_text(ui, botoes[1]);
         self.btnSujoCancelar.set_text(ui, botoes[2]);
+        self.btnSujoDescartar.set_visible(ui, !botoes[1].is_empty());
+        self.btnSujoCancelar.set_visible(ui, !botoes[2].is_empty());
+        // O texto inteiro fica na dica (a barra pode cortar numa janela estreita)
+        self.lblSujo.set_hint(ui, self.lblSujo.text(ui));
         self.pnlSujo.set_visible(ui, true);
+        // Com a pergunta aberta, o Salvar espera (QA r7: ficava habilitado e não fazia nada)
+        self.btnSalvar.set_enabled(ui, false);
         self.data.pendente = Some(pendente);
+    }
+
+    // O relatório já existe: Sobrescrever ou Cancelar
+    pub(super) fn perguntar_sobrescrever(&mut self, ui: &mut Ui, texto: String, destino: PathBuf) {
+        self.mostrar_barra(ui, texto, ["Sobrescrever", "", "Cancelar"], Pendente::Sobrescrever(destino));
+    }
+
+    // O próximo rascunho órfão da pasta (um por vez; "Depois" para de perguntar até reabrir)
+    pub(super) fn oferecer_orfao(&mut self, ui: &mut Ui) {
+        if self.data.pendente.is_some() || self.data.orfaos_adiados {
+            return;
+        }
+        let Some(pasta) = self.data.pasta.clone() else { return };
+        let Some((origem, _)) = rascunho::orfaos(&pasta).into_iter().next() else { return };
+        let nome = origem.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let texto = format!("Há um rascunho de \"{nome}\", que não existe mais. Recuperar como nova suíte?");
+        self.mostrar_barra(ui, texto, ["Recuperar", "Descartar", "Depois"], Pendente::Orfao(origem));
+    }
+
+    // A resposta ao rascunho órfão: recupera num arquivo novo, apaga (a pedido) ou deixa para depois
+    fn decidir_orfao(&mut self, ui: &mut Ui, decisao: Decisao, origem: PathBuf) {
+        self.esconder_barra(ui);
+        match decisao {
+            Decisao::Salvar => {
+                let Some(pasta) = self.data.pasta.clone() else { return };
+                let texto = rascunho::orfaos(&pasta).into_iter().find(|(o, _)| *o == origem).map(|(_, t)| t).unwrap_or_default();
+                let dentro = origem.parent().filter(|d| d.is_dir() && d.starts_with(&pasta)).map(Path::to_path_buf).unwrap_or(pasta);
+                let base = origem.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "recuperada".into());
+                let destino = livre(&dentro, &base);
+                if let Err(e) = std::fs::write(&destino, &texto) {
+                    crate::compartilhado::avisos::erro(ui, "Rascunho não recuperado", &crate::compartilhado::arquivo::erro_gravacao(&e, &destino.to_string_lossy()));
+                    return;
+                }
+                rascunho::apagar(&origem);
+                self.recarregar(ui, None);
+                if let Some(i) = self.data.suites.iter().position(|s| s.arquivo == destino) {
+                    self.abrir_suite(ui, i, None);
+                }
+                crate::compartilhado::avisos::sucesso(ui, "Rascunho recuperado", &suite::nome_do_arquivo(&destino));
+            }
+            Decisao::Descartar => rascunho::apagar(&origem),
+            Decisao::Cancelar => self.data.orfaos_adiados = true,
+        }
+        self.oferecer_orfao(ui);
     }
 
     // O rascunho recuperado foi escrito sobre outra versão do arquivo
     fn mostrar_conflito_rascunho(&mut self, ui: &mut Ui) {
         let nome = self.data.aberta.as_ref().map(|a| suite::nome_do_arquivo(a)).unwrap_or_default();
-        let texto = format!("\"{nome}\" mudou no disco depois do rascunho (o app fechou sem salvar). Manter o rascunho, usar o disco ou comparar?");
+        let texto = format!("\"{nome}\" mudou no disco depois do rascunho. Manter, usar o disco ou comparar?");
         self.mostrar_barra(ui, texto, ["Manter rascunho", "Usar o disco", "Comparar"], Pendente::ConflitoRascunho);
     }
 
@@ -347,7 +417,7 @@ impl FrmTestesApi {
                 let texto = self.memSuite.text(ui);
                 let nome = suite::nome_do_arquivo(&arquivo);
                 let resumo = comparar(&texto, &disco);
-                self.mostrar_barra(ui, format!("\"{nome}\": {resumo}. Manter o rascunho ou usar o disco?"), ["Manter rascunho", "Usar o disco", "Comparar"], Pendente::ConflitoRascunho);
+                self.mostrar_barra(ui, format!("\"{nome}\": {resumo}"), ["Manter rascunho", "Usar o disco", ""], Pendente::ConflitoRascunho);
                 return;
             }
         }
@@ -359,8 +429,8 @@ impl FrmTestesApi {
     fn mostrar_sumiu(&mut self, ui: &mut Ui, novo: Option<PathBuf>) {
         let nome = self.data.aberta.as_ref().map(|a| suite::nome_do_arquivo(a)).unwrap_or_default();
         let (texto, segundo) = match &novo {
-            Some(n) => (format!("\"{nome}\" foi renomeada por fora para {}. Salvar como novo arquivo, seguir o novo nome ou cancelar?", n.file_name().unwrap_or_default().to_string_lossy()), "Seguir o novo nome"),
-            None => (format!("\"{nome}\" foi apagada por fora. Salvar como novo arquivo (recria), descartar o editor ou cancelar?"), "Descartar"),
+            Some(n) => (format!("\"{nome}\" foi renomeada por fora para \"{}\". Salvar como novo ou seguir o novo nome?", suite::nome_do_arquivo(n)), "Seguir o novo nome"),
+            None => (format!("\"{nome}\" foi apagada por fora. Salvar como novo (recria) ou descartar?"), "Descartar"),
         };
         self.mostrar_barra(ui, texto, ["Salvar como novo", segundo, "Cancelar"], Pendente::Sumiu(novo));
     }
@@ -463,7 +533,7 @@ impl FrmTestesApi {
             match novo {
                 Some(n) => {
                     self.data.aberta = Some(n.clone());
-                    crate::compartilhado::avisos::aviso(ui, "Suíte renomeada por fora", &format!("{nome} → {}", n.file_name().unwrap_or_default().to_string_lossy()));
+                    crate::compartilhado::avisos::aviso(ui, "Suíte renomeada por fora", &format!("\"{nome}\" → \"{}\"", suite::nome_do_arquivo(&n)));
                 }
                 None => crate::compartilhado::avisos::aviso(ui, "Suíte apagada por fora", &nome),
             }
@@ -505,19 +575,26 @@ impl FrmTestesApi {
                 let n = s.casos.len();
                 self.lblEditor.set_text(ui, format!("✓ {} · {}{marca}", s.nome.if_empty(&nome), crate::compartilhado::texto::plural(n, "caso", "casos")));
             }
-            Err(e) => self.lblEditor.set_text(ui, format!("✗ {}{marca}", crate::compartilhado::texto::encurtar(&e, 160))),
+            Err(e) => {
+                // A mensagem inteira na dica; o rótulo leva até 300 (QA r7: campo desconhecido cortado)
+                self.lblEditor.set_hint(ui, e.clone());
+                self.lblEditor.set_text(ui, format!("✗ {}{marca}", crate::compartilhado::texto::encurtar(&e, 300)));
+            }
         }
         if self.data.aviso_rascunho && self.data.sujo {
             let atual = self.lblEditor.text(ui);
             self.lblEditor.set_text(ui, format!("↺ Rascunho recuperado (o app fechou sem salvar) · {atual}"));
         }
-        self.btnSalvar.set_enabled(ui, self.data.sujo);
+        // Com uma pergunta da barra aberta, o Salvar espera a resposta
+        let esperando = matches!(self.data.pendente, Some(Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_) | Pendente::Sobrescrever(_)));
+        self.btnSalvar.set_enabled(ui, self.data.sujo && !esperando);
     }
 
     // Grava o editor no arquivo da suíte; YAML inválido não grava (devolve se gravou)
     pub(super) fn salvar(&mut self, ui: &mut Ui) -> bool {
         // Com a pergunta do rascunho ou da suíte sumida aberta, o Salvar espera a resposta
-        if matches!(self.data.pendente, Some(Pendente::ConflitoRascunho | Pendente::Sumiu(_))) {
+        if matches!(self.data.pendente, Some(Pendente::ConflitoRascunho | Pendente::Sumiu(_) | Pendente::Orfao(_))) {
+            crate::compartilhado::avisos::aviso(ui, "Responda a barra acima primeiro", "a suíte é gravada depois da resposta");
             return false;
         }
         self.salvar_com(ui, false)
@@ -596,7 +673,8 @@ impl FrmTestesApi {
         }
         let texto = match std::fs::read_to_string(&origem) {
             Ok(t) => t,
-            Err(e) => return self.importar_falhou(ui, &crate::compartilhado::arquivo::erro(&e)),
+            // Com o caminho (QA r7: só "o arquivo não existe")
+            Err(e) => return self.importar_falhou(ui, &format!("{}: {}", crate::compartilhado::texto::caminho(&origem.display().to_string()), crate::compartilhado::arquivo::erro(&e))),
         };
         let (suite, avisos) = match importacao::importar(&texto) {
             Ok(s) => s,
@@ -656,9 +734,9 @@ fn comparar(rascunho: &str, disco: &str) -> String {
     let total = a.len().max(b.len());
     let diferentes: Vec<usize> = (0..total).filter(|&i| a.get(i) != b.get(i)).collect();
     let Some(&i) = diferentes.first() else { return "o texto é o mesmo".into() };
-    let lado = |l: Option<&&str>| l.map(|t| crate::compartilhado::texto::encurtar(t.trim(), 50)).unwrap_or_else(|| "(sem linha)".into());
+    let lado = |l: Option<&&str>| l.map(|t| crate::compartilhado::texto::encurtar(t.trim(), 24)).unwrap_or_else(|| "(sem linha)".into());
     format!(
-        "{} diferente(s), a primeira na linha {}: rascunho «{}» · disco «{}»",
+        "{} diferente(s); linha {}: rascunho «{}» · disco «{}»",
         crate::compartilhado::texto::plural(diferentes.len(), "linha", "linhas"),
         i + 1,
         lado(a.get(i)),
@@ -668,7 +746,8 @@ fn comparar(rascunho: &str, disco: &str) -> String {
 
 // O texto para comparar com o disco: fins de linha \r\n viram \n e o fim em branco não conta
 pub(super) fn normalizar(texto: &str) -> String {
-    texto.replace("\r\n", "\n").trim_end().to_string()
+    // Só as quebras de linha do fim saem: espaço no fim é mudança (QA r7: não marcava sujo)
+    texto.replace("\r\n", "\n").trim_end_matches('\n').to_string()
 }
 
 // Os arquivos de suíte da pasta com data e tamanho (muda quando outro programa grava)

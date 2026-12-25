@@ -153,4 +153,64 @@ fn pilha_de_avisos_vazia_fora_do_tab() {
     );
     assert_ne!(h.ui.focused(raiz), Some(pilha));
 }
+
+// Luminância relativa (WCAG) de um pixel
+fn luminancia(c: [u8; 3]) -> f64 {
+    let canal = |v: u8| {
+        let v = v as f64 / 255.0;
+        if v <= 0.03928 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * canal(c[0]) + 0.7152 * canal(c[1]) + 0.0722 * canal(c[2])
+}
+
+// QA r7: a caixa marcada tem o ✓ com contraste de pelo menos 3:1 contra o fundo dela, nos dois
+// temas (no claro, o ✓ branco ficava sobre o quase branco)
+#[test]
+fn caixa_marcada_tem_contraste() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('0'),
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    for _ in 0..10 {
+        h.advance(0.1);
+        h.settle();
+    }
+    for tema in ["escuro", "claro"] {
+        let p = FrmPrincipal::components(&h.ui).unwrap();
+        let f = FrmTestesApi::components(&h.ui).unwrap();
+        f.chkPararNaFalha.set_checked(&mut h.ui, true);
+        h.ui.set_focus(p.btnTema.id());
+        h.advance(0.5);
+        let (img, w, _) = h.render_rgba().unwrap();
+        let r = h.ui.absolute_rect(f.chkPararNaFalha.id()).unwrap();
+        // O miolo da caixa (sem a borda): o ✓ e o preenchimento
+        let topo = r.y + ((r.height - 18.0) / 2.0).round();
+        let mut lums = Vec::new();
+        for y in (topo + 3.0) as usize..(topo + 15.0) as usize {
+            for x in (r.x + 4.0) as usize..(r.x + 16.0) as usize {
+                let i = (y * w as usize + x) * 4;
+                lums.push(luminancia([img[i], img[i + 1], img[i + 2]]));
+            }
+        }
+        let (min, max) = lums
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &l| (a.min(l), b.max(l)));
+        let razao = (max + 0.05) / (min + 0.05);
+        assert!(razao >= 3.0, "tema {tema}: ✓ com contraste {razao:.2}:1");
+        h.ui.click(p.btnTema.id());
+        h.advance(0.5);
+        h.settle();
+    }
+}
 // #endregion
