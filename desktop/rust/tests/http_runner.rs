@@ -323,7 +323,11 @@ fn runner_extrai_confere_e_exporta() {
     assert!(h.ui.click(f.btnRodarRunner.id()));
     assert!(h.ui.click(f.btnRodarRunner.id()));
     h.settle();
-    h.advance(0.3);
+    // Espera o primeiro passo entrar no relatório (sem um tempo fixo, que oscilava)
+    esperar(&mut h, |h| {
+        texto(h, f.lblRunner.id()).starts_with("Rodando… ")
+            && conteudo(h, f.memRelatorio.id()).contains("→ fixo = 1 (")
+    });
     assert!(
         texto(&h, f.lblRunner.id()).starts_with("Rodando… "),
         "{}",
