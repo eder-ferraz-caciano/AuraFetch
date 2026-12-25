@@ -321,12 +321,105 @@ fn linha_de_comando_sai_com_o_codigo_certo() {
     let r = rodar(&[dir.join("quebrada.yaml").to_str().unwrap()]);
     assert_eq!(r.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&r.stderr).contains("falta a url"));
+    // QA r1: arquivo vazio, casos: [] e JSONPath inválido saem com 2 (CI não fica verde à toa)
+    for (nome, texto, trecho) in [
+        ("vazio.yaml", "", "vazio"),
+        ("sem.yaml", "casos: []\n", "não tem casos"),
+        (
+            "caminho.yaml",
+            "casos:\n  - nome: A\n    pedido: { url: http://x }\n    espera: { json: [ { caminho: \"$.[[\", existe: false } ] }\n",
+            "linha 4",
+        ),
+    ] {
+        std::fs::write(dir.join(nome), texto).unwrap();
+        let r = rodar(&[dir.join(nome).to_str().unwrap()]);
+        let erro = String::from_utf8_lossy(&r.stderr);
+        assert_eq!(r.status.code(), Some(2), "{nome}: {erro}");
+        assert!(erro.contains(trecho), "{nome}: {erro}");
+    }
     let r = rodar(&[ok.to_str().unwrap(), "-a", "prod"]);
     assert_eq!(r.status.code(), Some(2));
     assert!(
         String::from_utf8_lossy(&r.stderr)
             .contains("Nenhuma suíte tem o ambiente \"prod\" (há: dev)")
     );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+// QA r1 (CRÍTICO): senha de env:, token extraído e valores em asserções que falham não
+// aparecem em nenhum artefato (terminal, JUnit, HTML, histórico)
+#[test]
+fn segredos_nao_vazam_em_nenhum_artefato() {
+    let porta = servidor();
+    let dir = pasta("vazamento");
+    let suite = format!(
+        r#"nome: Vazamento
+ambientes:
+  dev: {{ base: "http://127.0.0.1:{porta}", senha: "env:AF_TESTE_SENHA" }}
+antes:
+  - nome: Login
+    pedido: {{ metodo: POST, url: "{{{{base}}}}/sessoes", corpo: {{ senha: "{{{{senha}}}}" }} }}
+    espera: {{ status: 200 }}
+    extrair: {{ access_token: $.token }}
+casos:
+  - nome: Falha mostrando tudo
+    pedido: {{ url: "{{{{base}}}}/animais?s={{{{senha}}}}", headers: {{ Authorization: "Bearer {{{{access_token}}}}", X-Eco: "{{{{senha}}}}" }} }}
+    espera:
+      corpo_contem: "{{{{senha}}}}"
+      corpo_parcial: {{ token: "{{{{access_token}}}}" }}
+      json:
+        - {{ caminho: "$.dados[0].brinco", igual: "{{{{access_token}}}}" }}
+        - {{ caminho: "$.total", igual: "{{{{senha}}}}" }}
+"#
+    );
+    let arquivo = dir.join("vaza.yaml");
+    std::fs::write(&arquivo, suite).unwrap();
+    let (junit, html) = (dir.join("r.xml"), dir.join("r.html"));
+    let r = Command::new(env!("CARGO_BIN_EXE_aura_fetch"))
+        .args([
+            "testar",
+            arquivo.to_str().unwrap(),
+            "-a",
+            "dev",
+            "--sem-cores",
+        ])
+        .args([
+            "--junit",
+            junit.to_str().unwrap(),
+            "--html",
+            html.to_str().unwrap(),
+        ])
+        .env("AF_TESTE_SENHA", "manejo123")
+        .env("AURAFETCH_DADOS", dir.join("dados"))
+        .output()
+        .unwrap();
+    assert_eq!(
+        r.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&r.stdout)
+    );
+    let mut artefatos = vec![
+        ("terminal", String::from_utf8_lossy(&r.stdout).to_string()),
+        ("stderr", String::from_utf8_lossy(&r.stderr).to_string()),
+        ("junit", std::fs::read_to_string(&junit).unwrap()),
+        ("html", std::fs::read_to_string(&html).unwrap()),
+    ];
+    for h in dir.join("dados/testes-api/historico").read_dir().unwrap() {
+        artefatos.push((
+            "histórico",
+            std::fs::read_to_string(h.unwrap().path()).unwrap(),
+        ));
+    }
+    assert!(artefatos[0].1.contains("•••"), "{}", artefatos[0].1);
+    for (onde, texto) in &artefatos {
+        for segredo in ["manejo123", "tok-777"] {
+            assert!(
+                !texto.contains(segredo),
+                "{segredo} vazou no {onde}:\n{texto}"
+            );
+        }
+    }
     std::fs::remove_dir_all(&dir).ok();
 }
 // #endregion

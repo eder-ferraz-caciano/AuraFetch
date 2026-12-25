@@ -61,6 +61,22 @@ pub(super) fn partes(caminho: &str) -> Result<Vec<Parte>, String> {
     Ok(saida)
 }
 
+// Confere a sintaxe do caminho sem um JSON (para recusar a suíte na carga)
+pub fn validar_caminho(caminho: &str) -> Result<(), String> {
+    let c = caminho.trim();
+    if c.is_empty() || c == "$" {
+        return Ok(());
+    }
+    let partes = partes(c)?;
+    if partes.is_empty() || c.ends_with('.') || c.contains("..") {
+        return Err(format!(
+            "caminho {} incompleto (ex.: $.dados[0].id)",
+            v(caminho)
+        ));
+    }
+    Ok(())
+}
+
 // O valor no caminho (None se algum pedaço não existir)
 pub fn no_caminho<'a>(raiz: &'a Value, caminho: &str) -> Option<&'a Value> {
     let mut v = raiz;

@@ -66,7 +66,7 @@
     "frmHttp.btnRelatorio_click": 3,
     "frmHttp.btnRodarRunner_click": 5,
     "frmHttp.btnSalvarResposta_click": 4,
-    "frmHttp.btnVirarTeste_click": 1,
+    "frmHttp.btnVirarTeste_click": 2,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
     "frmHttp.cmbAmbienteEditar_change": 1,
@@ -185,12 +185,12 @@
     "frmSenha.frmSenha_show": 1,
     "frmSenha.nbxTamanho_change": 2,
     "frmSenha.opcao_change": 2,
-    "frmTestesApi.btnAbrirPasta_click": 2,
+    "frmTestesApi.btnAbrirPasta_click": 3,
     "frmTestesApi.btnAceitarSnapshot_click": 1,
     "frmTestesApi.btnCancelar_click": 1,
     "frmTestesApi.btnCopiarResultado_click": 1,
-    "frmTestesApi.btnExportar_click": 2,
-    "frmTestesApi.btnImportar_click": 2,
+    "frmTestesApi.btnExportar_click": 3,
+    "frmTestesApi.btnImportar_click": 3,
     "frmTestesApi.btnNovaSuite_click": 1,
     "frmTestesApi.btnRodarCaso_click": 1,
     "frmTestesApi.btnRodarSuite_click": 1,
@@ -206,7 +206,7 @@
     "frmTestesApi.edtSegredoValor_keyDown": 1,
     "frmTestesApi.frmTestesApi_keyDown": 2,
     "frmTestesApi.frmTestesApi_resize": 1,
-    "frmTestesApi.frmTestesApi_show": 1,
+    "frmTestesApi.frmTestesApi_show": 2,
     "frmTestesApi.lstHistorico_change": 1,
     "frmTestesApi.memSuite_change": 2,
     "frmTestesApi.tmrExecucao_timer": 1,
@@ -760,8 +760,8 @@
           "seen": 4
         },
         "frmHttp.btnVirarTeste_click": {
-          "hash": "v2:f4dc89c2e012761a",
-          "seen": 1
+          "hash": "v2:06c58b4332db384f",
+          "seen": 2
         },
         "frmHttp.btnWsEnviar_click": {
           "hash": "v2:8876ecd8ac82b8b2",
@@ -1236,8 +1236,8 @@
           "seen": 2
         },
         "frmTestesApi.btnAbrirPasta_click": {
-          "hash": "v2:9a7e099e2e173b58",
-          "seen": 2
+          "hash": "v2:1ace63e7b6b581a7",
+          "seen": 3
         },
         "frmTestesApi.btnAceitarSnapshot_click": {
           "hash": "v2:6a5c96dab4828cee",
@@ -1252,12 +1252,12 @@
           "seen": 1
         },
         "frmTestesApi.btnExportar_click": {
-          "hash": "v2:646dfd25da7052d0",
-          "seen": 2
+          "hash": "v2:41bdd2d4fc11a9aa",
+          "seen": 3
         },
         "frmTestesApi.btnImportar_click": {
-          "hash": "v2:b2d6f8fd73bd811b",
-          "seen": 2
+          "hash": "v2:c72bf7a73a312744",
+          "seen": 3
         },
         "frmTestesApi.btnNovaSuite_click": {
           "hash": "v2:0ee6e64930ce7e34",
@@ -1320,8 +1320,8 @@
           "seen": 1
         },
         "frmTestesApi.frmTestesApi_show": {
-          "hash": "v2:f0b556f6da979486",
-          "seen": 1
+          "hash": "v2:1043c1c06ca8e52e",
+          "seen": 2
         },
         "frmTestesApi.lstHistorico_change": {
           "hash": "v2:ff1e691870c2002a",

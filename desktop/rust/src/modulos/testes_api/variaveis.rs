@@ -46,7 +46,7 @@ pub fn do_ambiente(
     }
     for (chave, bruto) in brutas {
         let valor = resolver(&chave, &bruto, ler_segredo)?;
-        if bruto.starts_with("chaveiro:") || bruto.starts_with("env:") {
+        if bruto.starts_with("chaveiro:") || bruto.starts_with("env:") || nome_secreto(&chave) {
             v.segredos.push(valor.clone());
         }
         v.valores.insert(chave, valor);
@@ -176,9 +176,43 @@ impl Variaveis {
         let mut t = texto.to_string();
         for s in self.segredos.iter().filter(|s| s.len() >= 3) {
             t = t.replace(s.as_str(), "•••");
+            // Dentro de JSON (aspas e barras escapadas) e na URL (percent-encoding)
+            let json = serde_json::to_string(s).unwrap_or_default();
+            let json = json.trim_matches('"');
+            if json != s && json.len() >= 3 {
+                t = t.replace(json, "•••");
+            }
+            let url: String = url::form_urlencoded::byte_serialize(s.as_bytes()).collect();
+            if url != *s && url.len() >= 3 {
+                t = t.replace(&url, "•••");
+            }
         }
         t
     }
+}
+
+// O nome diz que o valor é segredo (token, senha, chave, cookie…)?
+pub fn nome_secreto(nome: &str) -> bool {
+    let n = nome.to_ascii_lowercase();
+    [
+        "token",
+        "senha",
+        "password",
+        "passwd",
+        "secret",
+        "segredo",
+        "key",
+        "chave",
+        "authorization",
+        "auth",
+        "cookie",
+        "session",
+        "sessao",
+        "credencial",
+        "credential",
+    ]
+    .iter()
+    .any(|p| n.contains(p))
 }
 // #endregion
 
@@ -205,7 +239,7 @@ mod testes {
     #[test]
     fn ambiente_e_segredos() {
         let s = super::super::suite::ler_texto(
-            "variaveis: { base: http://a, x: '1' }\nambientes:\n  dev: { base: http://dev, senha: 'chaveiro:manejo' , tok: 'env:AF_TESTE_TOKEN_X' }\ncasos: []",
+            "variaveis: { base: http://a, x: '1' }\nambientes:\n  dev: { base: http://dev, senha: 'chaveiro:manejo' , tok: 'env:AF_TESTE_TOKEN_X' }\ncasos: [ { nome: A, pedido: { url: http://a } } ]",
             "s",
         )
         .unwrap();

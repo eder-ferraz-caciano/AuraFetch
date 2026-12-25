@@ -265,6 +265,20 @@
             "on_change": "trvSuites_change"
           },
           {
+            "class": "Edit",
+            "name": "edtQaCaminho",
+            "align": "bottom",
+            "height": 36,
+            "visible": false,
+            "placeholder": "QA: caminho para Abrir pasta/Importar/Exportar sem diálogo",
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ]
+          },
+          {
             "class": "Label",
             "name": "lblPasta",
             "align": "bottom",

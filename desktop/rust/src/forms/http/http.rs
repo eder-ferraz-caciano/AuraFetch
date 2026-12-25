@@ -711,15 +711,19 @@ impl FrmHttp {
         ui: &mut Ui,
         _sender: crate::generated::Button,
     ) -> Result<(), String> {
-        let Some(yaml) = self.caso_da_resposta() else {
+        let Some((yaml, trocados)) = self.caso_da_resposta() else {
             return Ok(());
         };
         self.clpArea.copy_text(ui, &yaml)?;
-        crate::compartilhado::avisos::sucesso(
-            ui,
-            "Caso de teste copiado",
-            "Cole na lista casos: de uma suíte (tela Testes de API).",
-        );
+        let detalhe = if trocados.is_empty() {
+            "Cole na lista casos: de uma suíte (tela Testes de API).".to_string()
+        } else {
+            format!(
+                "Os valores secretos de {} viraram variáveis ({{{{token}}}}…): defina-as no ambiente da suíte, de preferência com chaveiro:.",
+                trocados.join(", ")
+            )
+        };
+        crate::compartilhado::avisos::sucesso(ui, "Caso de teste copiado", &detalhe);
         Ok(())
     }
 

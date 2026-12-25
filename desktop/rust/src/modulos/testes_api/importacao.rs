@@ -284,10 +284,8 @@ pub fn de_requisicao(r: &Requisicao) -> Caso {
         "bearer" => {
             headers.insert(
                 "Authorization".into(),
-                format!(
-                    "Bearer {}",
-                    r.auth.token.clone().unwrap_or_else(|| "{{token}}".into())
-                ),
+                // O token nunca vai literal para a suíte (ela vai para o git)
+                "Bearer {{token}}".into(),
             );
         }
         "basic" => {
@@ -394,8 +392,83 @@ pub fn inferir_esquema(v: &Value, nivel: usize) -> Value {
 // #region YAML do caso
 // O caso como item de lista ("- nome: …"), recuado para colar debaixo de casos:
 pub fn caso_em_yaml(caso: &Caso) -> Result<String, String> {
-    let texto = serde_yaml::to_string(&vec![caso]).map_err(|e| format!("YAML: {e}"))?;
+    let texto = yaml_limpo(&vec![caso])?;
     Ok(texto.lines().map(|l| format!("  {l}\n")).collect())
+}
+
+// YAML de qualquer valor com números de verdade: o serde_json com arbitrary_precision vira
+// `$serde_json::private::Number` se for direto para o serde_yaml
+pub fn yaml_limpo<T: serde::Serialize>(valor: &T) -> Result<String, String> {
+    let json = serde_json::to_value(valor).map_err(|e| format!("YAML: {e}"))?;
+    serde_yaml::to_string(&para_yaml(&json)).map_err(|e| format!("YAML: {e}"))
+}
+
+// O valor do serde_json no do serde_yaml (inteiro fica inteiro; o resto, f64)
+fn para_yaml(v: &Value) -> serde_yaml::Value {
+    use serde_yaml::Value as Y;
+    match v {
+        Value::Null => Y::Null,
+        Value::Bool(b) => Y::Bool(*b),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                Y::Number(i.into())
+            } else if let Some(u) = n.as_u64() {
+                Y::Number(u.into())
+            } else {
+                Y::Number(n.as_f64().unwrap_or(0.0).into())
+            }
+        }
+        Value::String(s) => Y::String(s.clone()),
+        Value::Array(l) => Y::Sequence(l.iter().map(para_yaml).collect()),
+        Value::Object(m) => Y::Mapping(
+            m.iter()
+                .map(|(k, x)| (Y::String(k.clone()), para_yaml(x)))
+                .collect(),
+        ),
+    }
+}
+
+// Troca valores secretos do pedido por variáveis ({{token}}, {{x_api_key}}…) e diz quais trocou
+pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
+    use super::variaveis::nome_secreto;
+    let variavel = |nome: &str| {
+        let v: String = nome
+            .to_ascii_lowercase()
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        format!("{{{{{v}}}}}")
+    };
+    let mut trocados = Vec::new();
+    for (nome, valor) in caso.pedido.headers.iter_mut() {
+        if valor.contains("{{") || valor.trim().is_empty() {
+            continue;
+        }
+        let novo = if nome.eq_ignore_ascii_case("authorization") {
+            match valor.split_once(' ') {
+                Some((esquema, _)) if esquema.eq_ignore_ascii_case("bearer") => {
+                    "Bearer {{token}}".to_string()
+                }
+                Some((esquema, _)) if esquema.eq_ignore_ascii_case("basic") => {
+                    "Basic {{basic}}".to_string()
+                }
+                _ => "{{token}}".to_string(),
+            }
+        } else if nome_secreto(nome) {
+            variavel(nome)
+        } else {
+            continue;
+        };
+        *valor = novo;
+        trocados.push(nome.clone());
+    }
+    for (nome, valor) in caso.pedido.query.iter_mut() {
+        if nome_secreto(nome) && !valor.contains("{{") && !valor.trim().is_empty() {
+            *valor = variavel(nome);
+            trocados.push(format!("?{nome}"));
+        }
+    }
+    trocados
 }
 // #endregion
 
@@ -468,6 +541,40 @@ components:
         let yaml = format!("casos:\n{}", caso_em_yaml(&t).unwrap());
         let s = super::super::suite::ler_texto(&yaml, "colado").unwrap();
         assert_eq!(s.casos[0].espera.status, Some(json!(200)));
+    }
+
+    // QA r1: "Virar teste" gera status: 200 (não a struct do serde) e não leva segredo literal
+    #[test]
+    fn virar_teste_sem_struct_e_sem_segredo() {
+        let mut pedido = Pedido {
+            url: "http://x/a".into(),
+            ..Default::default()
+        };
+        pedido
+            .headers
+            .insert("Authorization".into(), "Bearer tok-SEGREDO-abc123".into());
+        pedido.headers.insert("X-API-Key".into(), "k-999".into());
+        pedido
+            .headers
+            .insert("Accept".into(), "application/json".into());
+        pedido.query.insert("access_token".into(), "q-555".into());
+        let mut caso = de_resposta(pedido, "A", 200, 40, br#"{"id": 1, "preco": 9.5}"#);
+        let trocados = proteger_segredos(&mut caso);
+        assert_eq!(trocados.len(), 3, "{trocados:?}");
+        let yaml = caso_em_yaml(&caso).unwrap();
+        assert!(yaml.contains("status: 200"), "{yaml}");
+        assert!(!yaml.contains("serde_json"), "{yaml}");
+        for segredo in ["tok-SEGREDO-abc123", "k-999", "q-555"] {
+            assert!(!yaml.contains(segredo), "{segredo}: {yaml}");
+        }
+        assert!(
+            yaml.contains("Bearer {{token}}") && yaml.contains("{{x_api_key}}"),
+            "{yaml}"
+        );
+        assert!(yaml.contains("application/json"), "{yaml}");
+        // E o YAML volta a ser uma suíte válida
+        let suite = format!("casos:\n{yaml}");
+        super::super::suite::ler_texto(&suite, "v.yaml").unwrap();
     }
 }
 // #endregion

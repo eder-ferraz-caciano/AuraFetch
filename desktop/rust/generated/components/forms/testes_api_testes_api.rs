@@ -28,6 +28,7 @@ pub struct FrmTestesApi {
     pub btnSegredoGuardar: Button,
     pub btnSegredoFechar: Button,
     pub trvSuites: TreeView,
+    pub edtQaCaminho: Edit,
     pub lblPasta: Label,
     pub splSuites: Splitter,
     pub estVazio: EmptyState,
@@ -82,6 +83,7 @@ pub struct FrmTestesApiComponents {
     pub btnSegredoGuardar: Button,
     pub btnSegredoFechar: Button,
     pub trvSuites: TreeView,
+    pub edtQaCaminho: Edit,
     pub lblPasta: Label,
     pub splSuites: Splitter,
     pub estVazio: EmptyState,
@@ -145,6 +147,7 @@ impl FrmTestesApi {
             btnSegredoGuardar: Button { id: handles::resolve(ui, root, "btnSegredoGuardar", "Button", &mut problems) },
             btnSegredoFechar: Button { id: handles::resolve(ui, root, "btnSegredoFechar", "Button", &mut problems) },
             trvSuites: TreeView { id: handles::resolve(ui, root, "trvSuites", "TreeView", &mut problems) },
+            edtQaCaminho: Edit { id: handles::resolve(ui, root, "edtQaCaminho", "Edit", &mut problems) },
             lblPasta: Label { id: handles::resolve(ui, root, "lblPasta", "Label", &mut problems) },
             splSuites: Splitter { id: handles::resolve(ui, root, "splSuites", "Splitter", &mut problems) },
             estVazio: EmptyState { id: handles::resolve(ui, root, "estVazio", "EmptyState", &mut problems) },
@@ -198,6 +201,7 @@ impl FrmTestesApi {
             btnSegredoGuardar: instance.btnSegredoGuardar,
             btnSegredoFechar: instance.btnSegredoFechar,
             trvSuites: instance.trvSuites,
+            edtQaCaminho: instance.edtQaCaminho,
             lblPasta: instance.lblPasta,
             splSuites: instance.splSuites,
             estVazio: instance.estVazio,
@@ -359,6 +363,7 @@ impl FrmTestesApi {
         match name {
             "edtSegredoNome" => Some(self.edtSegredoNome),
             "edtSegredoValor" => Some(self.edtSegredoValor),
+            "edtQaCaminho" => Some(self.edtQaCaminho),
             _ => None,
         }
     }

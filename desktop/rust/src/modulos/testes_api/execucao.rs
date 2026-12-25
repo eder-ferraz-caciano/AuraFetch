@@ -267,6 +267,10 @@ fn rodar_suite(
     if !preparo_ok && opcoes.parar_na_falha {
         parou.store(true, Ordering::Relaxed);
     }
+    // Um segredo descoberto depois (token extraído adiante) também some dos casos anteriores
+    for c in &mut r.casos {
+        limpar_segredos(c, &vars);
+    }
     r.duracao_ms = inicio.elapsed().as_millis();
     r
 }
@@ -295,7 +299,54 @@ fn pulado(caso: &Caso, motivo: &str) -> ResultadoCaso {
 }
 
 // Um caso: monta, envia, confere e extrai
+// Roda um caso e passa a máscara em tudo o que ele guarda (esperado, obtido, diff, pedido,
+// resposta, erro): nenhum segredo sai para o terminal, o JUnit, o HTML ou o histórico
 fn rodar_caso(
+    caso: &Caso,
+    fase: &'static str,
+    vars: &mut Variaveis,
+    ctx: &Contexto,
+) -> ResultadoCaso {
+    let mut r = rodar_caso_cru(caso, fase, vars, ctx);
+    limpar_segredos(&mut r, vars);
+    r
+}
+
+// Troca cada segredo conhecido por ••• em todos os textos do resultado
+pub fn limpar_segredos(r: &mut ResultadoCaso, vars: &Variaveis) {
+    let m = |t: &mut String| {
+        let limpo = vars.mascarar(t);
+        if limpo != *t {
+            *t = limpo;
+        }
+    };
+    for v in &mut r.verificacoes {
+        m(&mut v.descricao);
+        m(&mut v.esperado);
+        m(&mut v.obtido);
+        v.diff.iter_mut().for_each(m);
+    }
+    if let Some(e) = &mut r.erro {
+        m(e);
+    }
+    m(&mut r.pedido.url);
+    m(&mut r.pedido.corpo);
+    for (_, v) in &mut r.pedido.headers {
+        m(v);
+    }
+    if let Some(resp) = &mut r.resposta {
+        m(&mut resp.corpo);
+        for (_, v) in &mut resp.headers {
+            m(v);
+        }
+    }
+    for (_, v) in &mut r.extraidas {
+        m(v);
+    }
+}
+
+// O caso em si (sem a máscara final)
+fn rodar_caso_cru(
     caso: &Caso,
     fase: &'static str,
     vars: &mut Variaveis,
@@ -512,12 +563,7 @@ fn extrair(
         match valor {
             Some(v) => {
                 // Token, senha e afins nunca aparecem no relatório
-                let n = nome.to_ascii_lowercase();
-                if n.contains("token")
-                    || n.contains("senha")
-                    || n.contains("password")
-                    || n.contains("secret")
-                {
+                if variaveis::nome_secreto(nome) {
                     vars.segredos.push(v.clone());
                 }
                 vars.valores.insert(nome.clone(), v.clone());

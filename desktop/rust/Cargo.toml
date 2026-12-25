@@ -103,3 +103,7 @@ features = ["randr"]
 [[test]]
 name = "http_qa_caminho"
 required-features = ["qa"]
+
+[[test]]
+name = "testes_api_qa_caminho"
+required-features = ["qa"]

@@ -15,6 +15,7 @@ use crate::modulos::testes_api::exibicao::{self, Alvo, Carregada};
 use crate::modulos::testes_api::historico;
 
 mod pasta;
+mod qa;
 mod rodar;
 mod segredo;
 
@@ -57,6 +58,7 @@ impl FrmTestesApi {
         {
             self.abrir_pasta(ui, p);
         }
+        self.edtQaCaminho.set_visible(ui, qa::modo_qa());
         self.mostrar_historico(ui);
         self.mostrar_estado(ui);
     }
@@ -96,7 +98,11 @@ impl FrmTestesApi {
     // #region Pasta e suítes
     // Escolhe a pasta das suítes
     pub fn btnAbrirPasta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
-        self.dlgPasta.execute(ui);
+        match self.caminho_qa(ui) {
+            Some(Some(c)) => self.abrir_pasta(ui, PathBuf::from(c)),
+            Some(None) => {}
+            None => self.dlgPasta.execute(ui),
+        }
         Ok(())
     }
 
@@ -115,7 +121,11 @@ impl FrmTestesApi {
 
     // Importar: OpenAPI, Swagger, Postman, Insomnia ou curl
     pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
-        self.dlgImportar.execute(ui);
+        match self.caminho_qa(ui) {
+            Some(Some(c)) => self.importar(ui, PathBuf::from(c)),
+            Some(None) => {}
+            None => self.dlgImportar.execute(ui),
+        }
         Ok(())
     }
 
@@ -218,7 +228,11 @@ impl FrmTestesApi {
 
     // Salvar o relatório (HTML ou JUnit)
     pub fn btnExportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
-        self.dlgRelatorio.execute(ui);
+        match self.caminho_qa(ui) {
+            Some(Some(c)) => self.salvar_relatorio(ui, PathBuf::from(c)),
+            Some(None) => {}
+            None => self.dlgRelatorio.execute(ui),
+        }
         Ok(())
     }
 

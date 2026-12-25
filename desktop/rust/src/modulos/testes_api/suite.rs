@@ -114,9 +114,18 @@ pub struct Espera {
 #[serde(default, deny_unknown_fields)]
 pub struct RegraJson {
     pub caminho: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// `igual: null` vale (confere que o campo é null): presente vira Some, até com null.
+    #[serde(
+        default,
+        deserialize_with = "presente",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub igual: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "presente",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub diferente: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub maior: Option<f64>,
@@ -137,12 +146,37 @@ pub struct RegraJson {
 }
 // #endregion
 
+// Um campo presente vira Some (até com null); ausente fica None pelo `default`
+fn presente<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
+}
+
 // #region Leitura
 // Lê uma suíte (YAML; JSON também é YAML) com a mensagem de erro em português
 pub fn ler_texto(texto: &str, origem: &str) -> Result<Suite, String> {
-    let suite: Suite = serde_yaml::from_str(texto.strip_prefix('\u{feff}').unwrap_or(texto))
-        .map_err(|e| format!("{origem}: {}", traduzir_erro_yaml(&e.to_string())))?;
-    validar(&suite).map_err(|e| format!("{origem}: {e}"))?;
+    let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
+    if texto.trim().is_empty() {
+        return Err(format!(
+            "{origem}: o arquivo está vazio (uma suíte precisa de casos)."
+        ));
+    }
+    let suite: Suite = serde_yaml::from_str(texto).map_err(|e| {
+        let local = e
+            .location()
+            .map(|l| format!("linha {}, coluna {}: ", l.line(), l.column()))
+            .unwrap_or_default();
+        format!("{origem}: {local}{}", traduzir_erro_yaml(&e.to_string()))
+    })?;
+    validar(&suite).map_err(|(erro, trecho)| {
+        // A linha onde o trecho aparece no arquivo (o primeiro lugar)
+        let linha = trecho.filter(|t| !t.is_empty()).and_then(|t| {
+            texto
+                .lines()
+                .position(|l| l.contains(t.as_str()))
+                .map(|i| format!("linha {}: ", i + 1))
+        });
+        format!("{origem}: {}{erro}", linha.unwrap_or_default())
+    })?;
     Ok(suite)
 }
 
@@ -209,13 +243,19 @@ pub fn nome_do_arquivo(caminho: &Path) -> String {
 
 // Grava a suíte em YAML
 pub fn escrever(suite: &Suite) -> Result<String, String> {
-    serde_yaml::to_string(suite).map_err(|e| format!("YAML: {e}"))
+    super::importacao::yaml_limpo(suite)
 }
 // #endregion
 
 // #region Validação
 // Confere o que o serde não confere: nomes, URL e o status esperado
-pub fn validar(suite: &Suite) -> Result<(), String> {
+pub fn validar(suite: &Suite) -> Result<(), (String, Option<String>)> {
+    if suite.casos.is_empty() {
+        return Err((
+            "a suíte não tem casos (\"casos:\" vazio ou ausente); antes e depois sozinhos não testam nada.".into(),
+            None,
+        ));
+    }
     let todos = suite.antes.iter().chain(&suite.casos).chain(&suite.depois);
     let mut nomes = std::collections::HashSet::new();
     for (i, caso) in todos.enumerate() {
@@ -224,25 +264,93 @@ pub fn validar(suite: &Suite) -> Result<(), String> {
         } else {
             format!("caso \"{}\"", caso.nome)
         };
+        let sem = |m: String| (m, None);
+        let com = |m: String, t: &str| (m, Some(t.to_string()));
         if caso.nome.trim().is_empty() {
-            return Err(format!("{quem}: falta o nome."));
+            return Err(sem(format!("{quem}: falta o nome.")));
         }
         if !nomes.insert(caso.nome.trim().to_string()) {
-            return Err(format!(
-                "{quem}: nome repetido (cada caso precisa de um nome único, que é o nome do snapshot)."
+            return Err(com(
+                format!(
+                    "{quem}: nome repetido (cada caso precisa de um nome único, que é o nome do snapshot)."
+                ),
+                &caso.nome,
             ));
         }
         if caso.pedido.url.trim().is_empty() {
-            return Err(format!("{quem}: falta a url do pedido."));
+            return Err(com(format!("{quem}: falta a url do pedido."), &caso.nome));
+        }
+        // Método: um token HTTP (letras, sem espaço), não "FOO BAR"
+        let metodo = caso.pedido.metodo.trim();
+        if metodo.is_empty()
+            || !metodo
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+.^_`|~-".contains(c))
+        {
+            return Err(com(
+                format!(
+                    "{quem}: método \"{metodo}\" inválido (use GET, POST, PUT, PATCH, DELETE, HEAD ou OPTIONS)."
+                ),
+                metodo,
+            ));
         }
         if let Some(s) = &caso.espera.status {
-            super::assercoes::faixa_de_status(s).map_err(|e| format!("{quem}: {e}"))?;
+            super::assercoes::faixa_de_status(s).map_err(|e| sem(format!("{quem}: {e}")))?;
         }
         for regra in &caso.espera.json {
-            super::assercoes::comparadores(regra).map_err(|e| format!("{quem}: {e}"))?;
+            super::assercoes::comparadores(regra)
+                .map_err(|e| com(format!("{quem}: {e}"), &regra.caminho))?;
+            crate::modulos::http::runner::validar_caminho(&regra.caminho)
+                .map_err(|e| com(format!("{quem}: {e}"), &regra.caminho))?;
+        }
+        for (nome, de) in &caso.extrair {
+            let de = de.trim();
+            if de != "status" && !de.starts_with("header:") {
+                crate::modulos::http::runner::validar_caminho(de)
+                    .map_err(|e| com(format!("{quem}: extrair {nome}: {e}"), de))?;
+            }
+        }
+        if let Some(esquema) = &caso.espera.esquema
+            && let Some(ruim) = tipo_de_esquema_invalido(esquema)
+        {
+            return Err(com(
+                format!(
+                    "{quem}: esquema com type \"{ruim}\" (aceitos: string, number, integer, boolean, object, array, null)."
+                ),
+                &ruim,
+            ));
         }
     }
     Ok(())
+}
+
+// O primeiro "type" do esquema que não é um tipo do JSON Schema (procura em tudo)
+fn tipo_de_esquema_invalido(esquema: &Value) -> Option<String> {
+    const TIPOS: [&str; 7] = [
+        "string", "number", "integer", "boolean", "object", "array", "null",
+    ];
+    match esquema {
+        Value::Object(m) => {
+            let ruim = match m.get("type") {
+                Some(Value::String(t)) if !TIPOS.contains(&t.as_str()) => Some(t.clone()),
+                Some(Value::Array(l)) => l
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .find(|t| !TIPOS.contains(t))
+                    .map(String::from),
+                _ => None,
+            };
+            ruim.or_else(|| {
+                m.iter()
+                    .filter(|(k, _)| {
+                        k.as_str() != "type" && k.as_str() != "enum" && k.as_str() != "const"
+                    })
+                    .find_map(|(_, v)| tipo_de_esquema_invalido(v))
+            })
+        }
+        Value::Array(l) => l.iter().find_map(tipo_de_esquema_invalido),
+        _ => None,
+    }
 }
 
 // Erros do serde_yaml em português, nos casos comuns
@@ -250,6 +358,39 @@ fn traduzir_erro_yaml(erro: &str) -> String {
     let mut texto = erro.to_string();
     for (de, para) in [
         ("unknown field", "campo desconhecido"),
+        (
+            "invalid value: integer `-",
+            "número negativo não vale aqui: `-",
+        ),
+        ("expected u64", "esperava um número inteiro positivo"),
+        ("expected u32", "esperava um número inteiro positivo"),
+        ("expected usize", "esperava um número inteiro positivo"),
+        ("expected f64", "esperava um número"),
+        ("expected a boolean", "esperava true ou false"),
+        ("while parsing a flow mapping", "dentro de um { … }"),
+        ("while parsing a flow sequence", "dentro de um [ … ]"),
+        ("while parsing a block mapping", "num bloco de campos"),
+        (
+            "while scanning for the next token",
+            "ao ler o próximo valor",
+        ),
+        (
+            "did not find expected ',' or '}'",
+            "faltou uma vírgula ou o } que fecha",
+        ),
+        (
+            "did not find expected ',' or ']'",
+            "faltou uma vírgula ou o ] que fecha",
+        ),
+        (
+            "found character that cannot start any token",
+            "caractere que não pode começar um valor (TAB na indentação? use espaços)",
+        ),
+        (
+            "found a tab character",
+            "achei um TAB (use espaços na indentação)",
+        ),
+        ("invalid value", "valor inválido"),
         ("expected one of", "os campos aceitos são"),
         ("missing field", "falta o campo"),
         ("invalid type", "tipo errado"),
@@ -336,6 +477,46 @@ casos:
         });
         let texto = escrever(&s).unwrap();
         assert_eq!(ler_texto(&texto, "x").unwrap(), s);
+    }
+
+    // QA r1: o que tem de ser erro de suíte (saída 2) na carga, com a linha quando dá
+    #[test]
+    fn recusas_da_carga() {
+        let base = |espera: &str| {
+            format!("casos:\n  - nome: A\n    pedido: {{ url: http://x }}\n    espera:\n{espera}\n")
+        };
+        let erro = |t: &str| ler_texto(t, "s.yaml").unwrap_err();
+        // JSONPath inválido aponta a linha da regra
+        let e = erro(&base(
+            "      json:\n        - { caminho: \"$.[[\", existe: false }",
+        ));
+        assert!(e.contains("linha 6") && e.contains("[ sem ]"), "{e}");
+        let e = erro(&base(
+            "      json:\n        - { caminho: \"$.nome[\", igual: 1 }",
+        ));
+        assert!(e.contains("caminho"), "{e}");
+        // Vazio, só espaços e casos: []
+        assert!(erro("").contains("vazio"));
+        assert!(erro("  \n").contains("vazio"));
+        assert!(erro("nome: X\ncasos: []\n").contains("não tem casos"));
+        // igual: null é um valor, não "falta o comparador"
+        ler_texto(
+            &base("      json:\n        - { caminho: $.x, igual: null }"),
+            "s.yaml",
+        )
+        .unwrap();
+        // Método com espaço, tipo de esquema que não existe
+        let e = erro("casos:\n  - nome: A\n    pedido: { metodo: FOO BAR, url: http://x }\n");
+        assert!(e.contains("linha 3") && e.contains("método"), "{e}");
+        let e = erro(&base(
+            "      esquema: { type: object, properties: { a: { type: banana } } }",
+        ));
+        assert!(e.contains("banana") && e.contains("linha 5"), "{e}");
+        // Mensagens do YAML em português e com linha
+        let e = erro("casos:\n  - nome: A\n    pedido: { url: http://x, prazo_ms: -5 }\n");
+        assert!(!e.contains("u64") && e.contains("linha"), "{e}");
+        let e = erro("casos:\n\t- nome: A\n");
+        assert!(e.contains("linha 2") && e.contains("TAB"), "{e}");
     }
 }
 // #endregion
