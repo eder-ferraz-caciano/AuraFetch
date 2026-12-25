@@ -336,7 +336,7 @@ fn rodar_caso(
             return r;
         }
     };
-    r.verificacoes = assercoes::avaliar(&caso.espera, &resposta);
+    r.verificacoes = assercoes::avaliar(&espera_com_variaveis(caso, vars), &resposta);
     if caso.espera.snapshot {
         r.verificacoes.push(conferir_snapshot(caso, &resposta, ctx));
     }
@@ -430,6 +430,16 @@ pub fn montar(caso: &Caso, vars: &Variaveis) -> Result<montagem::Pedido, String>
         corpo,
         sem_valor: Vec::new(),
     })
+}
+
+// O esperado também aceita {{variaveis}} ("igual: {{brinco}}"); sem valor fica como está
+fn espera_com_variaveis(caso: &Caso, vars: &Variaveis) -> super::suite::Espera {
+    let Ok(bruto) = serde_json::to_value(&caso.espera) else {
+        return caso.espera.clone();
+    };
+    let mut faltando = Vec::new();
+    serde_json::from_value(vars.aplicar_json(&bruto, &mut faltando))
+        .unwrap_or_else(|_| caso.espera.clone())
 }
 
 // Authorization/Cookie/chaves vão mascarados por inteiro no relatório

@@ -51,6 +51,13 @@ pub fn do_ambiente(
         }
         v.valores.insert(chave, valor);
     }
+    // Uma variável pode usar outra ou uma dinâmica, resolvida uma vez só para a suíte
+    // ("brinco: QA-{{$aleatorio}}" vale o mesmo em todos os casos)
+    let chaves: Vec<String> = v.valores.keys().cloned().collect();
+    for chave in chaves {
+        let (novo, _) = v.aplicar(&v.valores[&chave]);
+        v.valores.insert(chave, novo);
+    }
     Ok(v)
 }
 
@@ -109,8 +116,8 @@ impl Variaveis {
             match depois.find("}}") {
                 Some(f) => {
                     let nome = depois[..f].trim();
-                    match self.valores.get(nome) {
-                        Some(v) => saida.push_str(v),
+                    match self.valores.get(nome).cloned().or_else(|| dinamica(nome)) {
+                        Some(v) => saida.push_str(&v),
                         None => {
                             faltando.push(nome.to_string());
                             saida.push_str(&resto[i..i + 2 + f + 2]);
@@ -175,6 +182,20 @@ impl Variaveis {
 }
 // #endregion
 
+// #region Variáveis dinâmicas
+// {{$uuid}}, {{$aleatorio}} (6 dígitos), {{$timestamp}} (s), {{$hoje}} (AAAA-MM-DD) e {{$agora}} (RFC 3339)
+fn dinamica(nome: &str) -> Option<String> {
+    Some(match nome {
+        "$uuid" => uuid::Uuid::new_v4().to_string(),
+        "$aleatorio" => format!("{:06}", rand::random_range(0..1_000_000u32)),
+        "$timestamp" => chrono::Utc::now().timestamp().to_string(),
+        "$hoje" => chrono::Local::now().format("%Y-%m-%d").to_string(),
+        "$agora" => chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+        _ => return None,
+    })
+}
+// #endregion
+
 // #region Testes
 #[cfg(test)]
 mod testes {
@@ -222,6 +243,8 @@ mod testes {
         let mut f = Vec::new();
         let j = v.aplicar_json(&serde_json::json!({"id": "{{id}}", "u": "{{b}}/x"}), &mut f);
         assert_eq!(j, serde_json::json!({"id": 7, "u": "http://h/x"}));
+        let (t, f) = v.aplicar("{{$uuid}}|{{$aleatorio}}|{{$hoje}}");
+        assert!(f.is_empty() && t.len() == 36 + 1 + 6 + 1 + 10, "{t}");
     }
 }
 // #endregion

@@ -87,7 +87,7 @@ fn suite_exemplo(porta: u16) -> String {
         r#"
 nome: Manejo
 ambientes:
-  dev: {{ base: "http://127.0.0.1:{porta}", senha: "env:AF_TESTE_SENHA" }}
+  dev: {{ base: "http://127.0.0.1:{porta}", senha: "env:AF_TESTE_SENHA", filtro: BR-1 }}
 antes:
   - nome: Login
     pedido: {{ metodo: POST, url: "{{{{base}}}}/sessoes", corpo: {{ email: ana@fazenda.dev, senha: "{{{{senha}}}}" }} }}
@@ -103,7 +103,7 @@ casos:
       status: 2xx
       tempo_max_ms: 5000
       headers: {{ Content-Type: {{ contem: json }} }}
-      corpo_parcial: {{ total: 1, filtro: BR-1 }}
+      corpo_parcial: {{ total: 1, filtro: "{{{{filtro}}}}" }}
       json:
         - {{ caminho: "$.dados[0].brinco", igual: BR-1 }}
         - {{ caminho: "$.dados[0].peso", maior: 100 }}
