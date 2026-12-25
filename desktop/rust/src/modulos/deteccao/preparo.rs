@@ -12,9 +12,13 @@ pub struct Lente {
     pub altura: u32,
 }
 
-// As lentes do quadro: mais alto que largo (1920×2160) são duas empilhadas; senão, uma só
+// As lentes do quadro: a câmera dupla manda duas imagens 16:9 empilhadas (1920×2160); só
+// esse formato vira duas. Um vídeo em pé (celular, câmera virada) é uma lente só: antes, todo
+// quadro mais alto que largo era cortado ao meio e a pessoa saía partida
 pub fn lentes(largura: u32, altura: u32) -> Vec<Lente> {
-    if altura > largura {
+    let metade = altura as f32 / 2.0;
+    let proporcao = largura as f32 / metade.max(1.0);
+    if (1.74..=1.82).contains(&proporcao) {
         let metade = altura / 2;
         vec![
             Lente {
@@ -136,6 +140,10 @@ mod testes {
         assert_eq!(l.len(), 2);
         assert_eq!((l[1].y, l[1].altura), (1080, 1080));
         assert_eq!(lentes(1280, 720).len(), 1);
+        // Em pé: uma lente só (1080×1920 do celular, 512×600 de uma foto)
+        assert_eq!(lentes(1080, 1920).len(), 1);
+        assert_eq!(lentes(512, 600).len(), 1);
+        assert_eq!(lentes(1280, 1440).len(), 2);
     }
 
     // Um quadro vermelho de 8×4 em 4×4: metade de cima vermelha (em BGR), embaixo o cinza
@@ -158,20 +166,22 @@ mod testes {
         assert_eq!(e.dados[2 * 4], 114.0);
     }
 
-    // A segunda lente lê os pixels da metade de baixo (quadro 4×8: duas lentes 4×4)
+    // A segunda lente lê os pixels da metade de baixo (quadro 16×18: duas lentes 16×9)
     #[test]
     fn segunda_lente_le_a_metade_de_baixo() {
-        let mut rgba = vec![0u8; 4 * 8 * 4];
-        for i in 16..32 {
+        let (w, h) = (16u32, 18u32);
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for i in (w * 9) as usize..(w * h) as usize {
             rgba[i * 4] = 255;
         }
-        let l = lentes(4, 8);
+        let l = lentes(w, h);
         assert_eq!(l.len(), 2);
-        let e = preparar(&rgba, 4, &l[1], 4, Cores::Bgr255);
-        // Canal 2 (R) da lente de baixo é 255; na de cima, 0
-        assert_eq!(e.dados[2 * 16], 255.0);
-        let e0 = preparar(&rgba, 4, &l[0], 4, Cores::Bgr255);
-        assert_eq!(e0.dados[2 * 16], 0.0);
+        let area = 16 * 16;
+        // Canal 2 (R), primeiro pixel: na lente de baixo é 255; na de cima, 0
+        let e = preparar(&rgba, w, &l[1], 16, Cores::Bgr255);
+        assert_eq!(e.dados[2 * area], 255.0);
+        let e0 = preparar(&rgba, w, &l[0], 16, Cores::Bgr255);
+        assert_eq!(e0.dados[2 * area], 0.0);
     }
 }
 // #endregion

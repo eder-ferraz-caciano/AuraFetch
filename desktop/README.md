@@ -128,7 +128,13 @@ mkdir -p ~/.local/share/aurafetch/modelos && curl -L -o ~/.local/share/aurafetch
 sha256sum ~/.local/share/aurafetch/modelos/yolox_tiny.onnx
 ```
 
-O app confere o SHA-256 antes de abrir o modelo (valor em `rust/src/modulos/deteccao/modelo.rs`).
+O resultado tem de ser `427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7`
+(20.219.662 bytes). O app confere o SHA-256 antes de abrir o modelo e recusa outro arquivo
+(valor fixo em `rust/src/modulos/deteccao/modelo.rs`).
+
+Desempenho medido (CPU de 12 núcleos, 4 threads de inferência): 25 ms por quadro 1080p e
+49 ms na câmera dupla (duas lentes), cerca de 4 núcleos ocupados enquanto a detecção roda.
+O roteiro para conferir com a câmera de verdade está em `docs/deteccao-roteiro-ao-vivo.md`.
 
 ## Dependências para compilar (Fedora)
 

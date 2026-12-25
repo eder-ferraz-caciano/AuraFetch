@@ -42,7 +42,10 @@ fn quadro() -> Frame {
 fn deteccao_na_tela_com_modelo_minusculo() {
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     // O app de teste tem a pasta de dados própria: o modelo vai nela
-    onnx_teste::gravar(&modelo::caminho().unwrap(), 64).unwrap();
+    let arquivo = modelo::caminho().unwrap();
+    onnx_teste::gravar(&arquivo, 64).unwrap();
+    // O minúsculo não é o YOLOX do release: o teste diz ao app qual hash aceitar
+    modelo::aceitar_modelo_de_teste(&modelo::conferir_hash(&arquivo, "").unwrap());
     h.resize(1280.0, 800.0);
     h.settle();
     h.press_with(KeyEvent {

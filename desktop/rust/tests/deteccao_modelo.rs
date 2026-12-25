@@ -96,14 +96,14 @@ fn quadro_branco_acha_pessoa_e_preto_nao() {
 #[test]
 fn camera_dupla_acha_uma_pessoa_em_cada_lente() {
     let mut m = abrir("dupla");
-    // 128×256: duas lentes 128×128 empilhadas
+    // 256×288: duas lentes 16:9 de 256×144 empilhadas (como a câmera dupla), escala 0,25
     let caixas =
-        trabalhador::analisar(&mut m, &quadro(1, 128, 256, 255), &Ajustes::default()).unwrap();
+        trabalhador::analisar(&mut m, &quadro(1, 256, 288, 255), &Ajustes::default()).unwrap();
     assert_eq!(caixas.len(), 2, "{caixas:?}");
     let mut ys: Vec<f32> = caixas.iter().map(|c| c.y1).collect();
     ys.sort_by(f32::total_cmp);
-    assert!(perto(ys[0], esperada(0.5, 0.0).1), "{ys:?}");
-    assert!(perto(ys[1], esperada(0.5, 128.0).1), "{ys:?}");
+    assert!(perto(ys[0], esperada(0.25, 0.0).1), "{ys:?}");
+    assert!(perto(ys[1], esperada(0.25, 144.0).1), "{ys:?}");
 }
 
 #[test]

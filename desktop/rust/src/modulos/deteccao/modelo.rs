@@ -13,8 +13,25 @@ pub const URL: &str =
     "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx";
 /// A licença do modelo.
 pub const LICENCA: &str = "Apache-2.0 (YOLOX, Megvii)";
-/// O SHA-256 esperado do arquivo (o do release 0.1.1rc0).
-pub const SHA256: &str = "";
+/// O SHA-256 esperado do arquivo (o do release 0.1.1rc0, 20.219.662 bytes). Fixo: outro arquivo
+/// com o mesmo nome é recusado antes de chegar ao ONNX Runtime.
+pub const SHA256: &str = "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7";
+
+/// Outro hash aceito, só por código (os testes de tela usam um modelo minúsculo gerado na
+/// hora). Não há variável de ambiente nem arquivo que mude isso: na máquina do usuário vale
+/// sempre o SHA256 fixo.
+static HASH_DE_TESTE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+// Aceita o modelo de teste com este hash (chamado só pelos testes)
+#[doc(hidden)]
+pub fn aceitar_modelo_de_teste(hash: &str) {
+    let _ = HASH_DE_TESTE.set(hash.to_string());
+}
+
+// O hash que o modelo tem de ter: o fixo, ou o de teste se um teste o definiu
+fn esperado() -> &'static str {
+    HASH_DE_TESTE.get().map(String::as_str).unwrap_or(SHA256)
+}
 // #endregion
 
 // #region Local
@@ -37,11 +54,11 @@ pub fn conferido() -> Result<PathBuf, String> {
             arquivo.display()
         ));
     }
-    conferir_hash(&arquivo, SHA256)?;
+    conferir_hash(&arquivo, esperado())?;
     Ok(arquivo)
 }
 
-// Confere o SHA-256 do arquivo (esperado vazio: só calcula, para o README)
+// Confere o SHA-256 do arquivo (esperado vazio: só calcula)
 pub fn conferir_hash(arquivo: &Path, esperado: &str) -> Result<String, String> {
     use sha2::Digest;
     let bytes = std::fs::read(arquivo).map_err(|e| {
@@ -53,7 +70,7 @@ pub fn conferir_hash(arquivo: &Path, esperado: &str) -> Result<String, String> {
     let hash = format!("{:x}", sha2::Sha256::digest(&bytes));
     if !esperado.is_empty() && hash != esperado {
         return Err(format!(
-            "O modelo em {} não é o esperado (SHA-256 {hash}). Baixe de novo.",
+            "O modelo em {} não é o YOLOX-tiny esperado (SHA-256 {hash}, esperado {esperado}). Por segurança ele não foi carregado: apague o arquivo e baixe de novo pelo comando do README.",
             arquivo.display()
         ));
     }
@@ -79,9 +96,16 @@ mod testes {
         assert!(
             conferir_hash(&p, "00")
                 .unwrap_err()
-                .contains("não é o esperado")
+                .contains("não foi carregado")
         );
         std::fs::remove_file(p).ok();
+    }
+
+    // O hash fixo é o do release (64 dígitos hex): nunca vazio, senão qualquer arquivo passaria
+    #[test]
+    fn hash_fixo() {
+        assert_eq!(SHA256.len(), 64);
+        assert!(SHA256.chars().all(|c| c.is_ascii_hexdigit()));
     }
 }
 // #endregion

@@ -228,10 +228,10 @@ mod testes {
             ms: 0,
             chamadas: chamadas.clone(),
         };
-        let c = analisar(&mut m, &quadro(1, 64, 128), &Ajustes::default()).unwrap();
+        let c = analisar(&mut m, &quadro(1, 64, 72), &Ajustes::default()).unwrap();
         assert_eq!(chamadas.load(Ordering::SeqCst), 2);
         assert_eq!(c.len(), 2);
-        assert!(c[0].y1 < 64.0 && c[1].y1 >= 64.0, "{c:?}");
+        assert!(c[0].y1 < 36.0 && c[1].y1 >= 36.0, "{c:?}");
     }
 
     // Sob carga (modelo de 100 ms, vídeo a 100 quadros/s): pula quadros, não enfileira
