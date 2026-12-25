@@ -22,6 +22,9 @@ pub struct Variavel {
     pub id: String,
     pub key: String,
     pub value: String,
+    /// Secreta: o valor fica no chaveiro do sistema, não no arquivo (no editor: `!chave`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub secret: bool,
 }
 
 /// Um ambiente (dev, prod…) com as suas variáveis.
@@ -281,6 +284,7 @@ pub fn novo_workspace(nome: &str) -> No {
             id: novo_id(),
             key: "base_url".into(),
             value: "https://jsonplaceholder.typicode.com".into(),
+            secret: false,
         }],
     };
     // Uma requisição de exemplo, como no React (a API pública do JSONPlaceholder)

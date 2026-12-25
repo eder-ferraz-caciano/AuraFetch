@@ -228,6 +228,7 @@ pub fn gravar(
             id: modelo::novo_id(),
             key: variavel.to_string(),
             value: valor.to_string(),
+            secret: false,
         }),
     };
     match escopo {

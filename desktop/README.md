@@ -29,6 +29,9 @@ Ctrl+Shift+L alterna o tema claro/escuro.
   substituir e grava só para o dono (0600), porque o arquivo pode ter tokens e senhas.
 - Variáveis `{{x}}`: como no Postman, o ambiente ativo vence as variáveis das pastas (da mais
   funda para a raiz), que vencem as globais. `usuário:senha@` na URL vira auth Basic.
+- Variável secreta: escreva `!senha = valor` no editor. O valor vai para o chaveiro do sistema
+  (no arquivo fica só `🔒 no chaveiro do sistema`) e sai vazio no export, como as senhas e
+  tokens da auth. Coleções do Postman com `"type": "secret"` entram já como secretas.
 - **Runner** (aba Runner da pasta ou do workspace): roda as requisições de dentro como passos,
   na ordem, sem executar código. Uma instrução por linha:
 
