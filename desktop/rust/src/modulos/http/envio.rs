@@ -1,13 +1,14 @@
 //! Envia o pedido (ureq, em segundo plano) e classifica a resposta pelo Content-Type,
 //! como o React: json, image, pdf, html, text ou binary.
 //!
-//! Cancelar: o ureq 2 não interrompe a conexão nem a espera dos cabeçalhos. O Cancelar (e o
-//! Parar do Runner) solta a tela na hora; o download do corpo para no pedaço seguinte; a
-//! conexão que não abre desiste em [`PRAZO_CONEXAO`]; e a espera dos cabeçalhos acaba no
-//! prazo da requisição (30 s), com a resposta descartada.
+//! Cancelar (e o Parar do Runner): um vigia fecha o socket do envio (ureq 3,
+//! `Agent::shutdown`), o que solta na hora o envio do corpo, a espera dos cabeçalhos e o
+//! download. Só a abertura da conexão (DNS + TCP) não é interrompida: ela desiste em
+//! [`PRAZO_CONEXAO`].
 
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::montagem::Pedido;
@@ -44,6 +45,12 @@ pub const CANCELADO: &str = "Cancelado.";
 
 /// Prazo para abrir a conexão (DNS + TCP + TLS): um servidor que não atende solta antes dos 30 s.
 pub const PRAZO_CONEXAO: Duration = Duration::from_secs(10);
+
+/// Maior URL aceita (o `http` recusa a partir de 64 KB).
+const LIMITE_URL: usize = 65_000;
+
+/// De quanto em quanto tempo o vigia olha o Cancelar.
+const VIGIA: Duration = Duration::from_millis(25);
 // #endregion
 
 // #region Envio
@@ -52,7 +59,7 @@ pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
     enviar_cancelavel(pedido, prazo, &AtomicBool::new(false))
 }
 
-// Como `enviar`, mas para de baixar o corpo quando `cancelar` liga
+// Como `enviar`, mas `cancelar` fecha a conexão na hora (envio, espera ou download)
 pub fn enviar_cancelavel(
     pedido: &Pedido,
     prazo: Duration,
@@ -63,39 +70,77 @@ pub fn enviar_cancelavel(
     if esquema.starts_with("ws://") || esquema.starts_with("wss://") {
         return Err("Esta URL é de WebSocket (ws://): escolha WS no método.".into());
     }
-    let agente = ureq::AgentBuilder::new()
-        .timeout(prazo)
-        .timeout_connect(PRAZO_CONEXAO.min(prazo))
+    let agente: ureq3::Agent = ureq3::Agent::config_builder()
+        .timeout_global(Some(prazo))
+        .timeout_connect(Some(PRAZO_CONEXAO.min(prazo)))
         // Os redirecionamentos são seguidos aqui, para os headers não vazarem de host
-        .redirects(0)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .allow_non_standard_methods(true)
+        .max_idle_connections(0)
         .user_agent("AuraFetch")
-        .tls_config(crate::compartilhado::tls::config_cliente())
-        .build();
+        .tls_config(crate::compartilhado::tls::config_ureq())
+        .build()
+        .into();
+    // O vigia fecha o socket quando o Cancelar liga; sai sozinho quando o envio acaba
+    let (fim, aviso) = mpsc::channel::<()>();
+    std::thread::scope(|escopo| {
+        let vigiado = agente.clone();
+        escopo.spawn(move || {
+            loop {
+                match aviso.recv_timeout(VIGIA) {
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        if cancelar.load(Ordering::SeqCst) {
+                            vigiado.shutdown();
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+            }
+        });
+        let resultado = enviar_com(&agente, pedido, prazo, cancelar);
+        drop(fim);
+        // Qualquer erro depois do Cancelar é o próprio Cancelar (socket fechado)
+        match resultado {
+            Err(_) if cancelar.load(Ordering::SeqCst) => Err(CANCELADO.into()),
+            r => r,
+        }
+    })
+}
+
+// O envio em si: segue os redirecionamentos e baixa o corpo em pedaços
+fn enviar_com(
+    agente: &ureq3::Agent,
+    pedido: &Pedido,
+    prazo: Duration,
+    cancelar: &AtomicBool,
+) -> Result<Resposta, String> {
     let inicio = Instant::now();
     let (mut metodo, mut url) = (pedido.metodo.clone(), pedido.url.clone());
     let mut headers_envio = pedido.headers.clone();
     let mut corpo_envio = pedido.corpo.clone();
     let mut saltos = 0;
     let resposta = loop {
-        let mut req = agente.request(&metodo, &url);
-        for (k, v) in &headers_envio {
-            req = req.set(k, v);
-        }
+        let req = montar(&metodo, &url, &headers_envio)?;
         let resultado =
             if corpo_envio.is_empty() && !matches!(metodo.as_str(), "POST" | "PUT" | "PATCH") {
-                req.call()
+                agente.run(req.body(()).map_err(|e| erro_montagem(&e))?)
             } else {
-                req.send_bytes(&corpo_envio)
+                agente.run(
+                    req.body(corpo_envio.clone())
+                        .map_err(|e| erro_montagem(&e))?,
+                )
             };
-        let resposta = match resultado {
-            Ok(r) => r,
-            Err(ureq::Error::Status(_, r)) => r,
-            Err(ureq::Error::Transport(t)) => return Err(erro_transporte(&t, prazo)),
-        };
-        let destino = match resposta.header("location") {
-            Some(l)
-                if (300..400).contains(&resposta.status()) && saltos < MAX_REDIRECIONAMENTOS =>
-            {
+        let resposta = resultado.map_err(|e| erro_envio(&e, prazo))?;
+        let status = resposta.status().as_u16();
+        let destino = match resposta
+            .headers()
+            .get("location")
+            .and_then(|l| l.to_str().ok())
+        {
+            Some(l) if (300..400).contains(&status) && saltos < MAX_REDIRECIONAMENTOS => {
                 l.to_string()
             }
             _ => break resposta,
@@ -106,36 +151,53 @@ pub fn enviar_cancelavel(
         saltos += 1;
         headers_envio = headers_no_redirecionamento(&headers_envio, &url, novo.as_str());
         // 301/302/303 viram GET sem corpo (como os navegadores); 307/308 mantêm
-        if matches!(resposta.status(), 301..=303) && metodo != "HEAD" {
+        if matches!(status, 301..=303) && metodo != "HEAD" {
             metodo = "GET".into();
             corpo_envio.clear();
             headers_envio.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
         }
         url = novo.to_string();
     };
-    let status = resposta.status();
-    let status_texto = resposta.status_text().to_string();
+    let status = resposta.status().as_u16();
+    let status_texto = resposta
+        .status()
+        .canonical_reason()
+        .unwrap_or("")
+        .to_string();
     let headers: Vec<(String, String)> = resposta
-        .headers_names()
-        .into_iter()
-        .flat_map(|n| {
-            resposta
-                .all(&n)
-                .into_iter()
-                .map(move |v| (n.clone(), v.to_string()))
-                .collect::<Vec<_>>()
+        .headers()
+        .iter()
+        .map(|(n, v)| {
+            (
+                n.as_str().to_string(),
+                String::from_utf8_lossy(v.as_bytes()).to_string(),
+            )
         })
         .collect();
-    let content_type = resposta.header("content-type").unwrap_or("").to_string();
+    let content_type = resposta
+        .headers()
+        .get("content-type")
+        .map(|v| String::from_utf8_lossy(v.as_bytes()).to_string())
+        .unwrap_or_default();
     if cancelar.load(Ordering::SeqCst) {
         return Err(CANCELADO.into());
     }
-    // Em pedaços: o Cancelar para o download no pedaço seguinte
+    // Em pedaços: o Cancelar também é visto entre um pedaço e outro
     let mut corpo = Vec::new();
-    let mut leitor = resposta.into_reader().take(LIMITE_RESPOSTA + 1);
+    let mut leitor = resposta
+        .into_body()
+        .into_with_config()
+        .reader()
+        .take(LIMITE_RESPOSTA + 1);
     let mut pedaco = vec![0u8; 64 * 1024];
     loop {
         let lidos = leitor.read(&mut pedaco).map_err(|e| {
+            if e.kind() == std::io::ErrorKind::TimedOut {
+                return format!(
+                    "Sem resposta em {} s (prazo da requisição).",
+                    prazo.as_secs()
+                );
+            }
             format!(
                 "A resposta foi interrompida: {}",
                 crate::compartilhado::rede::erro_pt(&e.to_string())
@@ -163,6 +225,56 @@ pub fn enviar_cancelavel(
         tipo,
         cortado,
     })
+}
+
+// Monta o pedido do ureq 3; URL e headers inválidos viram mensagem com o nome do problema
+fn montar(
+    metodo: &str,
+    url: &str,
+    headers: &[(String, String)],
+) -> Result<ureq3::http::request::Builder, String> {
+    const URL_INVALIDA: &str = "URL inválida: use http:// ou https:// e um host.";
+    // O `url` normaliza (acentos e espaços viram %XX), como o ureq 2 fazia
+    let normal = url::Url::parse(url.trim()).map_err(|_| URL_INVALIDA.to_string())?;
+    if !matches!(normal.scheme(), "http" | "https") || normal.host_str().is_none() {
+        return Err(URL_INVALIDA.into());
+    }
+    // O limite do `http` (64 KB): servidores costumam recusar bem antes (8 a 16 KB)
+    if normal.as_str().len() > LIMITE_URL {
+        return Err(format!(
+            "A URL é longa demais ({} KB; o limite é 64 KB). Mande os dados no corpo.",
+            normal.as_str().len() / 1024
+        ));
+    }
+    let metodo = ureq3::http::Method::from_bytes(metodo.as_bytes())
+        .map_err(|_| format!("Método inválido: {}", metodo))?;
+    let mut req = ureq3::http::Request::builder()
+        .method(metodo)
+        .uri(normal.as_str());
+    for (k, v) in headers {
+        let nome = ureq3::http::HeaderName::from_bytes(k.trim().as_bytes()).map_err(|_| {
+            format!(
+                "Header com nome inválido: \"{}\"",
+                crate::compartilhado::texto::encurtar(k, 60)
+            )
+        })?;
+        let valor = ureq3::http::HeaderValue::from_str(v).map_err(|_| {
+            format!(
+                "O header \"{}\" tem um valor inválido (quebra de linha ou caractere de controle).",
+                nome
+            )
+        })?;
+        req = req.header(nome, valor);
+    }
+    Ok(req)
+}
+
+// Erro ao montar o pedido (o http recusa algo que passou pela conferência)
+fn erro_montagem(e: &ureq3::http::Error) -> String {
+    format!(
+        "Pedido inválido: {}",
+        crate::compartilhado::texto::encurtar(&e.to_string(), 200)
+    )
 }
 
 // Ao mudar de host (ou de esquema/porta), só passam os headers sem credencial: os
@@ -230,61 +342,76 @@ pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
 // #endregion
 
 // #region Auxiliares
-// Falha de rede em português
-fn erro_transporte(t: &ureq::Transport, prazo: Duration) -> String {
-    // Sem a URL: o texto do ureq começa por ela (uma URL de 120 KB virava a mensagem)
-    let texto = texto_sem_url(t);
-    let minusculo = texto.to_ascii_lowercase();
+// Falha de rede em português (sem a URL: uma URL de 120 KB virava a mensagem)
+fn erro_envio(e: &ureq3::Error, prazo: Duration) -> String {
+    use ureq3::Error as E;
+    let texto = crate::compartilhado::texto::encurtar(&texto_do_erro(e), 300);
+    let prazo_esgotado = || {
+        format!(
+            "Sem resposta em {} s (prazo da requisição).",
+            prazo.as_secs()
+        )
+    };
+    let rede = || crate::compartilhado::rede::erro_pt(&texto);
     if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {
         return certificado;
     }
-    // Erro do TLS (porta sem TLS, recusa): em português, não o texto do rustls
+    // O rustls chega embrulhado em Io: porta sem TLS, recusa ou alerta, em português
+    let minusculo = texto.to_ascii_lowercase();
     if minusculo.contains("tls")
         || minusculo.contains("corrupt message")
         || minusculo.contains("alert")
     {
         return crate::compartilhado::tls::erro_tls(&texto);
     }
-    if minusculo.contains("timed out")
-        || minusculo.contains("would block")
-        || minusculo.contains("temporarily unavailable")
+    // A falha de DNS do sistema também chega como Io
+    if [
+        "lookup",
+        "resolve",
+        "name or service",
+        "no such host",
+        "nodename",
+    ]
+    .iter()
+    .any(|t| minusculo.contains(t))
     {
-        return format!(
-            "Sem resposta em {} s (prazo da requisição).",
-            prazo.as_secs()
-        );
+        return format!("Não achei o servidor (DNS): {}", rede());
     }
-    match t.kind() {
-        ureq::ErrorKind::Dns => format!(
-            "Não achei o servidor (DNS): {}",
-            crate::compartilhado::rede::erro_pt(&texto)
-        ),
-        ureq::ErrorKind::ConnectionFailed => format!(
-            "Sem conexão: {}",
-            crate::compartilhado::rede::erro_pt(&texto)
-        ),
-        ureq::ErrorKind::InvalidUrl | ureq::ErrorKind::UnknownScheme => {
-            "URL inválida: use http:// ou https:// e um host.".into()
-        }
-        ureq::ErrorKind::TooManyRedirects => "Redirecionamentos demais (mais de 5).".into(),
-        _ => format!(
-            "Falha na requisição: {}",
-            crate::compartilhado::rede::erro_pt(&texto)
-        ),
+    match e {
+        E::Timeout(_) => prazo_esgotado(),
+        E::HostNotFound => "Não achei o servidor (DNS): o nome não existe ou não há rede.".into(),
+        E::BadUri(_) => "URL inválida: use http:// ou https:// e um host.".into(),
+        E::TooManyRedirects => "Redirecionamentos demais (mais de 5).".into(),
+        E::ConnectionFailed => format!("Sem conexão: {}", rede()),
+        E::Tls(_) | E::Rustls(_) | E::Pem(_) => crate::compartilhado::tls::erro_tls(&texto),
+        E::Io(io) => match io.kind() {
+            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock => prazo_esgotado(),
+            std::io::ErrorKind::ConnectionRefused
+            | std::io::ErrorKind::HostUnreachable
+            | std::io::ErrorKind::NetworkUnreachable
+            | std::io::ErrorKind::AddrNotAvailable => format!("Sem conexão: {}", rede()),
+            std::io::ErrorKind::UnexpectedEof
+            | std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::BrokenPipe => "O servidor fechou a conexão sem responder.".into(),
+            _ => format!("Falha na requisição: {}", rede()),
+        },
+        // Porta sem TLS ou servidor que não fala HTTP: a resposta não é HTTP
+        E::Protocol(_) => format!("A resposta não é HTTP válido: {}", rede()),
+        _ => format!("Falha na requisição: {}", rede()),
     }
 }
 
-// O erro do ureq sem a URL: o tipo, a mensagem e a causa (o `to_string` traz a URL inteira)
-fn texto_sem_url(t: &ureq::Transport) -> String {
-    let mut partes = vec![t.kind().to_string()];
-    if let Some(m) = t.message() {
-        partes.push(m.to_string());
+// O texto do erro com a causa, sem a URL
+fn texto_do_erro(e: &ureq3::Error) -> String {
+    let mut partes = vec![e.to_string()];
+    let mut causa = std::error::Error::source(e);
+    while let Some(c) = causa {
+        partes.push(c.to_string());
+        causa = c.source();
     }
-    if let Some(causa) = std::error::Error::source(t) {
-        partes.push(causa.to_string());
-    }
-    let texto = partes.join(": ");
-    crate::compartilhado::texto::encurtar(&texto, 300)
+    partes.dedup();
+    partes.join(": ")
 }
 // #endregion
 
@@ -519,7 +646,7 @@ mod testes {
         assert!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:9090/b").is_empty());
     }
 
-    // N1: URL de 120 KB e o servidor fecha a conexão: mensagem curta, sem a URL, em pt-BR
+    // N1: URL de 120 KB: mensagem curta, sem a URL, em pt-BR (nem chega a conectar)
     #[test]
     fn conexao_cortada_com_url_enorme() {
         let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -549,14 +676,61 @@ mod testes {
             &erro[..200.min(erro.len())]
         );
         assert!(!erro.contains("%C3%A9"), "{erro}");
-        assert!(
-            !erro.to_ascii_lowercase().contains("unexpected eof"),
-            "{erro}"
-        );
+        assert!(erro.contains("longa demais"), "{erro}");
+    }
+
+    // O servidor lê o pedido e fecha sem responder: mensagem em pt-BR, sem "unexpected eof"
+    #[test]
+    fn servidor_que_fecha_sem_responder() {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut conexao, _)) = ouvinte.accept() {
+                let mut lixo = [0u8; 4096];
+                let _ = std::io::Read::read(&mut conexao, &mut lixo);
+            }
+        });
+        let pedido = Pedido {
+            metodo: "GET".into(),
+            url: format!("http://127.0.0.1:{porta}/fecha"),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
+        assert!(!erro.to_ascii_lowercase().contains("eof"), "{erro}");
         assert!(
             erro.contains("fechou a conexão") || erro.contains("caiu"),
             "{erro}"
         );
+    }
+
+    // https:// numa porta sem TLS e host que não existe: mensagens em pt-BR
+    #[test]
+    fn tls_em_porta_sem_tls_e_dns() {
+        let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut c, _)) = ouvinte.accept() {
+                let mut b = [0u8; 4096];
+                let _ = c.read(&mut b);
+                let _ = c.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n");
+            }
+        });
+        let mut pedido = Pedido {
+            metodo: "GET".into(),
+            url: format!("https://127.0.0.1:{porta}/"),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
+        eprintln!("tls: {erro}");
+        assert!(erro.contains("TLS") || erro.contains("HTTPS"), "{erro}");
+        pedido.url = "http://nao-existe.invalid/".into();
+        let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
+        eprintln!("dns: {erro}");
+        assert!(erro.starts_with("Não achei o servidor"), "{erro}");
     }
 }
 // #endregion

@@ -40,6 +40,26 @@ pub fn config_cliente() -> std::sync::Arc<rustls::ClientConfig> {
         .clone()
 }
 
+// TLS do ureq 3: as raízes do sistema (que já trazem as da Mozilla); sem nenhuma, as embutidas
+pub fn config_ureq() -> ureq3::tls::TlsConfig {
+    static CONFIG: std::sync::OnceLock<ureq3::tls::TlsConfig> = std::sync::OnceLock::new();
+    CONFIG
+        .get_or_init(|| {
+            let nativos = rustls_native_certs::load_native_certs().certs;
+            let raizes = if nativos.is_empty() {
+                ureq3::tls::RootCerts::WebPki
+            } else {
+                let certificados: Vec<_> = nativos
+                    .iter()
+                    .map(|c| ureq3::tls::Certificate::from_der(c.as_ref()).to_owned())
+                    .collect();
+                ureq3::tls::RootCerts::new_with_certs(&certificados)
+            };
+            ureq3::tls::TlsConfig::builder().root_certs(raizes).build()
+        })
+        .clone()
+}
+
 // Falha de TLS em português: certificado, porta sem TLS, recusa do servidor (nada em inglês)
 pub fn erro_tls(texto: &str) -> String {
     if let Some(certificado) = erro_certificado(texto) {
