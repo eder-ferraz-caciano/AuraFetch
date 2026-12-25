@@ -36,6 +36,9 @@ pub const PRAZO_PADRAO: Duration = Duration::from_secs(30);
 /// Maior corpo de resposta guardado.
 pub const LIMITE_RESPOSTA: u64 = 50 * 1024 * 1024;
 
+/// Quantos redirecionamentos um envio segue.
+const MAX_REDIRECIONAMENTOS: usize = 5;
+
 /// O erro de um envio cancelado no meio.
 pub const CANCELADO: &str = "Cancelado.";
 
@@ -63,25 +66,52 @@ pub fn enviar_cancelavel(
     let agente = ureq::AgentBuilder::new()
         .timeout(prazo)
         .timeout_connect(PRAZO_CONEXAO.min(prazo))
-        .redirects(5)
+        // Os redirecionamentos são seguidos aqui, para os headers não vazarem de host
+        .redirects(0)
         .user_agent("AuraFetch")
         .tls_config(crate::compartilhado::tls::config_cliente())
         .build();
-    let mut req = agente.request(&pedido.metodo, &pedido.url);
-    for (k, v) in &pedido.headers {
-        req = req.set(k, v);
-    }
     let inicio = Instant::now();
-    let resultado =
-        if pedido.corpo.is_empty() && !matches!(pedido.metodo.as_str(), "POST" | "PUT" | "PATCH") {
-            req.call()
-        } else {
-            req.send_bytes(&pedido.corpo)
+    let (mut metodo, mut url) = (pedido.metodo.clone(), pedido.url.clone());
+    let mut headers_envio = pedido.headers.clone();
+    let mut corpo_envio = pedido.corpo.clone();
+    let mut saltos = 0;
+    let resposta = loop {
+        let mut req = agente.request(&metodo, &url);
+        for (k, v) in &headers_envio {
+            req = req.set(k, v);
+        }
+        let resultado =
+            if corpo_envio.is_empty() && !matches!(metodo.as_str(), "POST" | "PUT" | "PATCH") {
+                req.call()
+            } else {
+                req.send_bytes(&corpo_envio)
+            };
+        let resposta = match resultado {
+            Ok(r) => r,
+            Err(ureq::Error::Status(_, r)) => r,
+            Err(ureq::Error::Transport(t)) => return Err(erro_transporte(&t, prazo)),
         };
-    let resposta = match resultado {
-        Ok(r) => r,
-        Err(ureq::Error::Status(_, r)) => r,
-        Err(ureq::Error::Transport(t)) => return Err(erro_transporte(&t, prazo)),
+        let destino = match resposta.header("location") {
+            Some(l)
+                if (300..400).contains(&resposta.status()) && saltos < MAX_REDIRECIONAMENTOS =>
+            {
+                l.to_string()
+            }
+            _ => break resposta,
+        };
+        let Ok(novo) = url::Url::parse(&url).and_then(|base| base.join(&destino)) else {
+            break resposta;
+        };
+        saltos += 1;
+        headers_envio = headers_no_redirecionamento(&headers_envio, &url, novo.as_str());
+        // 301/302/303 viram GET sem corpo (como os navegadores); 307/308 mantêm
+        if matches!(resposta.status(), 301..=303) && metodo != "HEAD" {
+            metodo = "GET".into();
+            corpo_envio.clear();
+            headers_envio.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
+        }
+        url = novo.to_string();
     };
     let status = resposta.status();
     let status_texto = resposta.status_text().to_string();
@@ -133,6 +163,39 @@ pub fn enviar_cancelavel(
         tipo,
         cortado,
     })
+}
+
+// Ao mudar de host (ou de esquema/porta), só passam os headers sem credencial: os
+// personalizados (X-API-Key…), Authorization e Cookie ficam no host original
+fn headers_no_redirecionamento(
+    headers: &[(String, String)],
+    de: &str,
+    para: &str,
+) -> Vec<(String, String)> {
+    let origem = |u: &str| {
+        url::Url::parse(u).ok().map(|u| {
+            (
+                u.scheme().to_string(),
+                u.host_str().map(str::to_ascii_lowercase),
+                u.port_or_known_default(),
+            )
+        })
+    };
+    if origem(de) == origem(para) {
+        return headers.to_vec();
+    }
+    const SEGUROS: [&str; 5] = [
+        "accept",
+        "accept-language",
+        "accept-encoding",
+        "content-type",
+        "user-agent",
+    ];
+    headers
+        .iter()
+        .filter(|(k, _)| SEGUROS.contains(&k.to_ascii_lowercase().as_str()))
+        .cloned()
+        .collect()
 }
 
 // O tipo da resposta pelo Content-Type (sem tipo: JSON se o texto for JSON)
@@ -383,6 +446,60 @@ mod testes {
             "{:?}",
             inicio.elapsed()
         );
+    }
+
+    // Servidor de uma resposta só que devolve o pedido recebido por um canal
+    fn servidor_que_anota(resposta: String) -> (u16, std::sync::mpsc::Receiver<String>) {
+        use std::io::Write;
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (mut c, _) = ouvinte.accept().unwrap();
+            let mut b = [0u8; 4096];
+            let n = c.read(&mut b).unwrap_or(0);
+            let _ = tx.send(String::from_utf8_lossy(&b[..n]).to_lowercase());
+            let _ = c.write_all(resposta.as_bytes());
+        });
+        (porta, rx)
+    }
+
+    // Redirecionar para outro host não leva X-API-Key nem Authorization (B6)
+    #[test]
+    fn redirecionamento_para_outro_host_nao_leva_credenciais() {
+        let (destino, recebido) =
+            servidor_que_anota("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".into());
+        // "localhost" e "127.0.0.1" são hosts diferentes para o redirecionamento
+        let (origem, primeiro) = servidor_que_anota(format!(
+            "HTTP/1.1 302 Found\r\nLocation: http://localhost:{destino}/fim\r\nContent-Length: 0\r\n\r\n"
+        ));
+        let p = Pedido {
+            metodo: "GET".into(),
+            url: format!("http://127.0.0.1:{origem}/inicio"),
+            headers: vec![
+                ("X-API-Key".into(), "segredo-123".into()),
+                ("Authorization".into(), "Bearer abc".into()),
+                ("Accept".into(), "application/json".into()),
+            ],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let r = enviar_cancelavel(&p, PRAZO_PADRAO, &AtomicBool::new(false)).unwrap();
+        assert_eq!(r.status, 200);
+        assert!(primeiro.recv().unwrap().contains("x-api-key: segredo-123"));
+        let segundo = recebido.recv().unwrap();
+        assert!(!segundo.contains("segredo-123"), "{segundo}");
+        assert!(!segundo.contains("bearer abc"), "{segundo}");
+        assert!(segundo.contains("accept: application/json"), "{segundo}");
+    }
+
+    // No mesmo host, o redirecionamento leva os headers
+    #[test]
+    fn redirecionamento_no_mesmo_host_mantem_headers() {
+        let de = "http://127.0.0.1:8080/a";
+        let h = vec![("X-API-Key".to_string(), "k".to_string())];
+        assert_eq!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:8080/b"), h);
+        assert!(headers_no_redirecionamento(&h, de, "http://127.0.0.1:9090/b").is_empty());
     }
 }
 // #endregion

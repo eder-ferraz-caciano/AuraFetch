@@ -41,6 +41,7 @@ sha2 = "0.10"
 hmac = "0.12"
 # Datas no horário local (próximas execuções do cron)
 chrono = "0.4"
+url = "2"
 base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
