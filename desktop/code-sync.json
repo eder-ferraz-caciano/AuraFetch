@@ -1,6 +1,6 @@
 {
   "revisions": {
-    "frmCodificar.btnCopiar_click": 2,
+    "frmCodificar.btnCopiar_click": 3,
     "frmCodificar.btnInverter_click": 2,
     "frmCodificar.cmbFormato_change": 1,
     "frmCodificar.cmbSentido_change": 1,
@@ -47,13 +47,13 @@
     "frmHttp.btnArquivo_click": 1,
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
-    "frmHttp.btnConfirmaSim_click": 3,
+    "frmHttp.btnConfirmaSim_click": 4,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
     "frmHttp.btnCurlCriar_click": 2,
     "frmHttp.btnCurlFechar_click": 2,
     "frmHttp.btnDuplicar_click": 4,
-    "frmHttp.btnEnviar_click": 8,
+    "frmHttp.btnEnviar_click": 9,
     "frmHttp.btnExcluirAmbiente_click": 4,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 4,
@@ -94,7 +94,7 @@
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
     "frmHttp.frmHttp_resize": 7,
-    "frmHttp.frmHttp_show": 2,
+    "frmHttp.frmHttp_show": 3,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
     "frmHttp.memGlobais_change": 1,
@@ -125,7 +125,7 @@
     "frmIngest.edtCaminho_keyDown": 1,
     "frmIngest.estVazio_action": 1,
     "frmIngest.tmrProgresso_timer": 1,
-    "frmJsonYaml.btnCopiar_click": 2,
+    "frmJsonYaml.btnCopiar_click": 3,
     "frmJsonYaml.cmbOperacao_change": 1,
     "frmJsonYaml.frmJsonYaml_resize": 1,
     "frmJsonYaml.memEntrada_change": 1,
@@ -137,7 +137,7 @@
     "frmPrincipal.btnTema_click": 2,
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 4,
-    "frmPrincipal.frmPrincipal_show": 4,
+    "frmPrincipal.frmPrincipal_show": 5,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
@@ -176,7 +176,7 @@
     "frmRtsp.tmrAoVivo_timer": 2,
     "frmRtsp.tmrVigia_timer": 1,
     "frmRtsp.trkZoom_change": 1,
-    "frmRtsp.vidCamera_error": 2,
+    "frmRtsp.vidCamera_error": 3,
     "frmRtsp.vidCamera_ready": 3,
     "frmSenha.btnCopiar_click": 2,
     "frmSenha.btnGerar_click": 4,
@@ -438,8 +438,8 @@
       },
       "handlers": {
         "frmCodificar.btnCopiar_click": {
-          "hash": "v2:a4aaacbc069db178",
-          "seen": 2
+          "hash": "v2:bca7dcbf3cfb8956",
+          "seen": 3
         },
         "frmCodificar.btnInverter_click": {
           "hash": "v2:caccefc745c4aef6",
@@ -626,8 +626,8 @@
           "seen": 1
         },
         "frmHttp.btnConfirmaSim_click": {
-          "hash": "v2:f76c86a439870f0d",
-          "seen": 3
+          "hash": "v2:9becd4b407e0682e",
+          "seen": 4
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -650,8 +650,8 @@
           "seen": 4
         },
         "frmHttp.btnEnviar_click": {
-          "hash": "v2:a3f66c788cc43d95",
-          "seen": 8
+          "hash": "v2:69b4da4493466e5f",
+          "seen": 9
         },
         "frmHttp.btnExcluirAmbiente_click": {
           "hash": "v2:00b3cf1d896c19ba",
@@ -814,8 +814,8 @@
           "seen": 7
         },
         "frmHttp.frmHttp_show": {
-          "hash": "v2:4915356e3e1a44a7",
-          "seen": 2
+          "hash": "v2:f92e4838ad19ad2a",
+          "seen": 3
         },
         "frmHttp.lstHistorico_change": {
           "hash": "v2:8e3f6fbfcbd71bed",
@@ -938,8 +938,8 @@
           "seen": 1
         },
         "frmJsonYaml.btnCopiar_click": {
-          "hash": "v2:a4aaacbc069db178",
-          "seen": 2
+          "hash": "v2:bca7dcbf3cfb8956",
+          "seen": 3
         },
         "frmJsonYaml.cmbOperacao_change": {
           "hash": "v2:6e79b9e6f7f00f71",
@@ -986,8 +986,8 @@
           "seen": 4
         },
         "frmPrincipal.frmPrincipal_show": {
-          "hash": "v2:48274231a70ad005",
-          "seen": 4
+          "hash": "v2:8c667600716dbef8",
+          "seen": 5
         },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
@@ -1142,8 +1142,8 @@
           "seen": 1
         },
         "frmRtsp.vidCamera_error": {
-          "hash": "v2:1e267d62e5b73d3d",
-          "seen": 2
+          "hash": "v2:4802da37e5225d6c",
+          "seen": 3
         },
         "frmRtsp.vidCamera_ready": {
           "hash": "v2:ed79893a62992185",

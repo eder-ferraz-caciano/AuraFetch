@@ -74,7 +74,13 @@ fn erro_antes_de_enviar_aparece_na_tela() {
     digitar(&mut h, f.edtUrl.id(), &format!("127.0.0.1:{porta}/ok"));
     assert!(h.ui.click(f.btnEnviar.id()));
     h.settle();
-    assert_eq!(texto(&h, f.lblStatus.id()), "✖ Não enviado");
+    // O status traz o motivo curto, não só "Não enviado"
+    assert!(
+        texto(&h, f.lblStatus.id()).starts_with("✖ Não enviado: A URL ")
+            && texto(&h, f.lblStatus.id()).contains("não começa com http"),
+        "{}",
+        texto(&h, f.lblStatus.id())
+    );
     assert!(texto(&h, f.lblAviso.id()).contains("não começa com http:// ou https://"));
     assert_eq!(
         h.ui.get_prop(f.lblAviso.id(), "visible").unwrap(),

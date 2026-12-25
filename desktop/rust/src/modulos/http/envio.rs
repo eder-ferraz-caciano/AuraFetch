@@ -19,6 +19,8 @@ pub struct Resposta {
     pub status: u16,
     pub status_texto: String,
     pub tempo_ms: u128,
+    /// O mesmo tempo em microssegundos (respostas locais levam menos de 1 ms).
+    pub tempo_us: u128,
     pub headers: Vec<(String, String)>,
     pub content_type: String,
     pub corpo: Vec<u8>,
@@ -124,6 +126,7 @@ pub fn enviar_cancelavel(
         status,
         status_texto,
         tempo_ms: inicio.elapsed().as_millis(),
+        tempo_us: inicio.elapsed().as_micros(),
         headers,
         content_type,
         corpo,

@@ -93,11 +93,20 @@ pub fn status(r: &Resposta) -> String {
     };
     let cortado = if r.cortado { " (cortado em 50 MB)" } else { "" };
     format!(
-        "{marca} {}{texto} · {} ms · {}{cortado}",
+        "{marca} {}{texto} · {} · {}{cortado}",
         r.status,
-        r.tempo_ms,
+        tempo(r.tempo_us.max(r.tempo_ms * 1000)),
         tamanho(r.corpo.len())
     )
+}
+
+// O tempo da resposta: abaixo de 10 ms com uma casa ("0,4 ms"), acima em ms inteiros
+pub fn tempo(us: u128) -> String {
+    if us < 10_000 {
+        format!("{:.1} ms", us as f64 / 1000.0).replace('.', ",")
+    } else {
+        format!("{} ms", us / 1000)
+    }
 }
 
 // O corpo para o editor: JSON formatado, texto como está, binário descrito
@@ -217,12 +226,21 @@ mod testes {
         assert_eq!(id_de(&caminhos, &[0, 0, 0]), Some(rid));
     }
 
+    // Respostas locais mostram a fração do milissegundo, não "0 ms"
+    #[test]
+    fn tempo_abaixo_de_1_ms() {
+        assert_eq!(tempo(400), "0,4 ms");
+        assert_eq!(tempo(3_250), "3,2 ms");
+        assert_eq!(tempo(12_000), "12 ms");
+    }
+
     #[test]
     fn resposta_legivel() {
         let r = Resposta {
             status: 200,
             status_texto: "OK".into(),
             tempo_ms: 12,
+            tempo_us: 12_000,
             headers: vec![("a".into(), "1".into())],
             content_type: "application/json".into(),
             corpo: b"{\"b\":1,\"a\":12345678901234567890}".to_vec(),

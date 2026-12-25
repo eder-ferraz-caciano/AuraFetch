@@ -1164,8 +1164,16 @@ impl FrmHttp {
         if let Some(ambiente) = self.ambiente_do_atual() {
             self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
         }
+        // JSON inválido e header sem ":" não impedem o envio, mas avisam
+        let avisos = montagem::avisos(&r, &pedido);
+        for aviso in &avisos {
+            self.log(ui, &format!("⚠ {aviso}"));
+        }
         if pedido.sem_valor.is_empty() {
-            self.aviso(ui, "");
+            match avisos.first() {
+                Some(a) => self.aviso(ui, &format!("⚠ {a}")),
+                None => self.aviso(ui, ""),
+            }
         } else {
             let nomes: Vec<String> = pedido
                 .sem_valor
@@ -1414,7 +1422,16 @@ impl FrmHttp {
             self.memResposta.id(),
             Estado::Erro(&format!("Não enviado: {erro}")),
         );
-        self.lblStatus.set_text(ui, "✖ Não enviado");
+        // O motivo curto no status (a primeira frase, até 70 letras)
+        let curto: String = erro
+            .split(": ")
+            .next()
+            .unwrap_or(erro)
+            .trim_end_matches('.')
+            .chars()
+            .take(70)
+            .collect();
+        self.lblStatus.set_text(ui, format!("✖ Não enviado: {curto}"));
         self.aviso(ui, &format!("✖ {erro}"));
         crate::compartilhado::avisos::erro(ui, "Não enviado", erro);
     }

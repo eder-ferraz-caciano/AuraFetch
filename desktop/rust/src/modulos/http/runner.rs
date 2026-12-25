@@ -504,6 +504,9 @@ pub struct ResultadoPasso {
     pub url: String,
     pub status: Option<u16>,
     pub tempo_ms: Option<u128>,
+    /// O mesmo tempo em microssegundos (para mostrar "0,4 ms").
+    #[serde(skip)]
+    pub tempo_us: Option<u128>,
     pub erro: Option<String>,
     pub assercoes: Vec<ResultadoAssercao>,
     pub gravacoes: Vec<Gravacao>,
@@ -1006,6 +1009,7 @@ fn rodar_passo(
         url: String::new(),
         status: None,
         tempo_ms: None,
+        tempo_us: None,
         erro: None,
         assercoes: Vec::new(),
         gravacoes: Vec::new(),
@@ -1057,6 +1061,7 @@ fn rodar_passo(
     };
     resultado.status = Some(resposta.status);
     resultado.tempo_ms = Some(resposta.tempo_ms);
+    resultado.tempo_us = Some(resposta.tempo_us);
     let json: Option<Value> = serde_json::from_slice(&resposta.corpo).ok();
     resultado.assercoes = p
         .assercoes
@@ -1130,11 +1135,11 @@ pub fn linhas_do_passo(r: &ResultadoPasso, repeticoes: u32) -> Vec<String> {
     let mut linhas = vec![match (&r.erro, r.status) {
         (Some(e), _) => format!("{marca} {iter}{} — {e}", r.passo),
         (None, Some(s)) => format!(
-            "{marca} {iter}{}  {} {} → {s} em {} ms",
+            "{marca} {iter}{}  {} {} → {s} em {}",
             r.passo,
             r.metodo,
             cortar(&r.url, 80),
-            r.tempo_ms.unwrap_or(0)
+            super::exibicao::tempo(r.tempo_us.unwrap_or(0))
         ),
         (None, None) => format!("{marca} {iter}{}", r.passo),
     }];
@@ -1532,6 +1537,7 @@ mod testes {
             status: 200,
             status_texto: "OK".into(),
             tempo_ms: 30,
+            tempo_us: 30_000,
             headers: vec![("Content-Type".into(), "application/json".into())],
             content_type: "application/json".into(),
             corpo: br#"{"n": 7, "s": "Ana Maria", "l": [1, 2]}"#.to_vec(),
@@ -1563,6 +1569,7 @@ mod testes {
             status: 200,
             status_texto: "OK".into(),
             tempo_ms: 1,
+            tempo_us: 1_000,
             headers: vec![],
             content_type: "application/json".into(),
             corpo: br#"{"user": {"nulo": null}, "msg": "tudo ok"}"#.to_vec(),

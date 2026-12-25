@@ -72,6 +72,12 @@ impl FrmCodificar {
         _sender: crate::generated::Button,
     ) -> Result<(), String> {
         let saida = self.memSaida.text(ui);
+        // Sem resultado não há o que copiar (e a tela não diz "Copiado.")
+        if saida.trim().is_empty() {
+            self.btnCopiar.set_enabled(ui, false);
+            self.lblInfo.set_text(ui, "Nada para copiar: o resultado está vazio.");
+            return Ok(());
+        }
         self.clpArea.copy_text(ui, &saida)?;
         crate::compartilhado::avisos::copiado(ui, &saida);
         self.lblInfo.set_text(ui, "Copiado.");

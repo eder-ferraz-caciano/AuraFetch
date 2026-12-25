@@ -258,9 +258,11 @@ pub fn montar_com(
     }
     if !url.contains("://") {
         return Err(if url.starts_with("{{") {
+            // Só o nome da variável ({{x}}), não o resto da URL
+            let nome = url.find("}}").map_or(url.as_str(), |fim| &url[..fim + 2]);
             format!(
                 "A variável {} não tem valor: escolha um ambiente ativo ou defina-a.",
-                crate::compartilhado::texto::valor(&url)
+                crate::compartilhado::texto::valor(nome)
             )
         } else {
             format!(
@@ -435,6 +437,35 @@ fn aplicar_auth(
 }
 
 // O corpo de cada tipo, com o Content-Type quando o usuário não pôs um
+// Avisos que não impedem o envio: corpo JSON inválido e linha de header sem ":"
+pub fn avisos(r: &Requisicao, pedido: &Pedido) -> Vec<String> {
+    let mut lista = Vec::new();
+    let json = pedido
+        .headers
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case("content-type") && v.contains("json"));
+    if r.body_type == "json"
+        && json
+        && !pedido.corpo.is_empty()
+        && let Err(e) = serde_json::from_slice::<serde_json::Value>(&pedido.corpo)
+    {
+        lista.push(format!(
+            "O corpo não é um JSON válido (linha {}, coluna {}); vai assim mesmo.",
+            e.line(),
+            e.column()
+        ));
+    }
+    for h in r.headers.iter().filter(|h| h.enabled) {
+        if !h.key.trim().is_empty() && h.value.trim().is_empty() {
+            lista.push(format!(
+                "A linha de header {} não tem \":\" (nome: valor) e foi ignorada.",
+                crate::compartilhado::texto::valor(h.key.trim())
+            ));
+        }
+    }
+    lista
+}
+
 fn corpo(
     r: &Requisicao,
     v: &dyn Fn(&str) -> String,
@@ -786,6 +817,40 @@ mod testes {
                 value: "xyz".into(),
             }],
         }
+    }
+
+    // A mensagem traz só o nome da variável, não o resto da URL
+    #[test]
+    fn variavel_sem_valor_so_o_nome() {
+        let mut r = Requisicao::default();
+        r.url = "{{naoexiste}}/x".into();
+        let erro = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(
+            erro.contains("{{naoexiste}}") && !erro.contains("/x"),
+            "{erro}"
+        );
+    }
+
+    // JSON inválido e header sem ":" avisam (sem impedir o envio)
+    #[test]
+    fn avisos_de_json_invalido_e_header_sem_dois_pontos() {
+        let mut r = Requisicao::default();
+        r.method = "POST".into();
+        r.url = "http://h/x".into();
+        r.body = "{\"a\": 1, }".into();
+        r.headers = vec![par("linha sem dois pontos", "")];
+        let p = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap();
+        let a = avisos(&r, &p);
+        assert!(
+            a.iter()
+                .any(|x| x.starts_with("O corpo não é um JSON válido")),
+            "{a:?}"
+        );
+        assert!(a.iter().any(|x| x.contains("não tem \":\"")), "{a:?}");
+        r.body = "{\"a\": 1}".into();
+        r.headers.clear();
+        let p = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap();
+        assert!(avisos(&r, &p).is_empty());
     }
 
     #[test]
