@@ -89,6 +89,12 @@ fn dialeto(d: Dialeto) -> Box<dyn Dialect> {
 
 // Os pedaços do texto, só os de expressão; o resto (`;`, comentário, `$$`...) é recusado
 fn fichas(texto: &str, d: Dialeto) -> Result<Vec<Token>, String> {
+    fichas_com(texto, d, false)
+}
+
+// `barra`: aceita a barra invertida no texto do MySQL (o tipo vai como foi lido pelo mesmo
+// dialeto; a expressão é reescrita, e a reescrita não escapa a barra)
+fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String> {
     if texto
         .chars()
         .any(|c| c.is_control() && c != '\n' && c != '\t' && c != '\r')
@@ -141,6 +147,7 @@ fn fichas(texto: &str, d: Dialeto) -> Result<Vec<Token>, String> {
         }
         // No MySQL a barra invertida escapa a aspa: o texto poderia continuar depois dela
         if d == Dialeto::Mysql
+            && !barra
             && matches!(f, Token::SingleQuotedString(s) | Token::DoubleQuotedString(s) if s.contains('\\'))
         {
             return Err("barra invertida dentro de texto não vale no MySQL".into());
@@ -452,7 +459,7 @@ pub fn tipo(texto: &str, d: Dialeto) -> Result<String, String> {
     if texto.is_empty() {
         return Err("tipo vazio".into());
     }
-    let fichas = fichas(texto, d)?;
+    let fichas = fichas_com(texto, d, true)?;
     if fichas.iter().any(|f| {
         matches!(
             f,
@@ -689,6 +696,10 @@ mod testes {
 
     #[test]
     fn tipos() {
+        assert!(
+            tipo("ENUM('a\\\\', 'b''c')", Dialeto::Mysql).is_ok(),
+            "a barra escapada do enum no MySQL"
+        );
         for t in [
             "varchar(80)",
             "numeric(10, 2)",

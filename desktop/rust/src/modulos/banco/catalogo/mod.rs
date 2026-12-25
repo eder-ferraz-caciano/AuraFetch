@@ -63,6 +63,11 @@ pub fn consultas(tipo: TipoBanco) -> &'static Consultas {
 
 // Lê o schema inteiro do banco conectado (só leitura)
 pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
+    // O AUTO_INCREMENT do information_schema.TABLES vem de um cache (até 24 h no MySQL 8):
+    // nesta sessão, o valor de agora (o MariaDB não tem a variável, e tudo bem)
+    if tipo == TipoBanco::Mysql {
+        let _ = db.execute("SET SESSION information_schema_stats_expiry = 0", &[]);
+    }
     let c = consultas(tipo);
     let linhas = Linhas {
         tabelas: consultar(db, c.tabelas, "as tabelas")?,
@@ -86,6 +91,17 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
             .unwrap_or_default(),
     };
     let mut diagrama = montar(&linhas);
+    if tipo == TipoBanco::Mysql {
+        for t in &mut diagrama.tabelas {
+            for c in &mut t.colunas {
+                c.padrao = mysql::normalizar(&c.padrao);
+                c.gerada = mysql::normalizar(&c.gerada);
+            }
+            for r in &mut t.regras {
+                r.expressao = mysql::normalizar(&r.expressao);
+            }
+        }
+    }
     diagrama.nome = nome.to_string();
     diagrama.origem = tipo.chave().into();
     Ok(diagrama)

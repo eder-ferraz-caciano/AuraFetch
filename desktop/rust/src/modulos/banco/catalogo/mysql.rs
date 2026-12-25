@@ -9,24 +9,133 @@ pub const CONSULTAS: Consultas = Consultas {
               FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
     colunas: "SELECT TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS nome, COLUMN_TYPE AS tipo, \
               IS_NULLABLE AS nulo, \
-              CASE WHEN EXTRA LIKE '%GENERATED%' THEN '' ELSE COALESCE(COLUMN_DEFAULT, '') END AS padrao, \
-              CASE WHEN EXTRA LIKE '%GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
+              CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' OR COLUMN_DEFAULT IS NULL THEN '' \
+              WHEN EXTRA LIKE '%DEFAULT_GENERATED%' THEN COLUMN_DEFAULT \
+              WHEN DATA_TYPE IN ('tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'decimal', 'float', 'double', 'bit', 'year') THEN COLUMN_DEFAULT \
+              ELSE CONCAT('''', REPLACE(COLUMN_DEFAULT, '''', ''''''), '''') END AS padrao, \
+              CASE WHEN EXTRA LIKE '%STORED GENERATED%' OR EXTRA LIKE '%VIRTUAL GENERATED%' THEN COALESCE(GENERATION_EXPRESSION, '') ELSE '' END AS gerada, \
               CASE WHEN EXTRA LIKE '%VIRTUAL GENERATED%' THEN 'YES' ELSE '' END AS gerada_virtual, \
+              CASE WHEN EXTRA LIKE '%auto_increment%' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
+              CASE WHEN EXTRA LIKE '%auto_increment%' THEN (SELECT CAST(t.AUTO_INCREMENT - 1 AS CHAR) FROM information_schema.TABLES t \
+              WHERE t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME) ELSE '' END AS seq_atual, \
               COALESCE(COLUMN_COMMENT, '') AS comentario, ORDINAL_POSITION AS ordem \
-              FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()",
+              FROM information_schema.COLUMNS c WHERE TABLE_SCHEMA = DATABASE()",
     chaves: "SELECT k.TABLE_SCHEMA AS esquema, k.TABLE_NAME AS tabela, k.COLUMN_NAME AS coluna, \
              t.CONSTRAINT_TYPE AS tipo, k.CONSTRAINT_NAME AS restricao \
              FROM information_schema.KEY_COLUMN_USAGE k \
              JOIN information_schema.TABLE_CONSTRAINTS t ON t.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA \
              AND t.TABLE_NAME = k.TABLE_NAME AND t.CONSTRAINT_NAME = k.CONSTRAINT_NAME \
              WHERE t.CONSTRAINT_TYPE IN ('PRIMARY KEY', 'UNIQUE') AND k.TABLE_SCHEMA = DATABASE()",
-    fks: "SELECT CONSTRAINT_NAME AS nome, TABLE_SCHEMA AS esquema, TABLE_NAME AS tabela, COLUMN_NAME AS coluna, \
-          REFERENCED_TABLE_SCHEMA AS ref_esquema, REFERENCED_TABLE_NAME AS ref_tabela, \
-          REFERENCED_COLUMN_NAME AS ref_coluna, ORDINAL_POSITION AS posicao \
-          FROM information_schema.KEY_COLUMN_USAGE \
-          WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL",
+    fks: "SELECT k.CONSTRAINT_NAME AS nome, k.TABLE_SCHEMA AS esquema, k.TABLE_NAME AS tabela, k.COLUMN_NAME AS coluna, \
+          k.REFERENCED_TABLE_SCHEMA AS ref_esquema, k.REFERENCED_TABLE_NAME AS ref_tabela, \
+          k.REFERENCED_COLUMN_NAME AS ref_coluna, k.ORDINAL_POSITION AS posicao, \
+          CASE r.DELETE_RULE WHEN 'NO ACTION' THEN '' ELSE r.DELETE_RULE END AS ao_excluir, \
+          CASE r.UPDATE_RULE WHEN 'NO ACTION' THEN '' ELSE r.UPDATE_RULE END AS ao_atualizar \
+          FROM information_schema.KEY_COLUMN_USAGE k \
+          JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA \
+          AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME \
+          WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL",
     tipos: None,
-    regras: None,
-    indices: None,
+    // O CHECK_CLAUSE vem com crases e `_utf8mb4'...'`: o `normalizar` troca pelo texto do app
+    regras: Some(
+        "SELECT t.TABLE_SCHEMA AS esquema, t.TABLE_NAME AS tabela, c.CONSTRAINT_NAME AS nome, \
+         CONCAT('CHECK (', c.CHECK_CLAUSE, ')') AS definicao \
+         FROM information_schema.CHECK_CONSTRAINTS c \
+         JOIN information_schema.TABLE_CONSTRAINTS t ON t.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA \
+         AND t.CONSTRAINT_NAME = c.CONSTRAINT_NAME AND t.CONSTRAINT_TYPE = 'CHECK' \
+         WHERE c.CONSTRAINT_SCHEMA = DATABASE()",
+    ),
+    // Os índices que não são de PK, único nem FK (esses o MySQL cria com o nome da restrição)
+    indices: Some(
+        "SELECT s.TABLE_SCHEMA AS esquema, s.TABLE_NAME AS tabela, s.INDEX_NAME AS nome, \
+         CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'YES' ELSE 'NO' END AS unico, '' AS definicao, \
+         COALESCE(GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX SEPARATOR '\\n'), '') AS colunas, \
+         CASE WHEN SUM(s.COLUMN_NAME IS NULL) > 0 THEN 'YES' ELSE 'NO' END AS expressao \
+         FROM information_schema.STATISTICS s \
+         WHERE s.TABLE_SCHEMA = DATABASE() AND s.INDEX_NAME <> 'PRIMARY' \
+         AND NOT EXISTS (SELECT 1 FROM information_schema.TABLE_CONSTRAINTS t WHERE t.CONSTRAINT_SCHEMA = s.TABLE_SCHEMA \
+         AND t.TABLE_NAME = s.TABLE_NAME AND t.CONSTRAINT_NAME = s.INDEX_NAME) \
+         GROUP BY s.TABLE_SCHEMA, s.TABLE_NAME, s.INDEX_NAME",
+    ),
 };
 // #endregion
+
+// #region Normalização
+/// O texto de expressão do catálogo do MySQL no jeito que o resto do app lê: sem o `\'` e o
+/// `_utf8mb4'...'` do information_schema, nomes sem crase (aspas duplas se precisam) e o
+/// `DIV` como `/` (o DDL volta a escrever DIV quando os dois lados são inteiros).
+pub fn normalizar(bruto: &str) -> String {
+    use sqlparser::dialect::MySqlDialect;
+    use sqlparser::tokenizer::{Token, Tokenizer};
+    // O information_schema escapa a expressão uma vez com a barra (`\'` é a aspa, `\\` a barra)
+    let mut texto = String::with_capacity(bruto.len());
+    let mut chars = bruto.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            if let Some(d) = chars.next() {
+                texto.push(d);
+            }
+        } else {
+            texto.push(c);
+        }
+    }
+    let Ok(fichas) = Tokenizer::new(&MySqlDialect {}, &texto).tokenize() else {
+        return texto;
+    };
+    let mut saida = String::new();
+    let mut i = 0;
+    while i < fichas.len() {
+        let f = &fichas[i];
+        // `_utf8mb4'x'`: o introdutor de charset sai, o texto fica
+        if let Token::Word(w) = f {
+            if w.quote_style.is_none()
+                && w.value.starts_with('_')
+                && matches!(fichas.get(i + 1), Some(Token::SingleQuotedString(_)))
+            {
+                i += 1;
+                continue;
+            }
+        }
+        match f {
+            Token::Word(w) if w.quote_style == Some('`') => {
+                let simples = w
+                    .value
+                    .chars()
+                    .next()
+                    .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+                    && w.value
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+                if simples {
+                    saida.push_str(&w.value);
+                } else {
+                    saida.push_str(&format!("\"{}\"", w.value.replace('"', "\"\"")));
+                }
+            }
+            Token::Word(w) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case("div") => {
+                saida.push('/')
+            }
+            Token::SingleQuotedString(t) => saida.push_str(&format!("'{}'", t.replace('\'', "''"))),
+            outro => saida.push_str(&outro.to_string()),
+        }
+        i += 1;
+    }
+    saida
+}
+// #endregion
+
+#[cfg(test)]
+mod testes {
+    use super::normalizar;
+
+    #[test]
+    fn texto_do_catalogo_do_mysql() {
+        assert_eq!(normalizar("_utf8mb4\\'em aberto\\'"), "'em aberto'");
+        assert_eq!(normalizar("(`qtd` DIV 2)"), "(qtd / 2)");
+        assert_eq!(normalizar("(`Preço` * `qtd`)"), "(\"Preço\" * qtd)");
+        assert_eq!(normalizar("(`qtd` >= 0)"), "(qtd >= 0)");
+        assert_eq!(normalizar("_utf8mb4'it''s'"), "'it''s'");
+        assert_eq!(normalizar("_utf8mb4\\'it\\\\\\'s\\'"), "'it''s'");
+        assert_eq!(normalizar("uuid()"), "uuid()");
+    }
+}

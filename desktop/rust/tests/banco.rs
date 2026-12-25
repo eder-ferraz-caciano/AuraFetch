@@ -263,3 +263,147 @@ fn duplo_clique_abre_o_editor_e_volta_para_a_aba_de_antes() {
         "o Voltar voltou para Conexão"
     );
 }
+
+// Lê um MySQL de verdade pela tela (só leitura). Com `AURAFETCH_MYSQL_ADMIN`, o teste cria
+// um banco descartável com o DDL MySQL do próprio app, lê pela tela e apaga no fim
+#[test]
+fn le_mysql_pela_tela() {
+    use aura_fetch::modulos::banco::ddl::{self, Dialeto};
+    use aura_fetch::modulos::banco::{edicao, modelo::Diagrama};
+    use aylis::core::providers::{DatabaseProvider, DbSettings, DbTls};
+    let Ok(url) = std::env::var("AURAFETCH_MYSQL_ADMIN") else {
+        eprintln!("AURAFETCH_MYSQL_ADMIN não definida: teste pulado");
+        return;
+    };
+    const BANCO: &str = "aurafetch_tela_my";
+    let resto = url.trim_start_matches("mysql://");
+    let (credencial, endereco) = resto.rsplit_once('@').expect("url");
+    let (usuario, senha) = credencial.split_once(':').expect("usuário:senha");
+    let host_porta = endereco.split('/').next().expect("host");
+    let (host, porta) = host_porta.rsplit_once(':').expect("porta");
+    let escrita = |banco: &str| {
+        let driver = aylis::db::MySqlDriver::default().driver().expect("driver");
+        let alvo = DbSettings {
+            host: host.into(),
+            port: porta.parse().unwrap(),
+            database: banco.into(),
+            user: usuario.into(),
+            password: senha.into(),
+            tls: DbTls::Auto,
+            connect_timeout: std::time::Duration::from_secs(8),
+            ..DbSettings::default()
+        };
+        let db = aylis::db::DbPool::new(
+            driver,
+            alvo,
+            aylis::db::DbPoolSettings {
+                name: "tela-my".into(),
+                size: 1,
+                ..Default::default()
+            },
+        )
+        .connect()
+        .expect("conectar");
+        db.set_quiet(true);
+        db
+    };
+    struct Limpeza<F: Fn()>(F);
+    impl<F: Fn()> Drop for Limpeza<F> {
+        fn drop(&mut self) {
+            (self.0)();
+        }
+    }
+    let admin = escrita("mysql");
+    let _ = admin.execute(&format!("DROP DATABASE IF EXISTS {BANCO}"), &[]);
+    admin
+        .execute(&format!("CREATE DATABASE {BANCO}"), &[])
+        .expect("criar o descartável");
+    let _limpeza = Limpeza(|| {
+        let _ = escrita("mysql").execute(&format!("DROP DATABASE IF EXISTS {BANCO}"), &[]);
+    });
+    let mut origem = Diagrama::default();
+    edicao::aplicar(
+        &mut origem,
+        None,
+        "fazenda",
+        "id serial pk\nnome varchar(80) unique",
+    )
+    .unwrap();
+    edicao::aplicar(&mut origem, None, "animais", "id serial pk\nfazenda_id integer null -> fazenda.id\npeso numeric(8, 2) default 0\nobs text default 'em aberto'").unwrap();
+    edicao::aplicar(
+        &mut origem,
+        None,
+        "vacinas",
+        "id serial pk\nanimal_id integer -> animais.id\ndia date default CURRENT_DATE",
+    )
+    .unwrap();
+    let sql = ddl::gerar(&origem, Dialeto::Mysql);
+    let db = escrita(BANCO);
+    for (i, f) in aura_fetch::modulos::banco::seguro::dividir(&sql) {
+        db.execute(sql[i..f].trim_end_matches(';'), &[])
+            .unwrap_or_else(|e| panic!("{e}\n{sql}"));
+    }
+
+    let mut h = abrir();
+    let f = FrmBanco::components(&h.ui).expect("tela");
+    // MySQL é o segundo da lista; a troca põe a porta padrão (3306), que o teste sobrescreve
+    f.cmbTipo.set_item_index(&mut h.ui, 1);
+    h.ui.fire(
+        f.cmbTipo.id(),
+        "on_change",
+        &aylis::prelude::EventArgs::Text("MySQL / MariaDB".into()),
+    );
+    h.settle();
+    assert_eq!(f.edtPorta.text(&h.ui), "3306", "a porta padrão do MySQL");
+    f.edtHost.set_text(&mut h.ui, host);
+    f.edtPorta.set_text(&mut h.ui, porta);
+    f.edtBanco.set_text(&mut h.ui, BANCO);
+    f.edtUsuario.set_text(&mut h.ui, usuario);
+    f.edtSenha.set_text(&mut h.ui, senha);
+    f.chkLembrar.set_checked(&mut h.ui, false);
+    assert!(h.ui.click(f.btnLer.id()));
+    for _ in 0..200 {
+        h.settle();
+        if f.lblConexao.text(&h.ui).starts_with('✓') || f.lblConexao.text(&h.ui).starts_with('⚠')
+        {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let aviso = f.lblConexao.text(&h.ui);
+    assert!(aviso.starts_with('✓'), "{aviso}");
+    assert!(!aviso.contains(senha), "a senha não aparece na tela");
+    assert_eq!(f.edtSenha.text(&h.ui), "", "o campo de senha é limpo");
+    h.settle();
+    let d = diagrama(&h);
+    let mut nomes: Vec<&str> = d.tabelas.iter().map(|t| t.nome.as_str()).collect();
+    nomes.sort();
+    assert_eq!(nomes, ["animais", "fazenda", "vacinas"]);
+    assert_eq!(d.origem, "mysql");
+    assert_eq!(d.ligacoes.len(), 2, "{:?}", d.ligacoes);
+    let animais = d.tabelas.iter().find(|t| t.nome == "animais").unwrap();
+    assert_eq!(animais.coluna("obs").unwrap().padrao, "'em aberto'");
+    assert_eq!(animais.coluna("id").unwrap().identidade, "BY DEFAULT");
+    print(&mut h, "banco-mysql");
+
+    // Busca: a tabela fica em destaque
+    f.edtBusca.set_text(&mut h.ui, "animais");
+    h.settle();
+    f.edtBusca.set_focus(&mut h.ui);
+    h.press(Key::Enter);
+    h.settle();
+    assert!(
+        f.lblStatus.text(&h.ui).contains("animais"),
+        "{}",
+        f.lblStatus.text(&h.ui)
+    );
+
+    // O DDL do que foi lido, em MySQL, roda de novo (o leitor e o gerador se entendem)
+    let de_novo = ddl::gerar(&d, Dialeto::Mysql);
+    assert!(
+        de_novo.contains("AUTO_INCREMENT")
+            && de_novo.contains("FOREIGN KEY")
+            && !de_novo.contains("recusad"),
+        "{de_novo}"
+    );
+}
