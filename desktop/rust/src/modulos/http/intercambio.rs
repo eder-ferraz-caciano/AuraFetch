@@ -479,8 +479,20 @@ pub fn juntar(banco: &mut Banco, importado: Importado) -> usize {
     quantos
 }
 
-// O JSON para exportar, no formato do React ({collection, globals})
-pub fn exportar(banco: &Banco, so_workspace: Option<&str>) -> Result<String, String> {
+// O JSON para exportar, no formato do React ({collection, globals}); sem senhas e tokens,
+// salvo `com_segredos`
+pub fn exportar(
+    banco: &Banco,
+    so_workspace: Option<&str>,
+    com_segredos: bool,
+) -> Result<String, String> {
+    let limpo;
+    let banco = if com_segredos {
+        banco
+    } else {
+        limpo = super::segredos::sem_segredos(banco);
+        &limpo
+    };
     let colecao: Vec<No> = match so_workspace {
         Some(id) => banco
             .collection
@@ -1146,7 +1158,7 @@ mod testes {
         let antes = banco.collection.clone();
         // Ida e volta duas vezes: o Runner (e os avisos) não mudam
         for _ in 0..2 {
-            let json = exportar(&banco, None).unwrap();
+            let json = exportar(&banco, None, true).unwrap();
             i = importar(&json).unwrap();
             assert!(
                 i.avisos.iter().all(|a| !a.contains("linhas convertidas")),
@@ -1190,6 +1202,7 @@ mod testes {
                 globals: Vec::new(),
             },
             None,
+            true,
         )
         .unwrap();
         let i = importar(&json).unwrap();
@@ -1436,7 +1449,7 @@ mod testes {
                 value: "1".into(),
             }],
         };
-        let texto = exportar(&banco, None).unwrap();
+        let texto = exportar(&banco, None, true).unwrap();
         let i = importar(&texto).unwrap();
         assert_eq!(i.origem, "AuraFetch");
         assert_eq!(juntar(&mut banco, i), 1);

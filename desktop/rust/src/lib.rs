@@ -30,6 +30,8 @@ pub fn app() -> Result<aylis::Application, aylis::Error> {
 /// O app para os testes: a coleção do HTTP fica numa pasta temporária, nunca na do usuário.
 pub fn app_de_teste() -> Result<aylis::Application, aylis::Error> {
     compartilhado::tls::instalar_provedor();
+    // Os segredos do HTTP numa memória do processo, nunca no chaveiro do usuário
+    modulos::http::segredos::usar_cofre(Box::new(modulos::http::segredos::Memoria::default()));
     modulos::http::armazenamento::usar_pasta(
         std::env::temp_dir().join(format!("aurafetch-testes-{}", std::process::id())),
     );

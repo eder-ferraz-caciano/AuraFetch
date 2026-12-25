@@ -26,6 +26,8 @@ pub struct Data {
     banco: Banco,
     arquivo: PathBuf,
     carregado: bool,
+    /// O aviso de chaveiro indisponível já apareceu (uma vez por sessão).
+    aviso_cofre: bool,
     /// O id do nó aberto no editor.
     atual: Option<String>,
     /// O caminho (índices) de cada id na árvore mostrada.
@@ -67,6 +69,8 @@ enum Acao {
     ExcluirAmbiente(String),
     LimparHistorico,
     SobrescreverExportacao(String),
+    /// Exportar de novo no mesmo arquivo, agora com senhas e tokens (pedido explícito).
+    ExportarComSegredos(String),
     SobrescreverRelatorio(String),
 }
 
@@ -145,7 +149,14 @@ impl FrmHttp {
         self.data.carregado = true;
         self.data.arquivo = armazenamento::arquivo_padrao();
         match armazenamento::carregar(&self.data.arquivo) {
-            Ok(banco) => self.data.banco = banco,
+            Ok(mut banco) => {
+                // As marcas do chaveiro voltam a ser as senhas e tokens
+                if let Some(aviso) = crate::modulos::http::segredos::ao_carregar(&mut banco) {
+                    self.aviso(ui, &format!("⚠ {aviso}"));
+                    self.log(ui, &format!("⚠ {aviso}"));
+                }
+                self.data.banco = banco;
+            }
             Err(erro) => {
                 // O arquivo ruim fica intacto: a tela começa vazia e não grava por cima
                 self.data.arquivo = PathBuf::new();
@@ -1512,7 +1523,16 @@ impl FrmHttp {
         if self.data.arquivo.as_os_str().is_empty() {
             return;
         }
-        if let Err(erro) = armazenamento::gravar(&self.data.arquivo, &self.data.banco) {
+        // No arquivo, só a marca: as senhas e tokens vão para o chaveiro do sistema
+        let (copia, aviso) = crate::modulos::http::segredos::para_gravar(&self.data.banco);
+        if let Some(aviso) = aviso
+            && !self.data.aviso_cofre
+        {
+            self.data.aviso_cofre = true;
+            self.aviso(ui, &format!("⚠ {aviso}"));
+            self.log(ui, &format!("⚠ {aviso}"));
+        }
+        if let Err(erro) = armazenamento::gravar(&self.data.arquivo, &copia) {
             self.aviso(ui, &format!("✖ {erro}"));
             self.log(ui, &format!("✖ {erro}"));
         }
@@ -1822,12 +1842,24 @@ impl FrmHttp {
 
     // Grava o export só para o dono (0600: pode ter tokens e senhas)
     fn gravar_exportacao(&mut self, ui: &mut Ui, destino: &str) {
+        self.exportar_em(ui, destino, false);
+    }
+
+    // Grava o export; sem `com_segredos`, as senhas e tokens ficam de fora e a barra oferece
+    // exportar de novo com eles
+    fn exportar_em(&mut self, ui: &mut Ui, destino: &str, com_segredos: bool) {
         let destino = destino.to_string();
         let workspace = self
             .workspace_atual()
             .map(|w| (w.id.clone(), w.name.clone(), contar(w)));
         let id = workspace.as_ref().map(|w| w.0.clone());
-        let resultado = intercambio::exportar(&self.data.banco, id.as_deref()).and_then(|texto| {
+        let segredos = if com_segredos {
+            0
+        } else {
+            crate::modulos::http::segredos::contar(&self.data.banco)
+        };
+        let resultado = intercambio::exportar(&self.data.banco, id.as_deref(), com_segredos)
+            .and_then(|texto| {
             crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
         });
         match resultado {
@@ -1841,8 +1873,24 @@ impl FrmHttp {
                     ),
                     None => "a coleção inteira".to_string(),
                 };
-                self.aviso_colecao(ui, &format!("✔ Exportado {oque} em {destino}"));
+                let fora = match segredos {
+                    0 if com_segredos => " (com senhas e tokens)".to_string(),
+                    0 => String::new(),
+                    n => format!(
+                        " ({} de fora)",
+                        crate::compartilhado::texto::plural(n, "senha/token", "senhas/tokens")
+                    ),
+                };
+                self.aviso_colecao(ui, &format!("✔ Exportado {oque}{fora} em {destino}"));
                 crate::compartilhado::avisos::sucesso(ui, &format!("Exportado {oque}"), &destino);
+                if segredos > 0 {
+                    self.confirmar(
+                        ui,
+                        Acao::ExportarComSegredos(destino.clone()),
+                        "O export saiu sem senhas e tokens. Exportar de novo com eles?",
+                        "Incluir segredos",
+                    );
+                }
             }
             Err(erro) => {
                 self.aviso_colecao(ui, &format!("✖ Não exportou: {erro}"));
@@ -2670,6 +2718,7 @@ impl FrmHttp {
                 self.mostrar_ambientes_do_workspace(ui);
             }
             Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
+            Acao::ExportarComSegredos(destino) => self.exportar_em(ui, &destino, true),
             Acao::SobrescreverRelatorio(destino) => self.gravar_relatorio(ui, &destino),
             Acao::LimparHistorico => {
                 if let Some(config) = self

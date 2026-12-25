@@ -1,0 +1,337 @@
+//! Senhas e tokens das requisições e pastas (bearer, basic, API key, client secret e
+//! access_token do OAuth 2) ficam no chaveiro do sistema, não no `workspace.json`. No
+//! arquivo fica só a marca [`MARCA`]; ao carregar, a marca volta a ser o valor do chaveiro.
+//! O export sai sem eles, salvo quando o usuário pede para incluir.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+use super::modelo::{Auth, Banco, No};
+
+// #region Tipos
+/// O que fica no arquivo no lugar do segredo.
+pub const MARCA: &str = "🔒 no chaveiro do sistema";
+
+/// Onde os segredos moram (o chaveiro do sistema no app; a memória nos testes).
+pub trait Cofre: Send + Sync {
+    fn guardar(&self, chave: &str, valor: &str) -> Result<(), String>;
+    fn ler(&self, chave: &str) -> Result<Option<String>, String>;
+    fn esquecer(&self, chave: &str) -> Result<(), String>;
+}
+
+/// O chaveiro do sistema (Secret Service / KWallet), serviço "AuraFetch HTTP".
+pub struct Chaveiro;
+
+/// Um cofre em memória (testes e app de teste: nunca toca no chaveiro do usuário).
+#[derive(Default)]
+pub struct Memoria(Mutex<HashMap<String, String>>);
+
+static COFRE: OnceLock<Box<dyn Cofre>> = OnceLock::new();
+/// O que já foi guardado neste processo (só fala com o chaveiro quando muda).
+static GRAVADOS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+const SERVICO: &str = "AuraFetch HTTP";
+// #endregion
+
+// #region Cofres
+impl Cofre for Chaveiro {
+    // Guarda no chaveiro do sistema
+    fn guardar(&self, chave: &str, valor: &str) -> Result<(), String> {
+        keyring::Entry::new(SERVICO, chave)
+            .and_then(|e| e.set_password(valor))
+            .map_err(|e| e.to_string())
+    }
+
+    // Lê do chaveiro do sistema
+    fn ler(&self, chave: &str) -> Result<Option<String>, String> {
+        match keyring::Entry::new(SERVICO, chave).and_then(|e| e.get_password()) {
+            Ok(v) => Ok(Some(v)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    // Apaga do chaveiro do sistema
+    fn esquecer(&self, chave: &str) -> Result<(), String> {
+        match keyring::Entry::new(SERVICO, chave).and_then(|e| e.delete_credential()) {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+}
+
+impl Cofre for Memoria {
+    // Guarda na memória
+    fn guardar(&self, chave: &str, valor: &str) -> Result<(), String> {
+        self.0
+            .lock()
+            .map_err(|e| e.to_string())?
+            .insert(chave.into(), valor.into());
+        Ok(())
+    }
+
+    // Lê da memória
+    fn ler(&self, chave: &str) -> Result<Option<String>, String> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|e| e.to_string())?
+            .get(chave)
+            .cloned())
+    }
+
+    // Apaga da memória
+    fn esquecer(&self, chave: &str) -> Result<(), String> {
+        self.0.lock().map_err(|e| e.to_string())?.remove(chave);
+        Ok(())
+    }
+}
+
+// Troca o cofre deste processo (o app de teste usa a memória); vale só antes do primeiro uso
+pub fn usar_cofre(cofre: Box<dyn Cofre>) {
+    let _ = COFRE.set(cofre);
+}
+
+// O cofre em uso (o chaveiro do sistema, se ninguém trocou)
+fn cofre() -> &'static dyn Cofre {
+    // Nos testes da biblioteca, nunca o chaveiro do usuário
+    COFRE
+        .get_or_init(|| {
+            if cfg!(test) {
+                Box::new(Memoria::default())
+            } else {
+                Box::new(Chaveiro)
+            }
+        })
+        .as_ref()
+}
+// #endregion
+
+// #region Separar e juntar
+// Os campos secretos de uma auth, com o nome de cada um
+fn campos(auth: &mut Auth) -> Vec<(&'static str, &mut String)> {
+    let mut lista: Vec<(&'static str, &mut String)> = Vec::new();
+    if let Some(v) = auth.token.as_mut() {
+        lista.push(("token", v));
+    }
+    if let Some(v) = auth.password.as_mut() {
+        lista.push(("password", v));
+    }
+    if let Some(v) = auth.api_key_value.as_mut() {
+        lista.push(("apiKeyValue", v));
+    }
+    if let Some(o) = auth.oauth2_config.as_mut() {
+        lista.push(("clientSecret", &mut o.client_secret));
+        lista.push(("accessToken", &mut o.access_token));
+    }
+    lista
+}
+
+// Um valor que é só uma variável ({{token}}) não é segredo: fica no arquivo
+fn so_variavel(valor: &str) -> bool {
+    let v = valor.trim();
+    v.starts_with("{{") && v.ends_with("}}") && v.matches("{{").count() == 1
+}
+
+// Visita cada auth da árvore com a chave dela (id do nó + de onde veio)
+fn cada_auth(nos: &mut [No], f: &mut dyn FnMut(String, &mut Auth)) {
+    for no in nos {
+        if let Some(r) = no.request.as_mut() {
+            f(format!("{}.request", no.id), &mut r.auth);
+        }
+        if let Some(c) = no.folder_config.as_mut() {
+            f(format!("{}.folder", no.id), &mut c.auth);
+        }
+        if let Some(filhos) = no.children.as_mut() {
+            cada_auth(filhos, f);
+        }
+    }
+}
+
+// A cópia para gravar: segredos no cofre e a marca no lugar. Se o cofre falhar, o segredo
+// fica no arquivo (não se perde) e o aviso volta para a tela
+pub fn para_gravar(banco: &Banco) -> (Banco, Option<String>) {
+    let mut copia = banco.clone();
+    let mut aviso = None;
+    let mut vistos: HashMap<String, String> = HashMap::new();
+    let mut gravados = GRAVADOS.lock().unwrap_or_else(|e| e.into_inner());
+    let anteriores = gravados.get_or_insert_with(HashMap::new);
+    cada_auth(&mut copia.collection, &mut |base, auth| {
+        for (nome, valor) in campos(auth) {
+            if valor.is_empty() || valor == MARCA || so_variavel(valor) {
+                continue;
+            }
+            let chave = format!("{base}.{nome}");
+            let mudou = anteriores.get(&chave) != Some(valor);
+            if mudou && let Err(e) = cofre().guardar(&chave, valor) {
+                aviso.get_or_insert(format!(
+                    "O chaveiro do sistema não aceitou os segredos ({e}); eles ficaram no arquivo da coleção (só seu, 0600)."
+                ));
+                continue;
+            }
+            vistos.insert(chave, valor.clone());
+            *valor = MARCA.into();
+        }
+    });
+    // O que saiu da coleção sai do cofre também
+    for chave in anteriores.keys().filter(|c| !vistos.contains_key(*c)) {
+        let _ = cofre().esquecer(chave);
+    }
+    *anteriores = vistos;
+    (copia, aviso)
+}
+
+// Depois de carregar: troca cada marca pelo valor do cofre (sem ele, o campo fica vazio e
+// o aviso diz quantos faltaram)
+pub fn ao_carregar(banco: &mut Banco) -> Option<String> {
+    let mut faltaram = 0;
+    let mut gravados = GRAVADOS.lock().unwrap_or_else(|e| e.into_inner());
+    let anteriores = gravados.get_or_insert_with(HashMap::new);
+    cada_auth(&mut banco.collection, &mut |base, auth| {
+        for (nome, valor) in campos(auth) {
+            if valor != MARCA {
+                continue;
+            }
+            let chave = format!("{base}.{nome}");
+            match cofre().ler(&chave) {
+                Ok(Some(v)) => {
+                    anteriores.insert(chave, v.clone());
+                    *valor = v;
+                }
+                _ => {
+                    faltaram += 1;
+                    valor.clear();
+                }
+            }
+        }
+    });
+    (faltaram > 0).then(|| {
+        format!("{faltaram} senha(s)/token(s) não estão no chaveiro do sistema; preencha de novo.")
+    })
+}
+
+// Quantos segredos a coleção tem (para dizer o que o export deixou de fora)
+pub fn contar(banco: &Banco) -> usize {
+    let mut copia = banco.clone();
+    let mut n = 0;
+    cada_auth(&mut copia.collection, &mut |_, auth| {
+        n += campos(auth)
+            .into_iter()
+            .filter(|(_, v)| !v.is_empty() && !so_variavel(v))
+            .count();
+    });
+    n
+}
+
+// A cópia para exportar sem segredos (os campos ficam vazios)
+pub fn sem_segredos(banco: &Banco) -> Banco {
+    let mut copia = banco.clone();
+    cada_auth(&mut copia.collection, &mut |_, auth| {
+        for (_, valor) in campos(auth) {
+            if !so_variavel(valor) {
+                valor.clear();
+            }
+        }
+    });
+    copia
+}
+// #endregion
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modulos::http::modelo::{OAuth2, Requisicao};
+
+    // Um banco com uma requisição bearer e uma pasta com OAuth 2
+    fn banco() -> Banco {
+        let mut r = Requisicao::default();
+        r.auth = Auth {
+            tipo: "bearer".into(),
+            token: Some("tok-secreto".into()),
+            ..Auth::default()
+        };
+        let pasta = No {
+            id: "p1".into(),
+            tipo: "folder".into(),
+            folder_config: Some(crate::modulos::http::modelo::ConfigPasta {
+                auth: Auth {
+                    tipo: "oauth2".into(),
+                    oauth2_config: Some(OAuth2 {
+                        client_secret: "cs-secreto".into(),
+                        access_token: "at-secreto".into(),
+                        ..OAuth2::default()
+                    }),
+                    ..Auth::default()
+                },
+                ..Default::default()
+            }),
+            children: Some(vec![No {
+                id: "r1".into(),
+                tipo: "request".into(),
+                request: Some(r),
+                ..No::default()
+            }]),
+            ..No::default()
+        };
+        Banco {
+            collection: vec![pasta],
+            globals: Vec::new(),
+        }
+    }
+
+    // O arquivo gravado não tem nenhum segredo, e carregar traz todos de volta
+    #[test]
+    fn segredos_saem_do_arquivo_e_voltam_ao_carregar() {
+        usar_cofre(Box::new(Memoria::default()));
+        let original = banco();
+        let (gravado, aviso) = para_gravar(&original);
+        assert!(aviso.is_none());
+        let json = serde_json::to_string(&gravado).unwrap();
+        for s in ["tok-secreto", "cs-secreto", "at-secreto"] {
+            assert!(!json.contains(s), "{s} ficou no arquivo");
+        }
+        assert!(json.contains(MARCA));
+        let mut lido: Banco = serde_json::from_str(&json).unwrap();
+        assert!(ao_carregar(&mut lido).is_none());
+        assert_eq!(lido, original);
+    }
+
+    // O export sem segredos não leva nenhum; uma variável ({{token}}) continua
+    #[test]
+    fn export_sem_segredos() {
+        let mut b = banco();
+        if let Some(r) = b.collection[0].children.as_mut().unwrap()[0]
+            .request
+            .as_mut()
+        {
+            r.auth.token = Some("{{token}}".into());
+        }
+        let json = serde_json::to_string(&sem_segredos(&b)).unwrap();
+        assert!(!json.contains("cs-secreto") && !json.contains("at-secreto"));
+        assert!(json.contains("{{token}}"));
+    }
+
+    // Sem o segredo no cofre, o campo vem vazio e o aviso conta quantos faltaram
+    #[test]
+    fn marca_sem_cofre_vira_vazio_com_aviso() {
+        usar_cofre(Box::new(Memoria::default()));
+        let mut b = banco();
+        if let Some(r) = b.collection[0].children.as_mut().unwrap()[0]
+            .request
+            .as_mut()
+        {
+            r.auth.token = Some(MARCA.into());
+        }
+        b.collection[0].id = "outro-id-sem-cofre".into();
+        b.collection[0].children.as_mut().unwrap()[0].id = "r-sem-cofre".into();
+        if let Some(c) = b.collection[0].folder_config.as_mut() {
+            c.auth.oauth2_config = None;
+        }
+        let aviso = ao_carregar(&mut b).unwrap();
+        assert!(aviso.starts_with("1 senha"), "{aviso}");
+        let r = b.collection[0].children.as_ref().unwrap()[0]
+            .request
+            .as_ref()
+            .unwrap();
+        assert_eq!(r.auth.token.as_deref(), Some(""));
+    }
+}

@@ -9,4 +9,5 @@ pub mod modelo;
 pub mod montagem;
 pub mod pares;
 pub mod runner;
+pub mod segredos;
 pub mod websocket;
