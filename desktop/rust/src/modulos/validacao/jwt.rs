@@ -44,7 +44,12 @@ pub fn datas(payload: &Value, agora: i64) -> String {
         ("exp", "Expira em"),
     ] {
         match segundos(payload, campo) {
-            Some(Ok(s)) => texto.push_str(&format!("{nome}: {} UTC\n", data_utc(s))),
+            // No horário local (como o Cron), com o UTC ao lado para conferir
+            Some(Ok(s)) => texto.push_str(&format!(
+                "{nome}: {} (horário local; {} UTC)\n",
+                data_local(s),
+                data_utc(s)
+            )),
             Some(Err(Invalida::NaoInteiro)) => texto.push_str(&format!(
                 "⚠ {campo} inválido: {} (precisa ser segundos inteiros)\n",
                 payload[campo]
@@ -186,7 +191,18 @@ fn calcular<M: Mac + hmac::digest::KeyInit>(
     Ok(mac.finalize().into_bytes().to_vec())
 }
 
-// Segundos desde 1970 em "AAAA-MM-DD HH:MM:SS"
+// Segundos desde 1970 no horário local, "AAAA-MM-DD HH:MM:SS"
+fn data_local(segundos: i64) -> String {
+    use chrono::TimeZone;
+    match chrono::Local.timestamp_opt(segundos, 0) {
+        chrono::LocalResult::Single(d) | chrono::LocalResult::Ambiguous(d, _) => {
+            d.format("%Y-%m-%d %H:%M:%S").to_string()
+        }
+        chrono::LocalResult::None => data_utc(segundos),
+    }
+}
+
+// Segundos desde 1970 em UTC, "AAAA-MM-DD HH:MM:SS"
 fn data_utc(segundos: i64) -> String {
     let (dias, resto) = (segundos.div_euclid(86_400), segundos.rem_euclid(86_400));
     let (ano, mes, dia) = crate::compartilhado::datas::data_civil(dias);
@@ -223,7 +239,13 @@ mod testes {
         assert_eq!(d.payload["name"], "John Doe");
         assert!(conferir(TOKEN, "your-256-bit-secret").unwrap());
         assert!(!conferir(TOKEN, "errado").unwrap());
-        assert!(datas(&d.payload, 0).contains("Emitido em: 2018-01-18 01:30:22 UTC"));
+        let texto = datas(&d.payload, 0);
+        // Horário local primeiro, UTC ao lado
+        assert!(texto.contains("Emitido em: "), "{texto}");
+        assert!(
+            texto.contains("(horário local; 2018-01-18 01:30:22 UTC)"),
+            "{texto}"
+        );
     }
 
     #[test]

@@ -404,6 +404,24 @@ pub fn inserir(nos: &mut [No], destino: &str, no: No) -> Result<(), No> {
     }
 }
 
+// Põe o nó logo depois do irmão `id`, em qualquer nível; sem o irmão, recusa
+pub fn inserir_depois(nos: &mut Vec<No>, id: &str, no: No) -> Result<(), No> {
+    if let Some(i) = nos.iter().position(|n| n.id == id) {
+        nos.insert(i + 1, no);
+        return Ok(());
+    }
+    let mut no = no;
+    for irmao in nos.iter_mut() {
+        if let Some(filhos) = irmao.children.as_mut() {
+            match inserir_depois(filhos, id, no) {
+                Ok(()) => return Ok(()),
+                Err(devolvido) => no = devolvido,
+            }
+        }
+    }
+    Err(no)
+}
+
 // Copia um nó com ids novos (ele e todos os filhos)
 pub fn duplicar(no: &No) -> No {
     let mut copia = no.clone();
@@ -438,6 +456,27 @@ fn renovar_ids(no: &mut No) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // A cópia entra logo abaixo do original, não no fim da pasta
+    #[test]
+    fn duplicar_fica_abaixo_do_original() {
+        let mut nos = vec![nova_pasta("P")];
+        for nome in ["A", "B", "C"] {
+            let mut r = nova_pasta(nome);
+            r.id = nome.into();
+            nos[0].children.get_or_insert_with(Vec::new).push(r);
+        }
+        let copia = duplicar(&nos[0].children.as_ref().unwrap()[0]);
+        assert!(inserir_depois(&mut nos, "A", copia).is_ok());
+        let nomes: Vec<&str> = nos[0]
+            .children
+            .as_ref()
+            .unwrap()
+            .iter()
+            .map(|n| n.name.as_str())
+            .collect();
+        assert_eq!(nomes, ["A", "A (cópia)", "B", "C"]);
+    }
 
     const REACT: &str = r#"{
   "collection": [

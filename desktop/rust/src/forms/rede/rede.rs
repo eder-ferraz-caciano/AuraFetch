@@ -35,6 +35,12 @@ impl FrmRede {
     // Abre a porta TCP do campo
     pub fn btnPorta_click(&mut self, ui: &mut Ui, sender: Button) {
         let host = self.edtHost.text(ui);
+        // Porta vazia: usa a da URL (http://h:47380/x → 47380; https → 443)
+        if self.edtPorta.text(ui).trim().is_empty()
+            && let Some(p) = crate::compartilhado::rede::porta_do_host(&host)
+        {
+            self.edtPorta.set_text(ui, p.to_string());
+        }
         let porta = match ping::ler_porta(&self.edtPorta.text(ui)) {
             Ok(porta) => porta,
             Err(erro) => {

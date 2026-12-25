@@ -347,6 +347,13 @@ fn assercao(resto: &str, linha: &str) -> Result<Assercao, String> {
         "contém" | "contem" | "inclui" => Operador::Contem,
         "<" => Operador::Menor,
         "existe" => Operador::Existe,
+        // Sem operador ("espera status 200"): mostra a linha já corrigida
+        _ if !op.is_empty() && valor.is_empty() => {
+            return Err(format!(
+                "falta o operador (=, !=, contém, < ou existe): escreva {} = {op}",
+                linha.trim().trim_end_matches(op).trim_end()
+            ));
+        }
         _ => return Err("use =, !=, contém, < ou existe".into()),
     };
     match (&alvo, operador) {
@@ -1467,6 +1474,18 @@ fn literal_valor(t: &str) -> Option<String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // "espera status 200" (sem =) diz o que falta e mostra a linha certa
+    #[test]
+    fn assercao_sem_operador_mostra_a_correcao() {
+        let erros = analisar("passo Login\n  espera status 200").unwrap_err();
+        assert!(
+            erros
+                .iter()
+                .any(|e| e.contains("falta o operador") && e.contains("espera status = 200")),
+            "{erros:?}"
+        );
+    }
 
     #[test]
     fn le_o_texto_e_aponta_erros() {

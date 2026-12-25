@@ -310,11 +310,8 @@ impl FrmHttp {
         };
         let copia = modelo::duplicar(original);
         let novo = copia.id.clone();
-        if original.tipo == "workspace" {
-            self.data.banco.collection.push(copia);
-        } else if let Some(pai) = self.pai_de(&id) {
-            let _ = modelo::inserir(&mut self.data.banco.collection, &pai, copia);
-        }
+        // Logo abaixo do original (workspace também, entre os workspaces)
+        let _ = modelo::inserir_depois(&mut self.data.banco.collection, &id, copia);
         self.depois_de_mudar(ui, Some(novo));
     }
 

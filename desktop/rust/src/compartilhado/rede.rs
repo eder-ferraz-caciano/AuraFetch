@@ -73,10 +73,50 @@ pub fn ler_host(texto: &str) -> Result<String, String> {
 }
 // #endregion
 
+// A porta que o texto já diz: a explícita (host:8080, [::1]:443) ou a padrão do esquema
+// (http 80, https 443, rtsp 554, ws 80, wss 443); None sem nenhuma das duas
+pub fn porta_do_host(texto: &str) -> Option<u16> {
+    let texto = texto.trim();
+    let (esquema, resto) = texto.split_once("://").unwrap_or(("", texto));
+    let autoridade = resto.split(['/', '?', '#']).next().unwrap_or_default();
+    let servidor = autoridade.rsplit_once('@').map_or(autoridade, |(_, s)| s);
+    let explicita = if servidor.starts_with('[') {
+        servidor.split_once("]:").map(|(_, p)| p)
+    } else if servidor.matches(':').count() == 1 {
+        servidor.split_once(':').map(|(_, p)| p)
+    } else {
+        None
+    };
+    if let Some(p) = explicita
+        .and_then(|p| p.parse::<u16>().ok())
+        .filter(|p| *p > 0)
+    {
+        return Some(p);
+    }
+    match esquema.to_ascii_lowercase().as_str() {
+        "http" | "ws" => Some(80),
+        "https" | "wss" => Some(443),
+        "rtsp" => Some(554),
+        _ => None,
+    }
+}
+
 // #region Testes
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // A porta vem da URL: explícita, ou a padrão do esquema
+    #[test]
+    fn porta_da_url() {
+        assert_eq!(
+            super::porta_do_host("http://127.0.0.1:47380/x"),
+            Some(47380)
+        );
+        assert_eq!(super::porta_do_host("https://exemplo.com/a"), Some(443));
+        assert_eq!(super::porta_do_host("rtsp://[::1]:8554/cam"), Some(8554));
+        assert_eq!(super::porta_do_host("192.168.1.1"), None);
+    }
 
     #[test]
     fn valida_hosts() {
