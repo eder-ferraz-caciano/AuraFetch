@@ -52,6 +52,16 @@ pub struct Data {
     conectando: bool,
     /// A seta que começou o movimento (só ela, ao soltar, manda parar).
     seta_apertada: Option<ComponentId>,
+    /// A fase do Ver ao vivo à vista (conectando, abrindo): o tempo corre na tela.
+    fase: Option<Fase>,
+}
+
+/// Uma fase do Ver ao vivo com o relógio: o texto base, desde quando e o prazo (se houver).
+pub struct Fase {
+    base: String,
+    inicio: std::time::Instant,
+    prazo: Option<u64>,
+    vez: u64,
 }
 
 /// O contador das ações do usuário, compartilhado com as threads: cada ação pega um número
@@ -72,6 +82,8 @@ impl Vez {
 }
 
 const CHAVE_SALVAS: &str = "salvas";
+/// O prazo (s) da primeira imagem; é o intervalo do tmrAoVivo.
+const PRAZO_PRIMEIRA_IMAGEM: u64 = 15;
 /// Quantas vezes o vigia reconecta um vídeo que parou antes de desistir.
 const RECONEXOES: u32 = 3;
 // #endregion
@@ -231,12 +243,10 @@ impl FrmRtsp {
         let url = endereco.completo();
         let dono = self.form.id();
         let endereco = endereco.clone();
-        self.memDiagnostico
-            .set_text(ui, format!("Conectando a {mascarado}…"));
         // Conectando, o botão já é Parar: cancelar não espera a sonda
         self.data.conectando = true;
         self.btnAoVivo.set_text(ui, "Parar");
-        self.data.vez.nova();
+        self.comecar_fase(ui, format!("Conectando a {mascarado}…"), None);
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         ui.background(
@@ -270,12 +280,16 @@ impl FrmRtsp {
                             } else {
                                 ""
                             };
-                            form.memDiagnostico
-                                .set_text(ui, format!("Abrindo o vídeo de {mascarado}{caminho}…"));
+                            form.comecar_fase(
+                                ui,
+                                format!("Abrindo o vídeo de {mascarado}{caminho}…"),
+                                Some(PRAZO_PRIMEIRA_IMAGEM),
+                            );
                             form.data.ponte = ponte;
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
+                            form.encerrar_fase(ui);
                             form.btnAoVivo.set_text(ui, "Ver ao vivo");
                             form.memDiagnostico
                                 .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
@@ -288,6 +302,47 @@ impl FrmRtsp {
         Ok(())
     }
 
+    // A cada meio segundo: o tempo da fase (e a tentativa da ponte) no diagnóstico
+    pub fn tmrProgresso_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let Some(fase) = &self.data.fase else {
+            self.tmrProgresso.set_enabled(ui, false);
+            return;
+        };
+        // Outra ação escreveu no diagnóstico: o relógio para
+        if !self.data.vez.atual(fase.vez) {
+            self.data.fase = None;
+            self.tmrProgresso.set_enabled(ui, false);
+            return;
+        }
+        let tentativa = crate::modulos::rtsp::ponte::TENTATIVA
+            .load(std::sync::atomic::Ordering::SeqCst);
+        let texto = texto_da_fase(
+            &fase.base,
+            fase.inicio.elapsed().as_secs(),
+            fase.prazo,
+            tentativa,
+        );
+        self.memDiagnostico.set_text(ui, texto);
+    }
+
+    // Começa uma fase com relógio (o texto base já fica no diagnóstico)
+    fn comecar_fase(&mut self, ui: &mut Ui, base: String, prazo: Option<u64>) {
+        self.memDiagnostico.set_text(ui, base.clone());
+        self.data.fase = Some(Fase {
+            base,
+            inicio: std::time::Instant::now(),
+            prazo,
+            vez: self.data.vez.nova(),
+        });
+        self.tmrProgresso.set_enabled(ui, true);
+    }
+
+    // Para o relógio da fase
+    fn encerrar_fase(&mut self, ui: &mut Ui) {
+        self.data.fase = None;
+        self.tmrProgresso.set_enabled(ui, false);
+    }
+
     // O vídeo abriu
     pub fn vidCamera_ready(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer) {
         // Um "pronto" atrasado de um vídeo já parado não vale
@@ -295,6 +350,7 @@ impl FrmRtsp {
             return;
         }
         self.data.pronto = true;
+        self.encerrar_fase(ui);
         self.tmrAoVivo.set_enabled(ui, false);
         // O ✔ espera o vigia ver o vídeo andar
         let posicao = self.vidCamera.position(ui);
@@ -370,9 +426,10 @@ impl FrmRtsp {
             if self.data.ponte.is_some() && !self.data.prazo_extra {
                 self.data.prazo_extra = true;
                 self.tmrAoVivo.set_enabled(ui, true);
-                self.memDiagnostico.set_text(
+                self.comecar_fase(
                     ui,
-                    "Conectado, esperando o quadro-chave da câmera (até mais 15 s)…",
+                    "Conectado, esperando o quadro-chave da câmera…".into(),
+                    Some(PRAZO_PRIMEIRA_IMAGEM),
                 );
                 return;
             }
@@ -586,7 +643,7 @@ impl FrmRtsp {
                     }
                     Err(erro) => erro,
                 };
-                memo.set_text(ui, format!("Foto pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+                memo.set_text(ui, http::relatorio("Foto pelo HTTP", &log, &fim));
             },
         );
     }
@@ -617,7 +674,7 @@ impl FrmRtsp {
                     }
                     Err(erro) => erro,
                 };
-                memo.set_text(ui, format!("MJPEG pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+                memo.set_text(ui, http::relatorio("MJPEG pelo HTTP", &log, &fim));
             },
         );
     }
@@ -962,6 +1019,7 @@ impl FrmRtsp {
         self.data.ao_vivo = false;
         self.data.conectando = false;
         self.data.vez.nova();
+        self.encerrar_fase(ui);
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");
         self.mostrar_video(ui, false);
@@ -1025,6 +1083,23 @@ fn enviar_ptz(
     });
 }
 
+// O texto da fase: "Abrindo…\n\n⏱ 7 s de 15 s · tentativa 2 de 6 da ponte"
+fn texto_da_fase(base: &str, passados: u64, prazo: Option<u64>, tentativa: u32) -> String {
+    let tempo = match prazo {
+        Some(p) => format!("⏱ {passados} s de {p} s"),
+        None => format!("⏱ {passados} s"),
+    };
+    let ponte = if tentativa > 1 {
+        format!(
+            " · tentativa {tentativa} de {} (a câmera ainda solta a sessão anterior)",
+            crate::modulos::rtsp::ponte::TENTATIVAS
+        )
+    } else {
+        String::new()
+    };
+    format!("{base}\n\n{tempo}{ponte}")
+}
+
 // "(nenhum)" para um texto vazio
 fn vazio(texto: &str) -> &str {
     if texto.is_empty() { "(nenhum)" } else { texto }
@@ -1053,6 +1128,19 @@ fn medidas_estreitas(largura: f64) -> (f64, f64) {
 
 #[cfg(test)]
 mod testes {
+    // O relógio da fase: tempo, prazo e a tentativa da ponte só da segunda em diante
+    #[test]
+    fn texto_da_fase_com_relogio() {
+        assert_eq!(
+            super::texto_da_fase("Abrindo…", 7, Some(15), 1),
+            "Abrindo…\n\n⏱ 7 s de 15 s"
+        );
+        assert_eq!(
+            super::texto_da_fase("Conectando…", 3, None, 2),
+            "Conectando…\n\n⏱ 3 s · tentativa 2 de 6 (a câmera ainda solta a sessão anterior)"
+        );
+    }
+
     // Só avisa com GST_DEBUG ligado e senha na URL (a ponte não tem senha)
     #[test]
     fn aviso_de_senha_no_gst_debug() {

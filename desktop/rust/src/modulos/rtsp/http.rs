@@ -48,8 +48,8 @@ pub fn capturar_foto(
 ) -> (Result<(String, Vec<u8>), String>, Vec<String>) {
     let mut log = Vec::new();
     // Porta fechada: uma linha só, em vez de um "conexão recusada" por caminho
+    // Porta fechada: a frase vai só no resultado (no log também, ela saía duas vezes)
     if let Err(erro) = porta_aberta(endereco, porta) {
-        log.push(format!("✖ {erro}"));
         return (Err(erro), log);
     }
     for caminho in CAMINHOS_FOTO {
@@ -96,6 +96,15 @@ fn porta_aberta(endereco: &Endereco, porta: u16) -> Result<(), String> {
         })
 }
 
+// O texto do diagnóstico: o título, as linhas do log (se houver) e o fim
+pub fn relatorio(titulo: &str, log: &[String], fim: &str) -> String {
+    if log.is_empty() {
+        format!("{titulo}\n\n{fim}")
+    } else {
+        format!("{titulo}\n{}\n\n{fim}", log.join("\n"))
+    }
+}
+
 // O arquivo começa com o marcador do JPEG
 fn e_jpeg(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xFF, 0xD8])
@@ -106,8 +115,8 @@ fn e_jpeg(bytes: &[u8]) -> bool {
 // O primeiro caminho que responde com MJPEG: (endereço para o player, log)
 pub fn achar_mjpeg(endereco: &Endereco, porta: u16) -> (Result<String, String>, Vec<String>) {
     let mut log = Vec::new();
+    // Porta fechada: a frase vai só no resultado (no log também, ela saía duas vezes)
     if let Err(erro) = porta_aberta(endereco, porta) {
-        log.push(format!("✖ {erro}"));
         return (Err(erro), log);
     }
     for caminho in CAMINHOS_MJPEG {
@@ -216,19 +225,24 @@ mod testes {
         );
     }
 
-    // Porta fechada: uma linha só no log, dizendo que está fechada
+    // Porta fechada: a frase só no resultado, o log vazio (N2: saía duas vezes)
     #[test]
-    fn porta_fechada_uma_linha() {
+    fn porta_fechada_uma_vez() {
         let porta = {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             l.local_addr().unwrap().port()
         };
         let e = super::super::endereco::ler("rtsp://127.0.0.1/onvif1").unwrap();
         let (r, log) = capturar_foto(&e, porta);
-        assert_eq!(log.len(), 1, "{log:?}");
+        assert!(log.is_empty(), "{log:?}");
         assert!(r.unwrap_err().contains("está fechada"));
         let (r, log) = achar_mjpeg(&e, porta);
-        assert_eq!(log.len(), 1);
-        assert!(r.is_err());
+        assert!(log.is_empty(), "{log:?}");
+        assert!(r.unwrap_err().contains("está fechada"));
+        assert_eq!(relatorio("Foto pelo HTTP", &[], "x"), "Foto pelo HTTP\n\nx");
+        assert_eq!(
+            relatorio("Foto pelo HTTP", &["✖ /a: 404".into()], "x"),
+            "Foto pelo HTTP\n✖ /a: 404\n\nx"
+        );
     }
 }

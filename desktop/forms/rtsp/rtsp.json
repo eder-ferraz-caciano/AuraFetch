@@ -535,6 +535,13 @@
             "visible": false
           }
         ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmrProgresso",
+        "interval": 500,
+        "enabled": false,
+        "on_timer": "tmrProgresso_timer"
       }
     ]
   }

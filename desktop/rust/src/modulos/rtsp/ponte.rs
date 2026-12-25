@@ -28,6 +28,11 @@ const PRAZO: Duration = Duration::from_secs(5);
 /// por vez, então a próxima ponte da mesma câmera espera o TEARDOWN da anterior.
 static SESSOES_NA_CAMERA: Mutex<Vec<(String, usize)>> = Mutex::new(Vec::new());
 
+/// Quantas vezes a ponte tenta abrir a câmera (ela segura a sessão anterior por uns segundos).
+pub const TENTATIVAS: u32 = 6;
+/// A tentativa em andamento (1 a TENTATIVAS), para a tela mostrar; 0 fora da abertura.
+pub static TENTATIVA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 // Chave da câmera no contador
 fn chave(endereco: &Endereco) -> String {
     format!("{}:{}", endereco.host, endereco.porta)
@@ -171,22 +176,29 @@ fn encerrar(mut conexao: TcpStream, endereco: &Endereco, sessao: &str) {
     let _ = conexao.shutdown(Shutdown::Both);
 }
 
-// Abre o caminho sem DESCRIBE com até 4 tentativas (a câmera pode estar liberando uma
+// Abre o caminho sem DESCRIBE com até TENTATIVAS tentativas, a cada 1 s (a câmera pode estar liberando uma
 // sessão anterior)
 fn abrir_com_tentativas(
     endereco: &Endereco,
     canais: (u8, u8),
 ) -> Result<(TcpStream, String, Vec<u8>), String> {
+    use std::sync::atomic::Ordering;
     let mut ultimo = String::new();
-    for tentativa in 0..4 {
+    // A cada 1 s (antes 2 s): a câmera que solta a sessão cedo abre antes, na mesma janela
+    for tentativa in 0..TENTATIVAS {
         if tentativa > 0 {
-            thread::sleep(Duration::from_secs(2));
+            thread::sleep(Duration::from_secs(1));
         }
+        TENTATIVA.store(tentativa + 1, Ordering::SeqCst);
         match abrir_sem_describe(endereco, canais) {
-            Ok(aberto) => return Ok(aberto),
+            Ok(aberto) => {
+                TENTATIVA.store(0, Ordering::SeqCst);
+                return Ok(aberto);
+            }
             Err(erro) => ultimo = erro,
         }
     }
+    TENTATIVA.store(0, Ordering::SeqCst);
     Err(ultimo)
 }
 

@@ -56,6 +56,7 @@ pub struct FrmRtsp {
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrProgresso: Timer,
     pub data: super::rtsp_rtsp::Data,
 }
 
@@ -116,6 +117,7 @@ pub struct FrmRtspComponents {
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrProgresso: Timer,
 }
 
 impl std::ops::Deref for FrmRtsp {
@@ -185,6 +187,7 @@ impl FrmRtsp {
             pnlVideo: Panel { id: handles::resolve(ui, root, "pnlVideo", "Panel", &mut problems) },
             vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
+            tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -244,6 +247,7 @@ impl FrmRtsp {
             pnlVideo: instance.pnlVideo,
             vidCamera: instance.vidCamera,
             imgFoto: instance.imgFoto,
+            tmrProgresso: instance.tmrProgresso,
         }));
         Ok(Box::new(instance))
     }
@@ -516,6 +520,7 @@ impl FrmRtsp {
         match name {
             "tmrVigia" => Some(self.tmrVigia),
             "tmrAoVivo" => Some(self.tmrAoVivo),
+            "tmrProgresso" => Some(self.tmrProgresso),
             _ => None,
         }
     }
