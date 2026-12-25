@@ -68,10 +68,44 @@ Ctrl+Shift+L alterna o tema claro/escuro.
   A pasta convertida fica marcada (`scriptsConvertidos`): exportar e reimportar não converte de
   novo nem duplica passos.
 
-## Dependências (Fedora)
+## Instalar (Fedora, RPM)
+
+O pacote é RPM, porque o alvo é o Fedora e o RPM declara as dependências do GStreamer (o
+AppImage não teria como). O `aylis-tool publish --target linux --installer` só gera `.deb`.
+Para gerar o RPM, sem sudo:
+
+```bash
+cd desktop
+empacotamento/linux/gerar-rpm.sh
+```
+
+Ele sai em `empacotamento/linux/saida/aurafetch-<versão>-1.fc<NN>.x86_64.rpm` e instala o
+binário `aurafetch`, o atalho do menu (`aurafetch.desktop`), o ícone e a LICENSE (MIT). Para
+instalar (esses comandos são seus, com sudo):
+
+```bash
+sudo dnf install ./empacotamento/linux/saida/aurafetch-1.0.0-1.fc45.x86_64.rpm
+```
+
+```bash
+sudo dnf install gstreamer1-plugin-libav
+```
+
+### Vídeo ao vivo: GStreamer e H.265
+
+O RTSP e o MJPEG tocam pelo GStreamer. O RPM pede `gstreamer1-plugins-base` e
+`gstreamer1-plugins-good`, e recomenda `gstreamer1-plugin-libav`: sem o libav não há
+decodificador de **H.265**, o formato da maioria das câmeras (a Yoosee manda H.265 1920×2160).
+Sem ele, o Ver ao vivo diz qual pacote falta, em vez de ficar na tela preta.
+
+## Dependências para compilar (Fedora)
 
 ```bash
 sudo dnf install rust cargo gcc pkgconf-pkg-config alsa-lib-devel dbus-devel fontconfig-devel
+```
+
+```bash
+sudo dnf install gstreamer1-devel gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugin-libav
 ```
 
 - `alsa-lib-devel`: o som do vídeo ao vivo.
@@ -100,7 +134,11 @@ O binário sai em `~/.cache/aylis/target/release/aura_fetch` (o Aylis usa um alv
 No Wayland, se o compositor não abrir a janela em 5 s (por exemplo, com a tela apagada), o app
 registra no log e se reabre pelo X11 (Xwayland). A primeira linha do log diz o backend usado.
 
-No modo QA (`AURAFETCH_QA_TOKEN`), o HTTP mostra o campo "QA: caminho…": preenchido, ele faz
+Para escolher o backend: `AURAFETCH_BACKEND=x11` ou `AURAFETCH_BACKEND=wayland` (este não cai
+para o X11). Um valor que não existe é avisado no log, e o app segue no automático.
+
+O modo QA só existe compilado com `--features qa` (o RPM e o `--release` comum não têm). Nele,
+`AURAFETCH_QA_TOKEN` liga o MCP de teste, e o HTTP mostra o campo "QA: caminho…": preenchido, ele faz
 Importar e Exportar usarem esse caminho em vez do diálogo nativo, que o MCP não alcança.
 
 ## Testar
@@ -122,6 +160,20 @@ cd desktop/rust && cargo test
 
 Os relatórios de QA ficam em `docs/qa/` (fora do Git); o histórico resumido está em
 `docs/qa/RESUMO.md`.
+
+## Limites conhecidos
+
+- **Senha da câmera no pipeline (B2):** numa câmera que aceita o DESCRIBE, a URL com a senha vai
+  no texto do pipeline do GStreamer, que o `aylis-media` monta. Com `GST_DEBUG` ligado, o log
+  do GStreamer mostra a senha; o AuraFetch avisa no próprio log quando isso acontece. A ponte
+  da Yoosee não leva senha: o player só vê `127.0.0.1` com um caminho aleatório.
+- **Renderização por CPU no Linux (B4):** o projeto usa `render.linux = cpu` porque a GPU
+  travava em `eglSwapBuffers` no Wayland. Custa CPU em janelas grandes e no vídeo; a GPU no X11
+  ainda precisa ser reavaliada antes de trocar.
+- **Cancelar (ureq 2):** o Cancelar corta o download do corpo no próximo pedaço de 64 KB, mas
+  não interrompe a conexão ou o TLS no meio; esses respeitam o prazo de conexão (10 s).
+- **Fora do git (B7):** `AuraFetch.aylisproj` muda pela IDE e `docs/qa/` são relatórios das
+  rodadas de QA; ficam fora dos commits do código de propósito.
 
 ## Organização
 

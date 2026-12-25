@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=AuraFetch
+GenericName=Ferramentas de desenvolvimento
+Comment=HTTP, RTSP, etiquetas ZPL/DPL, rede, validadores e geradores
+Exec=aurafetch
+Icon=aurafetch
+Terminal=false
+Categories=Development;
+Keywords=http;api;rest;rtsp;camera;zpl;dpl;jwt;
+StartupWMClass=aura-fetch
