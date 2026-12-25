@@ -13,6 +13,8 @@ pub mod cpu;
 pub mod eventos;
 pub mod modelo;
 pub mod motor;
+#[doc(hidden)]
+pub mod onnx_teste;
 pub mod preparo;
 pub mod saida;
 pub mod trabalhador;
