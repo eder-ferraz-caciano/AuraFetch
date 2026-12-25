@@ -164,6 +164,32 @@ fn baixos_da_linha_de_comando() {
     assert_eq!(r.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&r.stderr).contains("Comando desconhecido: \"importar\""));
 
+    // QA r3 (M5): `-a dev` numa suíte sem ambientes é ignorado (como na tela)
+    std::fs::write(
+        dir.join("semamb.yaml"),
+        format!(
+            "nome: X\ncasos:\n  - nome: A\n    pedido: {{ url: \"http://127.0.0.1:{porta}/a\" }}\n"
+        ),
+    )
+    .unwrap();
+    let r = comando(&dir)
+        .args([
+            "testar",
+            dir.join("semamb.yaml").to_str().unwrap(),
+            "-a",
+            "dev",
+            "--sem-historico",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        r.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&r.stderr)
+    );
+    assert!(String::from_utf8_lossy(&r.stderr).contains("\"-a dev\" foi ignorado"));
+
     // QA r2: `segredo --apagar` existe; sem nome é uso errado (2); um nome que não existe dá 1
     let r = comando(&dir)
         .args(["segredo", "--apagar"])
@@ -279,6 +305,9 @@ fn segredo_codificado_nao_vaza() {
                     "url": url::form_urlencoded::byte_serialize(corpo.as_bytes()).collect::<String>(),
                     "dentro": serde_json::to_string(&serde_json::json!({"v": corpo})).unwrap(),
                     "puro": corpo,
+                    // QA r3: o corte de 300 do "obtido" cai no meio do segredo codificado
+                    "longo": format!("{}{}", "x".repeat(150), url::form_urlencoded::byte_serialize(corpo.as_bytes()).collect::<String>()),
+                    "html": corpo.replace('"', "&quot;").replace('\'', "&#x27;"),
                 })
                 .to_string()
                 .chars()
@@ -338,6 +367,8 @@ fn segredo_codificado_nao_vaza() {
     let proibidos = [
         segredo.to_string(),
         "pw%22".into(),
+        "pw&quot;".into(),
+        "pw%2".into(),
         "pw\\\"".into(),
         "u00e9".into(),
         b64.trim_end_matches('=').to_string(),

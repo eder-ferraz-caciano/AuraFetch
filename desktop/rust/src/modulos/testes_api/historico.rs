@@ -19,6 +19,8 @@ pub struct Item {
     pub ambiente: String,
     pub suites: Vec<String>,
     pub casos: usize,
+    pub passaram: usize,
+    /// Casos que falharam mais preparo/limpeza que falharam.
     pub falharam: usize,
     pub duracao_ms: u128,
 }
@@ -86,19 +88,13 @@ pub fn listar(pasta: &Path) -> Vec<Item> {
             continue;
         };
         let suites = v["suites"].as_array().cloned().unwrap_or_default();
-        let (mut casos, mut falharam) = (0, 0);
-        for s in &suites {
-            if s.get("erro").is_some_and(|x| !x.is_null()) {
-                casos += 1;
-                falharam += 1;
-            }
-            for c in s["casos"].as_array().into_iter().flatten() {
-                casos += 1;
-                if c["passou"] != true && c.get("pulado").is_none_or(|p| p.is_null()) {
-                    falharam += 1;
-                }
-            }
-        }
+        // As mesmas contas do resumo ([antes]/[depois] fora; se falharem, a execução reprova)
+        let t = serde_json::from_value::<super::execucao::Execucao>(v.clone())
+            .map(|e| e.totais())
+            .unwrap_or_default();
+        let casos = t.casos;
+        let passaram = t.passaram;
+        let falharam = t.falharam + t.preparo_falhas;
         itens.push(Item {
             arquivo,
             inicio: v["inicio"].as_str().unwrap_or("").into(),
@@ -108,6 +104,7 @@ pub fn listar(pasta: &Path) -> Vec<Item> {
                 .filter_map(|s| s["nome"].as_str().map(String::from))
                 .collect(),
             casos,
+            passaram,
             falharam,
             duracao_ms: v["duracao_ms"].as_u64().unwrap_or(0) as u128,
         });
@@ -122,7 +119,7 @@ pub fn linha(i: &Item) -> String {
     format!(
         "{marca} {quando} · {} · {}/{} ok{}",
         i.suites.join(", "),
-        i.casos - i.falharam,
+        i.passaram,
         i.casos,
         if i.ambiente.is_empty() {
             String::new()
@@ -157,6 +154,19 @@ mod testes {
                     },
                     ResultadoCaso {
                         nome: "b".into(),
+                        ..Default::default()
+                    },
+                    // QA r3: [antes]/[depois] fora da conta (como no resumo)
+                    ResultadoCaso {
+                        nome: "prepara".into(),
+                        fase: "antes".into(),
+                        passou: true,
+                        ..Default::default()
+                    },
+                    ResultadoCaso {
+                        nome: "limpa".into(),
+                        fase: "depois".into(),
+                        passou: true,
                         ..Default::default()
                     },
                 ],

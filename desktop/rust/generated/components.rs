@@ -1153,6 +1153,7 @@ include!("components/classes/Label.rs");
 include!("components/classes/ListBox.rs");
 include!("components/classes/LocalStorage.rs");
 include!("components/classes/McpServer.rs");
+include!("components/classes/McpTool.rs");
 include!("components/classes/Memo.rs");
 include!("components/classes/NavigationRail.rs");
 include!("components/classes/NodeGraph.rs");

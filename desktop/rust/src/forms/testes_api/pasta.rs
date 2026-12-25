@@ -193,7 +193,7 @@ impl FrmTestesApi {
                 return;
             }
         };
-        let suite = match converter(&texto) {
+        let (suite, avisos) = match importacao::importar(&texto) {
             Ok(s) => s,
             Err(e) => {
                 crate::compartilhado::avisos::erro(ui, "Importar", &e);
@@ -205,8 +205,13 @@ impl FrmTestesApi {
         let gravado = suite::escrever(&suite).and_then(|t| std::fs::write(&arquivo, t).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &arquivo.to_string_lossy())));
         match gravado {
             Ok(()) => {
-                crate::compartilhado::avisos::sucesso(ui, "Importado", &format!("{} em {}", crate::compartilhado::texto::plural(suite.casos.len(), "caso", "casos"), arquivo.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+                let resumo = format!("{} em {}", crate::compartilhado::texto::plural(suite.casos.len(), "caso", "casos"), arquivo.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default());
+                crate::compartilhado::avisos::sucesso(ui, "Importado", &resumo);
                 self.recarregar(ui, Some(arquivo));
+                // O que falta preencher fica à vista no editor (o aviso some)
+                if !avisos.is_empty() {
+                    self.lblEditor.set_text(ui, format!("⚠ Importado: {resumo}. {}", avisos.join(" ")));
+                }
             }
             Err(e) => crate::compartilhado::avisos::erro(ui, "Importar", &e),
         }
@@ -217,24 +222,6 @@ impl FrmTestesApi {
 // #region Auxiliares
 /// A suíte que o botão "Suíte" cria.
 const EXEMPLO: &str = "# Uma suíte de testes de API (veja docs/testes-api.md)\nnome: Nova suíte\nambientes:\n    dev: { base: http://127.0.0.1:3333 }\ncasos:\n    - nome: Responde\n      pedido: { url: \"{{base}}/\" }\n      espera:\n          status: 2xx\n          tempo_max_ms: 1000\n";
-
-// O texto vira suíte: OpenAPI, depois coleção, depois curl (um caso)
-fn converter(texto: &str) -> Result<suite::Suite, String> {
-    let t = texto.trim_start();
-    if t.starts_with("curl") {
-        let caso = importacao::de_curl(t)?;
-        return Ok(suite::Suite { nome: "Importada do curl".into(), casos: vec![caso], ..Default::default() });
-    }
-    let openapi = importacao::de_openapi(texto);
-    if let Ok(s) = openapi {
-        return Ok(s);
-    }
-    importacao::de_colecao(texto).map_err(|e| match openapi {
-        Err(o) if o.contains("Não é um OpenAPI") => e,
-        Err(o) => o,
-        Ok(_) => e,
-    })
-}
 
 // Um arquivo que ainda não existe na pasta (base.yaml, base-2.yaml…)
 fn livre(pasta: &Path, base: &str) -> PathBuf {

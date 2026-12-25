@@ -278,9 +278,9 @@ fn rodar_suite(
     if !preparo_ok && opcoes.parar_na_falha {
         parou.store(true, Ordering::Relaxed);
     }
-    for tamanho in vars.curtos() {
+    for (nome, tamanho) in vars.curtos() {
         r.avisos.push(format!(
-            "um segredo tem só {tamanho} caractere(s): ele é mascarado no Authorization e nos campos com nome de segredo, mas não no texto livre (use um segredo maior)"
+            "o segredo \"{nome}\" tem só {tamanho} caractere(s): ele é mascarado no Authorization, no par usuario:senha do Basic e nos campos com nome de segredo, mas não no texto livre (use um segredo maior)"
         ));
     }
     // Um segredo descoberto depois (token extraído adiante) também some dos casos anteriores
@@ -417,6 +417,8 @@ fn rodar_caso_cru(
             return r;
         }
     };
+    // A máscara vale dentro das asserções: todo corte de texto já sai mascarado
+    let _mascara = super::mascara::ativar(&vars.segredos);
     r.verificacoes = assercoes::avaliar(&espera_com_variaveis(caso, vars), &resposta);
     if caso.espera.snapshot {
         r.verificacoes.push(conferir_snapshot(caso, &resposta, ctx));
@@ -583,12 +585,20 @@ fn mascarar_header(nome: &str, valor: &str, vars: &Variaveis) -> String {
 
 // A resposta para o relatório (corpo limitado, segredos mascarados)
 fn guardar_resposta(r: &Resposta, vars: &Variaveis) -> RespostaFeita {
-    let cortado = r.cortado || r.corpo.len() > LIMITE_CORPO;
-    let corpo = &r.corpo[..r.corpo.len().min(LIMITE_CORPO)];
-    let texto = match serde_json::from_slice::<Value>(corpo) {
+    // Máscara no corpo inteiro e só então o corte (um segredo na borda não deixa prefixo)
+    let texto = match serde_json::from_slice::<Value>(&r.corpo) {
         Ok(v) => serde_json::to_string_pretty(&v).unwrap_or_default(),
-        Err(_) => String::from_utf8_lossy(corpo).to_string(),
+        Err(_) => String::from_utf8_lossy(&r.corpo).to_string(),
     };
+    let mut texto = vars.mascarar(&super::mascara::mascarar_campos_json(&texto));
+    let cortado = r.cortado || texto.len() > LIMITE_CORPO;
+    if texto.len() > LIMITE_CORPO {
+        let mut fim = LIMITE_CORPO;
+        while !texto.is_char_boundary(fim) {
+            fim -= 1;
+        }
+        texto.truncate(fim);
+    }
     RespostaFeita {
         status: r.status,
         tempo_ms: r.tempo_ms,
@@ -597,7 +607,7 @@ fn guardar_resposta(r: &Resposta, vars: &Variaveis) -> RespostaFeita {
             .iter()
             .map(|(k, v)| (k.clone(), mascarar_header(k, v, vars)))
             .collect(),
-        corpo: vars.mascarar(&texto),
+        corpo: texto,
         cortado,
     }
 }
@@ -666,7 +676,7 @@ impl Execucao {
                 t.verificacoes += c.verificacoes.len();
                 t.verificacoes_falhas += c.verificacoes.iter().filter(|v| !v.passou).count();
                 // [antes] e [depois] não entram em "N de M casos"
-                if c.fase != "caso" {
+                if c.fase == "antes" || c.fase == "depois" {
                     if !c.passou && c.pulado.is_none() {
                         t.preparo_falhas += 1;
                     }

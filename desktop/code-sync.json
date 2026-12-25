@@ -139,6 +139,8 @@
     "frmPrincipal.cmdPaleta_select": 3,
     "frmPrincipal.frmPrincipal_keyDown": 5,
     "frmPrincipal.frmPrincipal_show": 5,
+    "frmPrincipal.mcpQaAvisos_execute": 1,
+    "frmPrincipal.mcpQaCaptura_execute": 1,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
@@ -187,7 +189,7 @@
     "frmSenha.opcao_change": 2,
     "frmTestesApi.btnAbrirPasta_click": 3,
     "frmTestesApi.btnAceitarSnapshot_click": 1,
-    "frmTestesApi.btnCancelar_click": 1,
+    "frmTestesApi.btnCancelar_click": 2,
     "frmTestesApi.btnCopiarResultado_click": 1,
     "frmTestesApi.btnExportar_click": 3,
     "frmTestesApi.btnImportar_click": 3,
@@ -377,6 +379,8 @@
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/mcpQa.on_result": "mcpQa_result",
+        "frmPrincipal/mcpQaAvisos.on_execute": "mcpQaAvisos_execute",
+        "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
         "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
@@ -1051,6 +1055,14 @@
           "hash": "v2:8c667600716dbef8",
           "seen": 5
         },
+        "frmPrincipal.mcpQaAvisos_execute": {
+          "hash": "v2:714d1d87248c09d6",
+          "seen": 1
+        },
+        "frmPrincipal.mcpQaCaptura_execute": {
+          "hash": "v2:714d1d87248c09d6",
+          "seen": 1
+        },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
           "seen": 1
@@ -1244,8 +1256,8 @@
           "seen": 1
         },
         "frmTestesApi.btnCancelar_click": {
-          "hash": "v2:826f88bef46efb3d",
-          "seen": 1
+          "hash": "v2:6b1ad5ad15098627",
+          "seen": 2
         },
         "frmTestesApi.btnCopiarResultado_click": {
           "hash": "v2:d9ce38362eea3c01",
@@ -1665,6 +1677,8 @@
     "lstHistorico",
     "lstLinhas",
     "mcpQa",
+    "mcpQaAvisos",
+    "mcpQaCaptura",
     "memAntigo",
     "memCabecalho",
     "memCodigo",

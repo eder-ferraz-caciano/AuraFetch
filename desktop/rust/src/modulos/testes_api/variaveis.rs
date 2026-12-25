@@ -187,12 +187,14 @@ impl Variaveis {
         super::mascara::mascarar_texto(texto, &self.segredos)
     }
 
-    // Os segredos curtos demais para procurar no texto livre (o relatório avisa)
-    pub fn curtos(&self) -> Vec<usize> {
-        self.segredos
+    // As variáveis com segredo curto demais para procurar no texto livre (nome, tamanho)
+    pub fn curtos(&self) -> Vec<(String, usize)> {
+        self.valores
             .iter()
-            .filter(|s| !s.is_empty() && s.len() < super::mascara::MINIMO)
-            .map(String::len)
+            .filter(|(_, v)| {
+                !v.is_empty() && v.len() < super::mascara::MINIMO && self.segredos.contains(v)
+            })
+            .map(|(k, v)| (k.clone(), v.chars().count()))
             .collect()
     }
 }

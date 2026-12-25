@@ -86,6 +86,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.tmrErros_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrErros_timer));
     ui.register_handler("frmPrincipal.mcpQa_error", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_error));
     ui.register_handler("frmPrincipal.mcpQa_result", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_result));
+    ui.register_handler("frmPrincipal.mcpQaCaptura_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaCaptura_execute));
+    ui.register_handler("frmPrincipal.mcpQaAvisos_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaAvisos_execute));
     ui.register_handler("frmPrincipal.navFerramentas_change", aylis::prelude::instances::form_handler(FrmPrincipal::navFerramentas_change));
     ui.register_handler("frmPrincipal.btnTema_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTema_click));
     ui.register_handler("frmPrincipal.cmdPaleta_select", aylis::prelude::instances::form_handler(FrmPrincipal::cmdPaleta_select));

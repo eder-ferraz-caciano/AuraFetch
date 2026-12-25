@@ -102,7 +102,7 @@ No Windows, o executável publicado não tem console: rode os testes a partir de
 
 ## Criar casos depressa
 
-Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status e o esquema da resposta), coleções Postman/Insomnia e curl. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers, parâmetros da query, inclusive os escritos na URL, e campos do corpo JSON em qualquer nível ou form-urlencoded com token, senha, password, secret, key, cookie… no nome) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz quais: defina-as no ambiente, de preferência com `chaveiro:`.
+Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status, o esquema da resposta e os parâmetros de query; o exemplo de um parâmetro de caminho vira variável), coleções Postman (com o bloco `variable`), export do Insomnia v4 (pastas, ambientes, form e JSON) e curl. Os segredos viram `{{variaveis}}` como no Virar teste, e o que falta preencher para rodar aparece no editor e na `descricao` da suíte. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers, parâmetros da query, inclusive os escritos na URL, e campos do corpo JSON em qualquer nível ou form-urlencoded com token, senha, password, secret, key, cookie… no nome) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz quais: defina-as no ambiente, de preferência com `chaveiro:`.
 
 ## Erros, saídas e Ctrl+C
 
@@ -110,8 +110,12 @@ Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por oper
 - O erro de suíte aponta a linha do arquivo quando dá.
 - `[antes]` e `[depois]` não entram em "N de M casos passaram"; se falharem, o resumo diz e a execução reprova.
 - No JUnit, falha de rede ou prazo estourado é `<error>`; asserção que não bate é `<failure>`.
-- Ctrl+C: a 1ª vez desiste do pedido em andamento, não começa caso novo e roda a limpeza (`depois`); a 2ª sai na hora.
+- Ctrl+C (e o **Cancelar** da tela): a 1ª vez desiste do pedido em andamento, não começa caso novo e roda a limpeza (`depois`); a 2ª sai na hora.
 - `aura_fetch segredo --apagar NOME` tira o segredo do chaveiro (1 se ele não existia).
-- Suíte sem `ambientes:` ignora o ambiente escolhido (na tela e com `-a`).
+- Suíte sem `ambientes:` ignora o ambiente escolhido (na tela e com `-a`). Se nenhuma suíte tem ambientes, `-a` é ignorado com um aviso; se algumas têm e nenhuma tem o nome pedido, é erro (2).
 - Segredos (`chaveiro:`, `env:`, variáveis e extrações com token, senha, key, secret, cookie… no nome) aparecem como ••• em toda saída: terminal, JUnit, HTML, histórico e tela, inclusive no esperado, no obtido e nos diffs, e também codificados (URL, JSON com `\u` ou escapado duas vezes, HTML, base64 e o `usuario:senha` do Basic). O header Authorization sai sempre como `Esquema •••`, e campos JSON ou de formulário com nome de segredo saem como •••. Um segredo com menos de 3 caracteres não é procurado no texto livre (o relatório avisa).
 - `igual: null` confere que o campo é null. Um caminho sem `$` (`caminho: id`) vale como `$.id`.
+
+## QA automatizado (build com a feature `qa`)
+
+Com `AURAFETCH_QA_TOKEN`, o MCP de QA expõe, além das ferramentas de tela, `qa_captura` (grava um PNG da janela ou de um componente num caminho absoluto) e `qa_avisos` (os últimos avisos/toasts, com título, texto e tipo).

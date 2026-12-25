@@ -149,7 +149,7 @@ fn textos(e: &serde_json::Map<String, Value>, v: &Value, onde: &str, erros: &mut
     {
         erros.push(format!(
             "{onde}: \"{}\" não casa com /{p}/",
-            crate::compartilhado::texto::encurtar(s, 60)
+            super::mascara::cortar(s, 60)
         ));
     }
     if let Some(f) = e.get("format").and_then(Value::as_str) {
@@ -169,7 +169,7 @@ fn textos(e: &serde_json::Map<String, Value>, v: &Value, onde: &str, erros: &mut
         {
             erros.push(format!(
                 "{onde}: \"{}\" não é {f}",
-                crate::compartilhado::texto::encurtar(s, 60)
+                super::mascara::cortar(s, 60)
             ));
         }
     }
@@ -216,10 +216,7 @@ fn resumo(v: &Value) -> String {
         Value::Array(_) => "array",
         Value::Object(_) => "object",
     };
-    format!(
-        "{tipo} {}",
-        crate::compartilhado::texto::encurtar(&v.to_string(), 60)
-    )
+    format!("{tipo} {}", super::mascara::cortar(&v.to_string(), 60))
 }
 // #endregion
 

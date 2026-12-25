@@ -38,6 +38,8 @@ pub struct Data {
     execucao: Option<Execucao>,
     /// Durante a execução: o sinal de cancelar e os casos já terminados.
     cancelar: Option<Arc<AtomicBool>>,
+    /// O 2º Cancelar: para já, sem esperar a limpeza.
+    forcar: Option<Arc<AtomicBool>>,
     andamento: Arc<Mutex<Vec<(String, ResultadoCaso)>>>,
     /// Cada execução é uma geração: o resultado de uma pasta antiga não vale.
     geracao: u64,
@@ -185,11 +187,18 @@ impl FrmTestesApi {
         Ok(())
     }
 
-    // Para no caso seguinte (o envio em andamento para no pedaço seguinte do corpo)
+    // 1º clique: como o Ctrl+C da linha de comando (desiste do pedido, pula o resto e roda a
+    // limpeza); 2º clique: para já, sem a limpeza
     pub fn btnCancelar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
-        if let Some(c) = &self.data.cancelar {
-            c.store(true, std::sync::atomic::Ordering::SeqCst);
-            self.lblResumo.set_text(ui, "Cancelando: a requisição em andamento termina e o resto é pulado…");
+        use std::sync::atomic::Ordering;
+        let Some(c) = &self.data.cancelar else {
+            return Ok(());
+        };
+        if !c.swap(true, Ordering::SeqCst) {
+            self.lblResumo.set_text(ui, "Cancelando: o resto é pulado e a limpeza (depois) roda… Clique de novo para parar já.");
+        } else if let Some(f) = &self.data.forcar {
+            f.store(true, Ordering::SeqCst);
+            self.lblResumo.set_text(ui, "Parando já, sem a limpeza…");
             self.btnCancelar.set_enabled(ui, false);
         }
         Ok(())

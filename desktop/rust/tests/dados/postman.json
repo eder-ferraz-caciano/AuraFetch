@@ -1,0 +1,4 @@
+{"info":{"name":"Coleção PM 🦀","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+"item":[{"name":"Pasta","item":[{"name":"Login","request":{"method":"POST","url":"{{base}}/login","header":[{"key":"X-Api-Key","value":"PMKEY-123"}],"body":{"mode":"raw","raw":"{\"usuario\":\"ana\",\"senha\":\"PMSENHA-456\"}"}}}]},
+{"name":"Eco","request":{"method":"GET","url":{"raw":"{{base}}/e?s=1&token=PMTOK-789","host":["{{base}}"],"path":["e"],"query":[{"key":"s","value":"1"},{"key":"token","value":"PMTOK-789"}]},"auth":{"type":"bearer","bearer":[{"key":"token","value":"PMBEARER-000"}]}}}],
+"variable":[{"key":"base","value":"http://127.0.0.1:8791"}]}

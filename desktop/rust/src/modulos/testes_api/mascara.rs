@@ -12,10 +12,48 @@ pub const MASCARA: &str = "•••";
 pub const MINIMO: usize = 3;
 // #endregion
 
+// #region Máscara da vez
+// Os segredos do caso que está sendo avaliado (por thread: suítes em paralelo não se misturam)
+thread_local! {
+    static ATIVOS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Enquanto viva, `cortar` mascara com estes segredos.
+pub struct Guarda(Vec<String>);
+
+// Liga a máscara da vez (devolve a guarda; ao sair, volta a anterior)
+pub fn ativar(segredos: &[String]) -> Guarda {
+    let anterior = ATIVOS.with(|a| std::mem::replace(&mut *a.borrow_mut(), segredos.to_vec()));
+    Guarda(anterior)
+}
+
+impl Drop for Guarda {
+    // Restaura a máscara de antes
+    fn drop(&mut self) {
+        let anterior = std::mem::take(&mut self.0);
+        ATIVOS.with(|a| *a.borrow_mut() = anterior);
+    }
+}
+
+// Mascara e SÓ DEPOIS corta: nenhum pedaço de segredo sobra no corte (QA r3)
+pub fn cortar(texto: &str, maximo: usize) -> String {
+    let limpo = ATIVOS.with(|a| mascarar_texto(&mascarar_campos_json(texto), &a.borrow()));
+    crate::compartilhado::texto::encurtar(&limpo, maximo)
+}
+// #endregion
+
 // #region Texto livre
 // O texto com todo segredo (com tamanho mínimo) trocado por •••, em qualquer codificação
 pub fn mascarar_texto(texto: &str, segredos: &[String]) -> String {
     let mut t = credenciais(texto);
+    // Curto: só o par usuario:SEGREDO em base64 (o Basic inteiro revelaria o segredo)
+    let curtos: Vec<&String> = segredos
+        .iter()
+        .filter(|s| !s.is_empty() && s.len() < MINIMO)
+        .collect();
+    if !curtos.is_empty() {
+        t = trocar_basic_curto(&t, &curtos);
+    }
     let validos: Vec<&String> = segredos.iter().filter(|s| s.len() >= MINIMO).collect();
     if validos.is_empty() {
         return t;
@@ -23,6 +61,9 @@ pub fn mascarar_texto(texto: &str, segredos: &[String]) -> String {
     // Os mais longos primeiro (um segredo que contém outro some inteiro)
     let mut ordenados = validos.clone();
     ordenados.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    // 1º: as vistas decodificadas (HTML, JSON e URL em qualquer ordem) apontam os trechos
+    t = trocar_normalizado(&t, &ordenados);
+    // 2º: as formas conhecidas (pega o que a decodificação não alcança, como %XX misturado)
     for s in &ordenados {
         for agulha in formas(s) {
             t = trocar_flexivel(&t, agulha.as_bytes());
@@ -30,6 +71,204 @@ pub fn mascarar_texto(texto: &str, segredos: &[String]) -> String {
     }
     trocar_base64(&t, &ordenados)
 }
+
+// #region Vistas decodificadas
+/// Quantas camadas de codificação são desfeitas (HTML dentro de JSON dentro de URL…).
+const PROFUNDIDADE: usize = 3;
+
+/// Um texto decodificado e, para cada byte dele, o trecho [início, fim) no texto original.
+struct Vista {
+    bytes: Vec<u8>,
+    origem: Vec<(usize, usize)>,
+}
+
+#[derive(Clone, Copy)]
+enum Decodificador {
+    Html,
+    Json,
+    Url,
+    UrlMais,
+}
+
+// Acha o segredo nas vistas decodificadas e troca o trecho original correspondente por •••
+fn trocar_normalizado(texto: &str, segredos: &[&String]) -> String {
+    let inicial = Vista {
+        bytes: texto.as_bytes().to_vec(),
+        origem: (0..texto.len()).map(|i| (i, i + 1)).collect(),
+    };
+    let mut trechos: Vec<(usize, usize)> = Vec::new();
+    let mut fila = vec![(inicial, 0usize)];
+    while let Some((vista, nivel)) = fila.pop() {
+        for s in segredos {
+            marcar(&vista, s.as_bytes(), &mut trechos);
+        }
+        if nivel == PROFUNDIDADE {
+            continue;
+        }
+        for d in [
+            Decodificador::Html,
+            Decodificador::Json,
+            Decodificador::Url,
+            Decodificador::UrlMais,
+        ] {
+            if let Some(nova) = decodificar(&vista, d) {
+                fila.push((nova, nivel + 1));
+            }
+        }
+    }
+    if trechos.is_empty() {
+        return texto.to_string();
+    }
+    trechos.sort();
+    let mut saida = String::with_capacity(texto.len());
+    let mut i = 0;
+    let mut k = 0;
+    while k < trechos.len() {
+        let (mut a, mut b) = trechos[k];
+        k += 1;
+        while k < trechos.len() && trechos[k].0 <= b {
+            b = b.max(trechos[k].1);
+            k += 1;
+        }
+        a = a.max(i);
+        while a > 0 && !texto.is_char_boundary(a) {
+            a -= 1;
+        }
+        while b < texto.len() && !texto.is_char_boundary(b) {
+            b += 1;
+        }
+        if a < i {
+            continue;
+        }
+        saida.push_str(&texto[i..a]);
+        saida.push_str(MASCARA);
+        i = b;
+    }
+    saida.push_str(&texto[i..]);
+    saida
+}
+
+// Marca os trechos originais onde a vista contém o segredo
+fn marcar(v: &Vista, segredo: &[u8], trechos: &mut Vec<(usize, usize)>) {
+    if segredo.is_empty() || v.bytes.len() < segredo.len() {
+        return;
+    }
+    let primeiro = segredo[0];
+    let mut i = 0;
+    while i + segredo.len() <= v.bytes.len() {
+        if v.bytes[i] == primeiro && &v.bytes[i..i + segredo.len()] == segredo {
+            trechos.push((v.origem[i].0, v.origem[i + segredo.len() - 1].1));
+            i += segredo.len();
+        } else {
+            i += 1;
+        }
+    }
+}
+
+// Desfaz uma camada; None quando nada muda (poda a busca)
+fn decodificar(v: &Vista, d: Decodificador) -> Option<Vista> {
+    let b = &v.bytes;
+    let gatilho = match d {
+        Decodificador::Html => b"&".as_slice(),
+        Decodificador::Json => b"\\".as_slice(),
+        Decodificador::Url => b"%".as_slice(),
+        Decodificador::UrlMais => b"+".as_slice(),
+    };
+    if !b.contains(&gatilho[0]) {
+        return None;
+    }
+    let mut nova = Vista {
+        bytes: Vec::with_capacity(b.len()),
+        origem: Vec::with_capacity(b.len()),
+    };
+    let mut mudou = false;
+    let mut i = 0;
+    while i < b.len() {
+        let lido = match d {
+            Decodificador::Html => entidade(&b[i..]),
+            Decodificador::Json => escape_json(&b[i..]),
+            Decodificador::Url | Decodificador::UrlMais => {
+                if b[i] == b'%' && i + 2 < b.len() {
+                    hexa(b[i + 1], b[i + 2]).map(|x| (vec![x], 3))
+                } else if matches!(d, Decodificador::UrlMais) && b[i] == b'+' {
+                    Some((vec![b' '], 1))
+                } else {
+                    None
+                }
+            }
+        };
+        match lido {
+            Some((saida, usados)) => {
+                let span = (v.origem[i].0, v.origem[i + usados - 1].1);
+                for x in saida {
+                    nova.bytes.push(x);
+                    nova.origem.push(span);
+                }
+                i += usados;
+                mudou = true;
+            }
+            None => {
+                nova.bytes.push(b[i]);
+                nova.origem.push(v.origem[i]);
+                i += 1;
+            }
+        }
+    }
+    mudou.then_some(nova)
+}
+
+// Uma entidade HTML no começo (&quot; &#34; &#x22; …): os bytes UTF-8 e quantos bytes leu
+fn entidade(b: &[u8]) -> Option<(Vec<u8>, usize)> {
+    if b.first() != Some(&b'&') {
+        return None;
+    }
+    let fim = b.iter().take(12).position(|&c| c == b';')?;
+    let nome = std::str::from_utf8(&b[1..fim]).ok()?;
+    let c = match nome {
+        "quot" => '"',
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "apos" => '\'',
+        "nbsp" => '\u{a0}',
+        n if n.starts_with("#x") || n.starts_with("#X") => {
+            char::from_u32(u32::from_str_radix(&n[2..], 16).ok()?)?
+        }
+        n if n.starts_with('#') => char::from_u32(n[1..].parse().ok()?)?,
+        _ => return None,
+    };
+    Some((c.to_string().into_bytes(), fim + 1))
+}
+
+// Um escape JSON no começo (\" \\ \/ \n \uXXXX com par substituto): os bytes e quantos leu
+fn escape_json(b: &[u8]) -> Option<(Vec<u8>, usize)> {
+    if b.first() != Some(&b'\\') || b.len() < 2 {
+        return None;
+    }
+    let simples = |c: char| Some((c.to_string().into_bytes(), 2));
+    match b[1] {
+        b'"' => simples('"'),
+        b'\\' => simples('\\'),
+        b'/' => simples('/'),
+        b'n' => simples('\n'),
+        b't' => simples('\t'),
+        b'r' => simples('\r'),
+        b'b' => simples('\u{8}'),
+        b'f' => simples('\u{c}'),
+        b'u' if b.len() >= 6 => {
+            let um = u16::from_str_radix(std::str::from_utf8(&b[2..6]).ok()?, 16).ok()?;
+            if (0xD800..0xDC00).contains(&um) && b.len() >= 12 && &b[6..8] == b"\\u" {
+                let dois = u16::from_str_radix(std::str::from_utf8(&b[8..12]).ok()?, 16).ok()?;
+                let c = char::decode_utf16([um, dois]).next()?.ok()?;
+                return Some((c.to_string().into_bytes(), 12));
+            }
+            let c = char::from_u32(um as u32)?;
+            Some((c.to_string().into_bytes(), 6))
+        }
+        _ => None,
+    }
+}
+// #endregion
 
 // "Basic xxx", "Bearer xxx"… em qualquer texto: a credencial some (mesmo curta ou desconhecida)
 fn credenciais(texto: &str) -> String {
@@ -198,6 +437,32 @@ fn trocar_base64(texto: &str, segredos: &[&String]) -> String {
         })
         .into_owned()
 }
+
+// Blocos base64 que decodificam para "algo:SEGREDO" (o Basic) com um segredo curto
+fn trocar_basic_curto(texto: &str, curtos: &[&String]) -> String {
+    let padrao = regex::Regex::new(r"[A-Za-z0-9+/_\-]{4,}={0,2}").expect("regex");
+    padrao
+        .replace_all(texto, |c: &regex::Captures| {
+            let limpo = c[0].trim_end_matches('=');
+            let par = [
+                base64::engine::general_purpose::STANDARD_NO_PAD.decode(limpo),
+                base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(limpo),
+            ]
+            .into_iter()
+            .flatten()
+            .filter_map(|d| String::from_utf8(d).ok())
+            .find(|d| {
+                d.split_once(':')
+                    .is_some_and(|(_, senha)| curtos.iter().any(|s| senha == s.as_str()))
+            });
+            if par.is_some() {
+                MASCARA.to_string()
+            } else {
+                c[0].to_string()
+            }
+        })
+        .into_owned()
+}
 // #endregion
 
 // #region Campos com nome de segredo
@@ -302,6 +567,41 @@ mod testes {
             ("basic 2", b64(&format!("u:{s}"))),
             ("basic 3", b64(&format!("ab:{s}"))),
             ("base64url", b64url(&format!("x:{s}"))),
+            // QA r3: html.escape do Python, só as aspas, HTML→JSON e JSON→HTML
+            (
+                "html python",
+                s.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('"', "&quot;")
+                    .replace('\'', "&#x27;"),
+            ),
+            ("só aspas", s.replace('"', "&#34;")),
+            (
+                "json de html",
+                serde_json::to_string(&html(s, false)).unwrap(),
+            ),
+            ("html de json", html(&json, false)),
+            (
+                "html hexa",
+                s.chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() {
+                            c.to_string()
+                        } else {
+                            format!("&#x{:X};", c as u32)
+                        }
+                    })
+                    .collect(),
+            ),
+            (
+                "url de json",
+                url::form_urlencoded::byte_serialize(json.as_bytes()).collect(),
+            ),
+            (
+                "json de url",
+                serde_json::to_string(&url.query().unwrap()).unwrap(),
+            ),
         ]
     }
 
@@ -332,10 +632,46 @@ mod testes {
         }
     }
 
+    // QA r3 (C1): mascarar vem antes do corte; o corte de qualquer tamanho é um prefixo do
+    // texto já mascarado, com o segredo atravessando valores longos
+    #[test]
+    fn corte_depois_da_mascara() {
+        use rand::Rng;
+        let alfabeto: Vec<char> = "abc019 \"'\\/%+&<é🦀".chars().collect();
+        let mut rng = rand::rng();
+        for _ in 0..120 {
+            let n = rng.random_range(3..12);
+            let s: String = (0..n)
+                .map(|_| alfabeto[rng.random_range(0..alfabeto.len())])
+                .collect();
+            let mut texto = "z".repeat(rng.random_range(0..400));
+            for (_, f) in codificacoes(&s) {
+                texto.push_str(&format!(" {f} "));
+                texto.push_str(&"y".repeat(rng.random_range(0..50)));
+            }
+            let _g = ativar(&[s.clone()]);
+            let inteiro = mascarar_texto(&texto, &[s.clone()]);
+            for maximo in [5, 37, 120, 300, 711, 5000] {
+                let cortado = cortar(&texto, maximo);
+                let base = cortado.split("… (").next().unwrap();
+                assert!(
+                    inteiro.starts_with(base),
+                    "corte fora do texto mascarado ({maximo}): {cortado}"
+                );
+            }
+        }
+    }
+
     // O segredo curto fica fora do texto livre, mas os campos com nome de segredo somem sempre
     #[test]
     fn curto_e_campos() {
         assert_eq!(mascarar_texto("ab xx", &["ab".into()]), "ab xx");
+        // QA r3: o Basic de usuario:Q7 some mesmo com o segredo curto
+        let basic = base64::engine::general_purpose::STANDARD.encode("usuario:Q7");
+        assert_eq!(
+            mascarar_texto(&format!("{{\"x\":\"{basic}\"}}"), &["Q7".into()]),
+            "{\"x\":\"•••\"}"
+        );
         let corpo = r#"{"usuario":"ana","dados":{"senha":"x","lista":[{"client_secret":"y"}]},"token":"z"}"#;
         let limpo = mascarar_campos_json(corpo);
         assert_eq!(

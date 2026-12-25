@@ -43,6 +43,14 @@ pub fn de_openapi(texto: &str) -> Result<Suite, String> {
         };
         for metodo in ["get", "post", "put", "patch", "delete"] {
             let Some(op) = item.get(metodo) else { continue };
+            for p in parametros(&doc, rota, op) {
+                if p.get("in").and_then(Value::as_str) == Some("path")
+                    && let Some(nome) = p.get("name").and_then(Value::as_str)
+                    && let Some(valor) = exemplo_do_parametro(&doc, &p)
+                {
+                    suite.variaveis.entry(nome.to_string()).or_insert(valor);
+                }
+            }
             casos.push(caso_da_operacao(&doc, rota, metodo, op, versao));
         }
     }
@@ -120,6 +128,15 @@ fn caso_da_operacao(doc: &Value, rota: &str, metodo: &str, op: &Value, versao: &
         url,
         ..Default::default()
     };
+    // Parâmetros de query entram no caso (com o exemplo, ou como {{variavel}} a preencher)
+    for p in parametros(doc, rota, op) {
+        if p.get("in").and_then(Value::as_str) == Some("query")
+            && let Some(nome) = p.get("name").and_then(Value::as_str)
+        {
+            let valor = exemplo_do_parametro(doc, &p).unwrap_or_else(|| format!("{{{{{nome}}}}}"));
+            pedido.query.insert(nome.to_string(), valor);
+        }
+    }
     let exemplo = op
         .pointer("/requestBody/content/application~1json/example")
         .or_else(|| op.pointer("/requestBody/content/application~1json/schema/example"));
@@ -143,6 +160,52 @@ fn caso_da_operacao(doc: &Value, rota: &str, metodo: &str, op: &Value, versao: &
         espera,
         ..Default::default()
     }
+}
+
+// Os parâmetros da operação e os do caminho (os da operação vencem), com $ref resolvido
+fn parametros(doc: &Value, rota: &str, op: &Value) -> Vec<Value> {
+    let do_caminho = doc
+        .pointer(&format!(
+            "/paths/{}/parameters",
+            rota.replace('~', "~0").replace('/', "~1")
+        ))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let da_operacao = op
+        .get("parameters")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut lista: Vec<Value> = Vec::new();
+    for p in da_operacao.iter().chain(do_caminho.iter()) {
+        let p = resolver_refs(doc, p, 0);
+        let chave = (p.get("name").cloned(), p.get("in").cloned());
+        if !lista
+            .iter()
+            .any(|x| (x.get("name").cloned(), x.get("in").cloned()) == chave)
+        {
+            lista.push(p);
+        }
+    }
+    lista
+}
+
+// O valor de exemplo de um parâmetro (example, schema.example, default ou o 1º enum)
+fn exemplo_do_parametro(doc: &Value, p: &Value) -> Option<String> {
+    let esquema = p
+        .get("schema")
+        .map(|e| resolver_refs(doc, e, 0))
+        .unwrap_or_else(|| p.clone());
+    let v = p
+        .get("example")
+        .or_else(|| esquema.get("example"))
+        .or_else(|| esquema.get("default"))
+        .or_else(|| esquema.get("enum").and_then(|l| l.get(0)))?;
+    Some(match v {
+        Value::String(t) => t.clone(),
+        outro => outro.to_string(),
+    })
 }
 
 // Troca os $ref locais (#/components/schemas/X, #/definitions/X) pelo esquema (até 8 níveis)
@@ -218,6 +281,13 @@ fn exemplo_do_esquema(e: &Value, nivel: usize) -> Value {
 // #region Postman / Insomnia / curl
 // Uma suíte por coleção: cada requisição vira um caso (status 2xx por padrão)
 pub fn de_colecao(texto: &str) -> Result<Suite, String> {
+    let bruto: Option<Value> =
+        serde_json::from_str(texto.strip_prefix('\u{feff}').unwrap_or(texto)).ok();
+    if let Some(v) = &bruto
+        && v.get("__export_format").is_some()
+    {
+        return de_insomnia(v);
+    }
     let importado = crate::modulos::http::intercambio::importar(texto)?;
     let mut suite = Suite::default();
     for w in &importado.workspaces {
@@ -228,6 +298,25 @@ pub fn de_colecao(texto: &str) -> Result<Suite, String> {
     }
     for g in &importado.globais {
         suite.variaveis.insert(g.key.clone(), g.value.clone());
+    }
+    // O bloco "variable" da coleção do Postman ({{base}} e afins)
+    for var in bruto
+        .as_ref()
+        .and_then(|v| v.get("variable"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(k) = var.get("key").and_then(Value::as_str)
+            && var.get("disabled").and_then(Value::as_bool) != Some(true)
+        {
+            let valor = match var.get("value") {
+                Some(Value::String(t)) => t.clone(),
+                Some(Value::Null) | None => String::new(),
+                Some(outro) => outro.to_string(),
+            };
+            suite.variaveis.insert(k.to_string(), valor);
+        }
     }
     if suite.casos.is_empty() {
         return Err("A coleção não tem requisições HTTP.".into());
@@ -261,6 +350,287 @@ fn juntar_requisicoes(no: &No, prefixo: &str, casos: &mut Vec<Caso>) {
         }
     }
 }
+
+// Export do Insomnia v4: os recursos se ligam por parentId (pastas = request_group); os
+// ambientes viram variáveis; {{ _.nome }} vira {{nome}}
+fn de_insomnia(v: &Value) -> Result<Suite, String> {
+    let formato = v
+        .get("__export_format")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    if formato != 4 {
+        return Err(format!(
+            "Export do Insomnia no formato {formato}: só o formato 4 é aceito (Insomnia → Export Data → Insomnia v4 JSON)."
+        ));
+    }
+    let recursos = v
+        .get("resources")
+        .and_then(Value::as_array)
+        .ok_or("O export do Insomnia não tem resources.")?;
+    let campo = |r: &Value, k: &str| r.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let por_id: std::collections::HashMap<String, &Value> =
+        recursos.iter().map(|r| (campo(r, "_id"), r)).collect();
+    let var = |t: &str| {
+        regex::Regex::new(r"\{\{\s*_\.([A-Za-z0-9_\-]+)\s*\}\}")
+            .expect("regex")
+            .replace_all(t, "{{$1}}")
+            .into_owned()
+    };
+    let mut suite = Suite::default();
+    for r in recursos {
+        match campo(r, "_type").as_str() {
+            "workspace" if suite.nome.is_empty() => suite.nome = campo(r, "name"),
+            "environment" => {
+                for (k, x) in r
+                    .get("data")
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flatten()
+                {
+                    let valor = match x {
+                        Value::String(t) => var(t),
+                        outro => outro.to_string(),
+                    };
+                    suite.variaveis.insert(k.clone(), valor);
+                }
+            }
+            _ => {}
+        }
+    }
+    for r in recursos.iter().filter(|r| campo(r, "_type") == "request") {
+        // O nome leva as pastas: "Animais / Listar"
+        let mut nomes = vec![campo(r, "name")];
+        let mut pai = campo(r, "parentId");
+        let mut voltas = 0;
+        while let Some(p) = por_id.get(&pai) {
+            if campo(p, "_type") != "request_group" || voltas > 20 {
+                break;
+            }
+            nomes.insert(0, campo(p, "name"));
+            pai = campo(p, "parentId");
+            voltas += 1;
+        }
+        let mut pedido = Pedido {
+            metodo: campo(r, "method").to_uppercase(),
+            url: var(&campo(r, "url")),
+            ..Default::default()
+        };
+        if pedido.metodo.is_empty() {
+            pedido.metodo = "GET".into();
+        }
+        for h in r
+            .get("headers")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if h.get("disabled").and_then(Value::as_bool) != Some(true)
+                && !campo(h, "name").is_empty()
+            {
+                pedido
+                    .headers
+                    .insert(campo(h, "name"), var(&campo(h, "value")));
+            }
+        }
+        for q in r
+            .get("parameters")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if q.get("disabled").and_then(Value::as_bool) != Some(true)
+                && !campo(q, "name").is_empty()
+            {
+                pedido
+                    .query
+                    .insert(campo(q, "name"), var(&campo(q, "value")));
+            }
+        }
+        if let Some(a) = r.get("authentication") {
+            match campo(a, "type").as_str() {
+                "bearer" => {
+                    pedido.headers.insert(
+                        "Authorization".into(),
+                        format!("Bearer {}", var(&campo(a, "token"))),
+                    );
+                }
+                "basic" => {
+                    use base64::Engine;
+                    let par = format!("{}:{}", campo(a, "username"), campo(a, "password"));
+                    pedido.headers.insert(
+                        "Authorization".into(),
+                        format!(
+                            "Basic {}",
+                            base64::engine::general_purpose::STANDARD.encode(par)
+                        ),
+                    );
+                }
+                _ => {}
+            }
+        }
+        if let Some(b) = r.get("body") {
+            let tipo = campo(b, "mimeType");
+            if tipo.contains("x-www-form-urlencoded") {
+                let texto: Vec<String> = b
+                    .get("params")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter(|p| p.get("disabled").and_then(Value::as_bool) != Some(true))
+                    .map(|p| {
+                        format!(
+                            "{}={}",
+                            form_com_variaveis(&var(&campo(p, "name"))),
+                            form_com_variaveis(&var(&campo(p, "value")))
+                        )
+                    })
+                    .collect();
+                pedido.corpo = Some(Value::String(texto.join("&")));
+                pedido.headers.entry("Content-Type".into()).or_insert(tipo);
+            } else if !campo(b, "text").is_empty() {
+                let t = var(&campo(b, "text"));
+                pedido.corpo = Some(if tipo.contains("json") {
+                    serde_json::from_str(&t).unwrap_or(Value::String(t))
+                } else {
+                    Value::String(t)
+                });
+                if !tipo.is_empty() {
+                    pedido.headers.entry("Content-Type".into()).or_insert(tipo);
+                }
+            }
+        }
+        let mut c = Caso {
+            nome: nomes.join(" / "),
+            pedido,
+            espera: Espera {
+                status: Some(json!("2xx")),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let base = c.nome.clone();
+        let mut n = 2;
+        while suite.casos.iter().any(|x| x.nome == c.nome) {
+            c.nome = format!("{base} ({n})");
+            n += 1;
+        }
+        suite.casos.push(c);
+    }
+    if suite.casos.is_empty() {
+        return Err("O export do Insomnia não tem requisições (_type: request).".into());
+    }
+    Ok(suite)
+}
+
+// #region Importar (tela)
+// Converte o arquivo (curl, OpenAPI, Postman, Insomnia), troca os segredos por variáveis e diz
+// o que falta preencher para a suíte rodar
+pub fn importar(texto: &str) -> Result<(Suite, Vec<String>), String> {
+    let t = texto.trim_start();
+    let mut suite = if t.starts_with("curl") {
+        let caso = de_curl(t)?;
+        Suite {
+            nome: "Importada do curl".into(),
+            casos: vec![caso],
+            ..Default::default()
+        }
+    } else {
+        match de_openapi(texto) {
+            Ok(s) => s,
+            Err(o) => de_colecao(texto).map_err(|e| {
+                if o.contains("Não é um OpenAPI") {
+                    e
+                } else {
+                    o
+                }
+            })?,
+        }
+    };
+    if suite.casos.is_empty() {
+        return Err("O arquivo não tem requisições para virar casos.".into());
+    }
+    let mut avisos = Vec::new();
+    let mut trocados = Vec::new();
+    for c in suite.casos.iter_mut() {
+        // Corpo de texto que é JSON vira JSON (o Postman guarda o raw como texto)
+        if let Some(Value::String(t)) = &c.pedido.corpo
+            && (t.trim_start().starts_with('{') || t.trim_start().starts_with('['))
+            && let Ok(v) = serde_json::from_str::<Value>(t)
+        {
+            c.pedido.corpo = Some(v);
+        }
+        for t in proteger_segredos(c) {
+            trocados.push(format!("{} ({})", t, c.nome));
+        }
+    }
+    if !trocados.is_empty() {
+        avisos.push(format!(
+            "Segredos trocados por variáveis: {}.",
+            trocados.join(", ")
+        ));
+    }
+    let faltando = variaveis_sem_valor(&suite);
+    if !faltando.is_empty() {
+        let (segredos, comuns): (Vec<&String>, Vec<&String>) = faltando
+            .iter()
+            .partition(|n| super::variaveis::nome_secreto(n));
+        let mut partes = Vec::new();
+        if !comuns.is_empty() {
+            partes.push(format!(
+                "defina em variaveis: {}",
+                comuns
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !segredos.is_empty() {
+            partes.push(format!(
+                "guarde no chaveiro e use chaveiro:NOME num ambiente: {}",
+                segredos
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        let texto = format!("Falta preencher para rodar — {}.", partes.join("; "));
+        suite.descricao = texto.clone();
+        avisos.push(texto);
+    }
+    Ok((suite, avisos))
+}
+
+// As {{variaveis}} usadas nos pedidos que a suíte não define (nem extrai, nem são dinâmicas)
+pub fn variaveis_sem_valor(suite: &Suite) -> Vec<String> {
+    let mut definidas: std::collections::BTreeSet<String> =
+        suite.variaveis.keys().cloned().collect();
+    for a in suite.ambientes.values() {
+        definidas.extend(a.keys().cloned());
+    }
+    let todos: Vec<&Caso> = suite
+        .antes
+        .iter()
+        .chain(&suite.casos)
+        .chain(&suite.depois)
+        .collect();
+    for c in &todos {
+        definidas.extend(c.extrair.keys().cloned());
+    }
+    let padrao = regex::Regex::new(r"\{\{\s*([^{}\s$][^{}]*?)\s*\}\}").expect("regex");
+    let mut faltando = std::collections::BTreeSet::new();
+    for c in &todos {
+        let texto = serde_json::to_string(&c.pedido).unwrap_or_default();
+        for m in padrao.captures_iter(&texto) {
+            if !definidas.contains(&m[1]) {
+                faltando.insert(m[1].to_string());
+            }
+        }
+    }
+    faltando.into_iter().collect()
+}
+// #endregion
 
 // Um caso a partir de um comando curl
 pub fn de_curl(texto: &str) -> Result<Caso, String> {
@@ -301,13 +671,56 @@ pub fn de_requisicao(r: &Requisicao) -> Caso {
     {
         query.insert(q.key.trim().to_string(), q.value.clone());
     }
-    let corpo = if r.body.trim().is_empty() || r.body_type == "none" {
-        None
-    } else if r.body_type == "json" {
-        Some(serde_json::from_str(&r.body).unwrap_or_else(|_| Value::String(r.body.clone())))
-    } else {
-        Some(Value::String(r.body.clone()))
+    // O corpo que a tela de fato envia, pelo tipo escolhido (QA r3: o form ficava de fora)
+    let campos_form = || {
+        r.form_data
+            .iter()
+            .filter(|f| f.enabled && !f.key.is_empty() && f.tipo != "file")
+            .map(|f| {
+                format!(
+                    "{}={}",
+                    form_com_variaveis(&f.key),
+                    form_com_variaveis(&f.value)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("&")
     };
+    let mut tipo_padrao = None;
+    let corpo = match r.body_type.as_str() {
+        "none" | "ws" | "binary" => None,
+        "urlencoded" => {
+            tipo_padrao = Some("application/x-www-form-urlencoded");
+            let texto = campos_form();
+            (!texto.is_empty()).then_some(Value::String(texto))
+        }
+        // multipart não cabe numa suíte: os campos de texto vão como form-urlencoded, com aviso no nome
+        "form-data" => {
+            tipo_padrao = Some("application/x-www-form-urlencoded");
+            let texto = campos_form();
+            (!texto.is_empty()).then_some(Value::String(texto))
+        }
+        "graphql" => Some(json!({
+            "query": r.graphql_query.clone().unwrap_or_default(),
+            "variables": r
+                .graphql_variables
+                .as_deref()
+                .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                .unwrap_or_else(|| json!({})),
+        })),
+        _ if r.body.trim().is_empty() => None,
+        "json" => {
+            Some(serde_json::from_str(&r.body).unwrap_or_else(|_| Value::String(r.body.clone())))
+        }
+        _ => Some(Value::String(r.body.clone())),
+    };
+    if let Some(t) = tipo_padrao
+        && !headers
+            .keys()
+            .any(|k| k.eq_ignore_ascii_case("content-type"))
+    {
+        headers.insert("Content-Type".into(), t.into());
+    }
     Caso {
         nome: r.name.clone(),
         pedido: Pedido {
@@ -356,6 +769,27 @@ pub fn de_resposta(pedido: Pedido, nome: &str, status: u16, tempo_ms: u128, corp
         espera,
         ..Default::default()
     }
+}
+
+// Codifica para form-urlencoded, mas deixa {{variaveis}} como estão (a suíte troca depois)
+fn form_com_variaveis(texto: &str) -> String {
+    let mut saida = String::new();
+    let mut resto = texto;
+    while let Some(i) = resto.find("{{") {
+        saida.extend(url::form_urlencoded::byte_serialize(resto[..i].as_bytes()));
+        match resto[i..].find("}}") {
+            Some(f) => {
+                saida.push_str(&resto[i..i + f + 2]);
+                resto = &resto[i + f + 2..];
+            }
+            None => {
+                saida.extend(url::form_urlencoded::byte_serialize(resto[i..].as_bytes()));
+                resto = "";
+            }
+        }
+    }
+    saida.extend(url::form_urlencoded::byte_serialize(resto.as_bytes()));
+    saida
 }
 
 // O esquema de um valor: objeto com required, lista pelo primeiro item
@@ -431,13 +865,32 @@ fn para_yaml(v: &Value) -> serde_yaml::Value {
 // Troca valores secretos do pedido por variáveis ({{token}}, {{x_api_key}}…) e diz quais trocou
 pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
     use super::variaveis::nome_secreto;
-    let variavel = |nome: &str| {
-        let v: String = nome
+    // Nome da variável pelo nome do campo; o mesmo nome com valor diferente (senha da URL e
+    // senha do corpo) ganha _2, _3… para o teste não mandar o mesmo valor nos dois lugares
+    let usados: std::cell::RefCell<BTreeMap<String, String>> = Default::default();
+    let variavel = |nome: &str, valor: &str| {
+        let base: String = nome
             .to_ascii_lowercase()
             .chars()
             .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
             .collect();
-        format!("{{{{{v}}}}}")
+        let mut u = usados.borrow_mut();
+        let mut n = 1;
+        loop {
+            let candidato = if n == 1 {
+                base.clone()
+            } else {
+                format!("{base}_{n}")
+            };
+            match u.get(&candidato) {
+                Some(v) if v == valor => return format!("{{{{{candidato}}}}}"),
+                Some(_) => n += 1,
+                None => {
+                    u.insert(candidato.clone(), valor.to_string());
+                    return format!("{{{{{candidato}}}}}");
+                }
+            }
+        }
     };
     let mut trocados = Vec::new();
     for (nome, valor) in caso.pedido.headers.iter_mut() {
@@ -446,16 +899,16 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
         }
         let novo = if nome.eq_ignore_ascii_case("authorization") {
             match valor.split_once(' ') {
-                Some((esquema, _)) if esquema.eq_ignore_ascii_case("bearer") => {
-                    "Bearer {{token}}".to_string()
+                Some((esquema, credencial)) if esquema.eq_ignore_ascii_case("bearer") => {
+                    format!("Bearer {}", variavel("token", credencial))
                 }
-                Some((esquema, _)) if esquema.eq_ignore_ascii_case("basic") => {
-                    "Basic {{basic}}".to_string()
+                Some((esquema, credencial)) if esquema.eq_ignore_ascii_case("basic") => {
+                    format!("Basic {}", variavel("basic", credencial))
                 }
-                _ => "{{token}}".to_string(),
+                _ => variavel("token", valor),
             }
         } else if nome_secreto(nome) {
-            variavel(nome)
+            variavel(nome, valor)
         } else {
             continue;
         };
@@ -464,7 +917,7 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
     }
     for (nome, valor) in caso.pedido.query.iter_mut() {
         if nome_secreto(nome) && !valor.contains("{{") && !valor.trim().is_empty() {
-            *valor = variavel(nome);
+            *valor = variavel(nome, valor);
             trocados.push(format!("?{nome}"));
         }
     }
@@ -499,7 +952,7 @@ pub fn proteger_segredos(caso: &mut Caso) -> Vec<String> {
 // Pares chave=valor (query ou form): os de nome secreto viram {{variavel}}
 fn trocar_pares(
     texto: &str,
-    variavel: &dyn Fn(&str) -> String,
+    variavel: &dyn Fn(&str, &str) -> String,
     prefixo: &str,
     trocados: &mut Vec<String>,
 ) -> String {
@@ -510,7 +963,7 @@ fn trocar_pares(
                 if super::variaveis::nome_secreto(k) && !v.is_empty() && !v.contains("{{") =>
             {
                 trocados.push(format!("{prefixo}{k}"));
-                format!("{k}={}", variavel(k))
+                format!("{k}={}", variavel(k, v))
             }
             _ => par.to_string(),
         })
@@ -522,7 +975,7 @@ fn trocar_pares(
 fn trocar_no_json(
     v: &mut Value,
     caminho: &str,
-    variavel: &dyn Fn(&str) -> String,
+    variavel: &dyn Fn(&str, &str) -> String,
     trocados: &mut Vec<String>,
 ) {
     match v {
@@ -536,7 +989,11 @@ fn trocar_no_json(
                 let literal = matches!(x, Value::String(t) if !t.is_empty() && !t.contains("{{"))
                     || x.is_number();
                 if super::variaveis::nome_secreto(k) && literal {
-                    *x = Value::String(variavel(k));
+                    let original = match &*x {
+                        Value::String(t) => t.clone(),
+                        outro => outro.to_string(),
+                    };
+                    *x = Value::String(variavel(k, &original));
                     trocados.push(format!("corpo.{aqui}"));
                 } else {
                     trocar_no_json(x, &aqui, variavel, trocados);
@@ -706,9 +1163,74 @@ components:
             "{yaml3}"
         );
         assert!(yaml3.contains("grant_type=password"), "{yaml3}");
+        // QA r3 (M4): mesmo nome com valores diferentes vira variáveis diferentes
+        let mut dois = de_resposta(
+            Pedido {
+                metodo: "POST".into(),
+                url: "http://h/v?senha=QAS-3&client_secret=CQ-1".into(),
+                corpo: Some(
+                    json!({"conta": {"senha": "QASENHA-666"}, "client_secret": "CB-2", "senha": "QAS-3"}),
+                ),
+                ..Default::default()
+            },
+            "D",
+            200,
+            10,
+            b"{}",
+        );
+        proteger_segredos(&mut dois);
+        let y = caso_em_yaml(&dois).unwrap();
+        assert!(
+            y.contains("senha={{senha}}") && y.contains("client_secret={{client_secret}}"),
+            "{y}"
+        );
+        assert!(
+            y.contains("{{senha_2}}") && y.contains("{{client_secret_2}}"),
+            "{y}"
+        );
+        assert_eq!(
+            y.matches("{{senha}}").count(),
+            2,
+            "o mesmo valor reusa a variável: {y}"
+        );
         // E o YAML volta a ser uma suíte válida
         let suite = format!("casos:\n{yaml}");
         super::super::suite::ler_texto(&suite, "v.yaml").unwrap();
+    }
+
+    // QA r3 (A2): o corpo form-urlencoded que a tela envia vai para o caso (não o JSON antigo)
+    #[test]
+    fn virar_teste_usa_o_form_enviado() {
+        let r: Requisicao = serde_json::from_value(json!({
+            "id": "1", "name": "Form", "method": "POST", "url": "http://h/v",
+            "body": "{\"velho\": \"json\"}", "bodyType": "urlencoded",
+            "formData": [
+                {"id": "a", "key": "usuario", "value": "ana maria", "type": "text", "enabled": true},
+                {"id": "b", "key": "senha", "value": "QAFS-1", "type": "text", "enabled": true},
+                {"id": "c", "key": "SECRET_KEY", "value": "QAFSK-4", "type": "text", "enabled": true},
+                {"id": "d", "key": "desligado", "value": "x", "type": "text", "enabled": false},
+                {"id": "e", "key": "base", "value": "{{base}}/a", "type": "text", "enabled": true}
+            ]
+        }))
+        .unwrap();
+        let mut caso = de_requisicao(&r);
+        assert_eq!(
+            caso.pedido.corpo,
+            Some(json!(
+                "usuario=ana+maria&senha=QAFS-1&SECRET_KEY=QAFSK-4&base={{base}}%2Fa"
+            ))
+        );
+        assert_eq!(
+            caso.pedido.headers["Content-Type"],
+            "application/x-www-form-urlencoded"
+        );
+        proteger_segredos(&mut caso);
+        let y = caso_em_yaml(&caso).unwrap();
+        assert!(
+            !y.contains("QAFS-1") && !y.contains("QAFSK-4") && !y.contains("velho"),
+            "{y}"
+        );
+        assert!(y.contains("usuario=ana+maria"), "{y}");
     }
 }
 // #endregion

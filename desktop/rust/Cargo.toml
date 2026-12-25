@@ -72,11 +72,6 @@ debug = false
 
 # aylis:render: o renderizador de cada plataforma (Projeto → Opções; a IDE reescreve este bloco)
 # Windows: Direct2D
-# Ctrl+C no `aura_fetch testar`: a 1ª vez roda a limpeza, a 2ª sai na hora
-[target.'cfg(unix)'.dependencies]
-signal-hook-registry = "1.4"
-libc = "0.2"
-
 [target.'cfg(windows)'.dependencies]
 aylis = { version = "0.26.0", default-features = false, features = ["d2d"] }
 
@@ -97,6 +92,11 @@ aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", 
 aylis = { version = "0.26.0", default-features = false, features = ["skia-metal", "skia-cpu"] }
 
 # aylis:render-end
+
+# Ctrl+C no `aura_fetch testar`: a 1ª vez roda a limpeza, a 2ª sai na hora
+[target.'cfg(unix)'.dependencies]
+signal-hook-registry = "1.4"
+libc = "0.2"
 
 # Tamanho da tela pelo X11 (RandR) quando o Aylis ainda não sabe o do monitor (fora do bloco
 # gerado pelo aylis, que reescreve as dependências de render)

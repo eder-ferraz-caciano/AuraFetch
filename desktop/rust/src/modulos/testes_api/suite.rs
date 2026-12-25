@@ -364,6 +364,30 @@ fn traduzir_erro_yaml(erro: &str) -> String {
     for (de, para) in [
         ("unknown field", "campo desconhecido"),
         (
+            "expected struct Caso",
+            "esperava um caso (com nome e pedido)",
+        ),
+        ("expected struct Suite", "esperava uma suíte (com casos)"),
+        ("expected struct Pedido", "esperava um pedido (com url)"),
+        (
+            "expected struct Espera",
+            "esperava o bloco espera (status, json…)",
+        ),
+        (
+            "expected struct RegraJson",
+            "esperava uma regra json (caminho e um comparador)",
+        ),
+        (
+            "expected a sequence",
+            "esperava uma lista (- item ou [ … ])",
+        ),
+        ("expected a map", "esperava campos (chave: valor)"),
+        ("expected a string", "esperava um texto"),
+        ("invalid type: string", "tipo errado: veio um texto"),
+        ("invalid type: sequence", "tipo errado: veio uma lista"),
+        ("invalid type: map", "tipo errado: vieram campos"),
+        ("invalid type: integer", "tipo errado: veio um número"),
+        (
             "invalid value: integer `-",
             "número negativo não vale aqui: `-",
         ),
@@ -520,6 +544,12 @@ casos:
         // Mensagens do YAML em português e com linha
         let e = erro("casos:\n  - nome: A\n    pedido: { url: http://x, prazo_ms: -5 }\n");
         assert!(!e.contains("u64") && e.contains("linha"), "{e}");
+        // Sem jargão do serde (QA r3)
+        let e = erro("casos:\n  - texto solto\n");
+        assert!(
+            !e.contains("struct") && e.contains("esperava um caso"),
+            "{e}"
+        );
         // A posição aparece uma vez só (QA r2)
         let e = erro("casos:\n  - nome: A\n    pedido: { url: http://x, stauts: 1 }\n");
         assert_eq!(e.matches("linha 3").count(), 1, "{e}");

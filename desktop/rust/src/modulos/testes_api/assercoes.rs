@@ -156,7 +156,7 @@ pub fn avaliar(espera: &Espera, r: &Resposta) -> Vec<Verificacao> {
             descricao: "corpo contém".into(),
             passou: texto.contains(trecho.as_str()),
             esperado: trecho.clone(),
-            obtido: crate::compartilhado::texto::encurtar(&texto, 300),
+            obtido: super::mascara::cortar(&texto, 300),
             diff: Vec::new(),
         });
     }
@@ -454,7 +454,7 @@ fn texto(v: &Value) -> String {
 
 // O valor curto para a tela
 fn encurtar(v: &Value) -> String {
-    crate::compartilhado::texto::encurtar(&v.to_string(), 200)
+    super::mascara::cortar(&v.to_string(), 200)
 }
 
 // O valor é do tipo pedido (integer: número sem parte decimal)

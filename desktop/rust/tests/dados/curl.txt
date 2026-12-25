@@ -1,0 +1,1 @@
+curl -X POST 'http://127.0.0.1:8791/e?api_key=CURLKEY-1' -H 'Authorization: Basic dTpDVVJMUFc=' -H 'Content-Type: application/json' --data '{"conta":{"senha":"CURLSENHA-2","nome":"ção"}}'

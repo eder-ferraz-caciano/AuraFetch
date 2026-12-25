@@ -154,7 +154,12 @@ pub fn testar(args: &[String]) -> i32 {
     };
     vigiar_ctrl_c(opcoes.interromper.clone());
     // Ambiente que nenhuma suíte tem é erro de comando (2), não falha de teste
+    // Nenhuma suíte com ambientes: o -a é ignorado (como na tela), com um aviso
     if let Some(amb) = &comando.ambiente
+        && entradas.iter().all(|e| e.suite.ambientes.is_empty())
+    {
+        eprintln!("Aviso: nenhuma suíte tem ambientes; \"-a {amb}\" foi ignorado.");
+    } else if let Some(amb) = &comando.ambiente
         && !entradas.iter().any(|e| e.suite.ambientes.contains_key(amb))
     {
         let mut todos: Vec<&str> = entradas

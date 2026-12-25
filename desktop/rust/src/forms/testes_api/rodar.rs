@@ -40,21 +40,26 @@ impl FrmTestesApi {
             return;
         }
         let cancelar = Arc::new(AtomicBool::new(false));
+        let forcar = Arc::new(AtomicBool::new(false));
         let opcoes = Opcoes {
             ambiente: self.ambiente(ui),
             paralelo: if self.chkParalelo.checked(ui) { 4 } else { 1 },
             parar_na_falha: self.chkPararNaFalha.checked(ui),
             atualizar_snapshots: pedido.atualizar_snapshots,
             so_caso: pedido.caso.clone(),
-            cancelar: cancelar.clone(),
-            ..Default::default()
+            interromper: cancelar.clone(),
+            cancelar: forcar.clone(),
         };
         self.data.ultimo_pedido = Some(Pedido { atualizar_snapshots: false, ..pedido });
         self.data.cancelar = Some(cancelar);
+        self.data.forcar = Some(forcar);
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         let andamento = Arc::new(Mutex::new(Vec::new()));
         self.data.andamento = andamento.clone();
+        // A execução anterior sai da tela: o que aparece agora é desta
+        self.limpar_resultado(ui);
+        self.data.execucao = None;
         self.lblResumo.set_text(ui, "Rodando…");
         self.tmrExecucao.set_enabled(ui, true);
         self.mostrar_estado(ui);
@@ -80,6 +85,7 @@ impl FrmTestesApi {
                         return;
                     }
                     form.data.cancelar = None;
+                    form.data.forcar = None;
                     form.tmrExecucao.set_enabled(ui, false);
                     let passou = e.passou();
                     let resumo = resumo(&e);
@@ -188,6 +194,12 @@ impl FrmTestesApi {
             _ => "Rodar caso".into(),
         };
         self.btnRodarCaso.set_text(ui, rotulo);
+        // O botão diz qual suíte roda (antes rodava "a aberta" sem dizer qual)
+        let suite = self.data.aberta.and_then(|i| self.data.suites.get(i)).and_then(|c| c.suite.as_ref().ok()).map(|s| s.nome.clone());
+        self.btnRodarSuite.set_text(ui, match suite {
+            Some(n) if aberta_ok => format!("Rodar \"{}\"", crate::compartilhado::texto::encurtar(&n, 18)),
+            _ => "Rodar suíte".into(),
+        });
         let pasta = match &self.data.pasta {
             Some(p) => format!("{} · {}", p.display(), crate::compartilhado::texto::plural(self.data.suites.len(), "suíte", "suítes")),
             None => String::new(),
