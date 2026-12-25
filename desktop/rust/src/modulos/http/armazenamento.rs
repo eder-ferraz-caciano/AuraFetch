@@ -15,25 +15,36 @@ pub fn usar_pasta(pasta: PathBuf) {
     let _ = PASTA_FIXA.set(pasta);
 }
 
-// A pasta de dados do app (AURAFETCH_DADOS troca, para QA)
-pub fn pasta_dados() -> PathBuf {
+// A pasta de dados do app (AURAFETCH_DADOS troca, para QA). Sem HOME nem XDG_DATA_HOME
+// é erro: a pasta temporária perderia a coleção no próximo boot sem ninguém saber
+pub fn pasta_dados() -> Result<PathBuf, String> {
     if let Some(pasta) = PASTA_FIXA.get() {
-        return pasta.clone();
+        return Ok(pasta.clone());
     }
-    if let Some(pasta) = std::env::var_os("AURAFETCH_DADOS").filter(|v| !v.is_empty()) {
-        return PathBuf::from(pasta);
+    let var = |nome: &str| std::env::var_os(nome).filter(|v| !v.is_empty());
+    escolher_pasta(var("AURAFETCH_DADOS"), var("XDG_DATA_HOME"), var("HOME"))
+}
+
+// A regra da pasta de dados, separada das variáveis de ambiente (para testar)
+fn escolher_pasta(
+    dados: Option<std::ffi::OsString>,
+    xdg: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> Result<PathBuf, String> {
+    if let Some(pasta) = dados {
+        return Ok(PathBuf::from(pasta));
     }
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-        .unwrap_or_else(std::env::temp_dir);
-    base.join("aurafetch")
+    xdg.map(PathBuf::from)
+        .or_else(|| home.map(|h| PathBuf::from(h).join(".local/share")))
+        .map(|base| base.join("aurafetch"))
+        .ok_or_else(|| {
+            "Não sei onde gravar a coleção: HOME e XDG_DATA_HOME estão vazios (defina um deles, ou AURAFETCH_DADOS).".into()
+        })
 }
 
 // O arquivo da coleção
-pub fn arquivo_padrao() -> PathBuf {
-    pasta_dados().join("workspace.json")
+pub fn arquivo_padrao() -> Result<PathBuf, String> {
+    Ok(pasta_dados()?.join("workspace.json"))
 }
 // #endregion
 
@@ -118,6 +129,21 @@ fn erro_json(erro: &serde_json::Error) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // Sem HOME nem XDG_DATA_HOME é erro, nunca a pasta temporária (B5)
+    #[test]
+    fn sem_home_e_erro_explicito() {
+        let erro = escolher_pasta(None, None, None).unwrap_err();
+        assert!(erro.contains("HOME"), "{erro}");
+        assert_eq!(
+            escolher_pasta(None, None, Some("/home/x".into())).unwrap(),
+            PathBuf::from("/home/x/.local/share/aurafetch")
+        );
+        assert_eq!(
+            escolher_pasta(Some("/d".into()), None, None).unwrap(),
+            PathBuf::from("/d")
+        );
+    }
 
     #[test]
     fn grava_le_e_comeca_com_exemplo() {

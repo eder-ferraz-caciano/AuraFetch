@@ -38,19 +38,59 @@ pub fn backend() -> &'static str {
     }
 }
 
-// Escreve a linha de início e, no Wayland com X11 disponível, liga o vigia
+/// O que o AURAFETCH_BACKEND pede.
+#[derive(Debug, PartialEq)]
+pub enum Escolha {
+    /// Sem a variável: Wayland quando houver, com o vigia que cai para o X11.
+    Automatico,
+    /// Força o X11 (tira o WAYLAND_DISPLAY antes de abrir a janela).
+    X11,
+    /// Força o Wayland: sem o vigia, não cai para o X11.
+    Wayland,
+    /// Valor que não existe (o app segue no automático e avisa).
+    Invalida(String),
+}
+
+// Lê o AURAFETCH_BACKEND (x11, wayland; vazio ou ausente é o automático)
+pub fn escolha(valor: Option<&str>) -> Escolha {
+    match valor.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("") | Some("auto") => Escolha::Automatico,
+        Some("x11") | Some("xorg") | Some("xwayland") => Escolha::X11,
+        Some("wayland") => Escolha::Wayland,
+        Some(outro) => Escolha::Invalida(outro.to_string()),
+    }
+}
+
+// Escreve a linha de início (com o motivo do backend) e, no Wayland automático, liga o vigia
 pub fn vigiar_abertura() {
     let caiu = std::env::var_os(MARCA_X11).is_some();
-    eprintln!(
-        "aurafetch[inicio] backend gráfico: {}{}",
-        backend(),
-        if caiu {
-            " (reaberto pelo X11 porque o Wayland não abriu a janela)"
-        } else {
-            ""
+    let pedido = escolha(std::env::var("AURAFETCH_BACKEND").ok().as_deref());
+    let motivo = match &pedido {
+        Escolha::X11 if std::env::var_os("WAYLAND_DISPLAY").is_some() => {
+            // SAFETY: ainda no começo do main, antes de qualquer outra thread existir
+            unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
+            " (AURAFETCH_BACKEND=x11)".to_string()
         }
-    );
-    if backend() != "wayland" || std::env::var_os("DISPLAY").is_none() || caiu {
+        Escolha::X11 => " (AURAFETCH_BACKEND=x11)".to_string(),
+        Escolha::Wayland => " (AURAFETCH_BACKEND=wayland: sem cair para o X11)".to_string(),
+        Escolha::Invalida(v) => format!(
+            " (AURAFETCH_BACKEND=\"{v}\" não existe: use x11 ou wayland; segue no automático)"
+        ),
+        Escolha::Automatico if caiu => {
+            " (reaberto pelo X11 porque o Wayland não abriu a janela)".to_string()
+        }
+        Escolha::Automatico => match backend() {
+            "wayland" => " (automático: há WAYLAND_DISPLAY; cai para o X11 se não abrir)".into(),
+            "x11" => " (automático: só há DISPLAY)".into(),
+            _ => String::new(),
+        },
+    };
+    eprintln!("aurafetch[inicio] backend gráfico: {}{motivo}", backend());
+    if backend() != "wayland"
+        || std::env::var_os("DISPLAY").is_none()
+        || caiu
+        || pedido == Escolha::Wayland
+    {
         return;
     }
     std::thread::spawn(|| {
@@ -232,6 +272,15 @@ fn reabrir_em_x11() {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // O AURAFETCH_BACKEND aceita x11 e wayland; o resto avisa e fica no automático
+    #[test]
+    fn escolha_do_backend() {
+        assert_eq!(escolha(None), Escolha::Automatico);
+        assert_eq!(escolha(Some(" X11 ")), Escolha::X11);
+        assert_eq!(escolha(Some("wayland")), Escolha::Wayland);
+        assert_eq!(escolha(Some("mir")), Escolha::Invalida("mir".into()));
+    }
 
     #[test]
     fn centro_da_area() {

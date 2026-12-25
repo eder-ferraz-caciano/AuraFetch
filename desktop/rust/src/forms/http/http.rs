@@ -149,7 +149,17 @@ impl FrmHttp {
             return;
         }
         self.data.carregado = true;
-        self.data.arquivo = armazenamento::arquivo_padrao();
+        self.data.arquivo = match armazenamento::arquivo_padrao() {
+            Ok(arquivo) => arquivo,
+            Err(erro) => {
+                // Sem pasta de dados: a tela abre, mas avisa que nada será gravado
+                self.aviso(ui, &format!("✖ {erro} A coleção não será gravada."));
+                self.log(ui, &format!("✖ {erro}"));
+                self.data.arquivo = PathBuf::new();
+                self.redesenhar_arvore(ui);
+                return;
+            }
+        };
         match armazenamento::carregar(&self.data.arquivo) {
             Ok(mut banco) => {
                 // As marcas do chaveiro voltam a ser as senhas e tokens
