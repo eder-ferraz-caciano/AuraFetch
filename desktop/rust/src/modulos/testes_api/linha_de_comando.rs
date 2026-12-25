@@ -1,0 +1,288 @@
+//! A linha de comando, sem abrir janela: `aura_fetch testar suites/ --ambiente dev`.
+//! Sai com 0 se tudo passou, 1 se algo falhou e 2 se o comando estava errado.
+
+use std::io::{IsTerminal, Read};
+use std::path::PathBuf;
+
+use super::execucao::{self, Entrada, Opcoes};
+use super::{historico, relatorio, suite, variaveis};
+
+// #region Tipos
+/// O texto de ajuda.
+pub const AJUDA: &str = "\
+Uso: aura_fetch testar <suíte.yaml | pasta>... [opções]
+
+Roda suítes de testes de API sem abrir a janela.
+
+Opções:
+  -a, --ambiente NOME       ambiente da suíte (dev, homolog…)
+  -c, --caso NOME           só este caso (o preparo e a limpeza rodam)
+  -p, --paralelo N          até N suítes ao mesmo tempo (padrão 1)
+  -f, --parar-na-falha      para na primeira falha
+      --atualizar-snapshots aceita as respostas de agora como snapshot
+      --html ARQUIVO        grava o relatório HTML
+      --junit ARQUIVO       grava o relatório JUnit XML (para o CI)
+      --sem-cores           sem cores no terminal
+      --sem-historico       não grava no histórico do app
+  -h, --ajuda               mostra esta ajuda
+
+Segredos: \"chaveiro:nome\" na suíte lê do chaveiro do sistema; no CI use \"env:NOME\".
+Para guardar um segredo no chaveiro: echo -n valor | aura_fetch segredo NOME
+
+Saída: 0 tudo passou · 1 algo falhou · 2 comando ou suíte inválidos.
+";
+
+/// O comando lido dos argumentos.
+#[derive(Debug, Default, PartialEq)]
+pub struct Comando {
+    pub alvos: Vec<PathBuf>,
+    pub ambiente: Option<String>,
+    pub caso: Option<String>,
+    pub paralelo: usize,
+    pub parar_na_falha: bool,
+    pub atualizar_snapshots: bool,
+    pub html: Option<PathBuf>,
+    pub junit: Option<PathBuf>,
+    pub sem_cores: bool,
+    pub sem_historico: bool,
+    pub ajuda: bool,
+}
+// #endregion
+
+// #region Entrada
+// Os argumentos depois de "testar" viram o comando
+pub fn ler_argumentos(args: &[String]) -> Result<Comando, String> {
+    let mut c = Comando {
+        paralelo: 1,
+        ..Default::default()
+    };
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        let mut valor = |nome: &str| -> Result<String, String> {
+            i += 1;
+            args.get(i)
+                .cloned()
+                .ok_or_else(|| format!("{nome} precisa de um valor."))
+        };
+        match a {
+            "-a" | "--ambiente" => c.ambiente = Some(valor(a)?),
+            "-c" | "--caso" => c.caso = Some(valor(a)?),
+            "-p" | "--paralelo" => {
+                let v = valor(a)?;
+                c.paralelo = v
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=32).contains(n))
+                    .ok_or_else(|| format!("--paralelo {v}: use um número de 1 a 32."))?;
+            }
+            "-f" | "--parar-na-falha" => c.parar_na_falha = true,
+            "--atualizar-snapshots" => c.atualizar_snapshots = true,
+            "--html" => c.html = Some(PathBuf::from(valor(a)?)),
+            "--junit" => c.junit = Some(PathBuf::from(valor(a)?)),
+            "--sem-cores" => c.sem_cores = true,
+            "--sem-historico" => c.sem_historico = true,
+            "-h" | "--ajuda" | "--help" => c.ajuda = true,
+            outro if outro.starts_with('-') => return Err(format!("Opção desconhecida: {outro}")),
+            alvo => c.alvos.push(PathBuf::from(alvo)),
+        }
+        i += 1;
+    }
+    if c.alvos.is_empty() && !c.ajuda {
+        return Err("Diga qual suíte (arquivo .yaml) ou pasta rodar.".into());
+    }
+    Ok(c)
+}
+
+// As suítes dos alvos (pasta: todas as de dentro); erro de leitura para tudo
+pub fn carregar(alvos: &[PathBuf]) -> Result<Vec<Entrada>, String> {
+    let mut entradas = Vec::new();
+    for alvo in alvos {
+        let arquivos = if alvo.is_dir() {
+            suite::arquivos_da_pasta(alvo)?
+        } else {
+            vec![alvo.clone()]
+        };
+        if arquivos.is_empty() {
+            return Err(format!(
+                "{}: nenhuma suíte (.yaml, .yml ou .json) na pasta.",
+                alvo.display()
+            ));
+        }
+        for a in arquivos {
+            entradas.push(Entrada {
+                suite: suite::ler_arquivo(&a)?,
+                arquivo: Some(a),
+            });
+        }
+    }
+    Ok(entradas)
+}
+// #endregion
+
+// #region Execução
+// Roda `aura_fetch testar …` e devolve o código de saída
+pub fn testar(args: &[String]) -> i32 {
+    let comando = match ler_argumentos(args) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("{e}\n\n{AJUDA}");
+            return 2;
+        }
+    };
+    if comando.ajuda {
+        print!("{AJUDA}");
+        return 0;
+    }
+    let entradas = match carregar(&comando.alvos) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let cores = !comando.sem_cores
+        && std::io::stdout().is_terminal()
+        && std::env::var_os("NO_COLOR").is_none();
+    let opcoes = Opcoes {
+        ambiente: comando.ambiente.clone(),
+        paralelo: comando.paralelo,
+        parar_na_falha: comando.parar_na_falha,
+        atualizar_snapshots: comando.atualizar_snapshots,
+        so_caso: comando.caso.clone(),
+        ..Default::default()
+    };
+    if let Some(nome) = &comando.caso
+        && !entradas
+            .iter()
+            .any(|e| e.suite.casos.iter().any(|c| &c.nome == nome))
+    {
+        eprintln!("Nenhuma suíte tem o caso \"{nome}\".");
+        return 2;
+    }
+    let andamento = |suite: &str, c: &execucao::ResultadoCaso| {
+        if !cores {
+            return;
+        }
+        let marca = if c.pulado.is_some() {
+            "○"
+        } else if c.passou {
+            "✓"
+        } else {
+            "✗"
+        };
+        eprint!("\r\x1b[2K{marca} {suite} · {}", c.nome);
+    };
+    let execucao = execucao::rodar(
+        entradas,
+        &opcoes,
+        &variaveis::segredo_do_chaveiro,
+        &andamento,
+    );
+    if cores {
+        eprint!("\r\x1b[2K");
+    }
+    print!("{}", relatorio::texto(&execucao, cores));
+    let mut codigo = if execucao.passou() { 0 } else { 1 };
+    for (destino, conteudo) in [
+        (
+            &comando.html,
+            comando.html.as_ref().map(|_| relatorio::html(&execucao)),
+        ),
+        (
+            &comando.junit,
+            comando.junit.as_ref().map(|_| relatorio::junit(&execucao)),
+        ),
+    ] {
+        if let (Some(arquivo), Some(texto)) = (destino, conteudo) {
+            match std::fs::write(arquivo, texto) {
+                Ok(()) => println!("Relatório: {}", arquivo.display()),
+                Err(e) => {
+                    eprintln!(
+                        "{}",
+                        crate::compartilhado::arquivo::erro_gravacao(
+                            &e,
+                            &arquivo.to_string_lossy()
+                        )
+                    );
+                    codigo = codigo.max(2);
+                }
+            }
+        }
+    }
+    if !comando.sem_historico
+        && let Ok(pasta) = historico::pasta_padrao()
+        && let Err(e) = historico::gravar(&pasta, &execucao)
+    {
+        eprintln!("Histórico: {e}");
+    }
+    codigo
+}
+
+// `aura_fetch segredo NOME`: guarda no chaveiro o valor lido da entrada padrão
+pub fn segredo(args: &[String]) -> i32 {
+    let Some(nome) = args.first().filter(|n| !n.starts_with('-')) else {
+        eprintln!("Uso: echo -n valor | aura_fetch segredo NOME");
+        return 2;
+    };
+    let mut valor = String::new();
+    if std::io::stdin().is_terminal() {
+        eprintln!("Digite o valor e tecle Ctrl+D:");
+    }
+    if std::io::stdin().read_to_string(&mut valor).is_err() {
+        eprintln!("Não li a entrada padrão.");
+        return 2;
+    }
+    let valor = valor.trim_end_matches(['\n', '\r']);
+    if valor.is_empty() {
+        eprintln!("O valor está vazio: nada foi guardado.");
+        return 2;
+    }
+    match variaveis::guardar_segredo(nome, valor) {
+        Ok(()) => {
+            println!("Guardado no chaveiro: \"{nome}\" (use chaveiro:{nome} na suíte).");
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    // Argumentos lidos; os errados explicam
+    #[test]
+    fn argumentos() {
+        let a = |s: &str| s.split_whitespace().map(String::from).collect::<Vec<_>>();
+        let c = ler_argumentos(&a("suites -a dev -p 4 -f --junit r.xml")).unwrap();
+        assert_eq!(c.alvos, vec![PathBuf::from("suites")]);
+        assert_eq!(
+            (c.ambiente.as_deref(), c.paralelo, c.parar_na_falha),
+            (Some("dev"), 4, true)
+        );
+        assert_eq!(c.junit, Some(PathBuf::from("r.xml")));
+        assert!(ler_argumentos(&a("x -p 0")).unwrap_err().contains("1 a 32"));
+        assert!(
+            ler_argumentos(&a("x --nada"))
+                .unwrap_err()
+                .contains("desconhecida")
+        );
+        assert!(
+            ler_argumentos(&a("-a dev"))
+                .unwrap_err()
+                .contains("qual suíte")
+        );
+        assert!(
+            ler_argumentos(&a("x -a"))
+                .unwrap_err()
+                .contains("precisa de um valor")
+        );
+    }
+}
+// #endregion

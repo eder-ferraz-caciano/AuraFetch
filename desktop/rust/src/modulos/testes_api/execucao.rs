@@ -1,0 +1,555 @@
+//! Roda suítes: o preparo (antes), os casos em ordem (as extrações de um valem para os
+//! seguintes), a limpeza (depois, mesmo com falha). Várias suítes podem rodar em paralelo;
+//! dentro da suíte a ordem é a do arquivo, porque um caso pode depender do anterior.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::assercoes::{self, Verificacao};
+use super::snapshot;
+use super::suite::{Caso, Suite};
+use super::variaveis::{self, Variaveis};
+use crate::modulos::http::envio::{self, Resposta};
+use crate::modulos::http::montagem;
+use crate::modulos::http::runner::no_caminho;
+
+// #region Tipos
+/// Como rodar.
+#[derive(Clone, Default)]
+pub struct Opcoes {
+    pub ambiente: Option<String>,
+    /// Quantas suítes ao mesmo tempo (0 ou 1: uma de cada vez).
+    pub paralelo: usize,
+    /// Para tudo na primeira falha.
+    pub parar_na_falha: bool,
+    /// Regrava os snapshots que diferem (aceitar).
+    pub atualizar_snapshots: bool,
+    /// Só os casos com este nome (o preparo e a limpeza rodam sempre).
+    pub so_caso: Option<String>,
+    pub cancelar: Arc<AtomicBool>,
+}
+
+/// Uma suíte para rodar: o conteúdo e o arquivo (a pasta dos snapshots).
+#[derive(Clone)]
+pub struct Entrada {
+    pub suite: Suite,
+    pub arquivo: Option<PathBuf>,
+}
+
+/// O que foi enviado (com os segredos mascarados).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct PedidoFeito {
+    pub metodo: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub corpo: String,
+}
+
+/// O que voltou (o corpo até 256 KB, com os segredos mascarados).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct RespostaFeita {
+    pub status: u16,
+    pub tempo_ms: u128,
+    pub headers: Vec<(String, String)>,
+    pub corpo: String,
+    pub cortado: bool,
+}
+
+/// O resultado de um caso.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ResultadoCaso {
+    pub nome: String,
+    /// antes, caso ou depois.
+    pub fase: &'static str,
+    pub passou: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pulado: Option<String>,
+    /// Erro antes de haver resposta (rede, variável sem valor…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erro: Option<String>,
+    pub verificacoes: Vec<Verificacao>,
+    pub pedido: PedidoFeito,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resposta: Option<RespostaFeita>,
+    /// As variáveis extraídas (nome → valor, segredos mascarados).
+    pub extraidas: Vec<(String, String)>,
+    pub duracao_ms: u128,
+}
+
+/// O resultado de uma suíte.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct ResultadoSuite {
+    pub nome: String,
+    pub arquivo: String,
+    pub ambiente: String,
+    pub casos: Vec<ResultadoCaso>,
+    /// Erro da suíte inteira (ambiente inexistente, segredo faltando).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub erro: Option<String>,
+    pub duracao_ms: u128,
+}
+
+/// Uma execução completa (o que vai para o histórico e os relatórios).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Execucao {
+    /// Quando começou (RFC 3339, horário local).
+    pub inicio: String,
+    pub ambiente: String,
+    pub suites: Vec<ResultadoSuite>,
+    pub duracao_ms: u128,
+    pub cancelada: bool,
+}
+
+/// Os números de uma execução.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+pub struct Totais {
+    pub casos: usize,
+    pub passaram: usize,
+    pub falharam: usize,
+    pub pulados: usize,
+    pub verificacoes: usize,
+    pub verificacoes_falhas: usize,
+}
+
+/// Maior corpo guardado no resultado (o resto é cortado, avisando).
+pub const LIMITE_CORPO: usize = 256 * 1024;
+// #endregion
+
+// #region Execução
+// Roda as suítes; `ao_terminar_caso` é chamado a cada caso (para a tela andar)
+pub fn rodar(
+    entradas: Vec<Entrada>,
+    opcoes: &Opcoes,
+    ler_segredo: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
+    ao_terminar_caso: &(dyn Fn(&str, &ResultadoCaso) + Sync),
+) -> Execucao {
+    let inicio = Instant::now();
+    let parou = AtomicBool::new(false);
+    let quantas = opcoes.paralelo.max(1).min(entradas.len().max(1));
+    let mut suites: Vec<Option<ResultadoSuite>> = vec![None; entradas.len()];
+    if quantas <= 1 {
+        for (i, e) in entradas.iter().enumerate() {
+            if opcoes.cancelar.load(Ordering::Relaxed) || parou.load(Ordering::Relaxed) {
+                break;
+            }
+            suites[i] = Some(rodar_suite(
+                e,
+                opcoes,
+                ler_segredo,
+                ao_terminar_caso,
+                &parou,
+            ));
+        }
+    } else {
+        let proxima = std::sync::atomic::AtomicUsize::new(0);
+        let saida = std::sync::Mutex::new(&mut suites);
+        std::thread::scope(|s| {
+            for _ in 0..quantas {
+                s.spawn(|| {
+                    loop {
+                        let i = proxima.fetch_add(1, Ordering::SeqCst);
+                        if i >= entradas.len()
+                            || opcoes.cancelar.load(Ordering::Relaxed)
+                            || parou.load(Ordering::Relaxed)
+                        {
+                            break;
+                        }
+                        let r = rodar_suite(
+                            &entradas[i],
+                            opcoes,
+                            ler_segredo,
+                            ao_terminar_caso,
+                            &parou,
+                        );
+                        if let Ok(mut lista) = saida.lock() {
+                            lista[i] = Some(r);
+                        }
+                    }
+                });
+            }
+        });
+    }
+    Execucao {
+        inicio: chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+        ambiente: opcoes.ambiente.clone().unwrap_or_default(),
+        suites: suites.into_iter().flatten().collect(),
+        duracao_ms: inicio.elapsed().as_millis(),
+        cancelada: opcoes.cancelar.load(Ordering::Relaxed),
+    }
+}
+
+// Uma suíte: variáveis, antes, casos e depois
+fn rodar_suite(
+    entrada: &Entrada,
+    opcoes: &Opcoes,
+    ler_segredo: &(dyn Fn(&str) -> Result<Option<String>, String> + Sync),
+    ao_terminar_caso: &(dyn Fn(&str, &ResultadoCaso) + Sync),
+    parou: &AtomicBool,
+) -> ResultadoSuite {
+    let inicio = Instant::now();
+    let suite = &entrada.suite;
+    let mut r = ResultadoSuite {
+        nome: suite.nome.clone(),
+        arquivo: entrada
+            .arquivo
+            .as_ref()
+            .map(|a| a.display().to_string())
+            .unwrap_or_default(),
+        ambiente: opcoes.ambiente.clone().unwrap_or_default(),
+        ..Default::default()
+    };
+    let mut vars = match variaveis::do_ambiente(suite, opcoes.ambiente.as_deref(), ler_segredo) {
+        Ok(v) => v,
+        Err(e) => {
+            r.erro = Some(e);
+            if opcoes.parar_na_falha {
+                parou.store(true, Ordering::Relaxed);
+            }
+            return r;
+        }
+    };
+    let pasta = entrada
+        .arquivo
+        .as_deref()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf);
+    let contexto = Contexto {
+        suite: &suite.nome,
+        pasta: pasta.as_deref(),
+        opcoes,
+    };
+    let mut preparo_ok = true;
+    for caso in &suite.antes {
+        let c = rodar_caso(caso, "antes", &mut vars, &contexto);
+        preparo_ok &= c.passou || c.pulado.is_some();
+        ao_terminar_caso(&suite.nome, &c);
+        r.casos.push(c);
+        if !preparo_ok || cancelado(opcoes) {
+            break;
+        }
+    }
+    for caso in &suite.casos {
+        if opcoes.so_caso.as_deref().is_some_and(|n| n != caso.nome) {
+            continue;
+        }
+        let c = if !preparo_ok {
+            pulado(caso, "o preparo (antes) falhou")
+        } else if cancelado(opcoes) || parou.load(Ordering::Relaxed) {
+            pulado(caso, "execução interrompida")
+        } else {
+            rodar_caso(caso, "caso", &mut vars, &contexto)
+        };
+        if !c.passou && c.pulado.is_none() && opcoes.parar_na_falha {
+            parou.store(true, Ordering::Relaxed);
+        }
+        ao_terminar_caso(&suite.nome, &c);
+        r.casos.push(c);
+    }
+    // A limpeza roda mesmo com falha (é o que desfaz o que os casos criaram)
+    for caso in &suite.depois {
+        if cancelado(opcoes) {
+            break;
+        }
+        let c = rodar_caso(caso, "depois", &mut vars, &contexto);
+        ao_terminar_caso(&suite.nome, &c);
+        r.casos.push(c);
+    }
+    if !preparo_ok && opcoes.parar_na_falha {
+        parou.store(true, Ordering::Relaxed);
+    }
+    r.duracao_ms = inicio.elapsed().as_millis();
+    r
+}
+
+/// O que um caso precisa saber da suíte.
+struct Contexto<'a> {
+    suite: &'a str,
+    pasta: Option<&'a Path>,
+    opcoes: &'a Opcoes,
+}
+
+// A execução foi cancelada pela tela
+fn cancelado(o: &Opcoes) -> bool {
+    o.cancelar.load(Ordering::Relaxed)
+}
+
+// Um caso marcado como pulado, com o motivo
+fn pulado(caso: &Caso, motivo: &str) -> ResultadoCaso {
+    ResultadoCaso {
+        nome: caso.nome.clone(),
+        fase: "caso",
+        passou: false,
+        pulado: Some(motivo.into()),
+        ..Default::default()
+    }
+}
+
+// Um caso: monta, envia, confere e extrai
+fn rodar_caso(
+    caso: &Caso,
+    fase: &'static str,
+    vars: &mut Variaveis,
+    ctx: &Contexto,
+) -> ResultadoCaso {
+    let inicio = Instant::now();
+    let mut r = ResultadoCaso {
+        nome: caso.nome.clone(),
+        fase,
+        ..Default::default()
+    };
+    if let Some(motivo) = &caso.pular {
+        r.pulado = Some(if motivo.trim().is_empty() {
+            "pular".into()
+        } else {
+            motivo.clone()
+        });
+        return r;
+    }
+    let pedido = match montar(caso, vars) {
+        Ok(p) => p,
+        Err(e) => {
+            r.erro = Some(vars.mascarar(&e));
+            return r;
+        }
+    };
+    r.pedido = PedidoFeito {
+        metodo: pedido.metodo.clone(),
+        url: vars.mascarar(&pedido.url),
+        headers: pedido
+            .headers
+            .iter()
+            .map(|(k, v)| (k.clone(), mascarar_header(k, v, vars)))
+            .collect(),
+        corpo: vars.mascarar(&String::from_utf8_lossy(&pedido.corpo)),
+    };
+    let prazo = Duration::from_millis(caso.pedido.prazo_ms.unwrap_or(30_000).clamp(100, 600_000));
+    let resposta = match envio::enviar_cancelavel(&pedido, prazo, &ctx.opcoes.cancelar) {
+        Ok(x) => x,
+        Err(e) => {
+            r.erro = Some(vars.mascarar(&e));
+            r.duracao_ms = inicio.elapsed().as_millis();
+            return r;
+        }
+    };
+    r.verificacoes = assercoes::avaliar(&caso.espera, &resposta);
+    if caso.espera.snapshot {
+        r.verificacoes.push(conferir_snapshot(caso, &resposta, ctx));
+    }
+    r.extraidas = extrair(caso, &resposta, vars, &mut r.verificacoes);
+    r.resposta = Some(guardar_resposta(&resposta, vars));
+    r.passou = r.verificacoes.iter().all(|v| v.passou);
+    r.duracao_ms = inicio.elapsed().as_millis();
+    r
+}
+
+// O snapshot do caso (precisa do arquivo da suíte para saber a pasta)
+fn conferir_snapshot(caso: &Caso, resposta: &Resposta, ctx: &Contexto) -> Verificacao {
+    let falha = |obtido: &str| Verificacao {
+        descricao: "snapshot".into(),
+        passou: false,
+        esperado: "JSON gravado".into(),
+        obtido: obtido.into(),
+        diff: Vec::new(),
+    };
+    let Some(pasta) = ctx.pasta else {
+        return falha("a suíte não está num arquivo (salve-a para ter snapshots)");
+    };
+    let Ok(json) = serde_json::from_slice::<Value>(&resposta.corpo) else {
+        return falha("a resposta não é JSON");
+    };
+    snapshot::conferir(
+        &snapshot::arquivo(pasta, ctx.suite, &caso.nome),
+        &json,
+        ctx.opcoes.atualizar_snapshots,
+    )
+}
+// #endregion
+
+// #region Montagem do pedido
+// O pedido com as variáveis aplicadas; variável sem valor é erro (não manda {{x}} ao servidor)
+pub fn montar(caso: &Caso, vars: &Variaveis) -> Result<montagem::Pedido, String> {
+    let mut faltando = Vec::new();
+    let mut aplicar = |t: &str| {
+        let (s, f) = vars.aplicar(t);
+        faltando.extend(f);
+        s
+    };
+    let mut url = aplicar(caso.pedido.url.trim());
+    if !caso.pedido.query.is_empty() {
+        let pares: Vec<(String, String)> = caso
+            .pedido
+            .query
+            .iter()
+            .map(|(k, v)| (aplicar(k), aplicar(v)))
+            .collect();
+        let mut u = url::Url::parse(&url).map_err(|e| format!("URL inválida ({url}): {e}"))?;
+        u.query_pairs_mut().extend_pairs(pares);
+        url = u.to_string();
+    }
+    let mut headers: Vec<(String, String)> = caso
+        .pedido
+        .headers
+        .iter()
+        .map(|(k, v)| (aplicar(k), aplicar(v)))
+        .collect();
+    let corpo = match &caso.pedido.corpo {
+        None | Some(Value::Null) => Vec::new(),
+        Some(Value::String(s)) => aplicar(s).into_bytes(),
+        Some(outro) => {
+            let v = vars.aplicar_json(outro, &mut faltando);
+            if !headers
+                .iter()
+                .any(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+            {
+                headers.push(("Content-Type".into(), "application/json".into()));
+            }
+            serde_json::to_vec(&v).map_err(|e| e.to_string())?
+        }
+    };
+    faltando.sort();
+    faltando.dedup();
+    if !faltando.is_empty() {
+        return Err(format!(
+            "variável sem valor: {} (defina na suíte, no ambiente ou extraia de um caso anterior)",
+            faltando
+                .iter()
+                .map(|f| format!("{{{{{f}}}}}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    Ok(montagem::Pedido {
+        metodo: caso.pedido.metodo.trim().to_ascii_uppercase(),
+        url,
+        headers,
+        corpo,
+        sem_valor: Vec::new(),
+    })
+}
+
+// Authorization/Cookie/chaves vão mascarados por inteiro no relatório
+fn mascarar_header(nome: &str, valor: &str, vars: &Variaveis) -> String {
+    let n = nome.to_ascii_lowercase();
+    if n == "authorization" || n == "cookie" || n.contains("api-key") || n.contains("token") {
+        match valor.split_once(' ') {
+            Some((tipo, _)) if tipo.len() < 12 => format!("{tipo} •••"),
+            _ => "•••".into(),
+        }
+    } else {
+        vars.mascarar(valor)
+    }
+}
+
+// A resposta para o relatório (corpo limitado, segredos mascarados)
+fn guardar_resposta(r: &Resposta, vars: &Variaveis) -> RespostaFeita {
+    let cortado = r.cortado || r.corpo.len() > LIMITE_CORPO;
+    let corpo = &r.corpo[..r.corpo.len().min(LIMITE_CORPO)];
+    let texto = match serde_json::from_slice::<Value>(corpo) {
+        Ok(v) => serde_json::to_string_pretty(&v).unwrap_or_default(),
+        Err(_) => String::from_utf8_lossy(corpo).to_string(),
+    };
+    RespostaFeita {
+        status: r.status,
+        tempo_ms: r.tempo_ms,
+        headers: r
+            .headers
+            .iter()
+            .map(|(k, v)| (k.clone(), mascarar_header(k, v, vars)))
+            .collect(),
+        corpo: vars.mascarar(&texto),
+        cortado,
+    }
+}
+// #endregion
+
+// #region Extração
+// Guarda as variáveis pedidas; o que não existe vira uma verificação falha (o próximo
+// caso falharia sem explicar o porquê)
+fn extrair(
+    caso: &Caso,
+    r: &Resposta,
+    vars: &mut Variaveis,
+    verificacoes: &mut Vec<Verificacao>,
+) -> Vec<(String, String)> {
+    let json: Option<Value> = serde_json::from_slice(&r.corpo).ok();
+    let mut feitas = Vec::new();
+    for (nome, de) in &caso.extrair {
+        let valor = if de.trim() == "status" {
+            Some(r.status.to_string())
+        } else if let Some(h) = de.trim().strip_prefix("header:") {
+            r.headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(h.trim()))
+                .map(|(_, v)| v.clone())
+        } else {
+            json.as_ref()
+                .and_then(|j| no_caminho(j, de))
+                .map(|v| match v {
+                    Value::String(s) => s.clone(),
+                    outro => outro.to_string(),
+                })
+        };
+        match valor {
+            Some(v) => {
+                // Token, senha e afins nunca aparecem no relatório
+                let n = nome.to_ascii_lowercase();
+                if n.contains("token")
+                    || n.contains("senha")
+                    || n.contains("password")
+                    || n.contains("secret")
+                {
+                    vars.segredos.push(v.clone());
+                }
+                vars.valores.insert(nome.clone(), v.clone());
+                feitas.push((nome.clone(), vars.mascarar(&v)));
+            }
+            None => verificacoes.push(Verificacao {
+                descricao: format!("extrair {nome}"),
+                passou: false,
+                esperado: format!("{de} na resposta"),
+                obtido: "(não existe)".into(),
+                diff: Vec::new(),
+            }),
+        }
+    }
+    feitas
+}
+// #endregion
+
+// #region Totais
+impl Execucao {
+    // Conta casos e verificações (o preparo e a limpeza contam)
+    pub fn totais(&self) -> Totais {
+        let mut t = Totais::default();
+        for s in &self.suites {
+            if s.erro.is_some() {
+                t.casos += 1;
+                t.falharam += 1;
+            }
+            for c in &s.casos {
+                t.casos += 1;
+                t.verificacoes += c.verificacoes.len();
+                t.verificacoes_falhas += c.verificacoes.iter().filter(|v| !v.passou).count();
+                if c.pulado.is_some() {
+                    t.pulados += 1;
+                } else if c.passou {
+                    t.passaram += 1;
+                } else {
+                    t.falharam += 1;
+                }
+            }
+        }
+        t
+    }
+
+    // Tudo passou (e nada foi cancelado)
+    pub fn passou(&self) -> bool {
+        !self.cancelada && self.totais().falharam == 0
+    }
+}
+// #endregion
