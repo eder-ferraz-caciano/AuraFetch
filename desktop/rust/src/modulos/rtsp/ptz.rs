@@ -21,7 +21,7 @@ pub enum Capacidade {
 // #region Leitura
 // Procura o ONVIF nas portas comuns (o mesmo que o Procurar faz), com o log de cada porta
 pub fn verificar(host: &str) -> (Capacidade, Vec<String>) {
-    let (porta, log) = onvif::descobrir_porta(host);
+    let (porta, log) = onvif::descobrir_porta(host, None);
     (porta.map_or(Capacidade::SemOnvif, Capacidade::Onvif), log)
 }
 

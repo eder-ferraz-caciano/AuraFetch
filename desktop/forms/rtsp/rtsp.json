@@ -105,13 +105,15 @@
               {
                 "class": "TabItem",
                 "name": "tabDiagnostico",
-                "caption": "Diagnóstico",
+                "caption": "Diag.",
+                "hint": "Diagnóstico da conexão",
                 "children": [
                   {
                     "class": "Memo",
                     "name": "memDiagnostico",
                     "align": "client",
-                    "read_only": true
+                    "read_only": true,
+                    "wrap": true
                   }
                 ]
               },
@@ -278,7 +280,7 @@
                         "text": "Sem zonas, uma pessoa em qualquer lugar da imagem gera alerta.",
                         "wrap": true,
                         "align": "top",
-                        "height": 62,
+                        "height": 104,
                         "margins": [
                           0,
                           4,
@@ -331,7 +333,7 @@
                       {
                         "class": "Button",
                         "name": "btnApagarAlertas",
-                        "text": "Apagar histórico",
+                        "text": "Apagar tudo",
                         "align": "right",
                         "width": 140,
                         "on_click": "btnApagarAlertas_click"
@@ -703,7 +705,7 @@
               {
                 "class": "TrackBar",
                 "name": "trkPanX",
-                "width": 150,
+                "width": 96,
                 "min": -1,
                 "max": 1,
                 "value": 0,
@@ -713,7 +715,7 @@
               {
                 "class": "TrackBar",
                 "name": "trkPanY",
-                "width": 150,
+                "width": 96,
                 "min": -1,
                 "max": 1,
                 "value": 0,

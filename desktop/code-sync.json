@@ -187,7 +187,7 @@
     "frmRtsp.tmrAoVivo_timer": 1,
     "frmRtsp.tmrDeteccao_timer": 1,
     "frmRtsp.tmrProgresso_timer": 1,
-    "frmRtsp.tmrVigia_timer": 1,
+    "frmRtsp.tmrVigia_timer": 2,
     "frmRtsp.trkConfianca_change": 1,
     "frmRtsp.trkZoom_change": 1,
     "frmRtsp.vidCamera_error": 1,
@@ -1219,8 +1219,8 @@
           "seen": 1
         },
         "frmRtsp.tmrVigia_timer": {
-          "hash": "v2:c6db1ab88e1f740b",
-          "seen": 1
+          "hash": "v2:ae2e4838a9d550fd",
+          "seen": 2
         },
         "frmRtsp.trkConfianca_change": {
           "hash": "v2:76739d9a57c53164",

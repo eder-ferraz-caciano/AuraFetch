@@ -20,6 +20,9 @@ mod sobreposicao;
 mod tela_deteccao;
 
 
+/// Segundos sem quadro novo (com o vídeo já confirmado) para tratar a imagem como parada.
+const QUADRO_PARADO_SEGUNDOS: f32 = 10.0;
+
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
 #[derive(Default)]
@@ -35,9 +38,13 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
-    /// O primeiro clique em Apagar (zonas) ou Apagar histórico: o segundo confirma.
-    pub(super) apagar_zonas_pendente: bool,
-    pub(super) apagar_alertas_pendente: bool,
+    /// A contagem de quadros no último tique do vigia e desde quando ela não muda.
+    quadros_vistos: (u64, Option<std::time::Instant>),
+    /// O primeiro clique em Apagar (zonas) ou Apagar tudo (alertas): o segundo confirma em
+    /// até 5 s. O número identifica o pedido (0: nenhum), para o prazo não desfazer um novo.
+    pub(super) apagar_zonas_pendente: u64,
+    pub(super) apagar_alertas_pendente: u64,
+    pub(super) pedidos: u64,
     /// O PTZ que a câmera mostrou (setas só com ONVIF).
     ptz: Capacidade,
     /// O host cujo PTZ já foi conferido (não confere de novo a cada Ver ao vivo).
@@ -67,6 +74,8 @@ pub struct Data {
     geracao_deteccao: u64,
     /// O modelo está abrindo em segundo plano.
     abrindo_modelo: bool,
+    /// O modelo já aberto de uma vez anterior (desligar guarda; ligar reaproveita).
+    pub(super) motor_guardado: Option<Box<dyn crate::modulos::deteccao::motor::Inferir>>,
     /// O último quadro cujas caixas já passaram pelo vigia dos alertas.
     ultimo_analisado: u64,
     vigia_alertas: crate::modulos::deteccao::alertas::Vigia,
@@ -421,6 +430,18 @@ impl FrmRtsp {
         }
         let posicao = self.vidCamera.position(ui);
         let tocando = self.vidCamera.playing(ui);
+        // O relógio do player pode seguir com a imagem congelada (o QA viu 7 min assim):
+        // sem quadro novo por QUADRO_PARADO_SEGUNDOS com o vídeo já confirmado, reconecta
+        let contagem = crate::modulos::rtsp::quadros::contagem();
+        if contagem != self.data.quadros_vistos.0 {
+            self.data.quadros_vistos = (contagem, Some(std::time::Instant::now()));
+        } else if self.data.pronto
+            && self.data.quadros_vistos.1.is_some_and(|t| t.elapsed().as_secs_f32() > QUADRO_PARADO_SEGUNDOS)
+        {
+            self.data.quadros_vistos.1 = None;
+            self.reconectar(ui);
+            return;
+        }
         match self.data.vigia.observar(posicao, tocando) {
             vigia::Veredito::Esperando => {}
             vigia::Veredito::Andando => self.confirmar_ao_vivo(ui),
@@ -430,7 +451,7 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
-        self.tabDiagnostico.set_caption(ui, "Diagnóstico ●");
+        self.tabDiagnostico.set_caption(ui, "Diag. ●");
         self.conferir_ptz(ui);
         self.btnFotoVideo.set_enabled(ui, true);
         if let Ok(e) = self.endereco(ui) {
@@ -815,12 +836,16 @@ impl FrmRtsp {
         let host = self.endereco(ui)?.host;
         // Uma porta digitada que não vale é dita, não ignorada
         let digitada = self.edtPortaOnvif.text(ui);
-        let aviso = match crate::modulos::rede::ping::ler_porta(&digitada) {
+        let lida = crate::modulos::rede::ping::ler_porta(&digitada);
+        let aviso = match &lida {
             Err(erro) if !digitada.trim().is_empty() => {
+                // Na aba PTZ também: quem clicou em Procurar está olhando para ela
+                self.lblPtzEstado.set_text(ui, format!("⚠ {erro} Procurando nas portas comuns."));
                 format!("⚠ {erro} Procurando nas portas comuns.\n")
             }
             _ => String::new(),
         };
+        let primeira = lida.ok();
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
         let dono = self.form.id();
@@ -834,7 +859,7 @@ impl FrmRtsp {
         );
         ui.background(
             self.form.id(),
-            move || onvif::descobrir_porta(&host),
+            move || onvif::descobrir_porta(&host, primeira),
             move |ui, (porta, log)| {
                 botao.set_enabled(ui, true);
                 if !vez.atual(minha) {
@@ -1055,6 +1080,10 @@ impl FrmRtsp {
         self.vidCamera.play(ui);
         self.data.ao_vivo = true;
         self.data.pronto = false;
+        self.data.quadros_vistos = (
+            crate::modulos::rtsp::quadros::contagem(),
+            Some(std::time::Instant::now()),
+        );
         self.data.prazo_extra = false;
         self.tmrAoVivo.set_enabled(ui, true);
         self.btnAoVivo.set_text(ui, "Parar");
@@ -1082,7 +1111,7 @@ impl FrmRtsp {
         }
         self.btnZona.set_text(ui, "Desenhar zona");
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
-        self.tabDiagnostico.set_caption(ui, "Diagnóstico");
+        self.tabDiagnostico.set_caption(ui, "Diag.");
         self.mostrar_video(ui, false);
         // A thread do decodificador sai no laço seguinte: depois dela, devolve a memória
         ui.set_timeout(1500, |_| crate::compartilhado::memoria::devolver_ao_sistema());
@@ -1276,7 +1305,7 @@ fn aviso_gst_debug(url: &str, gst_debug: bool) -> Option<&'static str> {
 // Largura do painel lateral e dos botões Salvar/Remover para a largura da tela
 fn medidas_estreitas(largura: f64) -> (f64, f64) {
     if largura < 900.0 {
-        (230.0, 84.0)
+        (280.0, 84.0)
     } else {
         (320.0, 100.0)
     }

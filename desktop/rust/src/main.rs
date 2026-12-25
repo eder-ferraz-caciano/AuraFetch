@@ -4,6 +4,7 @@
 
 // Abre o app
 fn main() -> Result<(), aylis::Error> {
+    aura_fetch::compartilhado::memoria::limitar_arenas();
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
     aura_fetch::app()?.run()

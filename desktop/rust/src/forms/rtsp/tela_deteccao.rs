@@ -13,6 +13,9 @@ use crate::modulos::rtsp::quadros;
 
 use super::sobreposicao;
 
+/// O prazo do segundo clique nas confirmações de apagar.
+const PRAZO_CONFIRMAR_MS: u64 = 5000;
+
 /// Depois de quantos segundos sem análise nova a tela tira as caixas e diz que o vídeo parou.
 const SEM_VIDEO_SEGUNDOS: f32 = 2.0;
 
@@ -33,6 +36,8 @@ impl FrmRtsp {
         });
         self.data.cpu = Some(cpu::Medidor::novo());
         self.mostrar_eventos(ui);
+        // Sem câmera aberta ainda não há zonas: a dica e o Apagar já no estado certo
+        self.mostrar_dica_zonas(ui, 0);
     }
 }
 // #endregion
@@ -65,9 +70,17 @@ impl FrmRtsp {
                 return;
             }
         };
+        let ajustes = self.ajustes_da_tela(ui);
+        // Já aberto antes (e o arquivo conferido de novo acima): começa na hora
+        if let Some(m) = self.data.motor_guardado.take() {
+            self.data.geracao_deteccao += 1;
+            self.data.deteccao = Some(trabalhador::iniciar(m, quadros::ultimo, ajustes));
+            self.tmrDeteccao.set_enabled(ui, true);
+            self.lblDetStatus.set_text(ui, "Ligada: esperando o vídeo…");
+            return;
+        }
         self.lblDetStatus
             .set_text(ui, "Abrindo o modelo (YOLOX-tiny, no computador)…");
-        let ajustes = self.ajustes_da_tela(ui);
         let dono = self.form.id();
         self.data.geracao_deteccao += 1;
         let geracao = self.data.geracao_deteccao;
@@ -92,6 +105,7 @@ impl FrmRtsp {
                         Err(erro) => {
                             form.chkDetectar.set_checked(ui, false);
                             form.lblDetStatus.set_text(ui, format!("✖ {erro}"));
+                            crate::compartilhado::avisos::erro(ui, "Detecção não ligou", &erro);
                         }
                     }
                 });
@@ -108,7 +122,11 @@ impl FrmRtsp {
             return;
         }
         self.data.geracao_deteccao += 1;
-        self.data.deteccao = None;
+        if let Some(mut t) = self.data.deteccao.take() {
+            self.data.motor_guardado = t.devolver();
+        }
+        // O que o trabalhador alocou volta ao sistema (senão o RSS só sobe a cada ciclo)
+        crate::compartilhado::memoria::devolver_ao_sistema();
         self.tmrDeteccao.set_enabled(ui, false);
         if let Ok(mut s) = self.data.sobreposicao.lock() {
             s.caixas.clear();
@@ -147,6 +165,19 @@ impl FrmRtsp {
             return;
         };
         let uso = self.data.cpu.as_mut().map_or(0.0, |m| m.ler());
+        // Sem vídeo aberto (parado, recusado, caiu de vez): diz isso, sem contar tempo
+        let analise_recente = r
+            .quando
+            .is_some_and(|q| q.elapsed().as_secs_f32() <= SEM_VIDEO_SEGUNDOS);
+        if !self.data.ao_vivo && !self.data.conectando && !analise_recente {
+            if let Ok(mut s) = self.data.sobreposicao.lock() {
+                s.caixas.clear();
+            }
+            ui.request_repaint();
+            self.lblDetStatus
+                .set_text(ui, "Ligada, mas sem vídeo: clique em Ver ao vivo para analisar.");
+            return;
+        }
         // Sem análise nova há um tempo (o vídeo parou, caiu ou trocou): as caixas antigas
         // não podem ficar por cima do vídeo que está na tela
         let parado = r
@@ -223,7 +254,7 @@ pub(super) fn status(r: &trabalhador::Resultado, cpu: f64) -> String {
     let lentes = crate::modulos::deteccao::preparo::lentes(r.largura, r.altura).len();
     let objetos = crate::compartilhado::texto::plural(r.caixas.len(), "objeto", "objetos");
     format!(
-        "✔ {objetos} · {:.1} análises/s · {:.0} ms por quadro ({}) · CPU do app {:.0}% · {} do vídeo pulados (o modelo analisa até 8 por segundo)",
+        "✔ {objetos} · {:.1} análises/s · {:.0} ms por quadro ({}) · CPU do app {:.0}% da máquina · {} do vídeo pulados (o modelo analisa até 8 por segundo)",
         r.fps,
         r.ms,
         crate::compartilhado::texto::plural(lentes, "lente", "lentes"),
@@ -255,8 +286,7 @@ impl FrmRtsp {
 
     // Começa (ou cancela) o desenho de uma zona
     pub(super) fn alternar_desenho(&mut self, ui: &mut Ui) {
-        self.data.apagar_zonas_pendente = false;
-        self.btnApagarZonas.set_text(ui, "Apagar");
+        self.desistir_de_apagar_zonas(ui);
         let desenhando = self
             .data
             .sobreposicao
@@ -350,20 +380,32 @@ impl FrmRtsp {
             self.mostrar_dica_zonas(ui, 0);
             return;
         }
-        if !self.data.apagar_zonas_pendente {
-            self.data.apagar_zonas_pendente = true;
+        if self.data.apagar_zonas_pendente == 0 {
+            self.data.pedidos += 1;
+            let pedido = self.data.pedidos;
+            self.data.apagar_zonas_pendente = pedido;
             self.btnApagarZonas.set_text(ui, "Confirmar");
+            let dono = self.form.id();
+            // Sem o segundo clique em 5 s, desiste (o botão volta a ser Apagar)
+            ui.set_timeout(PRAZO_CONFIRMAR_MS, move |ui| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    if form.data.apagar_zonas_pendente == pedido {
+                        form.desistir_de_apagar_zonas(ui);
+                        let n = form.data.sobreposicao.lock().map_or(0, |s| s.zonas.len());
+                        form.mostrar_dica_zonas(ui, n);
+                    }
+                });
+            });
             self.lblZonasDica.set_text(
                 ui,
                 format!(
-                    "Apagar {} desta câmera? Clique em Confirmar.",
+                    "Apagar {} desta câmera? Clique em Confirmar em até 5 s (ou espere para desistir).",
                     crate::compartilhado::texto::plural(n, "zona", "zonas")
                 ),
             );
             return;
         }
-        self.data.apagar_zonas_pendente = false;
-        self.btnApagarZonas.set_text(ui, "Apagar");
+        self.desistir_de_apagar_zonas(ui);
         if let Ok(mut s) = self.data.sobreposicao.lock() {
             s.zonas.clear();
             s.desenhando = None;
@@ -376,8 +418,15 @@ impl FrmRtsp {
         ui.request_repaint();
     }
 
-    // A dica embaixo dos botões de zona
+    // Esquece o pedido de apagar as zonas e volta o botão
+    pub(super) fn desistir_de_apagar_zonas(&mut self, ui: &mut Ui) {
+        self.data.apagar_zonas_pendente = 0;
+        self.btnApagarZonas.set_text(ui, "Apagar");
+    }
+
+    // A dica embaixo dos botões de zona (e Apagar só com zona para apagar)
     fn mostrar_dica_zonas(&self, ui: &mut Ui, n: usize) {
+        self.btnApagarZonas.set_enabled(ui, n > 0);
         let texto = if n == 0 {
             "Sem zonas, uma pessoa em qualquer lugar da imagem gera alerta (no máximo um por minuto)."
                 .to_string()
@@ -435,21 +484,32 @@ impl FrmRtsp {
 
     // Apaga o histórico e as miniaturas (o primeiro clique pede confirmação)
     pub(super) fn apagar_eventos(&mut self, ui: &mut Ui) {
-        if !self.data.apagar_alertas_pendente {
-            self.data.apagar_alertas_pendente = true;
+        if self.data.apagar_alertas_pendente == 0 {
+            self.data.pedidos += 1;
+            let pedido = self.data.pedidos;
+            self.data.apagar_alertas_pendente = pedido;
             self.btnApagarAlertas.set_text(ui, "Confirmar");
+            let dono = self.form.id();
+            ui.set_timeout(PRAZO_CONFIRMAR_MS, move |ui| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    if form.data.apagar_alertas_pendente == pedido {
+                        form.data.apagar_alertas_pendente = 0;
+                        form.btnApagarAlertas.set_text(ui, "Apagar tudo");
+                    }
+                });
+            });
             crate::compartilhado::avisos::atencao(
                 ui,
                 "Apagar o histórico?",
                 &format!(
-                    "{} e as miniaturas serão apagados. Clique em Confirmar.",
+                    "{} e as miniaturas serão apagados. Clique em Confirmar em até 5 s (ou espere para desistir).",
                     crate::compartilhado::texto::plural(self.data.eventos.len(), "alerta", "alertas")
                 ),
             );
             return;
         }
-        self.data.apagar_alertas_pendente = false;
-        self.btnApagarAlertas.set_text(ui, "Apagar histórico");
+        self.data.apagar_alertas_pendente = 0;
+        self.btnApagarAlertas.set_text(ui, "Apagar tudo");
         if let Ok(pasta) = eventos::pasta() {
             let _ = eventos::limpar_com(&pasta, i64::MAX / 2, 0, 0);
         }
@@ -545,7 +605,7 @@ mod testes {
         };
         assert_eq!(
             status(&r, 18.2),
-            "✔ 0 objetos · 6,1 análises/s · 72 ms por quadro (2 lentes) · CPU do app 18% · 3 quadros do vídeo pulados (o modelo analisa até 8 por segundo)"
+            "✔ 0 objetos · 6,1 análises/s · 72 ms por quadro (2 lentes) · CPU do app 18% da máquina · 3 quadros do vídeo pulados (o modelo analisa até 8 por segundo)"
         );
     }
 }

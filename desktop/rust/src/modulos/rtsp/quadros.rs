@@ -46,6 +46,11 @@ pub fn ultimo(depois_de: u64) -> Option<Quadro> {
     })
 }
 
+// Quantos quadros o vídeo já entregou (o vigia vê se a imagem parou com o relógio andando)
+pub fn contagem() -> u64 {
+    CONTADOR.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 // Esquece o quadro guardado (o vídeo parou: a foto não pode sair de um vídeo antigo)
 pub fn esquecer() {
     if let Ok(mut guarda) = ULTIMO.lock() {

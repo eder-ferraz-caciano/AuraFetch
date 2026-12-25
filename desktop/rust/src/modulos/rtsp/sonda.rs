@@ -116,7 +116,7 @@ pub fn descrever(diagnostico: &Diagnostico) -> String {
 // Procura o ONVIF da câmera e pede a URL do vídeo: se ele respondeu e o texto do que achou
 // (ou do que falta)
 pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String, Option<String>) {
-    let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host) else {
+    let (Some(porta), _) = super::onvif::descobrir_porta(&endereco.host, None) else {
         return (false, "nenhuma porta ONVIF respondeu: ligue o RTSP no app da câmera (nas Yoosee: Conexão NVR, desligada de fábrica).".into(), None);
     };
     let camera = super::onvif::Camera {

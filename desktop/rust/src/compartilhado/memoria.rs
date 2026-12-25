@@ -6,6 +6,22 @@
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 unsafe extern "C" {
     fn malloc_trim(pad: usize) -> i32;
+    fn mallopt(param: i32, value: i32) -> i32;
+}
+
+/// O `M_ARENA_MAX` do `mallopt` no glibc (malloc.h).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const M_ARENA_MAX: i32 = -8;
+
+// Limita o malloc a 2 arenas: o ONNX Runtime da detecção e o vídeo alocam em várias threads
+// e cada uma ganhava uma arena de até 64 MB que não volta (o QA r3 mediu ~530 MB presos;
+// com 2 arenas o mesmo roteiro parou em ~504 MB no total). Chamar no começo do main
+pub fn limitar_arenas() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt só ajusta um parâmetro do alocador do próprio processo
+    unsafe {
+        mallopt(M_ARENA_MAX, 2);
+    }
 }
 
 // Pede ao glibc para devolver ao sistema as páginas livres (sem efeito fora do Linux/glibc)

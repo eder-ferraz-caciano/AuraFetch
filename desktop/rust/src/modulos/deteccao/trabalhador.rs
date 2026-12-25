@@ -64,7 +64,8 @@ pub struct Trabalhador {
     parar: Arc<AtomicBool>,
     pub resultado: Arc<Mutex<Resultado>>,
     pub ajustes: Arc<Mutex<Ajustes>>,
-    thread: Option<JoinHandle<()>>,
+    /// A thread devolve o motor ao sair: religar usa a mesma sessão do ONNX Runtime.
+    thread: Option<JoinHandle<Box<dyn Inferir>>>,
 }
 // #endregion
 
@@ -132,6 +133,7 @@ pub fn iniciar(
                     r.quando = Some(Instant::now());
                 }
             }
+            motor
         })
         .ok();
     Trabalhador {
@@ -170,10 +172,14 @@ pub fn analisar(
 impl Trabalhador {
     // Para a thread e espera ela sair
     pub fn parar(&mut self) {
+        let _ = self.devolver();
+    }
+
+    // Para a thread e devolve o motor (aberto: religar não recria a sessão do modelo, que
+    // deixava memória presa no malloc a cada liga/desliga)
+    pub fn devolver(&mut self) -> Option<Box<dyn Inferir>> {
         self.parar.store(true, Ordering::SeqCst);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
+        self.thread.take().and_then(|t| t.join().ok())
     }
 }
 

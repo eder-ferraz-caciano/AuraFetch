@@ -15,7 +15,7 @@ cd ~/Documentos/GitHub/AuraFetch-deteccao/desktop/rust && cargo run --release
 ```
 
 ## Na tela RTSP
-1. Cole o endereço da câmera (com a sua senha) e clique em **Conectar**. Espere o vídeo.
+1. Cole o endereço da câmera (com a sua senha) e clique em **Ver ao vivo**. Espere o vídeo.
 2. Abra a aba **Detecção** e ligue. A barra de status deve mostrar quadros por segundo,
    o tempo por quadro (esperado: 20–60 ms) e a CPU (esperado: cerca de 4 núcleos).
 3. Passe na frente da câmera: deve aparecer uma caixa **pessoa** em volta de você, em até
