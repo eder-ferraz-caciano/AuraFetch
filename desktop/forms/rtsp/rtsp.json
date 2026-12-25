@@ -8,6 +8,7 @@
     "height": 700,
     "padding": 8,
     "on_show": "frmRtsp_show",
+    "on_resize": "frmRtsp_resize",
     "children": [
       {
         "class": "Timer",

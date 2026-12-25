@@ -600,6 +600,19 @@ impl FrmRtsp {
         self.enquadrar(ui);
     }
 
+    // A tela mudou de tamanho: em tela estreita, o painel lateral encolhe
+    pub fn frmRtsp_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        // Tela estreita (abaixo de 900 px): o painel lateral e os botões encolhem, para o
+        // combo das câmeras e o vídeo não ficarem espremidos
+        let largura = ui
+            .absolute_rect(self.form.id())
+            .map_or(1000.0, |r| r.width as f64);
+        let (lateral, botao) = medidas_estreitas(largura);
+        self.pnlLateral.set_width(ui, lateral);
+        self.btnSalvar.set_width(ui, botao);
+        self.btnRemover.set_width(ui, botao);
+    }
+
     // O quadro mudou de tamanho: reposiciona o player
     pub fn pnlVideo_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Panel) {
         self.enquadrar(ui);
@@ -970,6 +983,15 @@ fn nome_da_direcao(x: f64, y: f64) -> &'static str {
         (-1, -1) => "para baixo e à esquerda",
         (1, -1) => "para baixo e à direita",
         _ => "de parar",
+    }
+}
+
+// Largura do painel lateral e dos botões Salvar/Remover para a largura da tela
+fn medidas_estreitas(largura: f64) -> (f64, f64) {
+    if largura < 900.0 {
+        (230.0, 84.0)
+    } else {
+        (320.0, 100.0)
     }
 }
 
