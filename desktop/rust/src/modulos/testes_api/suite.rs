@@ -229,10 +229,13 @@ pub fn arquivos_da_pasta(pasta: &Path) -> Result<Vec<PathBuf>, String> {
 // Desce as pastas (até 6 níveis) juntando os arquivos de suíte
 fn juntar_arquivos(pasta: &Path, lista: &mut Vec<PathBuf>, nivel: usize) -> Result<(), String> {
     let entradas = std::fs::read_dir(pasta).map_err(|e| {
+        let motivo = match e.kind() {
+            std::io::ErrorKind::NotFound => "a pasta não existe".to_string(),
+            _ => crate::compartilhado::arquivo::erro(&e),
+        };
         format!(
-            "{}: {}",
-            crate::compartilhado::texto::caminho(&pasta.display().to_string()),
-            crate::compartilhado::arquivo::erro(&e)
+            "{}: {motivo}",
+            crate::compartilhado::texto::caminho(&pasta.display().to_string())
         )
     })?;
     for entrada in entradas.flatten() {
@@ -290,6 +293,25 @@ pub fn validar(suite: &Suite) -> Result<(), (String, Option<String>)> {
         let com = |m: String, t: &str| (m, Some(t.to_string()));
         if caso.nome.trim().is_empty() {
             return Err(sem(format!("{quem}: falta o nome.")));
+        }
+        // Corpo e multipart juntos, ou quebra de linha no nome de uma parte (viraria uma linha
+        // de header na parte): erro da suíte, não falha do caso (QA r5)
+        if caso.pedido.corpo.is_some() && !caso.pedido.multipart.is_empty() {
+            return Err(com(
+                format!("{quem}: o pedido tem corpo e multipart; use um dos dois."),
+                "multipart",
+            ));
+        }
+        if let Some(c) = caso.pedido.multipart.iter().find(|c| {
+            c.nome.contains(['\r', '\n'])
+                || c.arquivo
+                    .as_deref()
+                    .is_some_and(|a| a.contains(['\r', '\n']))
+        }) {
+            return Err(sem(format!(
+                "{quem}: o campo multipart \"{}\" tem quebra de linha no nome ou no arquivo.",
+                c.nome.replace(['\r', '\n'], "↵")
+            )));
         }
         if !nomes.insert(caso.nome.trim().to_string()) {
             return Err(com(
@@ -376,9 +398,33 @@ fn tipo_de_esquema_invalido(esquema: &Value) -> Option<String> {
 }
 
 // Erros do serde_yaml em português, nos casos comuns
-fn traduzir_erro_yaml(erro: &str) -> String {
+pub fn traduzir_erro_yaml(erro: &str) -> String {
     let mut texto = erro.to_string();
     for (de, para) in [
+        (
+            "did not find expected key",
+            "faltou uma chave (nome: valor)",
+        ),
+        ("did not find expected node content", "faltou um valor"),
+        ("did not find expected ','", "faltou uma vírgula"),
+        (
+            "did not find expected ',' or ']'",
+            "faltou uma vírgula ou o ]",
+        ),
+        (
+            "did not find expected ',' or '}'",
+            "faltou uma vírgula ou o }",
+        ),
+        ("found unexpected end of stream", "o arquivo acabou no meio"),
+        (
+            "mapping values are not allowed in this context",
+            "\":\" fora de lugar",
+        ),
+        ("found unknown escape character", "escape desconhecido"),
+        ("EOF while parsing", "o arquivo acabou no meio"),
+        ("expected value", "esperava um valor"),
+        ("key must be a string", "a chave precisa ser um texto"),
+        ("trailing comma", "vírgula sobrando"),
         ("unknown field", "campo desconhecido"),
         (
             "expected struct Caso",

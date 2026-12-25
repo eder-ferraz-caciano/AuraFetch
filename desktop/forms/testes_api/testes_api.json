@@ -12,6 +12,13 @@
     "children": [
       {
         "class": "Timer",
+        "name": "tmrDisco",
+        "interval": 2000,
+        "enabled": true,
+        "on_timer": "tmrDisco_timer"
+      },
+      {
+        "class": "Timer",
         "name": "tmrExecucao",
         "interval": 150,
         "enabled": false,

@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmTestesApi {
     pub form: Form,
+    pub tmrDisco: Timer,
     pub tmrExecucao: Timer,
     pub dlgPasta: OpenDialog,
     pub dlgImportar: OpenDialog,
@@ -65,6 +66,7 @@ pub struct FrmTestesApi {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmTestesApiComponents {
     pub form: Form,
+    pub tmrDisco: Timer,
     pub tmrExecucao: Timer,
     pub dlgPasta: OpenDialog,
     pub dlgImportar: OpenDialog,
@@ -135,6 +137,7 @@ impl FrmTestesApi {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            tmrDisco: Timer { id: handles::resolve(ui, root, "tmrDisco", "Timer", &mut problems) },
             tmrExecucao: Timer { id: handles::resolve(ui, root, "tmrExecucao", "Timer", &mut problems) },
             dlgPasta: OpenDialog { id: handles::resolve(ui, root, "dlgPasta", "OpenDialog", &mut problems) },
             dlgImportar: OpenDialog { id: handles::resolve(ui, root, "dlgImportar", "OpenDialog", &mut problems) },
@@ -195,6 +198,7 @@ impl FrmTestesApi {
         }
         ui.set_form_components(root, Box::new(FrmTestesApiComponents {
             form: instance.form,
+            tmrDisco: instance.tmrDisco,
             tmrExecucao: instance.tmrExecucao,
             dlgPasta: instance.dlgPasta,
             dlgImportar: instance.dlgImportar,
@@ -547,6 +551,7 @@ impl FrmTestesApi {
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).
     pub fn find_timer(&self, name: &str) -> Option<Timer> {
         match name {
+            "tmrDisco" => Some(self.tmrDisco),
             "tmrExecucao" => Some(self.tmrExecucao),
             _ => None,
         }

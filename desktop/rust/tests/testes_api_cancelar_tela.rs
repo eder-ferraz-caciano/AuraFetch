@@ -109,6 +109,8 @@ fn cancelar_roda_a_limpeza() {
     });
     let clique = Instant::now();
     h.ui.click(f.btnCancelar.id());
+    // QA r5: um 2º clique no mesmo instante (clique duplo) não pula a limpeza
+    h.ui.click(f.btnCancelar.id());
     h.settle();
     assert!(f.lblResumo.text(&h.ui).contains("a limpeza (depois) roda"));
     esperar(&mut h, |h| {

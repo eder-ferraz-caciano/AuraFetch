@@ -79,3 +79,62 @@ fn form_e_multipart() {
     std::fs::remove_dir_all(&dir).ok();
 }
 // #endregion
+
+// #region QA r5
+// Variável na URL: {{base}} como está; no caminho e na query, o valor codificado
+#[test]
+fn url_codifica_o_valor() {
+    let mut vars = Variaveis::default();
+    vars.valores
+        .insert("base".into(), "http://127.0.0.1:9/api".into());
+    vars.valores.insert("senha".into(), "a&b=c+d #x".into());
+    vars.valores.insert("id".into(), "1/2 ?".into());
+    let caso: suite::Caso = serde_yaml::from_str(
+        "nome: U\npedido: { url: \"{{base}}/itens/{{id}}?s={{senha}}&t=1\" }\n",
+    )
+    .unwrap();
+    let p = execucao::montar(&caso, &vars, None).unwrap();
+    assert_eq!(
+        p.url,
+        "http://127.0.0.1:9/api/itens/1/2%20%3F?s=a%26b%3Dc%2Bd+%23x&t=1"
+    );
+    let u = url::Url::parse(&p.url).unwrap();
+    assert_eq!(
+        u.query_pairs().find(|(k, _)| k == "s").unwrap().1,
+        "a&b=c+d #x"
+    );
+    // Host por variável no meio do esquema também fica como está
+    vars.valores.insert("host".into(), "127.0.0.1:9".into());
+    let c2: suite::Caso =
+        serde_yaml::from_str("nome: H\npedido: { url: \"http://{{host}}/x\" }\n").unwrap();
+    assert_eq!(
+        execucao::montar(&c2, &vars, None).unwrap().url,
+        "http://127.0.0.1:9/x"
+    );
+}
+// #endregion
+
+// #region QA r5 (baixos)
+// Quebra de linha no nome multipart e corpo+multipart são erros da suíte (rc 2), em português
+#[test]
+fn erros_da_suite_em_portugues() {
+    let e = suite::ler_texto("nome: X\ncasos:\n  - nome: A\n    pedido: { url: http://h, multipart: [ { nome: \"l\\r\\nX-Inj: 1\", valor: a } ] }\n", "x").unwrap_err();
+    assert!(e.contains("quebra de linha"), "{e}");
+    let e = suite::ler_texto("nome: X\ncasos:\n  - nome: A\n    pedido: { url: http://h, corpo: a, multipart: [ { nome: f, valor: b } ] }\n", "x").unwrap_err();
+    assert!(e.contains("use um dos dois"), "{e}");
+    let e = aura_fetch::modulos::testes_api::importacao::importar(
+        "{\"openapi\": \"3.0.0\", \"paths\": {\"a\": 1 \"b\"}",
+    )
+    .unwrap_err();
+    assert!(
+        !e.contains("did not find") && !e.contains("expected"),
+        "{e}"
+    );
+    // O Virar teste copia uma suíte inteira, que abre sem erro
+    let caso: suite::Caso =
+        serde_yaml::from_str("nome: Login\npedido: { url: http://h }\n").unwrap();
+    let y = aura_fetch::modulos::testes_api::importacao::suite_com_caso(&caso).unwrap();
+    let s = suite::ler_texto(&y, "colado").unwrap();
+    assert_eq!((s.nome.as_str(), s.casos.len()), ("Login", 1));
+}
+// #endregion

@@ -10,6 +10,7 @@ pub struct FrmPrincipal {
     pub mcpQa: McpServer,
     pub mcpQaCaptura: McpTool,
     pub mcpQaAvisos: McpTool,
+    pub mcpQaFoco: McpTool,
     pub scrFerramentas: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
@@ -35,6 +36,7 @@ pub struct FrmPrincipalComponents {
     pub mcpQa: McpServer,
     pub mcpQaCaptura: McpTool,
     pub mcpQaAvisos: McpTool,
+    pub mcpQaFoco: McpTool,
     pub scrFerramentas: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
@@ -69,6 +71,7 @@ impl FrmPrincipal {
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
             mcpQaCaptura: McpTool { id: handles::resolve(ui, root, "mcpQaCaptura", "McpTool", &mut problems) },
             mcpQaAvisos: McpTool { id: handles::resolve(ui, root, "mcpQaAvisos", "McpTool", &mut problems) },
+            mcpQaFoco: McpTool { id: handles::resolve(ui, root, "mcpQaFoco", "McpTool", &mut problems) },
             scrFerramentas: ScrollBox { id: handles::resolve(ui, root, "scrFerramentas", "ScrollBox", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
@@ -93,6 +96,7 @@ impl FrmPrincipal {
             mcpQa: instance.mcpQa,
             mcpQaCaptura: instance.mcpQaCaptura,
             mcpQaAvisos: instance.mcpQaAvisos,
+            mcpQaFoco: instance.mcpQaFoco,
             scrFerramentas: instance.scrFerramentas,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
@@ -242,6 +246,7 @@ impl FrmPrincipal {
         match name {
             "mcpQaCaptura" => Some(self.mcpQaCaptura),
             "mcpQaAvisos" => Some(self.mcpQaAvisos),
+            "mcpQaFoco" => Some(self.mcpQaFoco),
             _ => None,
         }
     }

@@ -33,6 +33,14 @@ pub struct Data {
     /// sempre troca de controle, como no VS Code).
     escapou: bool,
     tab_move: bool,
+    /// Os arquivos da pasta como estavam (caminho, data, tamanho): o timer vê mudança de fora.
+    assinatura: Vec<(PathBuf, Option<std::time::SystemTime>, u64)>,
+    /// O buffer veio de um rascunho de recuperação (o app morreu com mudança não salva).
+    aviso_rascunho: bool,
+    /// Quando Suíte ou Importar criou o último arquivo (o clique duplo não cria dois).
+    ultima_criacao: Option<f64>,
+    /// Quando o 1º Cancelar foi clicado (um 2º colado nele não pula a limpeza).
+    cancelou_em: Option<f64>,
     /// O aviso do último import (o que falta preencher), à vista enquanto a importada está aberta e intacta.
     aviso_import: Option<(PathBuf, String)>,
     /// O que espera a decisão Salvar / Descartar / Cancelar (editor com mudança não salva).
@@ -163,8 +171,28 @@ impl FrmTestesApi {
     // #region Editor
     // Cada tecla confere o YAML (sem gravar)
     pub fn memSuite_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
-        self.data.sujo = value != self.data.texto_salvo;
+        // Fins de linha e o \n final não contam (QA r5: "não salvo" ficava com o texto de volta igual)
+        self.data.sujo = pasta::normalizar(&value) != pasta::normalizar(&self.data.texto_salvo);
+        // O rascunho de recuperação acompanha o buffer (some quando volta a ser igual ao arquivo)
+        if let Some(a) = &self.data.aberta {
+            if self.data.sujo {
+                crate::modulos::testes_api::rascunho::gravar(a, &value);
+            } else {
+                crate::modulos::testes_api::rascunho::apagar(a);
+            }
+        }
         self.conferir_editor(ui, &value);
+    }
+
+    /// Fechar a janela com o editor sujo: pergunta Salvar / Descartar / Cancelar na tela
+    /// (devolve se pode fechar já). O frmPrincipal chama no `on_close_query`.
+    pub fn pedir_para_fechar(&mut self, ui: &mut Ui) -> bool {
+        self.pedir_se_sujo(ui, pasta::Pendente::Fechar)
+    }
+
+    /// O editor tem mudança não salva.
+    pub fn sujo(&self) -> bool {
+        self.data.sujo
     }
 
     // Grava a suíte
@@ -204,7 +232,10 @@ impl FrmTestesApi {
             return Ok(());
         };
         if !c.swap(true, Ordering::SeqCst) {
+            self.data.cancelou_em = Some(ui.time());
             self.lblResumo.set_text(ui, "Cancelando: o resto é pulado e a limpeza (depois) roda… Clique de novo para parar já.");
+        } else if self.data.cancelou_em.is_some_and(|t| ui.time() - t < 0.5) {
+            // O clique duplo (QA r5: dois no mesmo instante pulavam a limpeza) conta como um só
         } else if let Some(f) = &self.data.forcar {
             f.store(true, Ordering::SeqCst);
             self.lblResumo.set_text(ui, "Parando já, sem a limpeza…");
@@ -356,5 +387,10 @@ impl FrmTestesApi {
             _ => {}
         }
         Ok(())
+    }
+
+    // A cada 2 s: a pasta mudou por fora (outro programa)? Relê a árvore e o buffer
+    pub fn tmrDisco_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.conferir_disco(ui);
     }
 }

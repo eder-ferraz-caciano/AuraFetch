@@ -66,7 +66,7 @@
     "frmHttp.btnRelatorio_click": 3,
     "frmHttp.btnRodarRunner_click": 5,
     "frmHttp.btnSalvarResposta_click": 4,
-    "frmHttp.btnVirarTeste_click": 3,
+    "frmHttp.btnVirarTeste_click": 4,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
     "frmHttp.cmbAmbienteEditar_change": 1,
@@ -137,10 +137,12 @@
     "frmJwt.memToken_change": 2,
     "frmPrincipal.btnTema_click": 2,
     "frmPrincipal.cmdPaleta_select": 3,
+    "frmPrincipal.frmPrincipal_closeQuery": 2,
     "frmPrincipal.frmPrincipal_keyDown": 5,
     "frmPrincipal.frmPrincipal_show": 5,
     "frmPrincipal.mcpQaAvisos_execute": 2,
     "frmPrincipal.mcpQaCaptura_execute": 2,
+    "frmPrincipal.mcpQaFoco_execute": 1,
     "frmPrincipal.mcpQa_error": 1,
     "frmPrincipal.mcpQa_result": 1,
     "frmPrincipal.navFerramentas_change": 3,
@@ -189,7 +191,7 @@
     "frmSenha.opcao_change": 2,
     "frmTestesApi.btnAbrirPasta_click": 3,
     "frmTestesApi.btnAceitarSnapshot_click": 1,
-    "frmTestesApi.btnCancelar_click": 2,
+    "frmTestesApi.btnCancelar_click": 3,
     "frmTestesApi.btnCopiarResultado_click": 1,
     "frmTestesApi.btnExportar_click": 3,
     "frmTestesApi.btnImportar_click": 3,
@@ -213,8 +215,9 @@
     "frmTestesApi.frmTestesApi_resize": 1,
     "frmTestesApi.frmTestesApi_show": 2,
     "frmTestesApi.lstHistorico_change": 1,
-    "frmTestesApi.memSuite_change": 2,
+    "frmTestesApi.memSuite_change": 3,
     "frmTestesApi.memSuite_keyDown": 1,
+    "frmTestesApi.tmrDisco_timer": 1,
     "frmTestesApi.tmrExecucao_timer": 1,
     "frmTestesApi.trvResultado_change": 1,
     "frmTestesApi.trvSuites_change": 1,
@@ -379,12 +382,14 @@
         "frmJwt/memToken.on_change": "memToken_change",
         "frmPrincipal/btnTema.on_click": "btnTema_click",
         "frmPrincipal/cmdPaleta.on_select": "cmdPaleta_select",
+        "frmPrincipal/frmPrincipal.on_close_query": "frmPrincipal_closeQuery",
         "frmPrincipal/frmPrincipal.on_key_down": "frmPrincipal_keyDown",
         "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
         "frmPrincipal/mcpQa.on_error": "mcpQa_error",
         "frmPrincipal/mcpQa.on_result": "mcpQa_result",
         "frmPrincipal/mcpQaAvisos.on_execute": "mcpQaAvisos_execute",
         "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
+        "frmPrincipal/mcpQaFoco.on_execute": "mcpQaFoco_execute",
         "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
         "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
         "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
@@ -482,6 +487,7 @@
         "frmTestesApi/lstHistorico.on_change": "lstHistorico_change",
         "frmTestesApi/memSuite.on_change": "memSuite_change",
         "frmTestesApi/memSuite.on_key_down": "memSuite_keyDown",
+        "frmTestesApi/tmrDisco.on_timer": "tmrDisco_timer",
         "frmTestesApi/tmrExecucao.on_timer": "tmrExecucao_timer",
         "frmTestesApi/trvResultado.on_change": "trvResultado_change",
         "frmTestesApi/trvSuites.on_change": "trvSuites_change",
@@ -772,8 +778,8 @@
           "seen": 4
         },
         "frmHttp.btnVirarTeste_click": {
-          "hash": "v2:e7320cf3309ea96c",
-          "seen": 3
+          "hash": "v2:ee0804eb7d73d78e",
+          "seen": 4
         },
         "frmHttp.btnWsEnviar_click": {
           "hash": "v2:8876ecd8ac82b8b2",
@@ -1055,6 +1061,10 @@
           "hash": "v2:80857d6dfe8e63a3",
           "seen": 3
         },
+        "frmPrincipal.frmPrincipal_closeQuery": {
+          "hash": "v2:6ea01840e7617306",
+          "seen": 2
+        },
         "frmPrincipal.frmPrincipal_keyDown": {
           "hash": "v2:abfd6956d81dcb1d",
           "seen": 5
@@ -1070,6 +1080,10 @@
         "frmPrincipal.mcpQaCaptura_execute": {
           "hash": "v2:0728814aba049143",
           "seen": 2
+        },
+        "frmPrincipal.mcpQaFoco_execute": {
+          "hash": "v2:714d1d87248c09d6",
+          "seen": 1
         },
         "frmPrincipal.mcpQa_error": {
           "hash": "v2:f184f239bd70e5c7",
@@ -1264,8 +1278,8 @@
           "seen": 1
         },
         "frmTestesApi.btnCancelar_click": {
-          "hash": "v2:6b1ad5ad15098627",
-          "seen": 2
+          "hash": "v2:ab4a0cbe9f046294",
+          "seen": 3
         },
         "frmTestesApi.btnCopiarResultado_click": {
           "hash": "v2:d9ce38362eea3c01",
@@ -1360,11 +1374,15 @@
           "seen": 1
         },
         "frmTestesApi.memSuite_change": {
-          "hash": "v2:680e2d7a3d192fda",
-          "seen": 2
+          "hash": "v2:86158c92e4cabfe1",
+          "seen": 3
         },
         "frmTestesApi.memSuite_keyDown": {
           "hash": "v2:c1cf32a43b29a3c3",
+          "seen": 1
+        },
+        "frmTestesApi.tmrDisco_timer": {
+          "hash": "v2:caf1e909d1a996e2",
           "seen": 1
         },
         "frmTestesApi.tmrExecucao_timer": {
@@ -1707,6 +1725,7 @@
     "mcpQa",
     "mcpQaAvisos",
     "mcpQaCaptura",
+    "mcpQaFoco",
     "memAntigo",
     "memCabecalho",
     "memCodigo",
@@ -1880,6 +1899,7 @@
     "tabWorkspace",
     "tabZplDpl",
     "tmrAoVivo",
+    "tmrDisco",
     "tmrErros",
     "tmrExecucao",
     "tmrFilaPosts",

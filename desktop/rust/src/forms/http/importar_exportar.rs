@@ -256,7 +256,7 @@ impl FrmHttp {
             &r.corpo,
         );
         let trocados = crate::modulos::testes_api::importacao::proteger_segredos(&mut caso);
-        let yaml = crate::modulos::testes_api::importacao::caso_em_yaml(&caso).ok()?;
+        let yaml = crate::modulos::testes_api::importacao::suite_com_caso(&caso).ok()?;
         Some((yaml, trocados))
     }
     // #endregion

@@ -42,7 +42,7 @@ O exemplo completo, que roda contra a API do manejo-animais, está em [exemplos/
 | Campo | |
 |---|---|
 | `metodo` | GET (padrão), POST, PUT, PATCH, DELETE… |
-| `url` | aceita `{{variaveis}}` |
+| `url` | aceita `{{variaveis}}`; o valor é codificado pelo lugar: no começo (`{{base}}`, host) vai como está, no caminho e na query é codificado (`a&b` não quebra a URL) |
 | `headers`, `query` | mapas nome → valor |
 | `corpo` | objeto ou lista vira JSON (com `Content-Type`); texto vai como está. Com `Content-Type: application/x-www-form-urlencoded`, o valor de cada `{{variavel}}` é codificado depois da troca (`a&b=c` não quebra o form) |
 | `multipart` | corpo multipart/form-data: lista de `{ nome, valor }` (texto) e `{ nome, arquivo }` (caminho absoluto ou relativo à pasta da suíte); não vai junto com `corpo` |
@@ -105,7 +105,7 @@ No Windows, o executável publicado não tem console: rode os testes a partir de
 
 Na tela **Testes de API**, **Importar** aceita OpenAPI/Swagger (um caso por operação, com o status, o esquema da resposta e os parâmetros de query; o exemplo de um parâmetro de caminho vira variável), coleções Postman (com o bloco `variable`), export do Insomnia v4 (pastas, ambientes, form e JSON) e curl; parâmetros de header do OpenAPI também entram. Os segredos viram `{{variaveis}}` como no Virar teste (variável do Postman ou do ambiente com nome secreto fica sem valor, para vir do chaveiro; um valor diferente com o mesmo nome vira `senha_2`), e o que falta preencher para rodar aparece no editor e na `descricao` da suíte. Na tela HTTP, **Virar teste** copia um caso feito da última resposta: o status exato, o tempo com folga e o esquema inferido do JSON. Valores secretos do pedido (Authorization, headers, parâmetros da query, inclusive os escritos na URL, e campos do corpo JSON em qualquer nível ou form-urlencoded com token, senha, password, secret, key, cookie… no nome) viram variáveis (`{{token}}`, `{{x_api_key}}`) e um aviso diz qual campo virou qual variável: defina-as no ambiente, de preferência com `chaveiro:`. Um corpo form-data vira `multipart` (com o arquivo pelo caminho).
 
-No editor de YAML, o Tab insere tabulação; **Esc e depois Tab** leva o foco ao próximo controle, e **Ctrl+M** liga o modo em que o Tab sempre troca de controle. Com mudança não salva, trocar de suíte, Importar, Abrir pasta e Suíte nova perguntam **Salvar / Descartar / Cancelar** (o texto só é gravado no arquivo de onde veio).
+No editor de YAML, o Tab insere tabulação; **Esc e depois Tab** leva o foco ao próximo controle, e **Ctrl+M** liga o modo em que o Tab sempre troca de controle. Com mudança não salva, trocar de suíte, Importar, Abrir pasta e Suíte nova perguntam **Salvar / Descartar / Cancelar** (o texto só é gravado no arquivo de onde veio); fechar a janela também pergunta. O texto não salvo fica num rascunho na pasta de dados: se o app morrer, a suíte reabre com ele ("Rascunho recuperado"). Se outro programa mudar o arquivo, a tela relê a pasta sozinha; com o editor sujo, o Salvar pergunta Sobrescrever, Recarregar ou Cancelar. Suíte e Importar gravam na pasta da suíte aberta. **Virar teste** copia uma suíte inteira (`nome:` e `casos:`).
 
 ## Erros, saídas e Ctrl+C
 
@@ -121,4 +121,4 @@ No editor de YAML, o Tab insere tabulação; **Esc e depois Tab** leva o foco ao
 
 ## QA automatizado (build com a feature `qa`)
 
-Com `AURAFETCH_QA_TOKEN`, o MCP de QA expõe, além das ferramentas de tela, `qa_captura` (grava um PNG da janela ou de um componente num caminho absoluto) e `qa_avisos` (os últimos avisos/toasts, com título, texto e tipo).
+Com `AURAFETCH_QA_TOKEN`, o MCP de QA expõe, além das ferramentas de tela, `qa_captura` (grava um PNG da janela ou de um componente num caminho absoluto) e `qa_avisos` (os últimos avisos/toasts, com título, texto e tipo) e `qa_foco` (o controle com o foco do teclado: caminho, classe, texto, se está à vista e onde).

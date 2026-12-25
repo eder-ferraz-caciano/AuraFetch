@@ -29,6 +29,24 @@ fn captura_e_avisos() {
     h.settle();
     assert!(!std::path::Path::new("relativo.png").exists());
 
+    // qa_foco responde com o caminho do controle focado (o MCP não tinha como saber)
+    h.ui.set_focus(p.btnTema.id());
+    let resposta = match h.ui.ask(
+        p.mcpQaFoco.id(),
+        "on_execute",
+        &EventArgs::Text("{}".into()),
+    ) {
+        aylis::prelude::Asked::Answered(r) => match r.value("result") {
+            Some(aylis::prelude::PropValue::String(t)) => t.clone(),
+            outro => panic!("{outro:?}"),
+        },
+        _ => panic!("sem resposta"),
+    };
+    let v: serde_json::Value = serde_json::from_str(&resposta).unwrap();
+    assert_eq!(v["foco"], "frmPrincipal.btnTema", "{v}");
+    assert_eq!(v["classe"], "Button");
+    assert_eq!(v["visivel"], true);
+
     aura_fetch::compartilhado::avisos::erro(&mut h.ui, "Importar", "arquivo vazio");
     let lista = aura_fetch::compartilhado::avisos::recentes(5);
     assert_eq!(lista[0].0, "Importar");

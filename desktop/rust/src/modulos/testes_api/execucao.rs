@@ -496,13 +496,14 @@ pub fn montar(
     vars: &Variaveis,
     pasta: Option<&Path>,
 ) -> Result<montagem::Pedido, String> {
-    let mut faltando = Vec::new();
+    // Na URL, o valor de cada variável é codificado pelo lugar onde ela está (QA r5)
+    let (url_trocada, mut faltando) = url_com_variaveis(caso.pedido.url.trim(), vars);
     let mut aplicar = |t: &str| {
         let (s, f) = vars.aplicar(t);
         faltando.extend(f);
         s
     };
-    let mut url = aplicar(caso.pedido.url.trim());
+    let mut url = url_trocada;
     if !caso.pedido.query.is_empty() {
         let pares: Vec<(String, String)> = caso
             .pedido
@@ -571,6 +572,62 @@ pub fn montar(
         corpo,
         sem_valor: Vec::new(),
     })
+}
+
+// Troca as {{variaveis}} da URL codificando o valor pelo lugar: no começo (esquema e host, o
+// {{base}}) vai como está; no caminho, tudo menos "/" é codificado; na query, como form
+pub fn url_com_variaveis(modelo: &str, vars: &Variaveis) -> (String, Vec<String>) {
+    let mut saida = String::new();
+    let mut faltando = Vec::new();
+    let mut resto = modelo;
+    while let Some(i) = resto.find("{{") {
+        saida.push_str(&resto[..i]);
+        let Some(f) = resto[i..].find("}}") else {
+            saida.push_str(&resto[i..]);
+            resto = "";
+            break;
+        };
+        let pedaco = &resto[i..i + f + 2];
+        let (valor, falta) = vars.aplicar(pedaco);
+        if !falta.is_empty() {
+            faltando.extend(falta);
+            saida.push_str(pedaco);
+        } else {
+            // Onde está: antes do caminho (sem "://x/" ainda), no caminho, ou depois do "?"
+            let depois_do_host = saida
+                .find("://")
+                .map(|p| saida[p + 3..].contains('/'))
+                .unwrap_or(!saida.is_empty());
+            if saida.contains('?') {
+                saida.extend(url::form_urlencoded::byte_serialize(valor.as_bytes()));
+            } else if depois_do_host {
+                for parte in valor.split('/').enumerate() {
+                    if parte.0 > 0 {
+                        saida.push('/');
+                    }
+                    saida.push_str(&codificar_caminho(parte.1));
+                }
+            } else {
+                saida.push_str(&valor);
+            }
+        }
+        resto = &resto[i + f + 2..];
+    }
+    saida.push_str(resto);
+    (saida, faltando)
+}
+
+// Codifica um pedaço do caminho da URL (letras, números e -._~ ficam; o resto vira %XX)
+fn codificar_caminho(texto: &str) -> String {
+    texto
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
 }
 
 // O corpo multipart/form-data (texto e arquivo), com o Content-Type e a fronteira

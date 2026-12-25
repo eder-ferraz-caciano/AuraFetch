@@ -289,6 +289,53 @@ impl FrmPrincipal {
         aylis::prelude::McpTool::reply(ui, serde_json::json!({ "avisos": lista }));
         Ok(())
     }
+
+    /// `on_close_query`: `Err(mensagem)` recusa (o `?` repassa).
+    // Fechar a janela com a suíte não salva: não fecha, abre Testes de API e pergunta lá
+    pub fn frmPrincipal_closeQuery(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let sujo = crate::generated::FrmTestesApi::get(ui).is_some_and(|f| f.sujo());
+        let Some(tela) = ui.find_path("frmTestesApi").filter(|_| sujo) else {
+            return Ok(());
+        };
+        ui.cancel_close();
+        agendar_navegacao(ui, 9, None);
+        ui.with_form::<crate::generated::FrmTestesApi>(tela, |f, ui| {
+            f.pedir_para_fechar(ui);
+        });
+        Ok(())
+    }
+
+    /// `on_execute`: `Err(mensagem)` recusa (o `?` repassa).
+    // qa_foco: o controle com o foco do teclado (caminho, classe, texto, à vista, retângulo)
+    pub fn mcpQaFoco_execute(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let raiz = ui.root_of(self.form.id());
+        let resposta = match ui.focused(raiz) {
+            None => serde_json::json!({ "foco": null }),
+            Some(id) => {
+                let r = ui.absolute_rect(id);
+                let texto = match ui.get_prop(id, "text") {
+                    Ok(aylis::prelude::PropValue::String(t)) => crate::compartilhado::texto::encurtar(&t, 80),
+                    _ => String::new(),
+                };
+                // À vista: ele e todos os pais visíveis, com tamanho
+                let mut visivel = r.is_some_and(|r| r.width > 0.0 && r.height > 0.0);
+                let mut atual = Some(id);
+                while let Some(c) = atual {
+                    visivel &= ui.control(c).is_none_or(|cb| cb.visible());
+                    atual = ui.parent(c);
+                }
+                serde_json::json!({
+                    "foco": ui.path_of(id),
+                    "classe": ui.class_name(id).unwrap_or_default(),
+                    "texto": texto,
+                    "visivel": visivel,
+                    "retangulo": r.map(|r| serde_json::json!({ "x": r.x, "y": r.y, "largura": r.width, "altura": r.height })),
+                })
+            }
+        };
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
 }
 
 // #region Navegação

@@ -65,6 +65,18 @@
             "destructive": false,
             "idempotent": true,
             "on_execute": "mcpQaAvisos_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaFoco",
+            "tool_name": "qa_foco",
+            "title": "Foco do teclado",
+            "description": "Qual controle está com o foco do teclado: caminho (frmPrincipal.frmTestesApi.btnSalvar), classe, texto, se está à vista e o retângulo na janela.",
+            "params": "",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaFoco_execute"
           }
         ]
       },
@@ -183,6 +195,7 @@
     ],
     "on_show": "frmPrincipal_show",
     "key_preview": true,
-    "on_key_down": "frmPrincipal_keyDown"
+    "on_key_down": "frmPrincipal_keyDown",
+    "on_close_query": "frmPrincipal_closeQuery"
   }
 }

@@ -55,6 +55,8 @@ impl Tela {
         self.h.settle();
     }
     fn importar(&mut self) {
+        // Cada import é um clique novo (o clique duplo, < 0,7 s, é ignorado)
+        self.h.advance(1.0);
         let p = self.dir.join("postman.json");
         self.h.ui.fire(
             self.f.dlgImportar.id(),
@@ -206,6 +208,7 @@ fn matriz_com_buffer_sujo() {
                     t.abrir_pasta(&p)
                 }
                 _ => {
+                    t.h.advance(1.0);
                     t.h.ui.click(t.f.btnNovaSuite.id());
                     t.h.settle();
                 }
@@ -351,6 +354,7 @@ fn import_com_erro_limpa_o_rotulo() {
     assert!(t.f.lblEditor.text(&t.h.ui).contains("Importado"));
     let ruim = t.dir.join("ruim.json");
     std::fs::write(&ruim, "{\"nada\": 1}").unwrap();
+    t.h.advance(1.0);
     t.h.ui.fire(
         t.f.dlgImportar.id(),
         "on_select",
@@ -365,6 +369,221 @@ fn import_com_erro_limpa_o_rotulo() {
     assert!(
         avisos.iter().any(|a| a.0 == "Importar" && a.2 == "erro"),
         "{avisos:?}"
+    );
+}
+// #endregion
+
+// #region QA r5
+// Fechar a janela com o editor sujo pergunta; Cancelar mantém, Salvar grava e fecha
+#[test]
+fn fechar_janela_pergunta() {
+    use aura_fetch::generated::FrmPrincipal;
+    let mut t = tela("fechar");
+    let principal = FrmPrincipal::components(&t.h.ui).unwrap().form.id;
+    t.escolher("Html");
+    let sujo = HTML.replace("H1", "H1-FECHAR");
+    t.editar(&sujo);
+    assert!(!t.h.ui.close(principal), "não fecha com mudança não salva");
+    t.h.settle();
+    assert!(t.perguntando());
+    assert!(t.f.lblSujo.text(&t.h.ui).contains("fechar"));
+    t.h.ui.click(t.f.btnSujoCancelar.id());
+    t.h.settle();
+    assert!(t.h.ui.is_open(principal) && t.f.memSuite.text(&t.h.ui) == sujo);
+    assert!(!t.h.ui.close(principal));
+    t.h.settle();
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    t.h.advance(0.1);
+    t.h.settle();
+    assert_eq!(t.ler("html.yaml"), sujo, "gravou antes de fechar");
+    assert!(!t.h.ui.is_open(principal), "e fechou");
+}
+
+// O rascunho de recuperação: o app "morre" sujo e a suíte reabre com o texto
+#[test]
+fn rascunho_de_recuperacao() {
+    let sujo = LENTO.replace("L1", "L1-RASCUNHO");
+    let dir_antigo;
+    {
+        let mut t = tela("rascunho");
+        t.escolher("Lento");
+        t.editar(&sujo);
+        dir_antigo = t.dir.clone();
+        // Sem salvar nem fechar: o Drop só apaga a pasta no fim, a suíte fica no disco
+        std::mem::forget(t);
+    }
+    let mut app = aura_fetch::app_de_teste().expect("app");
+    FrmTestesApi::create(&mut app.ui).expect("tela");
+    let mut h = app.headless();
+    h.settle();
+    let f = FrmTestesApi::components(&h.ui).unwrap();
+    h.ui.fire(
+        f.dlgPasta.id(),
+        "on_select",
+        &EventArgs::List(vec![dir_antigo.join("suites").display().to_string()]),
+    );
+    h.settle();
+    let mut t = Tela {
+        h,
+        f,
+        dir: dir_antigo,
+    };
+    t.escolher("Lento");
+    assert_eq!(t.f.memSuite.text(&t.h.ui), sujo, "o rascunho voltou");
+    let rotulo = t.f.lblEditor.text(&t.h.ui);
+    assert!(
+        rotulo.contains("Rascunho recuperado") && rotulo.contains("não salvo"),
+        "{rotulo}"
+    );
+    assert_eq!(t.ler("lento.yaml"), LENTO, "o arquivo não mudou sozinho");
+    // Descartar apaga o rascunho: reabrir mostra o arquivo
+    t.escolher("Html");
+    t.h.ui.click(t.f.btnSujoDescartar.id());
+    t.h.settle();
+    t.escolher("Lento");
+    assert_eq!(t.f.memSuite.text(&t.h.ui), LENTO);
+}
+
+// Outro programa mudou o arquivo: Salvar pergunta; o buffer limpo segue o disco sozinho
+#[test]
+fn mudanca_no_disco() {
+    let mut t = tela("disco");
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("L1", "L1-EDITOR"));
+    let de_fora = LENTO.replace("L1", "L1-DE-FORA-DO-APP");
+    std::fs::write(t.dir.join("suites/lento.yaml"), &de_fora).unwrap();
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    assert!(t.perguntando() && t.f.btnSujoSalvar.text(&t.h.ui) == "Sobrescrever");
+    assert_eq!(t.ler("lento.yaml"), de_fora, "não gravou por cima");
+    t.h.ui.click(t.f.btnSujoDescartar.id());
+    t.h.settle();
+    assert_eq!(
+        t.f.memSuite.text(&t.h.ui),
+        de_fora,
+        "Recarregar trouxe o do disco"
+    );
+    assert!(!t.perguntando());
+    // Limpo: a mudança de fora chega pelo timer, sem pergunta; a árvore também
+    let de_novo = de_fora.replace("nome: Lento", "nome: Lento Renomeado Fora");
+    std::fs::write(t.dir.join("suites/lento.yaml"), &de_novo).unwrap();
+    for _ in 0..30 {
+        t.h.advance(0.1);
+        t.h.settle();
+    }
+    assert_eq!(t.f.memSuite.text(&t.h.ui), de_novo);
+    assert!(
+        t.selecionada().contains("Renomeado")
+            || t.h
+                .ui
+                .get::<TreeView>(t.f.trvSuites.id())
+                .unwrap()
+                .nodes()
+                .iter()
+                .any(|n| n.text.contains("Renomeado"))
+    );
+    // Sobrescrever: grava o editor mesmo com o disco diferente
+    t.editar(&LENTO);
+    std::fs::write(t.dir.join("suites/lento.yaml"), "nome: Outra\ncasos: []\n").unwrap();
+    t.h.ui.click(t.f.btnSalvar.id());
+    t.h.settle();
+    t.h.ui.click(t.f.btnSujoSalvar.id());
+    t.h.settle();
+    assert_eq!(t.ler("lento.yaml"), LENTO);
+}
+
+// "Não salvo" some quando o texto volta a ser igual ao arquivo (até com \r\n)
+#[test]
+fn nao_salvo_some_ao_voltar() {
+    let mut t = tela("volta");
+    t.escolher("Lento");
+    t.editar(&LENTO.replace("L1", "L9"));
+    assert!(t.f.lblEditor.text(&t.h.ui).contains("não salvo"));
+    t.editar(&LENTO.replace('\n', "\r\n"));
+    assert!(
+        !t.f.lblEditor.text(&t.h.ui).contains("não salvo"),
+        "{}",
+        t.f.lblEditor.text(&t.h.ui)
+    );
+    assert!(!t.f.btnSalvar.enabled(&t.h.ui));
+}
+// #endregion
+
+// #region QA r5 (baixos)
+// Clique duplo em Suíte e em Importar cria um arquivo só; o próximo clique (depois) cria outro
+#[test]
+fn clique_duplo_nao_duplica() {
+    let mut t = tela("duplo");
+    t.h.advance(1.0);
+    t.h.ui.click(t.f.btnNovaSuite.id());
+    t.h.advance(0.15);
+    t.h.ui.click(t.f.btnNovaSuite.id());
+    t.h.settle();
+    assert_eq!(t.arquivos().len(), 3, "{:?}", t.arquivos());
+    t.importar();
+    let p = t.dir.join("postman.json");
+    t.h.advance(0.15);
+    t.h.ui.fire(
+        t.f.dlgImportar.id(),
+        "on_select",
+        &EventArgs::List(vec![p.display().to_string()]),
+    );
+    t.h.settle();
+    assert_eq!(t.arquivos().len(), 4, "{:?}", t.arquivos());
+    t.importar();
+    assert_eq!(t.arquivos().len(), 5, "o clique de depois vale");
+}
+
+// Pasta que não existe: "a pasta não existe"; reabrir não traz o aviso do import antigo
+#[test]
+fn pasta_inexistente_e_rotulo_ao_reabrir() {
+    let mut t = tela("reabrir");
+    let nada = t.dir.join("nao-existe");
+    t.abrir_pasta(&nada);
+    let aviso = aura_fetch::compartilhado::avisos::recentes(50);
+    assert!(
+        aviso.iter().any(|a| a.1.contains("a pasta não existe")),
+        "{aviso:?}"
+    );
+    t.importar();
+    assert!(t.f.lblEditor.text(&t.h.ui).contains("Importado"));
+    let pasta = t.dir.join("suites");
+    let outra = t.dir.join("outra");
+    t.abrir_pasta(&outra);
+    t.abrir_pasta(&pasta);
+    assert!(
+        !t.f.lblEditor.text(&t.h.ui).contains("Importado"),
+        "{}",
+        t.f.lblEditor.text(&t.h.ui)
+    );
+}
+
+// Suíte e Importar gravam na pasta da suíte aberta (a subpasta testes-api/), não na raiz
+#[test]
+fn grava_na_pasta_das_suites() {
+    let mut t = tela("subpasta");
+    let raiz = t.dir.join("raiz");
+    std::fs::create_dir_all(raiz.join("testes-api")).unwrap();
+    std::fs::write(raiz.join("testes-api/a.yaml"), HTML).unwrap();
+    t.abrir_pasta(&raiz);
+    t.h.advance(1.0);
+    t.h.ui.click(t.f.btnNovaSuite.id());
+    t.h.settle();
+    t.importar();
+    let mut dentro: Vec<String> = std::fs::read_dir(raiz.join("testes-api"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .collect();
+    dentro.sort();
+    assert_eq!(dentro.len(), 3, "{dentro:?}");
+    assert!(
+        std::fs::read_dir(&raiz)
+            .unwrap()
+            .flatten()
+            .all(|e| e.path().is_dir()),
+        "nada na raiz"
     );
 }
 // #endregion

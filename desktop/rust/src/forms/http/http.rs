@@ -716,7 +716,7 @@ impl FrmHttp {
         };
         self.clpArea.copy_text(ui, &yaml)?;
         let detalhe = if trocados.is_empty() {
-            "Cole na lista casos: de uma suíte (tela Testes de API).".to_string()
+            "Uma suíte com o caso: cole numa suíte nova, ou só o item de casos: numa suíte que já existe (tela Testes de API).".to_string()
         } else {
             // Cada campo com o nome que ficou (QA r4: citava {{token}} fixo)
             format!(

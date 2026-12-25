@@ -13,7 +13,12 @@ use crate::modulos::http::modelo::{No, Requisicao};
 // Uma suíte com um caso por operação (GET primeiro); a base vira a variável {{base}}
 pub fn de_openapi(texto: &str) -> Result<Suite, String> {
     let doc: Value = serde_yaml::from_str(texto.strip_prefix('\u{feff}').unwrap_or(texto))
-        .map_err(|e| format!("OpenAPI: não li o arquivo ({e})"))?;
+        .map_err(|e| {
+            format!(
+                "OpenAPI: não li o arquivo ({})",
+                super::suite::traduzir_erro_yaml(&e.to_string())
+            )
+        })?;
     let versao = doc
         .get("openapi")
         .or_else(|| doc.get("swagger"))
@@ -884,6 +889,17 @@ pub fn inferir_esquema(v: &Value, nivel: usize) -> Value {
 
 // #region YAML do caso
 // O caso como item de lista ("- nome: …"), recuado para colar debaixo de casos:
+// Uma suíte inteira com o caso (QA r5: só a lista de casos não colava numa suíte nova)
+pub fn suite_com_caso(caso: &Caso) -> Result<String, String> {
+    let nome = if caso.nome.trim().is_empty() {
+        "Nova suíte".to_string()
+    } else {
+        caso.nome.clone()
+    };
+    let cabeca = yaml_limpo(&serde_json::json!({ "nome": nome }))?;
+    Ok(format!("{cabeca}casos:\n{}", caso_em_yaml(caso)?))
+}
+
 pub fn caso_em_yaml(caso: &Caso) -> Result<String, String> {
     let texto = yaml_limpo(&vec![caso])?;
     Ok(texto.lines().map(|l| format!("  {l}\n")).collect())
