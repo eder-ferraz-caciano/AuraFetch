@@ -1,0 +1,25 @@
+//! Importar e exportar: cURL → requisição, requisição montada → snippet (cURL, fetch,
+//! Python), coleção do React (o mesmo JSON) e coleção do Postman v2.x → workspace.
+
+use serde_json::{Map, Value};
+
+use super::modelo::{
+    self, Ambiente, ArquivoEscolhido, Auth, Banco, CampoForm, ConfigPasta, ConfigWorkspace, No,
+    Par, Requisicao, Variavel,
+};
+use super::montagem::Pedido;
+
+// #region Assuntos
+// Um arquivo por assunto; o glob mantém os caminhos de fora (runner::executar, intercambio::exportar…)
+mod auxiliares;
+mod colecao;
+mod curl;
+mod snippet;
+use auxiliares::*;
+pub use colecao::*;
+pub use curl::*;
+pub use snippet::*;
+// #endregion
+
+#[cfg(test)]
+mod testes;
