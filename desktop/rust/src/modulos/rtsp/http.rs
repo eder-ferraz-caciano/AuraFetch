@@ -47,6 +47,11 @@ pub fn capturar_foto(
     porta: u16,
 ) -> (Result<(String, Vec<u8>), String>, Vec<String>) {
     let mut log = Vec::new();
+    // Porta fechada: uma linha só, em vez de um "conexão recusada" por caminho
+    if let Err(erro) = porta_aberta(endereco, porta) {
+        log.push(format!("✖ {erro}"));
+        return (Err(erro), log);
+    }
     for caminho in CAMINHOS_FOTO {
         match pedir(endereco, porta, caminho) {
             Ok((tipo, mut leitor)) if tipo.starts_with("image/") || tipo.is_empty() => {
@@ -58,7 +63,10 @@ pub fn capturar_foto(
                     .is_ok()
                     && e_jpeg(&bytes)
                 {
-                    log.push(format!("✔ {caminho}: {} KB", bytes.len() / 1024));
+                    log.push(format!(
+                        "✔ {caminho}: {}",
+                        crate::modulos::http::exibicao::tamanho(bytes.len())
+                    ));
                     return (Ok((caminho.to_string(), bytes)), log);
                 }
                 log.push(format!("· {caminho}: não veio um JPEG"));
@@ -73,6 +81,21 @@ pub fn capturar_foto(
     )
 }
 
+// A porta HTTP da câmera aceita conexão? (fechada: diz isso numa frase)
+fn porta_aberta(endereco: &Endereco, porta: u16) -> Result<(), String> {
+    crate::modulos::rede::ping::testar_porta(&endereco.host, porta)
+        .map(|_| ())
+        .map_err(|e| {
+            if e.contains("recusad") {
+                format!(
+                    "A porta {porta} da câmera está fechada (conexão recusada): o HTTP dela pode estar em outra porta, ou desligado."
+                )
+            } else {
+                e
+            }
+        })
+}
+
 // O arquivo começa com o marcador do JPEG
 fn e_jpeg(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xFF, 0xD8])
@@ -83,6 +106,10 @@ fn e_jpeg(bytes: &[u8]) -> bool {
 // O primeiro caminho que responde com MJPEG: (endereço para o player, log)
 pub fn achar_mjpeg(endereco: &Endereco, porta: u16) -> (Result<String, String>, Vec<String>) {
     let mut log = Vec::new();
+    if let Err(erro) = porta_aberta(endereco, porta) {
+        log.push(format!("✖ {erro}"));
+        return (Err(erro), log);
+    }
     for caminho in CAMINHOS_MJPEG {
         match pedir(endereco, porta, caminho) {
             Ok((tipo, _))
@@ -188,5 +215,20 @@ mod testes {
             format!("http://admin:s%40nha@127.0.0.1:{porta}/mjpeg")
         );
     }
+
+    // Porta fechada: uma linha só no log, dizendo que está fechada
+    #[test]
+    fn porta_fechada_uma_linha() {
+        let porta = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+        let e = super::super::endereco::ler("rtsp://127.0.0.1/onvif1").unwrap();
+        let (r, log) = capturar_foto(&e, porta);
+        assert_eq!(log.len(), 1, "{log:?}");
+        assert!(r.unwrap_err().contains("está fechada"));
+        let (r, log) = achar_mjpeg(&e, porta);
+        assert_eq!(log.len(), 1);
+        assert!(r.is_err());
+    }
 }
-// #endregion

@@ -26,6 +26,8 @@ pub struct Data {
     aviso: Option<(String, String)>,
     /// A última foto capturada pelo HTTP (para salvar).
     foto: Vec<u8>,
+    /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
+    remover_pendente: Option<String>,
     /// O vídeo pela ponte já ganhou o segundo prazo para a primeira imagem.
     prazo_extra: bool,
     /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
@@ -150,8 +152,10 @@ impl FrmRtsp {
                     }
                     Err(erro) => match &curto {
                         Some(Ok(_)) => format!(
-                            "✔ {mascarado}\nO vídeo funciona pelo caminho sem DESCRIBE, sem pedir senha \
-                             ({erro}): Ver ao vivo usa esse caminho sozinho.\n"
+                            "✔ {mascarado}\nO vídeo funciona pelo caminho sem DESCRIBE, que não pede \
+                             senha. Ver ao vivo usa esse caminho sozinho.\n\nO caminho padrão \
+                             respondeu: {}\n",
+                            erro.trim_end_matches('.')
                         ),
                         _ => format!("✖ {mascarado}\n\n{erro}"),
                     },
@@ -372,6 +376,9 @@ impl FrmRtsp {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
+        // Trocar de câmera cancela um Remover pela metade
+        self.data.remover_pendente = None;
+        self.btnRemover.set_text(ui, "Remover");
         let indice = self.cmbSalvas.item_index(ui);
         let Some(salva) = usize::try_from(indice)
             .ok()
@@ -466,11 +473,29 @@ impl FrmRtsp {
             .and_then(|i| self.data.salvas.get(i))
             .cloned()
         else {
+            self.memDiagnostico
+                .set_text(ui, "Escolha na lista a câmera salva que quer remover.");
             return Ok(());
         };
+        let legivel = endereco::ler(&url).map_or(url.clone(), |e| e.legivel());
+        // Primeiro clique pede confirmação; o segundo (na mesma câmera) remove
+        if self.data.remover_pendente.as_deref() != Some(url.as_str()) {
+            self.data.remover_pendente = Some(url);
+            self.btnRemover.set_text(ui, "Confirmar");
+            self.memDiagnostico.set_text(
+                ui,
+                format!("Remover {legivel} das câmeras salvas (e a senha dela do chaveiro)?\nClique em Confirmar para remover."),
+            );
+            return Ok(());
+        }
+        self.data.remover_pendente = None;
+        self.btnRemover.set_text(ui, "Remover");
         self.data.salvas = salvas::remover(&self.data.salvas, &url);
         chaveiro::esquecer(&url).ok();
-        self.gravar_salvas(ui)
+        self.gravar_salvas(ui)?;
+        self.memDiagnostico
+            .set_text(ui, format!("✔ {legivel} removida das câmeras salvas."));
+        Ok(())
     }
     // #endregion
 
@@ -608,6 +633,16 @@ impl FrmRtsp {
         let onvif = !self.yoosee(ui);
         self.pnlPortaOnvif.set_visible(ui, onvif);
         self.trkVelocidade.set_visible(ui, onvif);
+        // O erro do outro protocolo ("Informe a porta ONVIF") não vale mais
+        let atual = self.memDiagnostico.text(ui);
+        if atual.starts_with('✖') && (atual.contains("ONVIF") || atual.contains("PTZ")) {
+            let dica = if onvif {
+                "PTZ por ONVIF: informe a porta (ou Descobrir) e segure uma seta."
+            } else {
+                "PTZ Yoosee: segure uma seta (usa o endereço RTSP, sem porta ONVIF)."
+            };
+            self.memDiagnostico.set_text(ui, dica);
+        }
     }
 
     // Procura a porta do ONVIF nas portas comuns
@@ -683,12 +718,25 @@ impl FrmRtsp {
         if self.yoosee(ui) {
             let endereco = self.endereco(ui)?;
             let memo = self.memDiagnostico;
+            let seta = nome_da_direcao(x, y);
+            memo.set_text(ui, format!("PTZ Yoosee: enviando {seta}…"));
             ui.background(
                 self.form.id(),
                 move || yoosee::mover(&endereco, x, y),
                 move |ui, resultado| match resultado {
-                    Ok(resposta) => memo.set_text(ui, format!("PTZ Yoosee: {resposta}")),
-                    Err(erro) => memo.set_text(ui, format!("✖ PTZ Yoosee: {erro}")),
+                    Ok(resposta) => {
+                        let resposta = resposta.trim();
+                        let detalhe = if resposta.is_empty() {
+                            String::new()
+                        } else {
+                            format!("\nResposta da câmera: {resposta}")
+                        };
+                        memo.set_text(
+                            ui,
+                            format!("✔ PTZ Yoosee: a câmera aceitou o comando {seta}.{detalhe}"),
+                        )
+                    }
+                    Err(erro) => memo.set_text(ui, format!("✖ PTZ Yoosee ({seta}): {erro}")),
                 },
             );
             return Ok(());
@@ -899,3 +947,39 @@ fn vazio(texto: &str) -> &str {
     if texto.is_empty() { "(nenhum)" } else { texto }
 }
 // #endregion
+
+// O nome da seta para o diagnóstico do PTZ
+fn nome_da_direcao(x: f64, y: f64) -> &'static str {
+    // Sinal com o zero (o f64::signum(0.0) dá 1)
+    let sinal = |v: f64| {
+        if v > 0.0 {
+            1
+        } else if v < 0.0 {
+            -1
+        } else {
+            0
+        }
+    };
+    match (sinal(x), sinal(y)) {
+        (0, 1) => "para cima",
+        (0, -1) => "para baixo",
+        (-1, 0) => "para a esquerda",
+        (1, 0) => "para a direita",
+        (-1, 1) => "para cima e à esquerda",
+        (1, 1) => "para cima e à direita",
+        (-1, -1) => "para baixo e à esquerda",
+        (1, -1) => "para baixo e à direita",
+        _ => "de parar",
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    // Cada seta tem o nome certo (o zero não conta como positivo)
+    #[test]
+    fn nomes_das_setas() {
+        assert_eq!(super::nome_da_direcao(0.0, 1.0), "para cima");
+        assert_eq!(super::nome_da_direcao(-1.0, 0.0), "para a esquerda");
+        assert_eq!(super::nome_da_direcao(1.0, -1.0), "para baixo e à direita");
+    }
+}
