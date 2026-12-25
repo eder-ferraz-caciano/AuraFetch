@@ -1,7 +1,13 @@
 //! Envia o pedido (ureq, em segundo plano) e classifica a resposta pelo Content-Type,
 //! como o React: json, image, pdf, html, text ou binary.
+//!
+//! Cancelar: o ureq 2 não interrompe a conexão nem a espera dos cabeçalhos. O Cancelar (e o
+//! Parar do Runner) solta a tela na hora; o download do corpo para no pedaço seguinte; a
+//! conexão que não abre desiste em [`PRAZO_CONEXAO`]; e a espera dos cabeçalhos acaba no
+//! prazo da requisição (30 s), com a resposta descartada.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::montagem::Pedido;
@@ -27,11 +33,26 @@ pub const PRAZO_PADRAO: Duration = Duration::from_secs(30);
 
 /// Maior corpo de resposta guardado.
 pub const LIMITE_RESPOSTA: u64 = 50 * 1024 * 1024;
+
+/// O erro de um envio cancelado no meio.
+pub const CANCELADO: &str = "Cancelado.";
+
+/// Prazo para abrir a conexão (DNS + TCP + TLS): um servidor que não atende solta antes dos 30 s.
+pub const PRAZO_CONEXAO: Duration = Duration::from_secs(10);
 // #endregion
 
 // #region Envio
 // Envia o pedido e espera a resposta inteira (4xx/5xx também são resposta, não erro)
 pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
+    enviar_cancelavel(pedido, prazo, &AtomicBool::new(false))
+}
+
+// Como `enviar`, mas para de baixar o corpo quando `cancelar` liga
+pub fn enviar_cancelavel(
+    pedido: &Pedido,
+    prazo: Duration,
+    cancelar: &AtomicBool,
+) -> Result<Resposta, String> {
     // ws:// com método HTTP: aponta o método certo em vez de "URL inválida"
     let esquema = pedido.url.trim_start().to_ascii_lowercase();
     if esquema.starts_with("ws://") || esquema.starts_with("wss://") {
@@ -39,6 +60,7 @@ pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
     }
     let agente = ureq::AgentBuilder::new()
         .timeout(prazo)
+        .timeout_connect(PRAZO_CONEXAO.min(prazo))
         .redirects(5)
         .user_agent("AuraFetch")
         .tls_config(crate::compartilhado::tls::config_cliente())
@@ -73,17 +95,28 @@ pub fn enviar(pedido: &Pedido, prazo: Duration) -> Result<Resposta, String> {
         })
         .collect();
     let content_type = resposta.header("content-type").unwrap_or("").to_string();
+    if cancelar.load(Ordering::SeqCst) {
+        return Err(CANCELADO.into());
+    }
+    // Em pedaços: o Cancelar para o download no pedaço seguinte
     let mut corpo = Vec::new();
-    resposta
-        .into_reader()
-        .take(LIMITE_RESPOSTA + 1)
-        .read_to_end(&mut corpo)
-        .map_err(|e| {
+    let mut leitor = resposta.into_reader().take(LIMITE_RESPOSTA + 1);
+    let mut pedaco = vec![0u8; 64 * 1024];
+    loop {
+        let lidos = leitor.read(&mut pedaco).map_err(|e| {
             format!(
                 "A resposta foi interrompida: {}",
                 crate::compartilhado::rede::erro_pt(&e.to_string())
             )
         })?;
+        if lidos == 0 {
+            break;
+        }
+        corpo.extend_from_slice(&pedaco[..lidos]);
+        if cancelar.load(Ordering::SeqCst) {
+            return Err(CANCELADO.into());
+        }
+    }
     let cortado = corpo.len() as u64 > LIMITE_RESPOSTA;
     corpo.truncate(LIMITE_RESPOSTA as usize);
     let tipo = classificar(&content_type, &corpo);
@@ -305,6 +338,48 @@ mod testes {
         assert_eq!(classificar("", b"[1]"), "json");
         assert_eq!(classificar("application/json", b"x"), "text");
         assert_eq!(classificar("text/html; charset=utf-8", b"<p>"), "html");
+    }
+
+    // Cancelar no meio de um corpo lento para o download na hora (não espera os 30 s)
+    #[test]
+    fn cancelar_para_o_download_do_corpo() {
+        use std::io::Write;
+        let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = ouvinte.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut c, _) = ouvinte.accept().unwrap();
+            let mut b = [0u8; 2048];
+            let _ = c.read(&mut b);
+            let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10000000\r\n\r\n");
+            // Um pedaço a cada 100 ms: o corpo inteiro levaria quase 3 horas
+            for _ in 0..600 {
+                if c.write_all(&[b'x'; 100]).is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        });
+        let p = Pedido {
+            metodo: "GET".into(),
+            url: format!("http://127.0.0.1:{porta}/lento"),
+            headers: vec![],
+            corpo: vec![],
+            sem_valor: vec![],
+        };
+        let cancelar = std::sync::Arc::new(AtomicBool::new(false));
+        let sinal = cancelar.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            sinal.store(true, Ordering::SeqCst);
+        });
+        let inicio = Instant::now();
+        let r = enviar_cancelavel(&p, PRAZO_PADRAO, &cancelar);
+        assert_eq!(r.unwrap_err(), CANCELADO);
+        assert!(
+            inicio.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            inicio.elapsed()
+        );
     }
 }
 // #endregion

@@ -952,8 +952,11 @@ fn enviar_cancelavel(
     parar: &AtomicBool,
 ) -> Option<Result<Resposta, String>> {
     let (tx, rx) = std::sync::mpsc::channel();
+    // O Parar também corta o download do corpo na thread do envio
+    let cancelar = std::sync::Arc::new(AtomicBool::new(false));
+    let sinal = cancelar.clone();
     std::thread::spawn(move || {
-        let _ = tx.send(envio::enviar(&pedido, prazo));
+        let _ = tx.send(envio::enviar_cancelavel(&pedido, prazo, &sinal));
     });
     loop {
         match rx.recv_timeout(Duration::from_millis(50)) {
@@ -963,6 +966,7 @@ fn enviar_cancelavel(
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 if parar.load(Ordering::SeqCst) {
+                    cancelar.store(true, Ordering::SeqCst);
                     return None;
                 }
             }

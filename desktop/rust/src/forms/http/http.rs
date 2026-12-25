@@ -26,6 +26,8 @@ pub struct Data {
     banco: Banco,
     arquivo: PathBuf,
     carregado: bool,
+    /// O sinal que corta o download do envio em andamento (Cancelar).
+    cancelar_envio: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// O aviso de chaveiro indisponível já apareceu (uma vez por sessão).
     aviso_cofre: bool,
     /// O id do nó aberto no editor.
@@ -1198,9 +1200,12 @@ impl FrmHttp {
         );
         let dono = self.form.id();
         let (metodo, url) = (pedido.metodo.clone(), pedido.url.clone());
+        // O Cancelar liga este sinal: o download do corpo para no pedaço seguinte
+        let cancelar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.data.cancelar_envio = Some(cancelar.clone());
         ui.background(
             dono,
-            move || envio::enviar(&pedido, envio::PRAZO_PADRAO),
+            move || envio::enviar_cancelavel(&pedido, envio::PRAZO_PADRAO, &cancelar),
             move |ui, resultado| {
                 ui.with_form::<FrmHttp>(dono, move |form, ui| {
                     if form.data.geracao != geracao {
@@ -1236,6 +1241,9 @@ impl FrmHttp {
     // interrompe uma requisição em andamento; o socket fecha sozinho no prazo)
     fn cancelar_envio(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
+        if let Some(sinal) = self.data.cancelar_envio.take() {
+            sinal.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
         self.enviando(ui, None);
         self.lblStatus.set_text(ui, "Cancelado.");
         self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
