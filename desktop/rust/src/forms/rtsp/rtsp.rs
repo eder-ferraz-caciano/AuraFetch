@@ -1012,6 +1012,8 @@ impl FrmRtsp {
             Ok(e) => Some(e),
             Err(erro) => {
                 self.memDiagnostico.set_text(ui, format!("✖ {erro}"));
+                // O motivo está no Diagnóstico: a aba dele vem para a frente
+                self.tabLateral.set_tab_index(ui, 0);
                 None
             }
         }
@@ -1119,6 +1121,15 @@ impl FrmRtsp {
     // Fecha o vídeo e volta o botão
     fn parar_video(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
+        // A detecção ligada esquece o resultado do vídeo que parou já, sem esperar o tique
+        if let Some(t) = &self.data.deteccao {
+            t.recomecar();
+            if let Ok(mut s) = self.data.sobreposicao.lock() {
+                s.caixas.clear();
+            }
+            self.lblDetStatus
+                .set_text(ui, "Ligada, mas sem vídeo: clique em Ver ao vivo para analisar.");
+        }
         self.data.vigia = vigia::Vigia::default();
         self.tmrVigia.set_enabled(ui, false);
         self.tmrAoVivo.set_enabled(ui, false);
