@@ -36,13 +36,20 @@ Branch `feat/deteccao-objetos`, commits locais (sem push) de `c902aff` a `2b3954
 | Câmera dupla 1920×2160 | 49 ms (duas lentes) | |
 | No app, até 8 análises/s, 1080p | — | ~1,5 núcleo no total (vídeo + detecção) |
 
-**Memória (VmRSS, release, 1080p a 15 fps):** só o vídeo, ~240 MB. Com a detecção, ~345 a 370 MB no
-primeiro minuto. **Ponto em aberto:** em 20 min ligada, a memória subiu até 475 MB (e até 460 MB com
-blocos de 1 MB ou mais sempre por mmap, `M_MMAP_THRESHOLD`, que ficou). São ~5 MB por minuto, sem
-estabilizar. Medições curtas (3 a 6 min) e 20 ciclos de liga/desliga ficaram estáveis. Já descartado:
-textos novos no status (20 mil textos: +9 MB, depois parou) e as miniaturas (320 px). O próximo passo é
-uma medição A/B (com e sem caixas, com e sem alertas) e um heaptrack. A sessão gráfica caiu antes da A/B.
-Tem que ser resolvido antes de deixar a detecção ligada por dias.
+**Memória (VmRSS):** só o vídeo, ~240 MB; com a detecção, ~345 a 370 MB no app.
+- **Vazamento corrigido (era ALTO):** a detecção ligada subia ~5 a 6 MB/min. A bissecção, por um soak
+  sem janela (`tests/deteccao_soak.rs`), descartou o motor, o trabalhador, o decodificador, as caixas
+  e os alertas. A causa era o status da detecção reescrito a cada tique com números sempre novos
+  (o contador de quadros pulados nunca repete). Cada texto novo vira um parágrafo no cache de textos
+  do `aylis-skia`, que só se esvazia com 8192 entradas de ~20 KB. Agora o status sai uma vez por
+  segundo, com números arredondados e os pulados por segundo.
+- **Depois:** 60 min com o modelo real em 1080p a 15 fps ficaram entre 171 e 182 MB, com inclinação
+  de −0,01 MB/min na segunda meia hora. Antes, a mesma medição dava +6 MB/min.
+- **Teste de regressão:** `cargo test --release --test deteccao_soak -- --ignored` (3 min; falha
+  acima de 3 MB/min nesse tempo).
+- **Aviso para o Aylis:** o desenho fora da tela (`SkiaOffscreen`) cria um Skia novo a cada pintura e
+  deixa ~4 MB para trás em cada uma. O soak troca esse serviço por um renderizador fixo, como o da
+  janela. Isso afeta os testes e as capturas, não a janela.
 
 ## QA às cegas (6 rodadas, pelo MCP de QA do próprio app, com RTSP local do VLC)
 | Rodada | Achados | Principais correções |

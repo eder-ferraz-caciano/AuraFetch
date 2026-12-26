@@ -486,6 +486,7 @@ version = "1.0.0"
 dependencies = [
  "aylis",
  "aylis-build",
+ "aylis-skia",
  "base64 0.22.1",
  "chrono",
  "hmac",

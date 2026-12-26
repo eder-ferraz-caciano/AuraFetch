@@ -108,3 +108,8 @@ features = ["randr"]
 [[test]]
 name = "http_qa_caminho"
 required-features = ["qa"]
+
+# Só nos testes: o soak de memória pinta com um renderizador Skia só, como a janela (o
+# desenho fora da tela do Aylis cria um por pintura). Já vem com o skia-cpu: nada novo.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+aylis-skia = { version = "0.26.0" }

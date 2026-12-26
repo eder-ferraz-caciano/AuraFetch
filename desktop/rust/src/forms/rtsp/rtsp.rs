@@ -78,6 +78,9 @@ pub struct Data {
     pub(super) motor_guardado: Option<Box<dyn crate::modulos::deteccao::motor::Inferir>>,
     /// O último quadro cujas caixas já passaram pelo vigia dos alertas.
     ultimo_analisado: u64,
+    /// Quando o status da detecção foi escrito e quantos quadros tinham sido pulados até
+    /// ali: o status sai uma vez por segundo, com os pulados por segundo.
+    status_escrito: Option<(std::time::Instant, u64)>,
     vigia_alertas: crate::modulos::deteccao::alertas::Vigia,
     /// O relógio dos alertas (o intervalo entre avisos da mesma zona).
     relogio: Relogio,
@@ -1110,6 +1113,7 @@ impl FrmRtsp {
         self.data.ao_vivo = true;
         self.data.pronto = false;
         // A detecção ligada recomeça as contas com o vídeo novo
+        self.data.status_escrito = None;
         if let Some(t) = &self.data.deteccao {
             t.recomecar();
         }
@@ -1128,6 +1132,7 @@ impl FrmRtsp {
         // O último quadro era do vídeo que parou: a detecção não pode analisá-lo de novo
         crate::modulos::rtsp::quadros::esquecer();
         // A detecção ligada esquece o resultado do vídeo que parou já, sem esperar o tique
+        self.data.status_escrito = None;
         if let Some(t) = &self.data.deteccao {
             t.recomecar();
             if let Ok(mut s) = self.data.sobreposicao.lock() {

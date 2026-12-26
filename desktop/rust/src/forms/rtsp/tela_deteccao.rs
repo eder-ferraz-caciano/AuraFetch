@@ -203,15 +203,37 @@ impl FrmRtsp {
         }
         ui.request_repaint();
         let texto = match (&r.erro, r.numero) {
-            (Some(erro), _) => format!("✖ {erro}"),
-            (None, 0) => "Ligada: esperando o vídeo…".to_string(),
-            (None, _) => status(&r, uso),
+            (Some(erro), _) => Some(format!("✖ {erro}")),
+            (None, 0) => {
+                self.data.status_escrito = None;
+                Some("Ligada: esperando o vídeo…".to_string())
+            }
+            (None, _) => self.status_do_segundo(&r, uso),
         };
-        self.lblDetStatus.set_text(ui, texto);
+        if let Some(texto) = texto {
+            self.lblDetStatus.set_text(ui, texto);
+        }
         if r.numero > self.data.ultimo_analisado {
             self.data.ultimo_analisado = r.numero;
             self.conferir_alertas(ui, &r);
         }
+    }
+
+    // O status com números, no máximo um por segundo: cada texto novo vira um parágrafo no
+    // cache de textos do Skia (até 8192, ~20 KB cada), e os números mudando a cada tique
+    // faziam a memória subir ~6 MB/min por meia hora. Uma vez por segundo, com números que
+    // se repetem (arredondados, os pulados por segundo), o cache acerta e para de crescer.
+    fn status_do_segundo(&mut self, r: &trabalhador::Resultado, uso: f64) -> Option<String> {
+        let agora = std::time::Instant::now();
+        let por_segundo = match self.data.status_escrito {
+            Some((quando, _)) if quando.elapsed().as_secs_f32() < 1.0 => return None,
+            Some((quando, antes)) => {
+                r.descartados.saturating_sub(antes) as f64 / quando.elapsed().as_secs_f64()
+            }
+            None => 0.0,
+        };
+        self.data.status_escrito = Some((agora, r.descartados));
+        Some(status(r, uso, por_segundo))
     }
 
     // Passa as caixas pelo vigia; cada alerta vira evento, notificação e linha do histórico
@@ -249,20 +271,20 @@ impl FrmRtsp {
     }
 }
 
-// "6,1 quadros/s · 72 ms por quadro (2 lentes) · CPU do app 18% · 3 quadros pulados"
-pub(super) fn status(r: &trabalhador::Resultado, cpu: f64) -> String {
+// "✔ 1 objeto · 6,1 análises/s · 70 ms por quadro (2 lentes) · CPU do app 18% da máquina ·
+// 8 quadros/s do vídeo sem análise", com números arredondados para os textos se repetirem
+pub(super) fn status(r: &trabalhador::Resultado, cpu: f64, pulados_por_s: f64) -> String {
     let lentes = crate::modulos::deteccao::preparo::lentes(r.largura, r.altura).len();
     let objetos = crate::compartilhado::texto::plural(r.caixas.len(), "objeto", "objetos");
+    let ms = ((r.ms / 5.0).round() * 5.0).max(5.0);
     format!(
-        "✔ {objetos} · {:.1} análises/s · {:.0} ms por quadro ({}) · CPU do app {:.0}% da máquina · {} do vídeo pulados (o modelo analisa até 8 por segundo)",
+        "✔ {objetos} · {:.1} análises/s · {ms:.0} ms por quadro ({}) · CPU do app {:.0}% da máquina · {:.0} quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)",
         r.fps,
-        r.ms,
         crate::compartilhado::texto::plural(lentes, "lente", "lentes"),
         cpu,
-        crate::compartilhado::texto::plural(r.descartados as usize, "quadro", "quadros"),
+        pulados_por_s,
     )
     .replace('.', ",")
-    .replace(" · ", " · ")
 }
 // #endregion
 
@@ -591,7 +613,7 @@ mod testes {
         assert_eq!(qualidade_do_endereco("rtsp://h/live"), None);
     }
 
-    // O status diz análises/s, ms, lentes, CPU e o que ficou sem análise, em pt-BR
+    // O status diz análises/s, ms, lentes, CPU e os quadros/s sem análise, em pt-BR
     #[test]
     fn status_da_deteccao() {
         let r = trabalhador::Resultado {
@@ -604,9 +626,12 @@ mod testes {
             ..Default::default()
         };
         assert_eq!(
-            status(&r, 18.2),
-            "✔ 0 objetos · 6,1 análises/s · 72 ms por quadro (2 lentes) · CPU do app 18% da máquina · 3 quadros do vídeo pulados (o modelo analisa até 8 por segundo)"
+            status(&r, 18.2, 7.6),
+            "✔ 0 objetos · 6,1 análises/s · 70 ms por quadro (2 lentes) · CPU do app 18% da máquina · 8 quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)"
         );
+        // Números perto viram o mesmo texto (o cache de textos acerta)
+        let r2 = trabalhador::Resultado { ms: 69.1, fps: 6.12, ..r.clone() };
+        assert_eq!(status(&r, 18.2, 7.6), status(&r2, 17.9, 8.4));
     }
 }
 // #endregion
