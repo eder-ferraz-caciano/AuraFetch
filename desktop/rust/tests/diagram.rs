@@ -69,6 +69,22 @@ fn grafo_visivel(h: &Headless, f: &FrmDiagramComponents) -> aylis::prelude::Comp
     visiveis[0]
 }
 
+// O enquadramento deixa a coluna da esquerda fora dos botões de zoom (x de 12 a 42)
+fn esquerda_livre(h: &Headless, grafo: aylis::prelude::ComponentId) {
+    let g =
+        h.ui.get::<aylis::controls::NodeGraph>(grafo)
+            .expect("grafo");
+    let esquerda = g
+        .nodes()
+        .iter()
+        .map(|n| g.to_view(n.position).x)
+        .fold(f32::MAX, f32::min);
+    assert!(
+        esquerda >= 50.0,
+        "o nó mais à esquerda começa em x = {esquerda}"
+    );
+}
+
 // O zoom do grafo
 fn zoom(h: &Headless, id: aylis::prelude::ComponentId) -> f32 {
     h.ui.get::<aylis::controls::NodeGraph>(id)
@@ -112,6 +128,8 @@ fn analisa_o_proprio_codigo() {
     assert!(resumo.contains("Mais usados (fan-in)"));
     assert!(resumo.contains("Ciclos de dependência"));
     print(&mut h, "diagram-visao-geral");
+
+    esquerda_livre(&h, f.grfDiagrama.id());
 
     // Filtro na visão geral: só as pastas com "banco"
     f.edtFiltro.set_text(&mut h.ui, "banco");
@@ -161,8 +179,10 @@ fn desce_tres_niveis_e_volta_ate_a_raiz() {
     let pasta = grafo_visivel(&h, &f);
     assert_ne!(pasta, raiz);
     assert_eq!(f.lblDetalhes.text(&h.ui), "Pasta");
+    esquerda_livre(&h, pasta);
     clicar_no(&mut h, pasta, "arquivo:modulos/diagram/grafo.rs");
     let arquivo = grafo_visivel(&h, &f);
+    esquerda_livre(&h, arquivo);
     assert!(
         f.memDetalhes
             .text(&h.ui)

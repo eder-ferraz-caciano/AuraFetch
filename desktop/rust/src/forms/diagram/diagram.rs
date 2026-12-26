@@ -37,6 +37,11 @@ pub struct Data {
     em_ciclo: std::collections::BTreeSet<String>,
     /// Exportar em PNG (senão SVG) no diálogo aberto.
     exportar_png: bool,
+    /// Os grafos repintados que ainda não ganharam o tamanho de verdade: no primeiro
+    /// `on_resize` são enquadrados de novo, longe dos botões de zoom.
+    a_enquadrar: std::cell::RefCell<Vec<ComponentId>>,
+    /// O `on_resize` do `grfDiagrama` (o do form) já está ligado.
+    raiz_ouvida: bool,
 }
 // #endregion
 

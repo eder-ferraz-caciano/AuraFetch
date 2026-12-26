@@ -13,7 +13,12 @@
   tela. Não deu para confirmar sem rodar o app (o MCP do Aylis estava fora do ar).
 - **Pedido ao Aylis:** uma margem configurável no `fit` (ou a reserva automática do canto dos
   botões), e a vista exposta (`pan`/`set_view`) para o app poder corrigir.
-- **No app:** o NodeGraph não expõe o pan nem a margem, e o ⛶ chama o `fit` por dentro.
-  Por isso o AuraFetch ainda não contorna. O `trazer_para_a_vista` usa um gesto para mover a
-  vista; o mesmo truque poderia afastar a vista depois do `fit` automático, mas não depois
-  do clique no ⛶.
+- **Contorno no app** (`forms/diagram/historico.rs`, `enquadrar_longe_dos_botoes`):
+  depois de pintar, e no primeiro `on_resize` depois disso, o app chama o `fit` e manda um
+  gesto que afasta a vista ancorado na borda direita. Assim a borda esquerda dos nós começa
+  em x = 54, depois dos botões. Com a vista de pasta de `src/modulos/diagram`, sem o contorno
+  o nó da esquerda fica em x = 40, embaixo dos botões. O teste `tests/diagram.rs`
+  (`esquerda_livre`) cobre isso.
+- **O que o app não alcança:** o clique no ⛶ chama o `fit` por dentro do NodeGraph, sem
+  evento. Depois dele a coluna da esquerda volta para x = 40. O app só corrige quando o grafo
+  é repintado ou muda de tamanho pela primeira vez. Isso só se resolve no Aylis.

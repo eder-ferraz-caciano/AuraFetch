@@ -63,6 +63,10 @@ impl FrmDiagram {
         };
         // A visão geral é sempre a primeira e usa o grafo do form
         let grafo = if self.data.historico.atual().is_none() {
+            if !self.data.raiz_ouvida {
+                self.data.raiz_ouvida = true;
+                ouvir_tamanho(ui, self.form.id(), self.grfDiagrama.id());
+            }
             Some(self.grfDiagrama)
         } else {
             self.criar_grafo(ui)
@@ -310,6 +314,7 @@ impl FrmDiagram {
         let id = ui.create("NodeGraph", Some(self.pnlGrafos.id())).ok()?;
         let _ = ui.set_prop(id, "align", "client");
         let dono = self.form.id();
+        ouvir_tamanho(ui, dono, id);
         ui.on(id, "on_node_click", move |ui, _, args| {
             let no = args.text().unwrap_or_default().to_string();
             ui.with_form::<FrmDiagram>(dono, move |form, ui| form.clicou_no(ui, &no));
@@ -373,8 +378,60 @@ impl FrmDiagram {
         grafo.set_cables(ui, &[]);
         grafo.set_nodes(ui, &nos);
         grafo.set_cables(ui, &cabos);
+        enquadrar_longe_dos_botoes(ui, grafo.id());
+        let mut pendentes = self.data.a_enquadrar.borrow_mut();
+        if !pendentes.contains(&grafo.id()) {
+            pendentes.push(grafo.id());
+        }
+    }
+
+    // O grafo mudou de tamanho: o primeiro depois de repintado é enquadrado de novo (a pintura
+    // pode ter vindo antes do layout, com o tamanho de nascença do controle)
+    fn redimensionou(&mut self, ui: &mut Ui, grafo: ComponentId) {
+        let estava = {
+            let mut pendentes = self.data.a_enquadrar.borrow_mut();
+            let antes = pendentes.len();
+            pendentes.retain(|g| *g != grafo);
+            pendentes.len() != antes
+        };
+        if estava {
+            enquadrar_longe_dos_botoes(ui, grafo);
+        }
     }
     // #endregion
+}
+
+// Liga o `on_resize` do grafo ao form
+fn ouvir_tamanho(ui: &mut Ui, dono: ComponentId, grafo: ComponentId) {
+    ui.on(grafo, "on_resize", move |ui, _, _| {
+        ui.with_form::<FrmDiagram>(dono, move |form, ui| form.redimensionou(ui, grafo));
+    });
+}
+
+// Enquadra os nós sem deixar a coluna da esquerda sob os botões de zoom: o `fit` do NodeGraph
+// usa margem fixa de 40 px, e os botões ocupam até x = 42. Um gesto afasta a vista ancorado na
+// borda direita, e a esquerda passa a começar depois dos botões (ver docs/bugs-aylis.md)
+fn enquadrar_longe_dos_botoes(ui: &mut Ui, grafo: ComponentId) {
+    const MARGEM: f32 = 40.0;
+    const LIVRE: f32 = 54.0;
+    let Some(area) = ui.absolute_rect(grafo) else { return };
+    if area.width <= 2.0 * MARGEM + LIVRE || area.height <= 0.0 {
+        return;
+    }
+    let Some(g) = ui.get_mut::<aylis::controls::NodeGraph>(grafo) else { return };
+    if g.nodes().is_empty() {
+        return;
+    }
+    g.fit();
+    let fator = ((area.width - MARGEM - LIVRE) / (area.width - 2.0 * MARGEM)).min(1.0);
+    let gesto = aylis::prelude::GestureEvent {
+        center: aylis::prelude::PointF::new(area.x + area.width - MARGEM, area.y + area.height / 2.0),
+        scale: 1.0,
+        delta_scale: fator,
+        ..Default::default()
+    };
+    let raiz = ui.root_of(grafo);
+    ui.gesture(raiz, gesto);
 }
 
 // Centraliza o nó na vista, mantendo o zoom: o NodeGraph não expõe a posição da vista, então

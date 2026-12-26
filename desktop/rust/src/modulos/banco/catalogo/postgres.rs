@@ -26,8 +26,8 @@ pub const CONSULTAS: Consultas = Consultas {
               CASE WHEN a.attgenerated = 's' THEN COALESCE(pg_get_expr(d.adbin, d.adrelid), '') ELSE '' END AS gerada, \
               CASE a.attidentity WHEN 'a' THEN 'ALWAYS' WHEN 'd' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
               COALESCE(s.seqstart::text, '') AS seq_inicio, COALESCE(s.seqincrement::text, '') AS seq_passo, \
-              COALESCE(ps.last_value::text, '') AS seq_atual, \
-              CASE WHEN s.seqrelid IS NOT NULL AND NOT has_sequence_privilege(s.seqrelid, 'SELECT') THEN 'NO' ELSE 'YES' END AS seq_leitura, \
+              COALESCE(CASE WHEN sp.pode THEN pg_sequence_last_value(s.seqrelid)::text END, '') AS seq_atual, \
+              CASE WHEN sp.pode IS FALSE THEN 'NO' ELSE 'YES' END AS seq_leitura, \
               COALESCE(col_description(c.oid, a.attnum), '') AS comentario, a.attnum::bigint AS ordem \
               FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid \
               JOIN pg_namespace n ON n.oid = c.relnamespace \
@@ -39,8 +39,7 @@ pub const CONSULTAS: Consultas = Consultas {
               AND EXISTS (SELECT 1 FROM pg_class q WHERE q.oid = dd.refobjid AND q.relkind = 'S') \
               LEFT JOIN pg_sequence s ON s.seqrelid = COALESCE(dep.objid, dd.refobjid) \
               JOIN pg_type ty ON ty.oid = a.atttypid LEFT JOIN pg_collation co ON co.oid = a.attcollation \
-              LEFT JOIN pg_class sc ON sc.oid = s.seqrelid LEFT JOIN pg_namespace sn ON sn.oid = sc.relnamespace \
-              LEFT JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = sc.relname \
+              LEFT JOIN LATERAL (SELECT has_sequence_privilege(s.seqrelid, 'SELECT') AS pode) sp ON s.seqrelid IS NOT NULL \
               WHERE a.attnum > 0 AND NOT a.attisdropped AND c.relkind IN ('r', 'p', 'v', 'm', 'f') \
               AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
               AND n.nspname NOT LIKE 'pg_toast%' AND n.nspname NOT LIKE 'pg_temp%'",
