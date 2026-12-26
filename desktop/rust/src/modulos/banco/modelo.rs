@@ -205,6 +205,9 @@ pub struct Coluna {
     pub seq_inicio: Option<i64>,
     pub seq_passo: Option<i64>,
     pub seq_atual: Option<i64>,
+    /// A sequência recomeça do início ao passar do fim (`CYCLE`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub seq_ciclo: bool,
     /// MySQL: `ON UPDATE CURRENT_TIMESTAMP` (o valor do ON UPDATE; vazio quando não tem).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub ao_atualizar: String,

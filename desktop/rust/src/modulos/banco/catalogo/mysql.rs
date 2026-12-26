@@ -73,7 +73,7 @@ pub const CONSULTAS: Consultas = Consultas {
          ELSE CONCAT('`', REPLACE(s.COLUMN_NAME, '`', '``'), '`', CASE WHEN s.INDEX_TYPE = 'SPATIAL' THEN '' ELSE COALESCE(CONCAT('(', s.SUB_PART, ')'), '') END) END, \
          CASE WHEN s.COLLATION = 'D' THEN ' DESC' ELSE '' END ORDER BY s.SEQ_IN_INDEX SEPARATOR ', '), ')') \
          ELSE '' END AS definicao, \
-         COALESCE(GROUP_CONCAT(s.COLUMN_NAME ORDER BY s.SEQ_IN_INDEX SEPARATOR '\\n'), '') AS colunas, \
+         COALESCE(CONCAT('[', GROUP_CONCAT(JSON_QUOTE(s.COLUMN_NAME) ORDER BY s.SEQ_IN_INDEX SEPARATOR ','), ']'), '') AS colunas, \
          CASE WHEN SUM(s.COLUMN_NAME IS NULL) > 0 THEN 'YES' ELSE 'NO' END AS expressao \
          FROM information_schema.STATISTICS s \
          WHERE s.TABLE_SCHEMA = DATABASE() AND s.INDEX_NAME <> 'PRIMARY' \

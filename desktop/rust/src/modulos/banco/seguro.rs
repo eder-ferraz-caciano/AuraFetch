@@ -8,7 +8,8 @@
 
 use sqlparser::ast::{
     BinaryOperator, CastKind, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Ident,
-    InTarget, ObjectNamePart, Statement, UnaryOperator, Value,
+    InTarget, ObjectNamePart, Query, SelectItem, SetExpr, Statement, TableFactor, UnaryOperator,
+    Value,
 };
 use sqlparser::dialect::{Dialect, MySqlDialect, PostgreSqlDialect};
 use sqlparser::parser::Parser;
@@ -27,8 +28,10 @@ pub enum Uso<'a> {
     /// CHECK de domínio: só o VALUE.
     Dominio,
     /// USING/WITH CHECK de política (Postgres): os campos, o usuário da sessão
-    /// (`CURRENT_USER`, `SESSION_USER`) e o `current_setting`.
-    Politica(&'a [String]),
+    /// (`CURRENT_USER`, `SESSION_USER`) e o `current_setting`; e a subconsulta simples
+    /// (`campo IN (SELECT x FROM t WHERE ...)`, `EXISTS (...)`) sobre uma das tabelas dadas
+    /// (schema, nome, campos).
+    Politica(&'a [String], &'a [(String, String, Vec<String>)]),
 }
 
 /// O que uma política pode usar além das funções de sempre.
@@ -244,14 +247,21 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
 // que monta a lista só com os papéis que existem (na ordem de origem) e roda o comando por
 // EXECUTE; sem nenhum, só um WARNING. Um GRANT/POLICY para papel inexistente não vale para
 // ninguém, então deixá-lo de fora não muda o efeito, e o script segue sem erro.
-const GUARDA_1: &str = "DO $aurafetch$ DECLARE papeis text; BEGIN SELECT string_agg(CASE WHEN n = 'PUBLIC' THEN 'PUBLIC' ELSE quote_ident(n) END, ', ' ORDER BY i) INTO papeis FROM unnest(ARRAY[";
-const GUARDA_2: &str = "]::text[]) WITH ORDINALITY AS u(n, i) WHERE n = 'PUBLIC' OR EXISTS (SELECT FROM pg_roles WHERE rolname = n); IF papeis IS NULL THEN RAISE WARNING 'AuraFetch: nenhum destes papéis existe no destino, ficou de fora: %', ";
+const GUARDA_1: &str = "DO $aurafetch$ DECLARE papeis text; BEGIN SELECT string_agg(CASE WHEN n IN ('PUBLIC', 'CURRENT_USER', 'CURRENT_ROLE', 'SESSION_USER') THEN n ELSE quote_ident(n) END, ', ' ORDER BY i) INTO papeis FROM unnest(ARRAY[";
+const GUARDA_2: &str = "]::text[]) WITH ORDINALITY AS u(n, i) WHERE n IN ('PUBLIC', 'CURRENT_USER', 'CURRENT_ROLE', 'SESSION_USER') OR EXISTS (SELECT FROM pg_roles WHERE rolname = n); IF papeis IS NULL THEN RAISE WARNING 'AuraFetch: nenhum destes papéis existe no destino, ficou de fora: %', ";
 const GUARDA_3: &str = "; ELSE EXECUTE ";
 const GUARDA_4: &str = " || papeis || ";
 const GUARDA_5: &str = "; END IF; END $aurafetch$";
 
 /// `prefixo` + os papéis que existirem + `sufixo`, no bloco de forma fixa. O comando com um
 /// papel qualquer no lugar passa pela conferência antes.
+/// PUBLIC e os papéis da sessão (`CURRENT_USER`...): palavras do SQL, não nomes de papel.
+pub fn papel_palavra(p: &str) -> Option<&'static str> {
+    ["PUBLIC", "CURRENT_USER", "CURRENT_ROLE", "SESSION_USER"]
+        .into_iter()
+        .find(|k| p.eq_ignore_ascii_case(k))
+}
+
 pub fn com_papeis(prefixo: &str, papeis: &[String], sufixo: &str) -> Result<String, String> {
     if papeis.is_empty() {
         return Err("sem papéis".into());
@@ -474,6 +484,27 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
             outro => Err(format!("o valor {outro} não vale aqui")),
         },
         Expr::Identifier(i) => campo(i, d, uso),
+        // Dentro da subconsulta da política: `tabela.campo` da tabela de dentro (como o
+        // pg_get_expr escreve) é o campo; o nome de dentro vence o de fora, como no SQL
+        Expr::CompoundIdentifier(v)
+            if v.len() == 2
+                && SUB_TABELA.with(|s| {
+                    s.borrow().as_ref().is_some_and(|(t, campos)| {
+                        let igual = |i: &Ident, n: &str| {
+                            if i.quote_style.is_some() {
+                                i.value == n
+                            } else {
+                                i.value.eq_ignore_ascii_case(n)
+                            }
+                        };
+                        igual(&v[0], t) && campos.iter().any(|c| igual(&v[1], c))
+                    })
+                }) =>
+        {
+            let c = v[1].clone();
+            *e = Expr::Identifier(c);
+            conferir(e, d, uso)
+        }
         Expr::CompoundIdentifier(_) => {
             Err("nome com ponto não vale aqui (use só o nome do campo)".into())
         }
@@ -569,7 +600,7 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 d == Dialeto::Mysql && matches!(nome.as_str(), "json_extract" | "json_unquote");
             if !FUNCOES.contains(&nome.as_str())
                 && !json_mysql
-                && !(matches!(uso, Uso::Politica(_)) && FUNCOES_POLITICA.contains(&nome.as_str()))
+                && !(matches!(uso, Uso::Politica(..)) && FUNCOES_POLITICA.contains(&nome.as_str()))
             {
                 return Err(format!("a função {nome}() não está entre as permitidas"));
             }
@@ -722,11 +753,175 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
             conferir(a, d, uso)?;
             conferir(b, d, uso)
         }
+        // Política: a subconsulta simples sobre uma tabela conhecida
+        Expr::In {
+            expr,
+            target: InTarget::Subquery(q),
+            global: false,
+            ..
+        } if matches!(uso, Uso::Politica(..)) => {
+            conferir(expr, d, uso)?;
+            subconsulta(q, d, uso, true)
+        }
+        Expr::Exists { subquery, .. } if matches!(uso, Uso::Politica(..)) => {
+            subconsulta(subquery, d, uso, false)
+        }
+        Expr::Subquery(q) if matches!(uso, Uso::Politica(..)) => subconsulta(q, d, uso, true),
         Expr::Subquery(_) | Expr::Exists { .. } | Expr::In { .. } => {
             Err("subconsulta (SELECT) não vale aqui".into())
         }
         _ => Err("essa construção não vale aqui".into()),
     }
+}
+
+// A subconsulta da política: um SELECT de uma tabela só (das conhecidas), sem junção, sem
+// WITH, sem agrupamento nem ORDER/LIMIT; os campos e o WHERE conferidos como os da política
+// (os da tabela de fora e os da tabela de dentro). `uma_coluna`: o IN e o (SELECT) pedem um
+// campo só; no EXISTS vale qualquer lista (ou `1`)
+thread_local! {
+    // A tabela da subconsulta que está sendo conferida (o nome e os campos)
+    static SUB_TABELA: std::cell::RefCell<Option<(String, Vec<String>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+fn subconsulta(q: &mut Query, d: Dialeto, uso: Uso, uma_coluna: bool) -> Result<(), String> {
+    let Uso::Politica(fora, tabelas) = uso else {
+        return Err("subconsulta (SELECT) não vale aqui".into());
+    };
+    let recusa = || Err("subconsulta que não é um SELECT simples de uma tabela".to_string());
+    if q.with.is_some()
+        || q.order_by.is_some()
+        || q.limit_clause.is_some()
+        || q.fetch.is_some()
+        || !q.locks.is_empty()
+        || q.for_clause.is_some()
+        || q.settings.is_some()
+        || q.format_clause.is_some()
+        || !q.pipe_operators.is_empty()
+    {
+        return recusa();
+    }
+    let SetExpr::Select(sel) = q.body.as_mut() else {
+        return recusa();
+    };
+    let vazio = sel.optimizer_hints.is_empty()
+        && sel.distinct.is_none()
+        && sel.select_modifiers.is_none()
+        && sel.top.is_none()
+        && sel.exclude.is_none()
+        && sel.into.is_none()
+        && sel.lateral_views.is_empty()
+        && sel.prewhere.is_none()
+        && sel.connect_by.is_empty()
+        && matches!(&sel.group_by, sqlparser::ast::GroupByExpr::Expressions(g, m) if g.is_empty() && m.is_empty())
+        && sel.cluster_by.is_empty()
+        && sel.distribute_by.is_empty()
+        && sel.sort_by.is_empty()
+        && sel.having.is_none()
+        && sel.named_window.is_empty()
+        && sel.qualify.is_none()
+        && sel.value_table_mode.is_none()
+        && sel.from.len() == 1
+        && sel.from[0].joins.is_empty();
+    if !vazio {
+        return recusa();
+    }
+    let TableFactor::Table {
+        name,
+        alias,
+        args: None,
+        with_hints,
+        version: None,
+        with_ordinality: false,
+        partitions,
+        json_path: None,
+        sample: None,
+        index_directives,
+        ..
+    } = &mut sel.from[0].relation
+    else {
+        return recusa();
+    };
+    if alias.is_some()
+        || !with_hints.is_empty()
+        || !partitions.is_empty()
+        || !index_directives.is_empty()
+    {
+        return Err("a subconsulta da política não pode ter apelido nem opções na tabela".into());
+    }
+    let mut partes = Vec::new();
+    for p in name.0.iter_mut() {
+        match p {
+            ObjectNamePart::Identifier(i) => partes.push(i),
+            _ => return recusa(),
+        }
+    }
+    let igual = |i: &Ident, n: &str| {
+        if i.quote_style.is_some() {
+            i.value == n
+        } else {
+            i.value.eq_ignore_ascii_case(n)
+        }
+    };
+    let achada = match partes.as_slice() {
+        [t] => tabelas
+            .iter()
+            .filter(|(s, n, _)| igual(t, n) && (s.is_empty() || s == "public"))
+            .collect::<Vec<_>>(),
+        [s, t] => tabelas
+            .iter()
+            .filter(|(sc, n, _)| {
+                igual(t, n) && (igual(s, sc) || sc.is_empty() && igual(s, "public"))
+            })
+            .collect(),
+        _ => return Err("nome de tabela estranho na subconsulta".into()),
+    };
+    let [(_, nome_dentro, campos_dentro)] = achada.as_slice() else {
+        return Err("a subconsulta usa uma tabela que não está no diagrama".into());
+    };
+    let antes = SUB_TABELA.with(|s| s.replace(Some((nome_dentro.clone(), campos_dentro.clone()))));
+    let r = conferir_select(sel, d, fora, tabelas, campos_dentro, uma_coluna);
+    SUB_TABELA.with(|s| *s.borrow_mut() = antes);
+    r
+}
+
+fn conferir_select(
+    sel: &mut sqlparser::ast::Select,
+    d: Dialeto,
+    fora: &[String],
+    tabelas: &[(String, String, Vec<String>)],
+    campos_dentro: &[String],
+    uma_coluna: bool,
+) -> Result<(), String> {
+    let TableFactor::Table { name, .. } = &mut sel.from[0].relation else {
+        return Err("subconsulta que não é um SELECT simples de uma tabela".into());
+    };
+    let partes: Vec<&mut Ident> = name
+        .0
+        .iter_mut()
+        .filter_map(|p| match p {
+            ObjectNamePart::Identifier(i) => Some(i),
+            _ => None,
+        })
+        .collect();
+    for p in partes {
+        requotar(p, d);
+    }
+    let todos: Vec<String> = campos_dentro.iter().chain(fora.iter()).cloned().collect();
+    let dentro = Uso::Politica(&todos, tabelas);
+    if uma_coluna && sel.projection.len() != 1 {
+        return Err("a subconsulta do IN tem de devolver um campo só".into());
+    }
+    for item in sel.projection.iter_mut() {
+        match item {
+            SelectItem::UnnamedExpr(e) => conferir(e, d, dentro)?,
+            _ => return Err("a subconsulta da política só lista campos (sem *, sem AS)".into()),
+        }
+    }
+    if let Some(w) = sel.selection.as_mut() {
+        conferir(w, d, dentro)?;
+    }
+    Ok(())
 }
 
 // Um nome solto na expressão: campo da tabela (generated/CHECK) ou VALUE (domínio)
@@ -738,13 +933,13 @@ fn campo(i: &mut Ident, d: Dialeto, uso: Uso) -> Result<(), String> {
         )),
         Uso::Dominio if i.value.eq_ignore_ascii_case("value") && i.quote_style.is_none() => Ok(()),
         Uso::Dominio => Err(format!("a regra do domínio só usa VALUE, não {}", i.value)),
-        Uso::Politica(_)
+        Uso::Politica(..)
             if i.quote_style.is_none()
                 && FUNCOES_POLITICA.contains(&i.value.to_lowercase().as_str()) =>
         {
             Ok(())
         }
-        Uso::Campos(nomes) | Uso::Politica(nomes) => {
+        Uso::Campos(nomes) | Uso::Politica(nomes, _) => {
             let existe = nomes.iter().any(|n| {
                 if i.quote_style.is_some() {
                     *n == i.value

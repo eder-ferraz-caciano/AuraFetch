@@ -181,7 +181,7 @@ fn defaults_do_show_create(db: &Db, diagrama: &mut Diagrama) {
         else {
             continue;
         };
-        for linha in texto.lines() {
+        for linha in linhas_fora_de_aspas(&texto) {
             let Some(resto) = linha.trim_start().strip_prefix('`') else {
                 continue;
             };
@@ -226,6 +226,46 @@ fn defaults_do_show_create(db: &Db, diagrama: &mut Diagrama) {
             }
         }
     }
+}
+
+// As linhas do SHOW CREATE TABLE: a quebra dentro de um nome (`a
+// b`) ou de um texto não separa
+fn linhas_fora_de_aspas(texto: &str) -> Vec<String> {
+    let mut saida = Vec::new();
+    let mut atual = String::new();
+    let mut aspas: Option<char> = None;
+    let mut chars = texto.chars().peekable();
+    while let Some(c) = chars.next() {
+        match aspas {
+            Some('\'') if c == '\\' => {
+                atual.push(c);
+                if let Some(x) = chars.next() {
+                    atual.push(x);
+                }
+                continue;
+            }
+            Some(a) if c == a => {
+                atual.push(c);
+                if chars.peek() == Some(&a) {
+                    atual.push(a);
+                    chars.next();
+                } else {
+                    aspas = None;
+                }
+                continue;
+            }
+            Some(_) => {}
+            None if c == '`' || c == '\'' || c == '"' => aspas = Some(c),
+            None if c == '\n' => {
+                saida.push(std::mem::take(&mut atual));
+                continue;
+            }
+            None => {}
+        }
+        atual.push(c);
+    }
+    saida.push(atual);
+    saida
 }
 
 // Junta as quebras de linha (e o recuo depois delas) fora de aspas num espaço só
@@ -357,6 +397,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 seq_inicio: campo(l, "seq_inicio").parse().ok(),
                 seq_passo: campo(l, "seq_passo").parse().ok(),
                 seq_atual: campo(l, "seq_atual").parse().ok(),
+                seq_ciclo: campo(l, "seq_ciclo") == "YES",
                 ao_atualizar: campo(l, "ao_atualizar"),
                 invisivel: campo(l, "invisivel") == "YES",
                 ..Default::default()
@@ -491,7 +532,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 colunas: if expressao {
                     Vec::new()
                 } else {
-                    campo(l, "colunas").lines().map(str::to_string).collect()
+                    lista(&campo(l, "colunas"))
                 },
                 unico: campo(l, "unico").eq_ignore_ascii_case("YES"),
                 definicao: campo(l, "definicao"),
@@ -512,14 +553,18 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             schema: campo(l, "esquema"),
             nome: campo(l, "nome"),
             tipo: campo(l, "tipo"),
-            valores: campo(l, "valores").lines().map(str::to_string).collect(),
+            valores: if campo(l, "tipo") == "composto" {
+                Vec::new()
+            } else {
+                lista(&campo(l, "valores"))
+            },
             base: campo(l, "base"),
             regra: campo(l, "regra"),
             nao_nulo: campo(l, "nao_nulo").eq_ignore_ascii_case("YES"),
             campos: if campo(l, "tipo") == "composto" {
-                campo(l, "valores")
-                    .lines()
-                    .filter_map(campo_composto)
+                lista(&campo(l, "valores"))
+                    .iter()
+                    .filter_map(|c| campo_composto(c))
                     .collect()
             } else {
                 Vec::new()
@@ -1115,3 +1160,14 @@ mod testes {
     }
 }
 // #endregion
+
+// Uma lista do catálogo: um array JSON (o nome pode ter quebra de linha, `;` e aspas); o texto
+// de uma linha por item fica para os catálogos que não montam JSON
+fn lista(texto: &str) -> Vec<String> {
+    if texto.trim_start().starts_with('[') {
+        if let Ok(v) = serde_json::from_str::<Vec<Option<String>>>(texto) {
+            return v.into_iter().flatten().collect();
+        }
+    }
+    texto.lines().map(str::to_string).collect()
+}

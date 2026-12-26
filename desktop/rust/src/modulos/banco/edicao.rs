@@ -743,14 +743,22 @@ fn palavras_fora_de_aspas(expr: &str) -> Vec<String> {
     let mut saida = Vec::new();
     let mut atual = String::new();
     let mut aspas = false;
+    // Dentro de aspas duplas: um nome (o do tipo no cast, `::"esp aço"."humor"`); o campo
+    // citado assim o leitor do default recusa adiante
+    let mut duplas = false;
     let chars: Vec<char> = expr.chars().collect();
     for (i, &c) in chars.iter().enumerate() {
-        if c == '\'' {
+        if c == '\'' && !duplas {
             aspas = !aspas;
             atual.clear();
             continue;
         }
-        if aspas {
+        if c == '"' && !aspas {
+            duplas = !duplas;
+            atual.clear();
+            continue;
+        }
+        if aspas || duplas {
             continue;
         }
         if c.is_alphanumeric() || c == '_' {
@@ -760,11 +768,11 @@ fn palavras_fora_de_aspas(expr: &str) -> Vec<String> {
                 .is_none_or(|n| !(n.is_alphanumeric() || *n == '_'));
             if fim {
                 let funcao = chars[i + 1..].iter().find(|x| !x.is_whitespace()) == Some(&'(');
-                let depois_de_cast = i + 1 >= atual.len() + 2
-                    && chars[i + 1 - atual.len() - 2..i + 1 - atual.len()]
-                        .iter()
-                        .collect::<String>()
-                        == "::";
+                let n = atual.chars().count();
+                let depois_de_ponto = i + 1 > n && chars[i - n] == '.';
+                let depois_de_cast = depois_de_ponto
+                    || i + 1 >= n + 2
+                        && chars[i + 1 - n - 2..i + 1 - n].iter().collect::<String>() == "::";
                 if !funcao
                     && !depois_de_cast
                     && !atual.chars().next().is_some_and(|x| x.is_ascii_digit())

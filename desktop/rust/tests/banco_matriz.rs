@@ -530,11 +530,14 @@ fn familia(tipo: &str, d: &Diagrama) -> String {
         while let Some(c) = chars.next() {
             match (dentro_aspas, c) {
                 (false, '\'') => dentro_aspas = true,
-                (true, '\\') => {
-                    if let Some(x) = chars.next() {
-                        atual.push(x);
-                    }
-                }
+                (true, '\\') => match chars.next() {
+                    Some('n') => atual.push('\n'),
+                    Some('r') => atual.push('\r'),
+                    Some('t') => atual.push('\t'),
+                    Some('0') => atual.push('\0'),
+                    Some(x) => atual.push(x),
+                    None => {}
+                },
                 (true, '\'') if chars.peek() == Some(&'\'') => {
                     atual.push('\'');
                     chars.next();
@@ -1575,13 +1578,44 @@ fn matriz_de_fidelidade() {
             "qa12 MySQL",
             include_str!("dados/qa12_my.sql"),
         ),
+        (
+            TipoBanco::Postgres,
+            "qa13 PG",
+            include_str!("dados/qa13_pg.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa13 PG2",
+            include_str!("dados/qa13_pg2.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa13 PG3",
+            include_str!("dados/qa13_pg3.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa13 MySQL",
+            include_str!("dados/qa13_my.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa13 MySQL3",
+            include_str!("dados/qa13_my3.sql"),
+        ),
     ] {
         let Some(origem) = destinos.iter().find(|d| d.tipo == tipo) else {
             continue;
         };
         let outro = destinos.iter().find(|d| d.tipo != tipo);
         let antes = r.divergencias.len();
-        levar_fonte(origem, outro, sql, &["aurafetch_mz_tmp"], true, &mut r);
+        // qa13 PG2: o papel da política some depois da leitura (como na QA)
+        let sumidos: &[&str] = if rotulo == "qa13 PG2" {
+            &["aurafetch_mz_g1"]
+        } else {
+            &["aurafetch_mz_tmp"]
+        };
+        levar_fonte(origem, outro, sql, sumidos, true, &mut r);
         for d in &mut r.divergencias[antes..] {
             *d = format!("{rotulo}: {d}");
         }
@@ -1750,7 +1784,7 @@ fn sortear_pg(s: &mut Sorte) -> String {
     let mut esquemas = vec!["public".to_string()];
     for e in {
         let k = s.ate(3);
-        s.varios(&["s_a", "Esquema Ç", "vendas"], k)
+        s.varios(&["s_a", "Esquema Ç", "vendas", "x.y; --"], k)
     } {
         sql.push_str(&format!("CREATE SCHEMA {};\n", q_pg(e)));
         esquemas.push(e.into());
@@ -1817,8 +1851,26 @@ fn sortear_pg(s: &mut Sorte) -> String {
         "quantidade",
         "order",
         "x y",
+        "linha\nquebra",
+        "a;b'c",
     ];
     let papeis = ["aurafetch_mz_grantee", sumido.as_str(), "PUBLIC"];
+    // Enum com rótulo de quebra de linha, `;` e aspas
+    let humor = s.chance(40).then(|| {
+        let e = format!("{}.{}", q_pg(s.um(&esquemas)), q_pg("humor ☺"));
+        sql.push_str(&format!(
+            "CREATE TYPE {e} AS ENUM ('feliz', E'que\\nbra', 'p;q', 'it''s');\n"
+        ));
+        e
+    });
+    // Sequência própria (START, INCREMENT, CYCLE), no DEFAULT nextval
+    let propria = s.chance(40).then(|| {
+        let nome = format!("{}.{}", q_pg(s.um(&esquemas)), q_pg("seq própria"));
+        let ciclo = if s.chance(50) { " CYCLE" } else { "" };
+        let passo = if s.chance(50) { " INCREMENT BY 3" } else { "" };
+        sql.push_str(&format!("CREATE SEQUENCE {nome} START 7{passo}{ciclo};\n"));
+        nome
+    });
     let mut feitas: Vec<(String, String)> = Vec::new();
     let mut ix_comum: Vec<String> = Vec::new();
     for (i, nome) in {
@@ -1848,6 +1900,16 @@ fn sortear_pg(s: &mut Sorte) -> String {
         }
         if let Some(e) = &ext_tipo {
             linhas.push(format!("extra {e}"));
+        }
+        if let Some(e) = humor.as_ref().filter(|_| s.chance(60)) {
+            let padrao = if s.chance(50) { " DEFAULT 'it''s'" } else { "" };
+            linhas.push(format!("humor {e}{padrao}"));
+        }
+        if let Some(q) = propria.as_ref().filter(|_| s.chance(60)) {
+            linhas.push(format!(
+                "num integer DEFAULT nextval('{}')",
+                q.replace('\'', "''")
+            ));
         }
         let pk = if s.chance(40) {
             format!("{}_chave", nome.replace('"', ""))
@@ -2006,6 +2068,13 @@ fn sortear_my(s: &mut Sorte) -> String {
         ("DATE", &[""]),
         ("JSON", &[""]),
         ("TEXT", &[""]),
+        ("INT UNSIGNED", &["", " DEFAULT 5"]),
+        ("BIGINT UNSIGNED", &[""]),
+        ("SMALLINT UNSIGNED", &[""]),
+        (
+            "ENUM('feliz','que\\nbra','p;q','it''s')",
+            &["", " DEFAULT 'it''s'"],
+        ),
     ];
     let nomes = [
         "cliente",
@@ -2026,6 +2095,8 @@ fn sortear_my(s: &mut Sorte) -> String {
         "quantidade",
         "order",
         "x y",
+        "linha\nquebra",
+        "a;b'c",
     ];
     let mut sql = String::new();
     let mut feitas: Vec<String> = Vec::new();
@@ -2078,6 +2149,21 @@ fn sortear_my(s: &mut Sorte) -> String {
                 "KEY `ix_j{i}` ((CAST({}->>'$.k' AS CHAR(20))))",
                 q_my(c)
             ));
+        }
+        // Índice num campo qualquer (o nome pode ter quebra de linha, `;` e aspas)
+        if s.chance(40)
+            && linhas.iter().any(|l| {
+                l.starts_with(&format!("{} ", q_my(cs[0])))
+                    && !l.contains("TEXT")
+                    && !l.contains("JSON")
+            })
+        {
+            linhas.push(format!("KEY `ix_c{i}` ({})", q_my(cs[0])));
+        }
+        // tinyint(1) com CHECK de 0/1 (no Postgres não vira boolean)
+        if s.chance(30) {
+            linhas.push("`flag` TINYINT(1) DEFAULT 1".into());
+            linhas.push("CHECK (`flag` IN (0, 1))".into());
         }
         if s.chance(30) {
             linhas.push("`n` INT DEFAULT 0".into());

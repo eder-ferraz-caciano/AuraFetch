@@ -26,6 +26,7 @@ pub const CONSULTAS: Consultas = Consultas {
               CASE WHEN a.attgenerated = 's' THEN COALESCE(pg_get_expr(d.adbin, d.adrelid), '') ELSE '' END AS gerada, \
               CASE a.attidentity WHEN 'a' THEN 'ALWAYS' WHEN 'd' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
               COALESCE(s.seqstart::text, '') AS seq_inicio, COALESCE(s.seqincrement::text, '') AS seq_passo, \
+              CASE WHEN s.seqcycle THEN 'YES' ELSE 'NO' END AS seq_ciclo, \
               COALESCE(CASE WHEN sp.pode THEN pg_sequence_last_value(s.seqrelid)::text END, '') AS seq_atual, \
               CASE WHEN sp.pode IS FALSE THEN 'NO' ELSE 'YES' END AS seq_leitura, \
               COALESCE(col_description(c.oid, a.attnum), '') AS comentario, a.attnum::bigint AS ordem \
@@ -66,7 +67,7 @@ pub const CONSULTAS: Consultas = Consultas {
           AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
     tipos: Some(
         "SELECT n.nspname::text AS esquema, t.typname::text AS nome, 'enum' AS tipo, \
-         string_agg(e.enumlabel, E'\\n' ORDER BY e.enumsortorder) AS valores, '' AS base, '' AS regra, 'NO' AS nao_nulo \
+         json_agg(e.enumlabel ORDER BY e.enumsortorder)::text AS valores, '' AS base, '' AS regra, 'NO' AS nao_nulo \
          FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid JOIN pg_namespace n ON n.oid = t.typnamespace \
          WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') GROUP BY n.nspname, t.typname \
          UNION ALL \
@@ -77,7 +78,7 @@ pub const CONSULTAS: Consultas = Consultas {
          WHERE t.typtype = 'd' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
          SELECT n.nspname::text, t.typname::text, 'composto', \
-         COALESCE((SELECT string_agg(quote_ident(a.attname) || ' ' || format_type(a.atttypid, a.atttypmod), E'\\n' ORDER BY a.attnum) \
+         COALESCE((SELECT json_agg(quote_ident(a.attname) || ' ' || format_type(a.atttypid, a.atttypmod) ORDER BY a.attnum)::text \
          FROM pg_attribute a WHERE a.attrelid = t.typrelid AND a.attnum > 0 AND NOT a.attisdropped), ''), '', '', 'NO' \
          FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace JOIN pg_class r ON r.oid = t.typrelid \
          WHERE t.typtype = 'c' AND r.relkind = 'c' AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
@@ -92,7 +93,7 @@ pub const CONSULTAS: Consultas = Consultas {
     indices: Some(
         "SELECT n.nspname::text AS esquema, c.relname::text AS tabela, i.relname::text AS nome, \
          CASE WHEN ix.indisunique THEN 'YES' ELSE 'NO' END AS unico, pg_get_indexdef(ix.indexrelid) AS definicao, \
-         COALESCE((SELECT string_agg(a.attname, E'\\n' ORDER BY k.ord) FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) \
+         COALESCE((SELECT json_agg(a.attname ORDER BY k.ord)::text FROM unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord) \
          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum WHERE k.attnum > 0), '') AS colunas, \
          CASE WHEN 0 = ANY (ix.indkey::int2[]) OR ix.indpred IS NOT NULL OR ix.indnkeyatts < ix.indnatts OR i.reloptions IS NOT NULL THEN 'YES' ELSE 'NO' END AS expressao \
          FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class c ON c.oid = ix.indrelid \

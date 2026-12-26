@@ -52,9 +52,9 @@ fn avisar(texto: String) {
 
 // O começo de um comando, para o aviso (as primeiras palavras)
 fn resumo(comando: &[Pedaco]) -> String {
-    let texto = juntar(comando);
-    let palavras: Vec<&str> = texto.split_whitespace().take(7).collect();
-    let mut r = palavras.join(" ");
+    // Os primeiros pedaços (o nome entre aspas, com espaço, conta como um; o ponto e a
+    // vírgula também são pedaços), cortados em 80 caracteres adiante
+    let mut r = juntar(&comando[..comando.len().min(16)]);
     if r.chars().count() > 80 {
         r = r.chars().take(80).collect::<String>() + "…";
     }
@@ -187,8 +187,12 @@ fn sem_delimitador(sql: &str) -> String {
     let mut fora: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
     for linha in sql.split_inclusive('\n') {
         let t = linha.trim();
-        if t.len() > 10 && t[..10].eq_ignore_ascii_case("DELIMITER ") {
-            delimitador = t[10..].trim().to_string();
+        if let Some(d) = t
+            .get(..10)
+            .filter(|c| c.eq_ignore_ascii_case("DELIMITER "))
+            .and_then(|_| t.get(10..))
+        {
+            delimitador = d.trim().to_string();
             continue;
         }
         if delimitador == ";" {
@@ -329,7 +333,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     let mut donos = 0;
     let mut usadas: Vec<String> = Vec::new();
     let mut fora: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    let mut sequencias: Vec<(String, Option<i64>, Option<i64>)> = Vec::new();
+    let mut sequencias: Vec<(String, String, Option<i64>, Option<i64>, bool)> = Vec::new();
     // ALTER DEFAULT PRIVILEGES ... GRANT ... ON TABLES: valem para as tabelas criadas depois
     // (o schema, ou "" para todos; o GRANT sem o alvo)
     let mut padroes: Vec<(String, Vec<Pedaco>, Vec<Pedaco>)> = Vec::new();
@@ -356,6 +360,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     privilegios_padrao(&padroes, &schema, &nome, &mut diagrama);
                 }
             }
+            ["ALTER", _, ..] if dono(comando) => donos += 1,
             ["ALTER", "DEFAULT", "PRIVILEGES", ..] => {
                 guardar_padrao(comando, &mut padroes);
                 pulados += 1;
@@ -403,7 +408,6 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 }
             }
             // O dono não vai no DDL (quem roda o script é o dono): um aviso só, no fim
-            ["ALTER", _, ..] if dono(comando) => donos += 1,
             // A sequência ligada a um campo (o pg_dump faz o serial assim): ela é usada
             ["ALTER", "SEQUENCE", ..]
                 if comando
@@ -465,15 +469,11 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 };
                 if let Some((schema, nome, resto)) = nome_qualificado(depois) {
                     let (inicio, passo) = opcoes_sequencia(resto);
-                    sequencias.push((
-                        if schema.is_empty() {
-                            nome
-                        } else {
-                            format!("{schema}.{nome}")
-                        },
-                        inicio,
-                        passo,
-                    ));
+                    let ciclo = resto.iter().enumerate().any(|(i, p)| {
+                        palavra(p).as_deref() == Some("CYCLE")
+                            && (i == 0 || palavra(&resto[i - 1]).as_deref() != Some("NO"))
+                    });
+                    sequencias.push((schema, nome, inicio, passo, ciclo));
                 } else {
                     pulados += 1;
                 }
@@ -524,16 +524,33 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     }
     resolver_referencias(&mut diagrama);
     let mut soltas: Vec<String> = Vec::new();
-    for (nome, inicio, passo) in &sequencias {
+    for (schema, curto, inicio, passo, ciclo) in &sequencias {
+        let nome = if schema.is_empty() {
+            curto.clone()
+        } else {
+            format!("{schema}.{curto}")
+        };
+        // O DEFAULT nextval desta sequência (o nome lido de verdade, com aspas e pontos)
+        let desta = |padrao: &str| {
+            crate::modulos::banco::ddl::partes_do_nextval(padrao).is_some_and(|p| {
+                match p.as_slice() {
+                    [n] => {
+                        n.eq_ignore_ascii_case(curto) && (schema.is_empty() || schema == "public")
+                    }
+                    [s, n] => {
+                        n.eq_ignore_ascii_case(curto)
+                            && (s.eq_ignore_ascii_case(schema)
+                                || schema.is_empty() && s == "public")
+                    }
+                    _ => false,
+                }
+            })
+        };
         let usada = diagrama
             .tabelas
             .iter()
             .flat_map(|t| t.colunas.iter())
-            .any(|c| {
-                c.padrao
-                    .to_lowercase()
-                    .starts_with(&format!("nextval('{}'", nome.to_lowercase()))
-            })
+            .any(|c| desta(&c.padrao))
             || usadas.contains(&nome.to_lowercase());
         if !usada {
             soltas.push(nome.clone());
@@ -543,9 +560,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             .iter_mut()
             .flat_map(|t| t.colunas.iter_mut())
         {
-            let p = c.padrao.to_lowercase();
-            if p.starts_with(&format!("nextval('{}'", nome.to_lowercase())) {
-                (c.seq_inicio, c.seq_passo) = (*inicio, *passo);
+            if desta(&c.padrao) {
+                (c.seq_inicio, c.seq_passo, c.seq_ciclo) = (*inicio, *passo, *ciclo);
             }
         }
     }
@@ -627,19 +643,6 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     colunas: cols.clone(),
                     ..Default::default()
                 });
-            }
-        }
-    }
-    // MySQL: o ENUM/SET fica como o catálogo de lá escreve (a barra dentro do valor escapada)
-    if diagrama.origem == "mysql" {
-        for c in diagrama
-            .tabelas
-            .iter_mut()
-            .flat_map(|t| t.colunas.iter_mut())
-        {
-            let t = c.tipo.trim_start().to_lowercase();
-            if (t.starts_with("enum") || t.starts_with("set")) && c.tipo.contains('\\') {
-                c.tipo = c.tipo.replace('\\', "\\\\");
             }
         }
     }
@@ -1064,8 +1067,10 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
         }
         "CHECK" => {
             if let Some(Pedaco::Grupo(g)) = def.get(1) {
-                let nome = if nome_restricao.is_empty() {
+                let nome = if nome_restricao.is_empty() && SCRIPT_MYSQL.with(|m| m.get()) {
                     nome_de_check(format!("{}_check{}", tabela.nome, tabela.regras.len() + 1))
+                } else if nome_restricao.is_empty() {
+                    nome_check_pg(tabela, g)
                 } else {
                     nome_restricao
                 };
@@ -1224,6 +1229,34 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
         .find(|&j| encerra(def, j))
         .unwrap_or(def.len());
     coluna.tipo = juntar(&def[1..fim_do_tipo]);
+    // MySQL: ENUM/SET com o escape de barra do MySQL nos valores (a quebra de linha vira \n,
+    // como o catálogo devolve; o texto cru seria lido como espaço adiante)
+    if SCRIPT_MYSQL.with(|m| m.get())
+        && let (Some(w @ ("ENUM" | "SET")), Some(Pedaco::Grupo(g))) = (
+            def.get(1)
+                .and_then(palavra)
+                .as_deref()
+                .map(str::to_string)
+                .as_deref(),
+            def.get(2),
+        )
+    {
+        let valores: Vec<String> = g
+            .iter()
+            .filter_map(|p| match p {
+                Pedaco::Texto(t) => Some(format!("'{}'", escapar_mysql(t))),
+                _ => None,
+            })
+            .collect();
+        let resto = juntar(&def[3..fim_do_tipo]);
+        coluna.tipo = format!(
+            "{}({}){}{}",
+            w.to_lowercase(),
+            valores.join(","),
+            if resto.is_empty() { "" } else { " " },
+            resto
+        );
+    }
     let mut i = fim_do_tipo;
     let mut restricao: Option<String> = None;
     while i < def.len() {
@@ -1391,21 +1424,27 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 i = fim;
                 continue;
             }
+            // CHARACTER SET x: com COLLATE depois, o COLLATE já diz o charset (como o catálogo
+            // lê); sozinho, avisado. O resto do campo (NOT NULL, DEFAULT) segue lido
+            Some("CHARACTER") if def.get(i + 1).and_then(palavra).as_deref() == Some("SET") => {
+                let cs = def.get(i + 2).map(texto_de).unwrap_or_default();
+                let tem_collate = def[i..]
+                    .iter()
+                    .any(|p| palavra(p).as_deref() == Some("COLLATE"));
+                if !tem_collate {
+                    avisar(format!(
+                        "{}.{}: opção do campo que o diagrama não guarda: CHARACTER SET {cs}",
+                        tabela.nome, nome
+                    ));
+                }
+                i += 3;
+                continue;
+            }
             Some(outra) => {
-                let resto = juntar(&def[i..]);
                 avisar(format!(
                     "{}.{}: opção do campo que o diagrama não guarda: {}",
-                    tabela.nome,
-                    nome,
-                    if outra == "CHARACTER" {
-                        resto
-                    } else {
-                        outra.to_string()
-                    }
+                    tabela.nome, nome, outra
                 ));
-                if outra == "CHARACTER" {
-                    break;
-                }
             }
             None => {}
         }
@@ -1704,8 +1743,10 @@ fn criar_politica(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
                     if matches!(maiusc.as_str(), "USING" | "WITH") {
                         break;
                     }
-                    p.papeis
-                        .push(if maiusc == "PUBLIC" { maiusc } else { papel });
+                    // PUBLIC e CURRENT_USER/CURRENT_ROLE/SESSION_USER sem aspas: as palavras
+                    let palavra_sql = matches!(resto.get(i), Some(Pedaco::Palavra(_)))
+                        && super::seguro::papel_palavra(&papel).is_some();
+                    p.papeis.push(if palavra_sql { maiusc } else { papel });
                     i += 1;
                     if resto.get(i) == Some(&Pedaco::Simbolo(',')) {
                         i += 1;
@@ -2355,6 +2396,59 @@ fn texto_de(p: &Pedaco) -> String {
 }
 
 // Junta pedaços de volta em texto (o tipo `varchar(80)`, o default `now()`)
+// O nome que o Postgres dá ao CHECK de tabela sem nome: `t_campo_check` quando usa um campo
+// só, `t_check` quando usa vários (ou nenhum); com número no fim se o nome já existe
+fn nome_check_pg(tabela: &Tabela, g: &[Pedaco]) -> String {
+    fn nomes(g: &[Pedaco], saida: &mut Vec<String>) {
+        for p in g {
+            match p {
+                Pedaco::Palavra(w) => saida.push(w.to_lowercase()),
+                Pedaco::Citado(w) => saida.push(w.clone()),
+                Pedaco::Grupo(x) => nomes(x, saida),
+                _ => {}
+            }
+        }
+    }
+    let mut lidos = Vec::new();
+    nomes(g, &mut lidos);
+    let mut usados: Vec<&str> = tabela
+        .colunas
+        .iter()
+        .map(|c| c.nome.as_str())
+        .filter(|c| lidos.iter().any(|l| l == c))
+        .collect();
+    usados.dedup();
+    let base = match usados.as_slice() {
+        [c] => format!("{}_{c}_check", tabela.nome),
+        _ => format!("{}_check", tabela.nome),
+    };
+    let existe = |n: &str| tabela.regras.iter().any(|r| r.nome == n);
+    if !existe(&base) {
+        return base;
+    }
+    (1..)
+        .map(|i| format!("{base}{i}"))
+        .find(|n| !existe(n))
+        .unwrap_or(base)
+}
+
+// O texto com o escape de barra do MySQL (como o information_schema escreve o ENUM)
+fn escapar_mysql(t: &str) -> String {
+    let mut s = String::new();
+    for c in t.chars() {
+        match c {
+            '\\' => s.push_str("\\\\"),
+            '\'' => s.push_str("''"),
+            '\n' => s.push_str("\\n"),
+            '\r' => s.push_str("\\r"),
+            '\t' => s.push_str("\\t"),
+            '\0' => s.push_str("\\0"),
+            c => s.push(c),
+        }
+    }
+    s
+}
+
 fn juntar(pedacos: &[Pedaco]) -> String {
     let mut saida = String::new();
     for p in pedacos {

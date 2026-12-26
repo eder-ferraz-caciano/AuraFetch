@@ -277,6 +277,9 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
                     if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
                         linha.push_str(&format!(" INCREMENT BY {n}"));
                     }
+                    if c.seq_ciclo {
+                        linha.push_str(" CYCLE");
+                    }
                     sql.push_str(&linha);
                     sql.push_str(";\n");
                 }
@@ -743,40 +746,108 @@ fn tabelas_sem_espaco_no_fim(
 
 // Os comentários do corpo do script que nenhum aviso do topo cobre (pelo objeto: a tabela.campo
 // da linha, o nome do CHECK, do índice, do domínio ou da FK), cada um como um aviso
+// As palavras da linha, com o nome entre aspas (que pode ter espaço) numa palavra só
+fn palavras_com_aspas(l: &str) -> Vec<String> {
+    let mut saida = Vec::new();
+    let mut atual = String::new();
+    let mut dentro: Option<char> = None;
+    let mut chars = l.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match dentro {
+            Some(q) if ch == q => {
+                atual.push(ch);
+                if chars.peek() == Some(&q) {
+                    atual.push(chars.next().unwrap_or(q));
+                } else {
+                    dentro = None;
+                }
+            }
+            Some(_) => atual.push(ch),
+            None if ch == '"' || ch == '`' => {
+                dentro = Some(ch);
+                atual.push(ch);
+            }
+            None if ch.is_whitespace() => {
+                if !atual.is_empty() {
+                    saida.push(std::mem::take(&mut atual));
+                }
+            }
+            None => atual.push(ch),
+        }
+    }
+    if !atual.is_empty() {
+        saida.push(atual);
+    }
+    saida
+}
+
 fn comentarios_sem_aviso(corpo: &str, perdas: &std::collections::BTreeSet<String>) -> Vec<String> {
+    // O último nome de `schema.tabela` (com aspas, o ponto de dentro não conta), sem as aspas
     let nome_limpo = |t: &str| -> String {
         let t = t.trim_end_matches(['(', ',', ';']);
-        let ultimo = t.rsplit('.').next().unwrap_or(t);
-        ultimo
-            .trim_matches(|c| c == '"' || c == '`')
-            .replace("\"\"", "\"")
-            .replace("``", "`")
+        let mut ultimo_inicio = 0;
+        let mut dentro: Option<char> = None;
+        let cs: Vec<(usize, char)> = t.char_indices().collect();
+        let mut k = 0;
+        while k < cs.len() {
+            let (i, ch) = cs[k];
+            match dentro {
+                Some(q) if ch == q => {
+                    if cs.get(k + 1).map(|x| x.1) == Some(q) {
+                        k += 1;
+                    } else {
+                        dentro = None;
+                    }
+                }
+                Some(_) => {}
+                None if ch == '"' || ch == '`' => dentro = Some(ch),
+                None if ch == '.' => ultimo_inicio = i + 1,
+                None => {}
+            }
+            k += 1;
+        }
+        let ultimo = &t[ultimo_inicio..];
+        if let Some(d) = ultimo.strip_prefix('"').and_then(|x| x.strip_suffix('"')) {
+            d.replace("\"\"", "\"")
+        } else if let Some(d) = ultimo.strip_prefix('`').and_then(|x| x.strip_suffix('`')) {
+            d.replace("``", "`")
+        } else {
+            ultimo.to_string()
+        }
     };
     let mut tabela = String::new();
     let mut saida = Vec::new();
     for linha in corpo.lines() {
         let l = linha.trim_start();
         if let Some(resto) = l.strip_prefix("CREATE TABLE ") {
-            tabela = nome_limpo(resto.split_whitespace().next().unwrap_or(""));
+            tabela = nome_limpo(
+                palavras_com_aspas(resto)
+                    .first()
+                    .map(String::as_str)
+                    .unwrap_or(""),
+            );
         }
         let (objeto, texto) = if let Some(resto) = l.strip_prefix("-- ") {
             if resto.starts_with("Comando recusado") {
                 continue;
             }
-            let mut p = resto.split_whitespace();
-            let _tipo = p.next();
-            (nome_limpo(p.next().unwrap_or("")), resto.to_string())
+            let p = palavras_com_aspas(resto);
+            (
+                nome_limpo(p.get(1).map(String::as_str).unwrap_or("")),
+                resto.to_string(),
+            )
         } else if let (Some(a), Some(b)) = (l.find("/*"), l.rfind("*/")) {
             if b < a + 2 {
                 continue;
             }
             let texto = l[a + 2..b].trim().to_string();
+            let p = palavras_com_aspas(l);
             let objeto = if l.starts_with("ALTER TABLE") {
-                nome_limpo(l.split_whitespace().nth(5).unwrap_or(""))
+                nome_limpo(p.get(5).map(String::as_str).unwrap_or(""))
             } else {
                 format!(
                     "{tabela}.{}",
-                    nome_limpo(l.split_whitespace().next().unwrap_or(""))
+                    nome_limpo(p.first().map(String::as_str).unwrap_or(""))
                 )
             };
             (objeto, texto)
@@ -931,7 +1002,7 @@ impl Contexto<'_> {
             let (linha, unico_a_parte) = self.coluna(tabela, c);
             linhas.push(format!("    {linha}"));
             if unico_a_parte {
-                self.perdas.borrow_mut().insert(format!("{}.{}: o prefixo (255) faz a chave/único valer só para os 255 primeiros caracteres", tabela.nome, c.nome));
+                self.perdas.borrow_mut().insert(format!("{}.{}: o UNIQUE de um TEXT vira o índice uq_{}_{} com prefixo (255), que faz o único valer só para os 255 primeiros caracteres", tabela.nome, c.nome, tabela.nome, c.nome));
                 depois.push(format!(
                     "    UNIQUE KEY {} ({}(255))",
                     ident(&format!("uq_{}_{}", tabela.nome, c.nome), dialeto),
@@ -1039,6 +1110,8 @@ impl Contexto<'_> {
             .filter(|r| !(herda && r.herdada))
             .cloned()
             .collect();
+        // O CHECK que veio do domínio: o nome do CHECK → o aviso (que diz se ele foi mantido)
+        let mut do_dominio: std::collections::BTreeMap<String, String> = Default::default();
         if dialeto == Dialeto::Mysql {
             for c in &tabela.colunas {
                 if let Some(t) = tipo_do_usuario(self.diagrama, &c.tipo)
@@ -1056,10 +1129,13 @@ impl Contexto<'_> {
                         &format!("\"{}\"", c.nome.replace('"', "\"\"")),
                     );
                     let nome = format!("{}_{}_{}", tabela.nome, c.nome, t.nome);
-                    self.perdas.borrow_mut().insert(format!(
-                        "{}.{}: o domínio {} vira o tipo base com o CHECK {nome} (o MySQL não tem domínio)",
-                        tabela.nome, c.nome, t.nome
-                    ));
+                    do_dominio.insert(
+                        nome.clone(),
+                        format!(
+                            "{}.{}: o domínio {} vira o tipo base",
+                            tabela.nome, c.nome, t.nome
+                        ),
+                    );
                     regras.push(Regra {
                         nome,
                         expressao,
@@ -1119,6 +1195,14 @@ impl Contexto<'_> {
                     .and_then(|_| expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()))
                     .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))),
             };
+            if let Some(base) = do_dominio.get(&r.nome) {
+                self.perdas.borrow_mut().insert(match &expressao {
+                    Ok(_) => format!("{base} com o CHECK {} (o MySQL não tem domínio)", r.nome),
+                    Err(motivo) => format!(
+                        "{base} SEM o CHECK do domínio (o MySQL não tem domínio e o CHECK não converte: {motivo})"
+                    ),
+                });
+            }
             match expressao {
                 // NOT VALID só no ALTER TABLE (depois do CREATE)
                 Ok(e) if r.nao_validada && dialeto == Dialeto::Postgres => {
@@ -1482,22 +1566,35 @@ impl Contexto<'_> {
         let papeis: Vec<String> = p
             .papeis
             .iter()
-            .map(|r| {
-                if r.eq_ignore_ascii_case("PUBLIC") {
-                    "PUBLIC".to_string()
-                } else {
-                    ident(r, dialeto)
-                }
+            .map(|r| match seguro::papel_palavra(r) {
+                Some(k) => k.to_string(),
+                None => ident(r, dialeto),
             })
             .collect();
         for (palavra, e) in [("USING", &p.usando), ("WITH CHECK", &p.verificacao)] {
             if !e.trim().is_empty() {
-                let e = seguro::expressao(e, dialeto, seguro::Uso::Politica(&campos))?;
+                let conhecidas: Vec<(String, String, Vec<String>)> = self
+                    .diagrama
+                    .tabelas
+                    .iter()
+                    .map(|t| {
+                        (
+                            t.schema.clone(),
+                            t.nome.clone(),
+                            t.colunas.iter().map(|c| c.nome.clone()).collect(),
+                        )
+                    })
+                    .collect();
+                let e = seguro::expressao(e, dialeto, seguro::Uso::Politica(&campos, &conhecidas))?;
                 sufixo.push_str(&format!(" {palavra} ({e})"));
             }
         }
         if papeis.is_empty() || papeis == ["PUBLIC"] {
             return Ok(format!("{linha}{sufixo};\n"));
+        }
+        // Só PUBLIC e os papéis da sessão: existem em qualquer destino
+        if p.papeis.iter().all(|r| seguro::papel_palavra(r).is_some()) {
+            return Ok(format!("{linha} TO {}{sufixo};\n", papeis.join(", ")));
         }
         // Os papéis podem não existir no destino: a política vale para os que existirem
         let _ = papeis;
@@ -1511,11 +1608,9 @@ impl Contexto<'_> {
             .papeis
             .iter()
             .map(|r| {
-                if r.eq_ignore_ascii_case("PUBLIC") {
-                    "PUBLIC".to_string()
-                } else {
-                    r.clone()
-                }
+                seguro::papel_palavra(r)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| r.clone())
             })
             .collect();
         let bloco = seguro::com_papeis(&format!("{linha} TO "), &papeis_origem, &sufixo)?;
@@ -1837,6 +1932,9 @@ impl Contexto<'_> {
             if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
                 opcoes.push(format!("INCREMENT BY {n}"));
             }
+            if c.seq_ciclo {
+                opcoes.push("CYCLE".into());
+            }
             partes.push(if opcoes.is_empty() {
                 format!("GENERATED {modo} AS IDENTITY")
             } else {
@@ -1858,6 +1956,12 @@ impl Contexto<'_> {
                 .is_some_and(|k| k.nome == c.nome);
             if primeira {
                 partes.push("AUTO_INCREMENT".into());
+                if c.identidade.eq_ignore_ascii_case("ALWAYS") {
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}.{}: GENERATED ALWAYS AS IDENTITY vira AUTO_INCREMENT, que aceita valor informado no INSERT (o ALWAYS recusava)",
+                        tabela.nome, c.nome
+                    ));
+                }
             } else {
                 partes.push(format!(
                     "/* era {}: sequência não convertida */",
@@ -1887,6 +1991,11 @@ impl Contexto<'_> {
                     Dialeto::Postgres => padrao_postgres(&reescrito, &tipo)
                         .map(|t| seguro::expressao(&t, dialeto, seguro::Uso::Padrao))
                         .transpose(),
+                    // O DEFAULT de enum do Postgres (`'v'::tipo`): o valor, que está no ENUM
+                    Dialeto::Mysql if valor_de_enum(self.diagrama, &c.tipo, padrao).is_some() => {
+                        let v = valor_de_enum(self.diagrama, &c.tipo, padrao).unwrap_or_default();
+                        seguro::expressao(&texto_mysql(&v), dialeto, seguro::Uso::Padrao).map(Some)
+                    }
                     Dialeto::Mysql => {
                         let traduzido = if eh_array(&c.tipo) {
                             padrao_array_mysql(padrao, &c.tipo)
@@ -2031,11 +2140,23 @@ impl Contexto<'_> {
             let minusculo = bruto.to_lowercase();
             let raiz = minusculo.split('(').next().unwrap_or("").trim().to_string();
             if minusculo.contains("unsigned") {
-                self.perdas.borrow_mut().insert(format!("{}.{}: {bruto} perde o unsigned (o Postgres não tem; cabe o mesmo, sem a garantia de não negativo)", tabela.nome, c.nome));
+                let destino = traduzir_tipo(bruto, &c.padrao, Dialeto::Postgres).0;
+                let cabe = !(raiz == "bigint" && destino == "bigserial");
+                self.perdas.borrow_mut().insert(if cabe {
+                    format!("{}.{}: {bruto} vira {destino} (o Postgres não tem unsigned; o tipo maior guarda toda a faixa, sem a garantia de não negativo)", tabela.nome, c.nome)
+                } else {
+                    format!("{}.{}: {bruto} vira {destino} (o Postgres não tem unsigned; valores acima de 9223372036854775807 não cabem)", tabela.nome, c.nome)
+                });
             }
             let trocado = match raiz.as_str() {
                 "timestamp" => Some("timestamp with time zone".to_string()),
-                "year" => Some("smallint".to_string()),
+                "year" => {
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}.{}: year vira smallint (o Postgres não tem YEAR; sem a faixa 1901..2155)",
+                        tabela.nome, c.nome
+                    ));
+                    Some("smallint".to_string())
+                }
                 r if r.starts_with("set") => {
                     self.perdas.borrow_mut().insert(format!(
                         "{}.{}: {bruto} vira text (o Postgres não tem SET)",
@@ -2098,6 +2219,20 @@ impl Contexto<'_> {
                     _ => traduzir_tipo(&t.base, &c.padrao, self.dialeto),
                 };
             }
+        }
+        // tinyint(1) que um CHECK, campo calculado ou índice usa: o boolean do Postgres não
+        // compara com 0/1, então fica smallint (com aviso)
+        if self.dialeto == Dialeto::Postgres
+            && origem != Some(Dialeto::Postgres)
+            && traduzir_tipo(bruto, &c.padrao, self.dialeto).0 == "boolean"
+            && bruto.to_lowercase().starts_with("tinyint")
+            && expressoes_da_tabela(tabela).any(|e| menciona(e, &c.nome))
+        {
+            self.perdas.borrow_mut().insert(format!(
+                "{}.{}: {bruto} vira smallint, não boolean (uma expressão da tabela compara o campo com número)",
+                tabela.nome, c.nome
+            ));
+            return ("smallint".into(), false);
         }
         // A sequência própria fica no Postgres: o campo é o inteiro, com o DEFAULT nextval
         let propria = self.dialeto == Dialeto::Postgres && sequencia_propria(tabela, c).is_some();
@@ -2757,24 +2892,117 @@ fn padrao_array_mysql(padrao: &str, tipo: &str) -> Option<String> {
 // (só um `nextval(...)` sozinho e válido: `nextval('x'); drop` não vira serial, e cai no aviso)
 // A sequência de um `DEFAULT nextval('nome')` quando não é a que o serial criaria
 // (`tabela_campo_seq`): o nome já pronto para o DDL (cada parte um identificador)
+// `'valor'::tipo` com o tipo um enum do diagrama e o valor um dos rótulos: o valor
+fn valor_de_enum(d: &Diagrama, tipo: &str, padrao: &str) -> Option<String> {
+    let t = tipo_do_usuario(d, tipo).filter(|t| t.tipo == "enum")?;
+    let resto = padrao.trim().strip_prefix('\'')?;
+    let mut v = String::new();
+    let mut chars = resto.char_indices().peekable();
+    let fim = loop {
+        let (i, ch) = chars.next()?;
+        if ch == '\'' {
+            if chars.peek().map(|x| x.1) == Some('\'') {
+                chars.next();
+                v.push('\'');
+                continue;
+            }
+            break i + 1;
+        }
+        v.push(ch);
+    };
+    let depois = resto[fim..].trim();
+    (depois.is_empty() || depois.starts_with("::")).then_some(())?;
+    t.valores.contains(&v).then_some(v)
+}
+
+// As expressões da tabela que podem citar um campo: CHECK, campo calculado, índice
+fn expressoes_da_tabela(t: &Tabela) -> impl Iterator<Item = &str> {
+    t.regras
+        .iter()
+        .map(|r| r.expressao.as_str())
+        .chain(t.colunas.iter().map(|c| c.gerada.as_str()))
+        .chain(t.indices.iter().map(|i| i.definicao.as_str()))
+        .filter(|e| !e.is_empty())
+}
+
+// A expressão cita o campo (o nome solto, entre aspas ou entre crases); na dúvida, cita
+fn menciona(expressao: &str, nome: &str) -> bool {
+    let e = expressao.to_lowercase();
+    let n = nome.to_lowercase();
+    if e.contains(&format!("\"{}\"", n.replace('"', "\"\"")))
+        || e.contains(&format!("`{}`", n.replace('`', "``")))
+    {
+        return true;
+    }
+    let palavra = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    e.match_indices(&n).any(|(i, _)| {
+        let antes = e[..i].chars().next_back();
+        let depois = e[i + n.len()..].chars().next();
+        !antes.is_some_and(palavra) && !depois.is_some_and(palavra)
+    })
+}
+
+// As partes do nome em `nextval('schema.nome'...)`: o texto com '' e o nome com aspas (que pode
+// ter `.`, `'` e `;` dentro) lidos de verdade, não cortados no primeiro ponto
+pub fn partes_do_nextval(padrao: &str) -> Option<Vec<String>> {
+    let resto = padrao.trim().strip_prefix("nextval('")?;
+    let mut nome = String::new();
+    let mut chars = resto.chars().peekable();
+    loop {
+        match chars.next()? {
+            '\'' if chars.peek() == Some(&'\'') => {
+                chars.next();
+                nome.push('\'');
+            }
+            '\'' => break,
+            ch => nome.push(ch),
+        }
+    }
+    let mut partes = Vec::new();
+    let mut chars = nome.chars().peekable();
+    loop {
+        let mut parte = String::new();
+        if chars.peek() == Some(&'"') {
+            chars.next();
+            loop {
+                match chars.next()? {
+                    '"' if chars.peek() == Some(&'"') => {
+                        chars.next();
+                        parte.push('"');
+                    }
+                    '"' => break,
+                    ch => parte.push(ch),
+                }
+            }
+        } else {
+            while let Some(&ch) = chars.peek() {
+                if ch == '.' {
+                    break;
+                }
+                if !(ch.is_alphanumeric() || ch == '_' || ch == '$') {
+                    return None;
+                }
+                parte.push(ch.to_ascii_lowercase());
+                chars.next();
+            }
+            if parte.is_empty() {
+                return None;
+            }
+        }
+        partes.push(parte);
+        match chars.next() {
+            None => return Some(partes),
+            Some('.') => {}
+            Some(_) => return None,
+        }
+    }
+}
+
 fn sequencia_propria(tabela: &Tabela, c: &Coluna) -> Option<String> {
     if !padrao_e_sequencia(&c.padrao) {
         return None;
     }
-    let resto = c.padrao.trim().strip_prefix("nextval('")?;
-    let nome = &resto[..resto.find('\'')?];
-    let partes: Vec<String> = nome
-        .split('.')
-        .map(|p| {
-            if let Some(dentro) = p.strip_prefix('"').and_then(|p| p.strip_suffix('"')) {
-                Some(dentro.replace("\"\"", "\""))
-            } else if !p.is_empty() && p.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
-                Some(p.to_lowercase())
-            } else {
-                None
-            }
-        })
-        .collect::<Option<_>>()?;
+    let partes = partes_do_nextval(&c.padrao)?;
     let ultima = partes.last()?;
     let do_serial = format!("{}_{}_seq", tabela.nome, c.nome);
     if partes.len() > 2 || ultima.eq_ignore_ascii_case(&do_serial) {
@@ -3263,8 +3491,14 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
         .map(|i| base[i..].to_string())
         .unwrap_or_default();
     let raiz = base.split('(').next().unwrap_or("").trim().to_string();
+    // MySQL unsigned: o Postgres não tem; vai o inteiro maior, em que toda a faixa cabe
+    let sem_sinal = t.contains("unsigned");
     let traduzido = match dialeto {
         Dialeto::Postgres => match raiz.as_str() {
+            _ if auto && sem_sinal && matches!(raiz.as_str(), "int" | "integer") => {
+                "bigserial".to_string()
+            }
+            _ if auto && sem_sinal && raiz == "smallint" => "serial".to_string(),
             _ if auto
                 && (raiz.contains("big")
                     || raiz == "bigserial"
@@ -3280,7 +3514,10 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
                 "smallserial".to_string()
             }
             _ if auto => "serial".to_string(),
-            "tinyint" if parenteses == "(1)" => "boolean".into(),
+            "tinyint" if parenteses == "(1)" && !sem_sinal => "boolean".into(),
+            "smallint" if sem_sinal => "integer".into(),
+            "int" | "integer" if sem_sinal => "bigint".into(),
+            "bigint" if sem_sinal => "numeric(20)".into(),
             "tinyint" | "smallint" => "smallint".into(),
             "int" | "integer" | "mediumint" => "integer".into(),
             "bigint" => "bigint".into(),
@@ -4638,7 +4875,7 @@ mod testes {
             "t.a: numeric(70,2) vira DECIMAL(65,2)",
             "t.v: varchar(70000) vira MEDIUMTEXT",
             "t.e: tipo_animal[] vira JSON",
-            "t.u: o prefixo (255)",
+            "t.u: o UNIQUE de um TEXT vira o índice uq_t_u com prefixo (255)",
             "t.k: o prefixo (255)",
         ] {
             assert!(topo.contains(esperado), "{esperado}:\n{topo}");
