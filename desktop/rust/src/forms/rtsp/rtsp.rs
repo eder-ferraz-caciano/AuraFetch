@@ -209,7 +209,7 @@ impl FrmRtsp {
         self.memDiagnostico
             .set_text(ui, format!("Testando {}…", endereco.legivel()));
         self.btnTestar.set_enabled(ui, false);
-        let memo = self.memDiagnostico;
+        let (memo, aba) = (self.memDiagnostico, self.tabLateral);
         let botao = self.btnTestar;
         let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         let mascarado = endereco.legivel();
@@ -277,6 +277,8 @@ impl FrmRtsp {
                     None => {}
                 }
                 memo.set_text(ui, texto);
+                // O resultado fica no Diagnóstico: a aba dele vem para a frente
+                aba.set_tab_index(ui, 0);
             },
         );
     }

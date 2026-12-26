@@ -64,6 +64,9 @@ pub struct Trabalhador {
     parar: Arc<AtomicBool>,
     /// O vídeo trocou: zera a contagem de quadros pulados e o resultado da câmera anterior.
     recomecar: Arc<AtomicBool>,
+    /// Cresce a cada recomeço: a análise que começou antes dele é descartada ao terminar
+    /// (senão o quadro que estava no modelo no Parar repunha o resultado antigo).
+    vez: Arc<std::sync::atomic::AtomicU64>,
     pub resultado: Arc<Mutex<Resultado>>,
     pub ajustes: Arc<Mutex<Ajustes>>,
     /// A thread devolve o motor ao sair: religar usa a mesma sessão do ONNX Runtime.
@@ -81,6 +84,8 @@ pub fn iniciar(
     let parar = Arc::new(AtomicBool::new(false));
     let recomecar = Arc::new(AtomicBool::new(false));
     let rc = recomecar.clone();
+    let vez = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let vz = vez.clone();
     let resultado = Arc::new(Mutex::new(Resultado::default()));
     let ajustes = Arc::new(Mutex::new(ajustes));
     let (p, r, a) = (parar.clone(), resultado.clone(), ajustes.clone());
@@ -114,7 +119,11 @@ pub fn iniciar(
                 }
                 ultimo = quadro.numero;
                 let inicio = Instant::now();
+                let vez_do_quadro = vz.load(Ordering::SeqCst);
                 let analise = analisar(motor.as_mut(), &quadro, &config);
+                if vz.load(Ordering::SeqCst) != vez_do_quadro {
+                    continue;
+                }
                 let ms = inicio.elapsed().as_secs_f32() * 1000.0;
                 if let Some(t) = anterior {
                     let agora = 1.0 / t.elapsed().as_secs_f32().max(1e-3);
@@ -149,6 +158,7 @@ pub fn iniciar(
     Trabalhador {
         parar,
         recomecar,
+        vez,
         resultado,
         ajustes,
         thread,
@@ -183,6 +193,10 @@ pub fn analisar(
 impl Trabalhador {
     // O vídeo trocou (Ver ao vivo de novo, outra câmera): recomeça as contas do zero
     pub fn recomecar(&self) {
+        self.vez.fetch_add(1, Ordering::SeqCst);
+        if let Ok(mut r) = self.resultado.lock() {
+            *r = Resultado::default();
+        }
         self.recomecar.store(true, Ordering::SeqCst);
     }
 
@@ -308,6 +322,31 @@ mod testes {
         t.parar();
         let feitas = chamadas.load(Ordering::SeqCst);
         assert!((4..=7).contains(&feitas), "{feitas}");
+    }
+
+    // Parar com um quadro dentro do modelo: o resultado dele não volta depois do recomeço
+    #[test]
+    fn analise_em_curso_no_recomeco_e_descartada() {
+        let chamadas = Arc::new(AtomicU64::new(0));
+        let motor = Box::new(Falso {
+            ms: 300,
+            chamadas: chamadas.clone(),
+        });
+        // Um quadro só (o vídeo parou depois dele)
+        let entregue = AtomicBool::new(false);
+        let fonte =
+            move |_: u64| (!entregue.swap(true, Ordering::SeqCst)).then(|| quadro(1, 32, 32));
+        let t = iniciar(motor, fonte, Ajustes::default());
+        // Espera o modelo começar o quadro e recomeça no meio da análise
+        while chamadas.load(Ordering::SeqCst) == 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        t.recomecar();
+        std::thread::sleep(Duration::from_millis(700));
+        let r = t.resultado.lock().unwrap().clone();
+        assert_eq!(chamadas.load(Ordering::SeqCst), 1);
+        assert_eq!(r.numero, 0, "o resultado antigo voltou");
+        assert!(r.quando.is_none() && r.caixas.is_empty());
     }
 }
 // #endregion
