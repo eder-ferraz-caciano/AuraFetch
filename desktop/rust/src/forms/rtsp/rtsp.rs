@@ -208,6 +208,8 @@ impl FrmRtsp {
         };
         self.memDiagnostico
             .set_text(ui, format!("Testando {}…", endereco.legivel()));
+        // O resultado sai no Diagnóstico: a aba dele já vem para a frente
+        self.tabLateral.set_tab_index(ui, 0);
         self.btnTestar.set_enabled(ui, false);
         let (memo, aba) = (self.memDiagnostico, self.tabLateral);
         let botao = self.btnTestar;
@@ -1123,6 +1125,8 @@ impl FrmRtsp {
     // Fecha o vídeo e volta o botão
     fn parar_video(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
+        // O último quadro era do vídeo que parou: a detecção não pode analisá-lo de novo
+        crate::modulos::rtsp::quadros::esquecer();
         // A detecção ligada esquece o resultado do vídeo que parou já, sem esperar o tique
         if let Some(t) = &self.data.deteccao {
             t.recomecar();

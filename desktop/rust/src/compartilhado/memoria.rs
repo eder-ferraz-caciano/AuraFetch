@@ -12,8 +12,11 @@ unsafe extern "C" {
 /// O `M_ARENA_MAX` do `mallopt` no glibc (malloc.h).
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 const M_ARENA_MAX: i32 = -8;
+/// O `M_MMAP_THRESHOLD` do `mallopt` no glibc (malloc.h).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const M_MMAP_THRESHOLD: i32 = -3;
 
-// Limita o malloc a 2 arenas: o ONNX Runtime da detecção e o vídeo alocam em várias threads
+// Limita o malloc a 2 arenas e manda os blocos grandes para o mmap: o ONNX Runtime da detecção e o vídeo alocam em várias threads
 // e cada uma ganhava uma arena de até 64 MB que não volta (o QA r3 mediu ~530 MB presos;
 // com 2 arenas o mesmo roteiro parou em ~504 MB no total). Chamar no começo do main
 pub fn limitar_arenas() {
@@ -21,6 +24,10 @@ pub fn limitar_arenas() {
     // SAFETY: mallopt só ajusta um parâmetro do alocador do próprio processo
     unsafe {
         mallopt(M_ARENA_MAX, 2);
+        // Blocos de 1 MB para cima (os quadros RGBA, 8 MB em 1080p) sempre por mmap: voltam
+        // ao sistema ao serem soltos. Sem isso o glibc sobe o limite sozinho depois dos
+        // primeiros, e os quadros seguintes fragmentavam o heap (+100 MB em 20 min)
+        mallopt(M_MMAP_THRESHOLD, 1024 * 1024);
     }
 }
 
