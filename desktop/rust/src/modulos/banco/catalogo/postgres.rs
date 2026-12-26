@@ -147,14 +147,183 @@ pub const CONSULTAS: Consultas = Consultas {
          FROM pg_rewrite r JOIN pg_class c ON c.oid = r.ev_class JOIN pg_namespace n ON n.oid = c.relnamespace \
          WHERE r.rulename <> '_RETURN' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
-         SELECT 'política', n.nspname::text, p.polname::text, c.relname::text, '' \
+         SELECT 'política', n.nspname::text, p.polname::text, c.relname::text, \
+         CASE WHEN p.polpermissive THEN 'PERMISSIVE' ELSE 'RESTRICTIVE' END || chr(31) || \
+         CASE p.polcmd WHEN 'r' THEN 'SELECT' WHEN 'a' THEN 'INSERT' WHEN 'w' THEN 'UPDATE' WHEN 'd' THEN 'DELETE' ELSE 'ALL' END || chr(31) || \
+         array_to_string(ARRAY(SELECT CASE WHEN r = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(r) END FROM unnest(p.polroles) AS r), chr(30)) || chr(31) || \
+         COALESCE(pg_get_expr(p.polqual, p.polrelid), '') || chr(31) || COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') \
          FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
          UNION ALL \
          SELECT 'estatística', n.nspname::text, s.stxname::text, c.relname::text, '' \
          FROM pg_statistic_ext s JOIN pg_class c ON c.oid = s.stxrelid JOIN pg_namespace n ON n.oid = s.stxnamespace \
          WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
-         SELECT 'extensão', '', e.extname::text, '', '' FROM pg_extension e WHERE e.extname <> 'plpgsql'",
+         SELECT 'extensão', en.nspname::text, e.extname::text, '', '' FROM pg_extension e \
+         JOIN pg_namespace en ON en.oid = e.extnamespace WHERE e.extname <> 'plpgsql'",
+        // O que o diagrama guarda e não vem das consultas principais (o montar aplica): segurança
+        // por linha, herança, STORAGE, privilégios e comentários de índice e de restrição
+        "SELECT 'segurança por linha' AS tipo, n.nspname::text AS esquema, c.relname::text AS nome, c.relname::text AS tabela, \
+         CASE WHEN c.relrowsecurity THEN 'ligada' ELSE '' END || CASE WHEN c.relforcerowsecurity THEN ' forçada' ELSE '' END AS detalhe \
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE (c.relrowsecurity OR c.relforcerowsecurity) AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'herança', n.nspname::text, pn.nspname || '.' || pc.relname, c.relname::text, h.inhseqno::text \
+         FROM pg_inherits h JOIN pg_class c ON c.oid = h.inhrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         JOIN pg_class pc ON pc.oid = h.inhparent JOIN pg_namespace pn ON pn.oid = pc.relnamespace \
+         WHERE NOT c.relispartition AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'campo herdado', n.nspname::text, a.attname::text, c.relname::text, '' \
+         FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE a.attnum > 0 AND NOT a.attisdropped AND NOT a.attislocal AND NOT c.relispartition AND c.relkind IN ('r', 'p') \
+         AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'restrição herdada', n.nspname::text, con.conname::text, c.relname::text, '' \
+         FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE NOT con.conislocal AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'armazenamento', n.nspname::text, a.attname::text, c.relname::text, \
+         CASE a.attstorage WHEN 'p' THEN 'PLAIN' WHEN 'e' THEN 'EXTERNAL' WHEN 'm' THEN 'MAIN' ELSE 'EXTENDED' END \
+         FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         JOIN pg_type ty ON ty.oid = a.atttypid \
+         WHERE a.attnum > 0 AND NOT a.attisdropped AND a.attstorage <> ty.typstorage AND c.relkind IN ('r', 'p') \
+         AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT CASE WHEN c.relkind IN ('r', 'p') THEN 'privilégio' WHEN c.relkind = 'S' THEN 'privilégio de sequência' ELSE 'privilégio de view' END, \
+         n.nspname::text, x.privilege_type::text, c.relname::text, \
+         CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END || chr(31) || CASE WHEN x.is_grantable THEN 'YES' ELSE 'NO' END \
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) AS x \
+         WHERE c.relacl IS NOT NULL AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND x.grantee <> c.relowner AND NOT c.relispartition \
+         AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'privilégio de campo', n.nspname::text, a.attname::text, c.relname::text, \
+         CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END || chr(31) || x.privilege_type || chr(31) || \
+         CASE WHEN x.is_grantable THEN 'YES' ELSE 'NO' END \
+         FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         CROSS JOIN LATERAL aclexplode(a.attacl) AS x \
+         WHERE a.attacl IS NOT NULL AND a.attnum > 0 AND NOT a.attisdropped AND x.grantee <> c.relowner AND NOT c.relispartition \
+         AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'comentário de índice', n.nspname::text, i.relname::text, c.relname::text, ds.description \
+         FROM pg_index ix JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class c ON c.oid = ix.indrelid \
+         JOIN pg_namespace n ON n.oid = c.relnamespace \
+         JOIN pg_description ds ON ds.objoid = i.oid AND ds.classoid = 'pg_class'::regclass AND ds.objsubid = 0 \
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'comentário de restrição', n.nspname::text, con.conname::text, COALESCE(c.relname::text, ''), ds.description \
+         FROM pg_constraint con JOIN pg_namespace n ON n.oid = con.connamespace LEFT JOIN pg_class c ON c.oid = con.conrelid \
+         JOIN pg_description ds ON ds.objoid = con.oid AND ds.classoid = 'pg_constraint'::regclass \
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')",
+        // PG 14+: o COMPRESSION do campo (num servidor antigo a parte falha sozinha, com aviso)
+        "SELECT 'compressão' AS tipo, n.nspname::text AS esquema, a.attname::text AS nome, c.relname::text AS tabela, \
+         CASE a.attcompression WHEN 'p' THEN 'pglz' WHEN 'l' THEN 'lz4' END AS detalhe \
+         FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE a.attnum > 0 AND NOT a.attisdropped AND a.attcompression IN ('p', 'l') AND c.relkind IN ('r', 'p') \
+         AND NOT c.relispartition AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
+        // O que o diagrama não guarda (cada tipo vira aviso pelo nome do catálogo)
+        "SELECT 'gatilho de evento' AS tipo, '' AS esquema, e.evtname::text AS nome, '' AS tabela, '' AS detalhe \
+         FROM pg_event_trigger e \
+         WHERE NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_event_trigger'::regclass AND x.objid = e.oid AND x.deptype = 'e') \
+         UNION ALL SELECT 'publicação', '', p.pubname::text, '', '' FROM pg_publication p \
+         UNION ALL \
+         SELECT CASE k.relname WHEN 'pg_operator' THEN 'operador' WHEN 'pg_opclass' THEN 'classe de operador' \
+         WHEN 'pg_opfamily' THEN 'família de operador' WHEN 'pg_conversion' THEN 'conversão' WHEN 'pg_collation' THEN 'collation' \
+         WHEN 'pg_ts_config' THEN 'configuração de busca textual' WHEN 'pg_ts_dict' THEN 'dicionário de busca textual' \
+         WHEN 'pg_ts_parser' THEN 'analisador de busca textual' ELSE 'modelo de busca textual' END, o.esquema, o.nome, '', '' \
+         FROM ( \
+           SELECT 'pg_operator'::regclass AS classe, x.oid, x.oprnamespace AS ns, x.oprname::text AS nome FROM pg_operator x \
+           UNION ALL SELECT 'pg_opclass'::regclass, x.oid, x.opcnamespace, x.opcname::text FROM pg_opclass x \
+           UNION ALL SELECT 'pg_opfamily'::regclass, x.oid, x.opfnamespace, x.opfname::text FROM pg_opfamily x \
+           UNION ALL SELECT 'pg_conversion'::regclass, x.oid, x.connamespace, x.conname::text FROM pg_conversion x \
+           UNION ALL SELECT 'pg_collation'::regclass, x.oid, x.collnamespace, x.collname::text FROM pg_collation x \
+           UNION ALL SELECT 'pg_ts_config'::regclass, x.oid, x.cfgnamespace, x.cfgname::text FROM pg_ts_config x \
+           UNION ALL SELECT 'pg_ts_dict'::regclass, x.oid, x.dictnamespace, x.dictname::text FROM pg_ts_dict x \
+           UNION ALL SELECT 'pg_ts_parser'::regclass, x.oid, x.prsnamespace, x.prsname::text FROM pg_ts_parser x \
+           UNION ALL SELECT 'pg_ts_template'::regclass, x.oid, x.tmplnamespace, x.tmplname::text FROM pg_ts_template x \
+         ) AS b CROSS JOIN LATERAL (SELECT n.nspname::text AS esquema, b.nome AS nome FROM pg_namespace n WHERE n.oid = b.ns) AS o \
+         JOIN pg_class k ON k.oid = b.classe \
+         WHERE o.esquema NOT IN ('pg_catalog', 'information_schema') AND o.esquema NOT LIKE 'pg_toast%' \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = b.classe AND x.objid = b.oid AND x.deptype IN ('e', 'i', 'a')) \
+         UNION ALL \
+         SELECT 'cast', '', format_type(c.castsource, NULL) || ' AS ' || format_type(c.casttarget, NULL), '', '' FROM pg_cast c \
+         WHERE c.oid >= 16384 AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_cast'::regclass AND x.objid = c.oid AND x.deptype = 'e') \
+         UNION ALL \
+         SELECT 'transform', '', format_type(t.trftype, NULL) || ' ' || l.lanname, '', '' FROM pg_transform t JOIN pg_language l ON l.oid = t.trflang \
+         WHERE NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_transform'::regclass AND x.objid = t.oid AND x.deptype = 'e') \
+         UNION ALL \
+         SELECT 'linguagem', '', l.lanname::text, '', '' FROM pg_language l WHERE l.oid >= 16384 \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_language'::regclass AND x.objid = l.oid AND x.deptype = 'e') \
+         UNION ALL \
+         SELECT 'método de acesso', '', a.amname::text, '', '' FROM pg_am a WHERE a.oid >= 16384 \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_am'::regclass AND x.objid = a.oid AND x.deptype = 'e') \
+         UNION ALL \
+         SELECT 'foreign data wrapper', '', w.fdwname::text, '', '' FROM pg_foreign_data_wrapper w \
+         WHERE NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_foreign_data_wrapper'::regclass AND x.objid = w.oid AND x.deptype = 'e') \
+         UNION ALL SELECT 'servidor externo', '', s.srvname::text, '', '' FROM pg_foreign_server s \
+         UNION ALL \
+         SELECT 'privilégio padrão (ALTER DEFAULT PRIVILEGES)', COALESCE(n.nspname::text, ''), \
+         pg_get_userbyid(a.defaclrole) || ' ' || CASE a.defaclobjtype WHEN 'r' THEN 'tabelas' WHEN 'S' THEN 'sequências' \
+         WHEN 'f' THEN 'funções' WHEN 'T' THEN 'tipos' ELSE 'schemas' END, '', '' \
+         FROM pg_default_acl a LEFT JOIN pg_namespace n ON n.oid = a.defaclnamespace \
+         UNION ALL \
+         SELECT 'privilégio de schema', '', n.nspname::text, '', '' FROM pg_namespace n \
+         WHERE n.nspacl IS NOT NULL AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg_%' \
+         AND n.nspacl IS DISTINCT FROM (SELECT i.initprivs FROM pg_init_privs i WHERE i.objoid = n.oid AND i.classoid = 'pg_namespace'::regclass) \
+         AND n.nspacl IS DISTINCT FROM acldefault('n', n.nspowner) \
+         UNION ALL \
+         SELECT 'privilégio de tipo', n.nspname::text, t.typname::text, '', '' FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace \
+         WHERE t.typacl IS NOT NULL AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'privilégio de função', n.nspname::text, p.proname::text, '', '' FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace \
+         WHERE p.proacl IS NOT NULL AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = 'pg_proc'::regclass AND x.objid = p.oid AND x.deptype = 'e') \
+         UNION ALL \
+         SELECT 'comentário', '', pg_describe_object(ds.classoid, ds.objoid, ds.objsubid), '', '' FROM pg_description ds \
+         WHERE ds.objoid >= 16384 AND ds.classoid NOT IN ('pg_constraint'::regclass, 'pg_extension'::regclass) \
+         AND NOT (ds.classoid = 'pg_class'::regclass AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = ds.objoid AND c.relkind IN ('r', 'p', 'i', 'I'))) \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend x WHERE x.classid = ds.classoid AND x.objid = ds.objoid AND x.deptype = 'e') \
+         AND NOT (ds.classoid = 'pg_namespace'::regclass AND ds.objoid IN (SELECT oid FROM pg_namespace WHERE nspname LIKE 'pg_%' OR nspname = 'information_schema')) \
+         UNION ALL \
+         SELECT 'comentário de extensão alterado', '', e.extname::text, '', '' FROM pg_extension e \
+         JOIN pg_description ds ON ds.objoid = e.oid AND ds.classoid = 'pg_extension'::regclass \
+         LEFT JOIN pg_available_extensions av ON av.name = e.extname WHERE ds.description IS DISTINCT FROM av.comment \
+         UNION ALL \
+         SELECT 'identidade de réplica (REPLICA IDENTITY)', n.nspname::text, c.relname::text, '', '' FROM pg_class c \
+         JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE c.relkind IN ('r', 'p') AND c.relreplident <> 'd' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'CLUSTER ON', n.nspname::text, i.relname::text, c.relname::text, '' FROM pg_index ix \
+         JOIN pg_class i ON i.oid = ix.indexrelid JOIN pg_class c ON c.oid = ix.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE ix.indisclustered AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'opções de tabela (WITH)', n.nspname::text, c.relname::text, '', array_to_string(c.reloptions, ', ') FROM pg_class c \
+         JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE c.reloptions IS NOT NULL AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'opções de campo (SET (...))', n.nspname::text, a.attname::text, c.relname::text, '' FROM pg_attribute a \
+         JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE cardinality(a.attoptions) > 0 AND a.attnum > 0 AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'alvo de estatística do campo (SET STATISTICS)', n.nspname::text, a.attname::text, c.relname::text, '' FROM pg_attribute a \
+         JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE COALESCE(a.attstattarget, -1) >= 0 AND a.attnum > 0 AND c.relkind IN ('r', 'p') \
+         AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         UNION ALL \
+         SELECT 'tablespace', n.nspname::text, c.relname::text, '', '' FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE c.reltablespace <> 0 AND c.relkind IN ('r', 'p', 'i', 'm') AND n.nspname NOT LIKE 'pg\\_%' \
+         AND n.nspname <> 'information_schema' \
+         UNION ALL \
+         SELECT 'gatilho desligado ou só de réplica', n.nspname::text, g.tgname::text, c.relname::text, '' FROM pg_trigger g \
+         JOIN pg_class c ON c.oid = g.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE NOT g.tgisinternal AND g.tgenabled <> 'O' AND n.nspname NOT IN ('pg_catalog', 'information_schema')",
+        // Partes que dependem de privilégio (cada uma falha sozinha, com aviso)
+        "SELECT 'assinatura (SUBSCRIPTION)' AS tipo, '' AS esquema, s.subname::text AS nome, '' AS tabela, '' AS detalhe \
+         FROM pg_subscription s WHERE s.subdbid = (SELECT oid FROM pg_database WHERE datname = current_database())",
+        "SELECT 'mapeamento de usuário' AS tipo, '' AS esquema, m.srvname || ' ' || m.usename AS nome, '' AS tabela, '' AS detalhe \
+         FROM pg_user_mappings m",
+        "SELECT 'objeto grande (large object)' AS tipo, '' AS esquema, l.oid::text AS nome, '' AS tabela, '' AS detalhe \
+         FROM pg_largeobject_metadata l \
+         UNION ALL \
+         SELECT 'rótulo de segurança', '', pg_describe_object(s.classoid, s.objoid, s.objsubid), '', s.provider FROM pg_seclabel s",
     ],
 };
 // #endregion

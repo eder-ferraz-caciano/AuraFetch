@@ -22,6 +22,9 @@ pub struct Diagrama {
     /// O que a leitura (catálogo ou .sql) achou e o diagrama não guarda: vai para o topo do DDL.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub avisos: Vec<String>,
+    /// Postgres: as extensões do banco (`btree_gist`), criadas antes de tudo no mesmo dialeto.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extensoes: Vec<String>,
 }
 
 /// Um tipo do usuário: enum (com os valores) ou domínio (um tipo base com regra).
@@ -55,6 +58,12 @@ pub struct Regra {
     /// Criada com `NOT VALID` (os dados antigos não foram conferidos).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub nao_validada: bool,
+    /// Postgres: o comentário da restrição (`COMMENT ON CONSTRAINT`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub comentario: String,
+    /// Postgres: veio da tabela-mãe (INHERITS) e não é declarada na filha.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub herdada: bool,
 }
 
 /// Um índice que não é PK nem UNIQUE de restrição.
@@ -71,6 +80,45 @@ pub struct Indice {
     /// sai como `CONSTRAINT nome UNIQUE (...)` no CREATE TABLE.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub restricao: bool,
+    /// O comentário do índice (`COMMENT ON INDEX`) ou da restrição UNIQUE.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub comentario: String,
+    /// MySQL: índice `INVISIBLE` (o otimizador não usa).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub invisivel: bool,
+}
+
+/// Uma política de segurança por linha (Postgres, `CREATE POLICY`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Politica {
+    pub nome: String,
+    /// `PERMISSIVE` (o padrão) ou `RESTRICTIVE`.
+    pub restritiva: bool,
+    /// `ALL`, `SELECT`, `INSERT`, `UPDATE` ou `DELETE`.
+    pub comando: String,
+    /// Os papéis (`PUBLIC` quando vale para todos).
+    pub papeis: Vec<String>,
+    /// A expressão do `USING`, sem os parênteses de fora (vazio: sem USING).
+    pub usando: String,
+    /// A expressão do `WITH CHECK` (vazio: sem).
+    pub verificacao: String,
+}
+
+/// Um privilégio dado a um papel (`GRANT SELECT ON t TO papel`), da tabela ou de um campo.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Privilegio {
+    /// O papel (`PUBLIC` para todos).
+    pub papel: String,
+    /// `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, `TRIGGER`...
+    pub privilegio: String,
+    /// O campo, no privilégio de campo (`GRANT SELECT (a)`); vazio: a tabela inteira.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub coluna: String,
+    /// `WITH GRANT OPTION`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub repassa: bool,
 }
 
 /// Uma tabela (ou view) e a posição do card dela.
@@ -88,6 +136,9 @@ pub struct Tabela {
     /// Só PK e FKs no card (os outros campos ocultos).
     pub compacta: bool,
     pub view: bool,
+    /// A view é materializada (Postgres).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub materializada: bool,
     /// As regras `CHECK` da tabela.
     pub regras: Vec<Regra>,
     pub indices: Vec<Indice>,
@@ -107,6 +158,20 @@ pub struct Tabela {
     /// Postgres: as restrições EXCLUDE (a definição inteira, `EXCLUDE USING gist (...)`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub exclusoes: Vec<Regra>,
+    /// Postgres: segurança por linha ligada (`ENABLE ROW LEVEL SECURITY`) e forçada também
+    /// para o dono (`FORCE`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rls: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rls_forcada: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub politicas: Vec<Politica>,
+    /// Postgres: as tabelas-mãe (`INHERITS`), pelo id (`schema.nome`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub herda: Vec<String>,
+    /// Os privilégios dados a outros papéis (o dono não entra).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub privilegios: Vec<Privilegio>,
 }
 
 /// Um campo da tabela.
@@ -140,6 +205,15 @@ pub struct Coluna {
     /// MySQL: o `SRID` do campo espacial.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub srid: String,
+    /// Postgres: o `STORAGE` quando não é o do tipo (`external`, `main`, `plain`, `extended`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub armazenamento: String,
+    /// Postgres: o `COMPRESSION` do campo (`pglz`, `lz4`; vazio: o padrão do servidor).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub compressao: String,
+    /// Postgres: veio da tabela-mãe (INHERITS) e não é declarado na filha.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub herdada: bool,
 }
 
 /// Uma ligação de `de` (a tabela com a FK) para `para` (a referenciada).
@@ -166,6 +240,9 @@ pub struct Ligacao {
     /// Postgres 15+: `ON DELETE SET NULL (b)` / `SET DEFAULT (b)`: só esses campos.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub so_campos: Vec<String>,
+    /// Postgres: o comentário da FK (`COMMENT ON CONSTRAINT`).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub comentario: String,
 }
 
 /// As opções da visão, salvas com o diagrama.

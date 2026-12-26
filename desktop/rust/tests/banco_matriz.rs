@@ -22,7 +22,8 @@ use aylis::db::{Db, DbPool};
 
 // #region Fontes
 /// O banco-fonte do PostgreSQL: o que costuma se perder numa ida e volta.
-const FONTE_PG: &str = r#"
+const FONTE_PG: &str = concat!(
+    r#"
 CREATE SCHEMA outro;
 CREATE TYPE public."e""q" AS ENUM ('a', 'b''c', 'd\e');
 CREATE TYPE tipo_animal AS ENUM ('bovino', 'd''água');
@@ -124,10 +125,41 @@ CREATE FUNCTION f_tudo() RETURNS int LANGUAGE sql AS 'SELECT 1';
 CREATE FUNCTION tgf_tudo() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END';
 CREATE TRIGGER tg_tudo BEFORE INSERT ON cliente FOR EACH ROW EXECUTE FUNCTION tgf_tudo();
 CREATE TYPE faixa_tudo AS RANGE (subtype = int4);
-"#;
+-- r11: o que sumia do DDL sem aviso (RLS, herança, STORAGE, comentários, GRANT, extensão)
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+CREATE TABLE reserva (id int PRIMARY KEY, sala int, periodo tstzrange, EXCLUDE USING gist (sala WITH =, periodo WITH &&));
+CREATE TABLE protegida (id int PRIMARY KEY, dono text);
+ALTER TABLE protegida ENABLE ROW LEVEL SECURITY;
+ALTER TABLE protegida FORCE ROW LEVEL SECURITY;
+CREATE POLICY pol_dono ON protegida USING (dono = current_user);
+CREATE POLICY pol_ins ON protegida AS RESTRICTIVE FOR INSERT TO PUBLIC WITH CHECK (id > 0);
+CREATE TABLE base (id int, criado date CHECK (criado > '2000-01-01'));
+CREATE TABLE herda (extra text) INHERITS (base);
+CREATE TABLE cst (id int PRIMARY KEY, big text STORAGE EXTERNAL, cmp text COMPRESSION pglz);
+COMMENT ON INDEX ix_expr IS 'índice funcional';
+COMMENT ON CONSTRAINT uq_fazenda_nome ON fazenda IS 'único';
+COMMENT ON CONSTRAINT fk_cli ON "order" IS 'a FK do cliente';
+DO $$ BEGIN CREATE ROLE aurafetch_mz_grantee NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+GRANT SELECT ON fazenda TO aurafetch_mz_grantee;
+GRANT SELECT (nome), UPDATE (nome) ON cliente TO aurafetch_mz_grantee WITH GRANT OPTION;
+-- r11: o que o diagrama não modela e o inventário tem de avisar
+CREATE FUNCTION evt_tudo() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN NULL; END';
+CREATE EVENT TRIGGER evt_tudo ON ddl_command_start EXECUTE FUNCTION evt_tudo();
+CREATE PUBLICATION pub_tudo FOR TABLE fazenda;
+CREATE FUNCTION op_tudo(int, int) RETURNS boolean LANGUAGE sql IMMUTABLE AS 'SELECT $1 = $2';
+CREATE OPERATOR === (leftarg = int, rightarg = int, function = op_tudo);
+CREATE TYPE tq AS (v int);
+CREATE FUNCTION tq_int(tq) RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT $1.v';
+CREATE CAST (tq AS int) WITH FUNCTION tq_int(tq);
+CREATE MATERIALIZED VIEW mv_tudo AS SELECT id FROM fazenda;
+CREATE STATISTICS st_tudo (ndistinct) ON id, big FROM cst;
+"#,
+    include_str!("dados/injecao_pg.sql")
+);
 
 /// O banco-fonte do MySQL.
-const FONTE_MY: &str = r#"
+const FONTE_MY: &str = concat!(
+    r#"
 CREATE TABLE fazenda (
     id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
     nome varchar(40) COLLATE utf8mb4_bin NOT NULL COMMENT 'O nome',
@@ -195,7 +227,11 @@ CREATE TABLE uq2 (a int, b int, CONSTRAINT uq_ab UNIQUE (a, b));
 -- O que o diagrama não modela (o inventário tem de avisar): gatilho e procedimento
 CREATE TRIGGER tg_tudo BEFORE INSERT ON pai FOR EACH ROW SET NEW.nome = upper(NEW.nome);
 CREATE PROCEDURE pr_tudo() SELECT 1;
-"#;
+-- r11: o índice INVISIBLE e o default com emoji (o information_schema devolve `?`)
+CREATE TABLE inv (id int PRIMARY KEY, q int, e varchar(20) DEFAULT 'ok 🚀', KEY ix_inv (q) INVISIBLE);
+"#,
+    include_str!("dados/injecao_my.sql")
+);
 // #endregion
 
 // #region Servidores
@@ -327,13 +363,18 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             format!("tabela {tk}"),
             if exato {
                 format!(
-                    "comentário={:?} view={} unlogged={} partição={:?} de={:?} limites={:?}",
+                    "comentário={:?} view={} unlogged={} partição={:?} de={:?} limites={:?} rls={} forçada={} políticas={:?} herda={:?} privilégios={:?}",
                     t.comentario,
                     t.view,
                     t.unlogged,
                     t.particao,
                     t.particao_de.rsplit('.').next().unwrap_or(""),
-                    t.limites
+                    t.limites,
+                    t.rls,
+                    t.rls_forcada,
+                    t.politicas,
+                    t.herda,
+                    t.privilegios
                 )
             } else {
                 format!("view={}", t.view)
@@ -345,7 +386,7 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         for c in &t.colunas {
             let v = if exato {
                 format!(
-                    "tipo={:?} nulo={} pk={} único={} default={:?} calculada={:?} virtual={} identidade={:?} início={:?} passo={:?} comentário={:?} invisível={} srid={:?}",
+                    "tipo={:?} nulo={} pk={} único={} default={:?} calculada={:?} virtual={} identidade={:?} início={:?} passo={:?} comentário={:?} invisível={} srid={:?} storage={:?} compressão={:?} herdado={}",
                     c.tipo,
                     c.nulo,
                     c.pk,
@@ -358,7 +399,10 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
                     c.seq_passo,
                     c.comentario,
                     c.invisivel,
-                    c.srid
+                    c.srid,
+                    c.armazenamento,
+                    c.compressao,
+                    c.herdada
                 )
             } else {
                 format!(
@@ -374,8 +418,8 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         for i in &t.indices {
             let v = if exato {
                 format!(
-                    "único={} colunas={:?} definição={:?} restrição={}",
-                    i.unico, i.colunas, i.definicao, i.restricao
+                    "único={} colunas={:?} definição={:?} restrição={} comentário={:?} invisível={}",
+                    i.unico, i.colunas, i.definicao, i.restricao, i.comentario, i.invisivel
                 )
             } else {
                 format!("único={}", i.unico)
@@ -386,7 +430,10 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             m.insert(
                 format!("check {tk}.{}", r.nome.to_lowercase()),
                 if exato {
-                    format!("{} não validada={}", r.expressao, r.nao_validada)
+                    format!(
+                        "{} não validada={} comentário={:?} herdada={}",
+                        r.expressao, r.nao_validada, r.comentario, r.herdada
+                    )
                 } else {
                     String::new()
                 },
@@ -396,7 +443,7 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             m.insert(
                 format!("exclude {tk}.{}", x.nome.to_lowercase()),
                 if exato {
-                    x.expressao.clone()
+                    format!("{} comentário={:?}", x.expressao, x.comentario)
                 } else {
                     String::new()
                 },
@@ -415,14 +462,15 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
             format!("fk {de}.{}", l.nome.to_lowercase()),
             if exato {
                 format!(
-                    "{:?} -> {para} {:?} excluir={:?} atualizar={:?} adiável={:?} full={} só={:?}",
+                    "{:?} -> {para} {:?} excluir={:?} atualizar={:?} adiável={:?} full={} só={:?} comentário={:?}",
                     l.de_colunas,
                     l.para_colunas,
                     l.ao_excluir,
                     l.ao_atualizar,
                     l.adiavel,
                     l.completa,
-                    l.so_campos
+                    l.so_campos,
+                    l.comentario
                 )
             } else {
                 format!(
@@ -433,6 +481,13 @@ fn objetos(d: &Diagrama, exato: bool) -> BTreeMap<String, String> {
         );
     }
     if exato {
+        let mut extensoes: Vec<&str> = d
+            .extensoes
+            .iter()
+            .map(|e| e.rsplit('.').next().unwrap_or(e))
+            .collect();
+        extensoes.sort();
+        m.insert("extensões".into(), format!("{extensoes:?}"));
         for t in &d.tipos {
             m.insert(
                 format!("tipo {}.{}", t.schema, t.nome),
@@ -568,10 +623,12 @@ fn avisado(aviso: &str, chave: &str) -> bool {
         .rev()
         .collect::<Vec<_>>()
         .join(".");
+    // O aviso escreve o nome como comentário (sem `*/` nem quebra de linha): a busca também
+    let tem = |n: &str| aviso.contains(n) || aviso.contains(&seguro::comentario(n));
     match tipo {
-        "coluna" => aviso.contains(&tabela_col),
-        "tabela" | "tipo" => aviso.contains(&curto),
-        _ => aviso.contains(&curto) || aviso.contains(&tabela_col),
+        "coluna" => tem(&tabela_col),
+        "tabela" | "tipo" => tem(&curto),
+        _ => tem(&curto) || tem(&tabela_col),
     }
 }
 
@@ -610,15 +667,364 @@ fn casar_nomes(destino: &mut Diagrama, fonte: &Diagrama) {
 }
 // #endregion
 
+// #region Oráculo de dump
+// O pg_dump/mysqldump do próprio servidor, rodado por `AURAFETCH_PG_EXEC` /
+// `AURAFETCH_MYSQL_EXEC` (o prefixo que chega ao binário, como `docker exec <container>`).
+// Cada linha que difere entre o dump da fonte e o do destino tem de ter aviso no topo do
+// DDL: o que ninguém lembrou de modelar aparece aqui
+fn dump(a: &Alvo, banco: &str) -> Option<Vec<String>> {
+    let texto = dump_bruto(a, banco)?.replace(banco, "BANCO");
+    Some(if a.tipo == TipoBanco::Postgres {
+        normalizar_pg(&texto)
+    } else {
+        normalizar_my(&texto)
+    })
+}
+
+// O texto do dump como o binário escreve
+fn dump_bruto(a: &Alvo, banco: &str) -> Option<String> {
+    let (var, comando) = if a.tipo == TipoBanco::Postgres {
+        (
+            "AURAFETCH_PG_EXEC",
+            format!("pg_dump --schema-only --no-owner -U {} {banco}", a.usuario),
+        )
+    } else {
+        (
+            "AURAFETCH_MYSQL_EXEC",
+            format!(
+                "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysqldump --no-data --routines --events --triggers --skip-comments --skip-dump-date -u{} {banco}",
+                a.usuario
+            ),
+        )
+    };
+    let prefixo = std::env::var(var).ok()?;
+    let mut partes = prefixo.split_whitespace();
+    let programa = partes.next()?;
+    let saida = std::process::Command::new(programa)
+        .args(partes)
+        .args(["sh", "-c", &comando])
+        .output()
+        .expect("rodar o dump");
+    assert!(
+        saida.status.success(),
+        "o dump de {banco} falhou: {}",
+        String::from_utf8_lossy(&saida.stderr)
+    );
+    Some(String::from_utf8_lossy(&saida.stdout).into_owned())
+}
+
+// Espaços em sequência viram um
+fn junto(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+// Um CREATE TABLE vira uma linha por campo/constraint (`tabela: definição`), para a diferença
+// apontar o campo e não a tabela inteira
+fn abrir_tabela(comando: &str, mysql: bool, saida: &mut Vec<String>) {
+    // As posições (fora de texto e de nome entre aspas) do primeiro `(`, das vírgulas do nível
+    // 1 e do `)` que fecha a lista de campos (o INHERITS (...) vem depois)
+    let c: Vec<(usize, char)> = comando.char_indices().collect();
+    let (mut abre, mut fecha, mut virgulas) = (None, None, Vec::new());
+    let mut nivel = 0;
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i].1;
+        if matches!(ch, '\'' | '"' | '`') {
+            i += 1;
+            while i < c.len() {
+                if mysql && ch == '\'' && c[i].1 == '\\' {
+                    i += 2;
+                    continue;
+                }
+                if c[i].1 == ch {
+                    if c.get(i + 1).map(|x| x.1) == Some(ch) {
+                        i += 2;
+                        continue;
+                    }
+                    break;
+                }
+                i += 1;
+            }
+        } else if ch == '(' {
+            nivel += 1;
+            abre.get_or_insert(c[i].0);
+        } else if ch == ')' {
+            nivel -= 1;
+            if nivel == 0 && abre.is_some() {
+                fecha = Some(c[i].0);
+                break;
+            }
+        } else if ch == ',' && nivel == 1 {
+            virgulas.push(c[i].0);
+        }
+        i += 1;
+    }
+    let (Some(a), Some(f)) = (abre, fecha) else {
+        saida.push(junto(comando));
+        return;
+    };
+    let cabeca = junto(&comando[..a]);
+    let tabela = ["CREATE UNLOGGED TABLE ", "CREATE TABLE "]
+        .iter()
+        .find_map(|p| cabeca.strip_prefix(p))
+        .unwrap_or(&cabeca)
+        .to_string();
+    saida.push(cabeca);
+    let mut inicio = a + 1;
+    for fim in virgulas.into_iter().chain(std::iter::once(f)) {
+        let linha = junto(comando[inicio..fim].trim());
+        if !linha.is_empty() {
+            saida.push(format!("{tabela}\u{1}: {linha}"));
+        }
+        inicio = fim + 1;
+    }
+    let resto = junto(&comando[f + 1..]);
+    if !resto.is_empty() {
+        saida.push(format!("{tabela}\u{2}) {resto}"));
+    }
+}
+
+// O dump do PG em comandos normalizados (sem SET, sem comentário, sem meta-comando)
+fn normalizar_pg(texto: &str) -> Vec<String> {
+    let limpo: String = texto
+        .lines()
+        .filter(|l| !l.starts_with("--") && !l.starts_with('\\'))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let mut saida = Vec::new();
+    for (i, f) in seguro::dividir_em(&limpo, Dialeto::Postgres) {
+        let c = limpo[i..f].trim().trim_end_matches(';');
+        if c.starts_with("SET ") || c.starts_with("SELECT pg_catalog.set_config") || c.is_empty() {
+            continue;
+        }
+        if c.starts_with("CREATE TABLE") || c.starts_with("CREATE UNLOGGED TABLE") {
+            abrir_tabela(c, false, &mut saida);
+        } else {
+            saida.push(junto(c));
+        }
+    }
+    saida
+}
+
+// O dump do MySQL em comandos normalizados (sem os `/*!NNNNN */`, sem DELIMITER, sem SET)
+fn normalizar_my(texto: &str) -> Vec<String> {
+    let versao = regex::Regex::new(r"/\*!\d{5} ?((?s).*?)\*/").expect("regex");
+    let auto = regex::Regex::new(r" AUTO_INCREMENT=\d+").expect("regex");
+    let mut comandos = Vec::new();
+    let mut delimitador = ";".to_string();
+    let mut atual = String::new();
+    for linha in texto.lines() {
+        if let Some(d) = linha.strip_prefix("DELIMITER ") {
+            delimitador = d.trim().to_string();
+            continue;
+        }
+        atual.push_str(linha);
+        atual.push('\n');
+        if linha.trim_end().ends_with(&delimitador) {
+            let c = atual.trim_end().trim_end_matches(&delimitador).to_string();
+            comandos.push(c);
+            atual.clear();
+        }
+    }
+    let mut saida = Vec::new();
+    for c in comandos {
+        let c = versao.replace_all(&c, "$1").to_string();
+        let c = auto.replace_all(&c, "").to_string();
+        let c = c.trim();
+        let primeira = c.split_whitespace().next().unwrap_or("").to_uppercase();
+        if c.is_empty()
+            || matches!(
+                primeira.as_str(),
+                "SET" | "DROP" | "LOCK" | "UNLOCK" | "USE"
+            )
+            || c.starts_with("/*")
+        {
+            continue;
+        }
+        if c.starts_with("CREATE TABLE") {
+            abrir_tabela(c, true, &mut saida);
+        } else {
+            saida.push(junto(c));
+        }
+    }
+    saida
+}
+
+// O nome sem aspas nem schema, em minúsculas
+fn nome_limpo(n: &str) -> String {
+    let n = n.trim_matches(|c| c == '(' || c == ')' || c == ',' || c == ';');
+    let sem = n.replace(['"', '`'], "");
+    sem.rsplit('.').next().unwrap_or(&sem).to_lowercase()
+}
+
+// O que o aviso do topo tem de citar para a linha do dump ficar explicada: os nomes do
+// objeto (o mais específico) e, quando a linha não é de criação, o assunto
+fn exigido(linha: &str) -> Vec<String> {
+    let p: Vec<&str> = linha.split_whitespace().collect();
+    let depois = |chave: &[&str]| -> Option<String> {
+        p.windows(chave.len())
+            .position(|w| w.iter().zip(chave).all(|(a, b)| a.eq_ignore_ascii_case(b)))
+            .and_then(|i| p.get(i + chave.len()))
+            .map(|n| nome_limpo(n))
+    };
+    // A linha de campo/constraint de uma tabela
+    if let Some((tabela, def)) = linha.split_once("\u{1}: ") {
+        let t = nome_limpo(tabela);
+        let d: Vec<&str> = def.split_whitespace().collect();
+        let nome = match d.first().map(|s| s.to_uppercase()).as_deref() {
+            Some("CONSTRAINT") | Some("KEY") | Some("INDEX") | Some("FULLTEXT")
+            | Some("SPATIAL") | Some("UNIQUE") => d
+                .iter()
+                .skip(1)
+                .find(|w| !matches!(w.to_uppercase().as_str(), "KEY" | "INDEX"))
+                .map(|n| nome_limpo(n))
+                .unwrap_or_default(),
+            Some("PRIMARY") => return vec![t, "chave".into()],
+            _ => format!(
+                "{t}.{}",
+                d.first().map(|n| nome_limpo(n)).unwrap_or_default()
+            ),
+        };
+        return vec![nome];
+    }
+    if let Some((tabela, _)) = linha.split_once("\u{2}) ") {
+        return vec![nome_limpo(tabela)];
+    }
+    let maiusc = linha.to_uppercase();
+    if maiusc.starts_with("COMMENT ON") {
+        let alvo = if maiusc.starts_with("COMMENT ON CONSTRAINT") {
+            depois(&["CONSTRAINT"])
+        } else {
+            p.get(3).map(|n| nome_limpo(n))
+        };
+        return vec![alvo.unwrap_or_default(), "coment".into()];
+    }
+    if maiusc.starts_with("GRANT") || maiusc.starts_with("REVOKE") {
+        let alvo = depois(&["ON", "TABLE"])
+            .or_else(|| depois(&["ON", "SEQUENCE"]))
+            .or_else(|| depois(&["ON", "SCHEMA"]))
+            .or_else(|| depois(&["ON", "FUNCTION"]))
+            .or_else(|| depois(&["ON"]))
+            .unwrap_or_default();
+        return vec![alvo, "privil".into()];
+    }
+    if maiusc.starts_with("ALTER TABLE") {
+        let t = if p.get(2).is_some_and(|w| w.eq_ignore_ascii_case("ONLY")) {
+            p.get(3)
+        } else {
+            p.get(2)
+        }
+        .map(|n| nome_limpo(n))
+        .unwrap_or_default();
+        if let Some(c) = depois(&["ADD", "CONSTRAINT"]) {
+            return vec![c];
+        }
+        if let Some(c) = depois(&["ATTACH", "PARTITION"]) {
+            return vec![c];
+        }
+        if let Some(c) = depois(&["ALTER", "COLUMN"]) {
+            return vec![format!("{t}.{c}")];
+        }
+        if maiusc.contains("ROW LEVEL SECURITY") {
+            return vec![t, "rls".into()];
+        }
+        return vec![t, "?".into()];
+    }
+    if maiusc.starts_with("ALTER PUBLICATION") {
+        return vec![depois(&["PUBLICATION"]).unwrap_or_default()];
+    }
+    if maiusc.starts_with("ALTER SEQUENCE") {
+        return vec![depois(&["SEQUENCE"]).unwrap_or_default()];
+    }
+    if maiusc.starts_with("CREATE") {
+        // O nome logo depois do tipo do objeto (o primeiro tipo que aparece na linha)
+        let mut tipos = vec![
+            "INDEX",
+            "TRIGGER",
+            "POLICY",
+            "RULE",
+            "VIEW",
+            "SEQUENCE",
+            "TYPE",
+            "DOMAIN",
+            "EXTENSION",
+            "PUBLICATION",
+            "SUBSCRIPTION",
+            "OPERATOR",
+            "STATISTICS",
+            "SCHEMA",
+            "COLLATION",
+            "CONVERSION",
+            "AGGREGATE",
+            "FUNCTION",
+            "PROCEDURE",
+            "EVENT",
+            "SERVER",
+            "WRAPPER",
+            "TABLE",
+            "CAST",
+        ];
+        let posicao = |t: &str| {
+            p.iter()
+                .position(|w| w.eq_ignore_ascii_case(t))
+                .unwrap_or(usize::MAX)
+        };
+        tipos.sort_by_key(|t| posicao(t));
+        for tipo in tipos {
+            if let Some(mut n) = depois(&[tipo]) {
+                if n == "if" {
+                    n = depois(&["EXISTS"]).unwrap_or_default();
+                }
+                if n == "trigger" {
+                    n = depois(&["EVENT", "TRIGGER"]).unwrap_or_default();
+                }
+                let n = n.split('(').next().unwrap_or("").to_string();
+                return vec![n];
+            }
+        }
+    }
+    vec![linha.to_lowercase(), "?".into()]
+}
+
+// As linhas que diferem entre os dois dumps (as de um lado só) e não têm aviso
+fn orfas(fonte: &[String], destino: &[String], aviso: &str) -> Vec<String> {
+    let mut sobra: BTreeMap<&str, i32> = BTreeMap::new();
+    for l in fonte {
+        *sobra.entry(l).or_default() += 1;
+    }
+    for l in destino {
+        *sobra.entry(l).or_default() -= 1;
+    }
+    let aviso = aviso.replace(['"', '`'], "");
+    sobra
+        .into_iter()
+        .filter(|(_, n)| *n != 0)
+        .filter(|(l, _)| {
+            !exigido(l)
+                .iter()
+                .all(|e| !e.is_empty() && aviso.contains(e.as_str()))
+        })
+        .map(|(l, n)| format!("{} {l}", if n > 0 { "-" } else { "+" }))
+        .collect()
+}
+// #endregion
+
 // #region Matriz
 struct Resultado {
     linhas: usize,
     divergencias: Vec<String>,
+    /// As linhas do dump que diferem entre fonte e destino, e quantas ficaram sem aviso.
+    diferencas_dump: usize,
+    orfas: usize,
 }
 
 // Os caminhos do app a partir do que a fonte é: catálogo, JSON salvo e aberto, `.sql`
 // importado (o mesmo script da fonte) e o editor (cada tabela aberta e salva sem mudança)
-fn caminhos(lido: &Diagrama, fonte_sql: &str) -> Vec<(&'static str, Result<Diagrama, String>)> {
+fn caminhos(
+    lido: &Diagrama,
+    fonte_sql: &str,
+    pg_dump: Option<&str>,
+) -> Vec<(&'static str, Result<Diagrama, String>)> {
     let json = modelo::para_json(lido).and_then(|j| modelo::de_json(&j));
     let sql = importar::importar(fonte_sql, "fonte").map(|i| i.diagrama);
     let mut editor = lido.clone();
@@ -631,12 +1037,20 @@ fn caminhos(lido: &Diagrama, fonte_sql: &str) -> Vec<(&'static str, Result<Diagr
             erro_editor = Some(format!("{id}: {e}"));
         }
     }
-    vec![
+    let mut saida = vec![
         ("catálogo", Ok(lido.clone())),
         ("JSON", json),
         (".sql", sql),
         ("editor", erro_editor.map_or(Ok(editor), Err)),
-    ]
+    ];
+    // O .sql que o pg_dump escreve (serial por ALTER TABLE, OWNED BY, \restrict...)
+    if let Some(d) = pg_dump {
+        saida.push((
+            ".sql do pg_dump",
+            importar::importar(d, "fonte").map(|i| i.diagrama),
+        ));
+    }
+    saida
 }
 
 // Gera o DDL do diagrama para o destino, roda num descartável, lê de volta e compara com a
@@ -647,6 +1061,7 @@ fn levar(
     base: &Diagrama,
     exato: bool,
     destino: &Alvo,
+    dump_fonte: Option<&[String]>,
     r: &mut Resultado,
 ) -> Option<(Diagrama, String)> {
     let dialeto = if destino.tipo == TipoBanco::Postgres {
@@ -670,6 +1085,26 @@ fn levar(
     for recusado in rodar(&alvo_db, &sql, dialeto) {
         r.divergencias
             .push(format!("{rotulo}: o DDL não roda: {recusado}"));
+    }
+    // O oráculo: o dump do destino contra o da fonte (só no mesmo dialeto)
+    if let Some(df) = dump_fonte
+        && let Some(dd) = dump(destino, banco_alvo)
+    {
+        let aviso = avisos(&sql);
+        let mut lado: BTreeMap<&str, i32> = BTreeMap::new();
+        for l in df {
+            *lado.entry(l).or_default() += 1;
+        }
+        for l in &dd {
+            *lado.entry(l).or_default() -= 1;
+        }
+        r.diferencas_dump += lado.values().filter(|n| **n != 0).count();
+        for o in orfas(df, &dd, &aviso) {
+            r.linhas += 1;
+            r.orfas += 1;
+            r.divergencias
+                .push(format!("{rotulo}: linha do dump sem aviso no topo: {o}"));
+        }
     }
     let mut relido = match catalogo::ler(&alvo_db, destino.tipo, banco_alvo) {
         Ok(d) => d,
@@ -740,11 +1175,27 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
         "a fonte {nome_origem} não montou: {recusados:#?}"
     );
     let lido = catalogo::ler(&db, origem.tipo, &banco_fonte).expect("ler a fonte");
+    let dump_fonte = dump(origem, &banco_fonte);
+    if dump_fonte.is_none() {
+        eprintln!("sem AURAFETCH_PG_EXEC/AURAFETCH_MYSQL_EXEC: o oráculo de dump não rodou");
+    }
     // A garantia genérica: o que o diagrama não modela (função, gatilho, tipo range,
     // procedimento) aparece no topo do DDL, de qualquer caminho que leia o banco
     let topo = avisos(&ddl::gerar(&lido, dialeto));
     let nao_modelados: &[&str] = if origem.tipo == TipoBanco::Postgres {
-        &["f_tudo", "tgf_tudo", "tg_tudo", "faixa_tudo"]
+        &[
+            "f_tudo",
+            "tgf_tudo",
+            "tg_tudo",
+            "faixa_tudo",
+            "evt_tudo",
+            "pub_tudo",
+            "op_tudo",
+            "===",
+            "tq as integer",
+            "mv_tudo",
+            "st_tudo",
+        ]
     } else {
         &["tg_tudo", "pr_tudo"]
     };
@@ -756,7 +1207,10 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
             ));
         }
     }
-    for (caminho, diagrama) in caminhos(&lido, fonte_sql) {
+    let bruto = (origem.tipo == TipoBanco::Postgres)
+        .then(|| dump_bruto(origem, &banco_fonte))
+        .flatten();
+    for (caminho, diagrama) in caminhos(&lido, fonte_sql, bruto.as_deref()) {
         let diagrama = match diagrama {
             Ok(d) => d,
             Err(e) => {
@@ -774,6 +1228,9 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
                 &lido,
                 destino.tipo == origem.tipo,
                 destino,
+                dump_fonte
+                    .as_deref()
+                    .filter(|_| destino.tipo == origem.tipo),
                 r,
             );
         }
@@ -954,7 +1411,9 @@ fn rodar_casos(destinos: &[Alvo], r: &mut Resultado) {
         };
         for destino in destinos {
             let rotulo = format!("caso {} → {}", caso.nome, nome_do(destino.tipo));
-            if let Some((relido, sql)) = levar(&rotulo, &diagrama, &diagrama, false, destino, r) {
+            if let Some((relido, sql)) =
+                levar(&rotulo, &diagrama, &diagrama, false, destino, None, r)
+            {
                 r.linhas += 1;
                 if let Some(e) = (caso.confere)(destino.tipo, &relido, &sql) {
                     r.divergencias.push(format!("{rotulo}: {e}"));
@@ -994,8 +1453,20 @@ fn recusas(r: &mut Resultado) {
     }
 }
 
+// O papel que a fonte cria para o GRANT: sai no fim, depois dos bancos (o DROP ROLE só
+// passa sem privilégio nenhum dele)
+struct PapelDescartavel(Option<Alvo>);
+impl Drop for PapelDescartavel {
+    fn drop(&mut self) {
+        if let Some(a) = &self.0 {
+            let _ = conectar(a, &a.admin).execute("DROP ROLE IF EXISTS aurafetch_mz_grantee", &[]);
+        }
+    }
+}
+
 #[test]
 fn matriz_de_fidelidade() {
+    let _papel = PapelDescartavel(alvo(TipoBanco::Postgres));
     let destinos: Vec<Alvo> = [TipoBanco::Postgres, TipoBanco::Mysql]
         .into_iter()
         .filter_map(alvo)
@@ -1003,6 +1474,8 @@ fn matriz_de_fidelidade() {
     let mut r = Resultado {
         linhas: 0,
         divergencias: Vec::new(),
+        diferencas_dump: 0,
+        orfas: 0,
     };
     recusas(&mut r);
     if destinos.is_empty() {
@@ -1022,6 +1495,10 @@ fn matriz_de_fidelidade() {
         r.linhas,
         r.divergencias.len()
     );
+    eprintln!(
+        "ORÁCULO: {} linhas de diferença nos dumps, {} órfãs",
+        r.diferencas_dump, r.orfas
+    );
     assert!(
         r.divergencias.is_empty(),
         "{} divergência(s) em {} linhas:\n{}",
@@ -1031,3 +1508,78 @@ fn matriz_de_fidelidade() {
     );
 }
 // #endregion
+
+// Sonda para depurar (não faz parte da matriz): `AURAFETCH_MZ_SONDA=arquivo.sql` monta a fonte
+// do arquivo e leva pelo catálogo ao mesmo dialeto, com o oráculo
+#[test]
+fn sonda() {
+    let Ok(arquivo) = std::env::var("AURAFETCH_MZ_SONDA") else {
+        return;
+    };
+    let tipo = if arquivo.contains("my") {
+        TipoBanco::Mysql
+    } else {
+        TipoBanco::Postgres
+    };
+    let origem = alvo(tipo).expect("alvo");
+    let fonte_sql = std::fs::read_to_string(&arquivo).expect("arquivo");
+    let mut r = Resultado {
+        linhas: 0,
+        divergencias: Vec::new(),
+        diferencas_dump: 0,
+        orfas: 0,
+    };
+    let banco = "aurafetch_mz_sonda";
+    let _l = criar(&origem, banco);
+    let db = conectar(&origem, banco);
+    let d = if tipo == TipoBanco::Postgres {
+        Dialeto::Postgres
+    } else {
+        Dialeto::Mysql
+    };
+    eprintln!("SONDA fonte recusou: {:#?}", rodar(&db, &fonte_sql, d));
+    let lido = catalogo::ler(&db, tipo, banco).expect("ler");
+    let df = dump(&origem, banco);
+    let bruto = (tipo == TipoBanco::Postgres)
+        .then(|| dump_bruto(&origem, banco))
+        .flatten();
+    for (caminho, dg) in caminhos(&lido, &fonte_sql, bruto.as_deref()) {
+        let dg = match dg {
+            Ok(d) => d,
+            Err(e) => {
+                eprintln!("SONDA {caminho} falhou: {e}");
+                continue;
+            }
+        };
+        levar(
+            &format!("sonda {caminho}"),
+            &dg,
+            &lido,
+            true,
+            &origem,
+            df.as_deref(),
+            &mut r,
+        );
+        let outro = if tipo == TipoBanco::Postgres {
+            TipoBanco::Mysql
+        } else {
+            TipoBanco::Postgres
+        };
+        if let Some(a) = alvo(outro) {
+            levar(
+                &format!("sonda {caminho} → {outro:?}"),
+                &dg,
+                &lido,
+                false,
+                &a,
+                None,
+                &mut r,
+            );
+        }
+    }
+    eprintln!(
+        "SONDA {} divergências:\n{}",
+        r.divergencias.len(),
+        r.divergencias.join("\n")
+    );
+}

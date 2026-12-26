@@ -26,7 +26,18 @@ pub enum Uso<'a> {
     Campos(&'a [String]),
     /// CHECK de domínio: só o VALUE.
     Dominio,
+    /// USING/WITH CHECK de política (Postgres): os campos, o usuário da sessão
+    /// (`CURRENT_USER`, `SESSION_USER`) e o `current_setting`.
+    Politica(&'a [String]),
 }
+
+/// O que uma política pode usar além das funções de sempre.
+const FUNCOES_POLITICA: &[&str] = &[
+    "current_user",
+    "session_user",
+    "current_role",
+    "current_setting",
+];
 
 /// As funções permitidas (em minúsculas): datas, ids, texto e números simples.
 const FUNCOES: &[&str] = &[
@@ -228,6 +239,91 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
 
 // #region Expressão
 /// Lê uma expressão só, confere e devolve escrita de novo (a partir da árvore).
+// #region Literais de texto
+// O Display do sqlparser não serve para escrever texto: ele toma `\'` e `''` dentro do valor
+// por "já escapados" e não dobra a aspa, e o valor `\'; drop` sai `'\'; drop'` (que no
+// Postgres fecha o texto e no MySQL deixa a aspa solta). Cada texto da árvore vira uma marca
+// sem aspa nem barra; depois do Display, a marca volta escrita por `literal`.
+const MARCA_INICIO: char = '\u{E000}';
+const MARCA_FIM: char = '\u{E001}';
+thread_local! {
+    static LITERAIS: std::cell::RefCell<(u64, std::collections::HashMap<u64, String>)> =
+        std::cell::RefCell::new((0, std::collections::HashMap::new()));
+}
+
+/// O texto escrito como literal do dialeto: no Postgres, `'...'` com a aspa dobrada (a barra é
+/// um caractere comum, com o standard_conforming_strings ligado, como o pg_dump também supõe);
+/// no MySQL, a barra dobrada, a aspa dobrada e o NUL como `\0`.
+pub fn literal(t: &str, d: Dialeto) -> String {
+    match d {
+        Dialeto::Postgres => format!("'{}'", t.replace('\'', "''")),
+        Dialeto::Mysql => format!(
+            "'{}'",
+            t.replace('\\', "\\\\")
+                .replace('\'', "''")
+                .replace('\0', "\\0")
+        ),
+    }
+}
+
+// Guarda o texto e devolve a marca que fica no lugar dele na árvore
+fn marcar(t: &str, d: Dialeto) -> Result<String, String> {
+    if t.contains(MARCA_INICIO) || t.contains(MARCA_FIM) {
+        return Err("caractere reservado (U+E000/U+E001) dentro do texto".into());
+    }
+    if d == Dialeto::Postgres && t.contains('\0') {
+        return Err("o Postgres não aceita o caractere NUL dentro do texto".into());
+    }
+    LITERAIS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.0 += 1;
+        let n = l.0;
+        l.1.insert(n, literal(t, d));
+        Ok(format!("{MARCA_INICIO}{n}{MARCA_FIM}"))
+    })
+}
+
+/// Troca as marcas (`'<marca>'`, como o Display escreve) pelos literais guardados.
+fn restaurar(texto: String) -> String {
+    if !texto.contains(MARCA_INICIO) {
+        return texto;
+    }
+    LITERAIS.with(|l| {
+        let mut l = l.borrow_mut();
+        let mut saida = String::with_capacity(texto.len());
+        let mut resto = texto.as_str();
+        while let Some(i) = resto.find(&format!("'{MARCA_INICIO}")) {
+            saida.push_str(&resto[..i]);
+            let depois = &resto[i + 1 + MARCA_INICIO.len_utf8()..];
+            let fim = depois.find(MARCA_FIM);
+            let numero = fim.and_then(|f| depois[..f].parse::<u64>().ok());
+            match (fim, numero.and_then(|n| l.1.remove(&n))) {
+                (Some(f), Some(lit)) if depois[f + MARCA_FIM.len_utf8()..].starts_with('\'') => {
+                    saida.push_str(&lit);
+                    resto = &depois[f + MARCA_FIM.len_utf8() + 1..];
+                }
+                // A marca fora do lugar (não deve acontecer): o texto sai sem ela, e a
+                // conferência do script recusa o que não for SQL válido
+                _ => {
+                    saida.push('\'');
+                    resto = depois;
+                }
+            }
+        }
+        saida.push_str(resto);
+        saida
+    })
+}
+
+// A ficha escrita de volta em texto (o texto entre aspas por `literal`)
+fn ficha_em_texto(f: &Token, d: Dialeto) -> String {
+    match f {
+        Token::SingleQuotedString(t) => literal(t, d),
+        outro => outro.to_string(),
+    }
+}
+// #endregion
+
 pub fn expressao(texto: &str, d: Dialeto, uso: Uso) -> Result<String, String> {
     let texto = texto.trim();
     if texto.is_empty() {
@@ -245,7 +341,7 @@ pub fn expressao(texto: &str, d: Dialeto, uso: Uso) -> Result<String, String> {
         return Err("tem mais de uma expressão (ou parênteses sem par)".into());
     }
     conferir(&mut expr, d, uso)?;
-    Ok(expr.to_string())
+    Ok(restaurar(expr.to_string()))
 }
 
 // O nome escrito do jeito do dialeto (aspas duplas no Postgres, crase no MySQL)
@@ -269,23 +365,19 @@ fn requotar(i: &mut Ident, d: Dialeto) {
 fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
     let logica = !matches!(uso, Uso::Padrao);
     match e {
-        // O texto no MySQL sai com a barra dobrada (lá ela escapa; o Display não dobra)
-        Expr::Value(v)
-            if d == Dialeto::Mysql
-                && matches!(&v.value, Value::SingleQuotedString(t) if t.contains('\\')) =>
-        {
-            if let Value::SingleQuotedString(t) = &mut v.value {
-                *t = t.replace('\\', "\\\\");
-            }
-            Ok(())
-        }
+        // O texto vira marca; o `restaurar` escreve o literal certo depois do Display
         Expr::Value(v) => match &v.value {
-            Value::Number(..)
-            | Value::SingleQuotedString(_)
-            | Value::Boolean(_)
-            | Value::Null
-            | Value::HexStringLiteral(_) => Ok(()),
-            Value::EscapedStringLiteral(s) if d == Dialeto::Postgres && !s.contains('\\') => Ok(()),
+            Value::SingleQuotedString(t) => {
+                v.value = Value::SingleQuotedString(marcar(&t.clone(), d)?);
+                Ok(())
+            }
+            Value::EscapedStringLiteral(t) if d == Dialeto::Postgres => {
+                v.value = Value::SingleQuotedString(marcar(&t.clone(), d)?);
+                Ok(())
+            }
+            Value::Number(..) | Value::Boolean(_) | Value::Null | Value::HexStringLiteral(_) => {
+                Ok(())
+            }
             outro => Err(format!("o valor {outro} não vale aqui")),
         },
         Expr::Identifier(i) => campo(i, d, uso),
@@ -379,7 +471,9 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 [s, n] if s == "pg_catalog" || s == "public" => n.clone(),
                 _ => return Err("função com schema não vale aqui".into()),
             };
-            if !FUNCOES.contains(&nome.as_str()) {
+            if !FUNCOES.contains(&nome.as_str())
+                && !(matches!(uso, Uso::Politica(_)) && FUNCOES_POLITICA.contains(&nome.as_str()))
+            {
                 return Err(format!("a função {nome}() não está entre as permitidas"));
             }
             if f.uses_odbc_syntax
@@ -547,7 +641,13 @@ fn campo(i: &mut Ident, d: Dialeto, uso: Uso) -> Result<(), String> {
         )),
         Uso::Dominio if i.value.eq_ignore_ascii_case("value") && i.quote_style.is_none() => Ok(()),
         Uso::Dominio => Err(format!("a regra do domínio só usa VALUE, não {}", i.value)),
-        Uso::Campos(nomes) => {
+        Uso::Politica(_)
+            if i.quote_style.is_none()
+                && FUNCOES_POLITICA.contains(&i.value.to_lowercase().as_str()) =>
+        {
+            Ok(())
+        }
+        Uso::Campos(nomes) | Uso::Politica(nomes) => {
             let existe = nomes.iter().any(|n| {
                 if i.quote_style.is_some() {
                     *n == i.value
@@ -639,7 +739,7 @@ pub fn regras_dominio(texto: &str, d: Dialeto) -> Result<Vec<String>, String> {
             .parse_expr()
             .map_err(|e| format!("regra mal escrita ({e})"))?;
         conferir(&mut e, d, Uso::Dominio)?;
-        let texto = e.to_string();
+        let texto = restaurar(e.to_string());
         regras.push(if texto.starts_with('(') {
             format!("CHECK {texto}")
         } else {
@@ -724,11 +824,25 @@ fn comando_permitido(s: &Statement, texto: &str) -> bool {
         | Statement::CreateDomain(_)
         | Statement::CreateSchema { .. }
         | Statement::Comment { .. } => true,
-        // Só o ADD CONSTRAINT das FKs
-        Statement::AlterTable(a) => a
-            .operations
-            .iter()
-            .all(|o| matches!(o, sqlparser::ast::AlterTableOperation::AddConstraint { .. })),
+        // O ADD CONSTRAINT das FKs e a segurança por linha (ligar e forçar)
+        Statement::AlterTable(a) => a.operations.iter().all(|o| {
+            matches!(
+                o,
+                sqlparser::ast::AlterTableOperation::AddConstraint { .. }
+                    | sqlparser::ast::AlterTableOperation::EnableRowLevelSecurity
+                    | sqlparser::ast::AlterTableOperation::ForceRowLevelSecurity
+            )
+        }),
+        // A extensão só se não existir; a política da tabela
+        Statement::CreateExtension(e) => e.if_not_exists && !e.cascade,
+        Statement::CreatePolicy(_) => true,
+        // GRANT de privilégio de tabela (nunca de papel a papel, nem de outro tipo de objeto)
+        Statement::Grant(g) => {
+            matches!(g.objects, Some(sqlparser::ast::GrantObjects::Tables(_)))
+                && matches!(g.privileges, sqlparser::ast::Privileges::Actions(_))
+                && g.as_grantor.is_none()
+                && g.granted_by.is_none()
+        }
         // Só o setval que continua a identidade
         Statement::Query(_) => {
             texto
@@ -752,6 +866,10 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
     let fichas = Tokenizer::new(dia.as_ref(), texto)
         .tokenize()
         .map_err(|e| e.message)?;
+    // O que o parser não lê e o DDL do Postgres gera, conferido pela forma exata
+    if d == Dialeto::Postgres && forma_postgres(&fichas) {
+        return Ok(());
+    }
     // Comentário dentro do comando só o /* */ que o próprio DDL escreve (sem quebra de linha)
     for f in &fichas {
         match f {
@@ -771,6 +889,30 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
         .take(3)
         .map(|f| f.to_string().to_uppercase())
         .collect();
+    // MySQL: o INVISIBLE no fim do CREATE INDEX (que o parser não lê) sai para a leitura
+    let sem_invisivel;
+    let texto = if d == Dialeto::Mysql && palavras.first().map(String::as_str) == Some("CREATE") {
+        let sig: Vec<&Token> = fichas
+            .iter()
+            .filter(|f| !matches!(f, Token::Whitespace(_) | Token::SemiColon))
+            .collect();
+        let invisivel = matches!(sig.last(), Some(Token::Word(w)) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case("INVISIBLE"))
+            && sig.iter().any(|f| matches!(f, Token::Word(w) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case("INDEX")));
+        // Busca em ASCII (o to_uppercase muda o tamanho de alguns caracteres)
+        let posicao = texto
+            .as_bytes()
+            .windows("INVISIBLE".len())
+            .rposition(|w| w.eq_ignore_ascii_case(b"INVISIBLE"));
+        match posicao {
+            Some(i) if invisivel => {
+                sem_invisivel = format!("{}{}", &texto[..i], &texto[i + "INVISIBLE".len()..]);
+                sem_invisivel.as_str()
+            }
+            _ => texto,
+        }
+    } else {
+        texto
+    };
     let sem_tipo;
     let texto = if d == Dialeto::Mysql
         && palavras.len() == 3
@@ -800,6 +942,82 @@ pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
         [_] => Err("comando fora dos que o DDL gera".into()),
         v => Err(format!("{} comandos onde devia haver um", v.len())),
     }
+}
+
+// Os comandos do Postgres que o parser não lê, pela forma exata (palavra por palavra):
+// - `ALTER TABLE ONLY nome ALTER COLUMN campo SET STORAGE|COMPRESSION valor`
+// - `COMMENT ON CONSTRAINT nome ON tabela IS 'texto'`
+fn forma_postgres(fichas: &[Token]) -> bool {
+    let sig: Vec<&Token> = fichas
+        .iter()
+        .filter(|f| !matches!(f, Token::Whitespace(_)))
+        .collect();
+    let mut k = 0;
+    let palavra = |k: &mut usize, p: &str| -> bool {
+        let ok = matches!(sig.get(*k), Some(Token::Word(w)) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case(p));
+        if ok {
+            *k += 1;
+        }
+        ok
+    };
+    // Um nome: ident ou ident.ident
+    let nome = |k: &mut usize| -> bool {
+        if !matches!(sig.get(*k), Some(Token::Word(_))) {
+            return false;
+        }
+        *k += 1;
+        if matches!(sig.get(*k), Some(Token::Period)) {
+            *k += 1;
+            if !matches!(sig.get(*k), Some(Token::Word(_))) {
+                return false;
+            }
+            *k += 1;
+        }
+        true
+    };
+    let fim = |k: usize| sig.len() == k || (sig.len() == k + 1 && sig[k] == &Token::SemiColon);
+    if palavra(&mut k, "ALTER") {
+        if !(palavra(&mut k, "TABLE")
+            && palavra(&mut k, "ONLY")
+            && nome(&mut k)
+            && palavra(&mut k, "ALTER")
+            && palavra(&mut k, "COLUMN")
+            && matches!(sig.get(k), Some(Token::Word(_))))
+        {
+            return false;
+        }
+        k += 1;
+        if !palavra(&mut k, "SET") {
+            return false;
+        }
+        let valido = if palavra(&mut k, "STORAGE") {
+            ["PLAIN", "EXTERNAL", "EXTENDED", "MAIN"]
+                .iter()
+                .any(|v| palavra(&mut k, v))
+        } else if palavra(&mut k, "COMPRESSION") {
+            ["pglz", "lz4"].iter().any(|v| palavra(&mut k, v))
+        } else {
+            false
+        };
+        return valido && fim(k);
+    }
+    if palavra(&mut k, "COMMENT") {
+        let ok = palavra(&mut k, "ON")
+            && palavra(&mut k, "CONSTRAINT")
+            && matches!(sig.get(k), Some(Token::Word(_)));
+        if !ok {
+            return false;
+        }
+        k += 1;
+        if !(palavra(&mut k, "ON") && nome(&mut k) && palavra(&mut k, "IS")) {
+            return false;
+        }
+        if !matches!(sig.get(k), Some(Token::SingleQuotedString(_))) {
+            return false;
+        }
+        return fim(k + 1);
+    }
+    false
 }
 
 // O comando sem o `(campos)` do `ON DELETE SET NULL (b)` e sem o `PARTITION BY` do MySQL (que
@@ -845,7 +1063,10 @@ fn sem_clausulas_extras(fichas: &[Token], d: Dialeto) -> Result<Option<String>, 
             && palavra(k, "PARTITION")
             && palavra(k + 1, "BY")
         {
-            let resto: String = fichas[sig[k]..].iter().map(|f| f.to_string()).collect();
+            let resto: String = fichas[sig[k]..]
+                .iter()
+                .map(|f| ficha_em_texto(f, d))
+                .collect();
             particao_mysql(
                 resto.trim_end_matches(|c: char| c == ';' || c.is_whitespace()),
                 None,
@@ -860,10 +1081,10 @@ fn sem_clausulas_extras(fichas: &[Token], d: Dialeto) -> Result<Option<String>, 
     let mut saida = String::new();
     let mut i = 0;
     for (a, b) in cortar {
-        saida.extend(fichas[i..a].iter().map(|f| f.to_string()));
+        saida.extend(fichas[i..a].iter().map(|f| ficha_em_texto(f, d)));
         i = b;
     }
-    saida.extend(fichas[i..].iter().map(|f| f.to_string()));
+    saida.extend(fichas[i..].iter().map(|f| ficha_em_texto(f, d)));
     Ok(Some(saida))
 }
 
@@ -964,7 +1185,7 @@ pub fn particao_mysql(texto: &str, campos: Option<&[String]>) -> Result<String, 
                     format!("`{}`", w.value.replace('`', "``"))
                 }
                 Token::Comma => ", ".into(),
-                outro => outro.to_string(),
+                outro => ficha_em_texto(outro, Dialeto::Mysql),
             });
             *p += 1;
             if prof == 0 {
@@ -1160,7 +1381,7 @@ pub fn limites_particao(texto: &str) -> Result<String, String> {
             {
                 saida.push_str(&w.value.to_uppercase())
             }
-            Token::SingleQuotedString(t) => saida.push_str(&format!("'{}'", t.replace('\'', "''"))),
+            Token::SingleQuotedString(t) => saida.push_str(&literal(t, Dialeto::Postgres)),
             Token::Number(n, _) => saida.push_str(n),
             Token::LParen | Token::RParen | Token::Comma | Token::Minus => {
                 saida.push_str(&f.to_string())
@@ -1632,7 +1853,7 @@ pub fn indice_mysql(
             [Token::LParen, meio @ .., Token::RParen] => {
                 let e: String = meio
                     .iter()
-                    .map(|t| t.to_string())
+                    .map(|t| ficha_em_texto(t, Dialeto::Mysql))
                     .collect::<Vec<_>>()
                     .join(" ");
                 if meio.iter().any(|t| matches!(t, Token::Word(w) if w.quote_style.is_none() && VOLATEIS.contains(&w.value.to_lowercase().as_str()))) {
@@ -1679,7 +1900,7 @@ pub fn indice_mysql_para_pg(definicao: &str) -> Result<String, String> {
             Token::Word(w) if w.quote_style == Some('`') => {
                 format!("\"{}\"", w.value.replace('"', "\"\""))
             }
-            outro => outro.to_string(),
+            outro => ficha_em_texto(&outro, Dialeto::Postgres),
         })
         .collect())
 }
@@ -1722,17 +1943,17 @@ pub fn por_que_nao_mysql(definicao: &str) -> String {
     {
         motivos.push("COLLATE".to_string());
     }
-    if ci
+    // O MySQL 8.0.13+ tem índice funcional: o que falta é a tradução da expressão
+    let expressao = ci
         .columns
         .iter()
-        .any(|c| !matches!(c.column.expr, Expr::Identifier(_) | Expr::Collate { .. }))
-    {
-        motivos.push("expressão".to_string());
-    }
-    if motivos.is_empty() {
-        "a definição não foi entendida".into()
-    } else {
-        format!("o MySQL não tem {}", motivos.join(", "))
+        .any(|c| !matches!(c.column.expr, Expr::Identifier(_) | Expr::Collate { .. }));
+    let sem_traducao = "a expressão não tem tradução segura para o índice funcional do MySQL 8 (usa função ou operador que lá não existe, ou um campo TEXT, que o MySQL não indexa por expressão)";
+    match (motivos.is_empty(), expressao) {
+        (true, true) => sem_traducao.into(),
+        (true, false) => "a definição não foi entendida".into(),
+        (false, true) => format!("o MySQL não tem {}; e {sem_traducao}", motivos.join(", ")),
+        (false, false) => format!("o MySQL não tem {}", motivos.join(", ")),
     }
 }
 
@@ -1896,7 +2117,7 @@ pub fn indice(
     if ci.name.is_none() {
         return Err("nome do índice estranho".into());
     }
-    Ok(format!("{};", Statement::CreateIndex(ci)))
+    Ok(restaurar(format!("{};", Statement::CreateIndex(ci))))
 }
 // #endregion
 
@@ -1904,6 +2125,19 @@ pub fn indice(
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // O Display do sqlparser não dobra a aspa que vem depois da barra: o texto sai por `literal`
+    #[test]
+    fn texto_com_barra_e_aspa_nao_fecha_a_aspa() {
+        let pg = expressao("'\\''; drop table x; --'", Dialeto::Postgres, Uso::Padrao).unwrap();
+        assert_eq!(pg, "'\\''; drop table x; --'");
+        let my = expressao("'\\\\''; drop'", Dialeto::Mysql, Uso::Padrao).unwrap();
+        assert_eq!(my, "'\\\\''; drop'");
+        // O NUL do MySQL sai como \0, nunca o byte
+        let nul = expressao("(a <> '\\0')", Dialeto::Mysql, Uso::Campos(&["a".into()])).unwrap();
+        assert!(!nul.contains('\0') && nul.contains("\\0"), "{nul:?}");
+        assert!(expressao("'a\u{E000}1\u{E001}'", Dialeto::Postgres, Uso::Padrao).is_err());
+    }
 
     #[test]
     fn recusa_cada_payload_do_qa() {

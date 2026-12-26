@@ -476,7 +476,20 @@ pub fn limpar_erro(erro: &str) -> String {
 // Os erros conhecidos (SQLite, queda da conexão) em português; None: sem tradução
 pub fn erro_conhecido(erro: &str) -> Option<&'static str> {
     let m = erro.to_lowercase();
-    let pares: [(&[&str], &'static str); 6] = [
+    let pares: [(&[&str], &'static str); 7] = [
+        // O tipo errado: um PG respondendo ao leitor do MySQL (ou o contrário)
+        (
+            &[
+                "unknown message tag",
+                "unexpected message",
+                "packet out of order",
+                "malformed packet",
+                "invalid packet",
+                "invalid handshake",
+                "unsupported protocol",
+            ],
+            "o servidor não respondeu no protocolo do tipo escolhido (não parece ser PostgreSQL, ou MySQL); confira o tipo da conexão",
+        ),
         (
             &["unable to open database file", "(14)"],
             "não foi possível abrir o arquivo do SQLite (ele existe e você pode ler?)",

@@ -14,7 +14,7 @@ use aylis::db::{Db, DbRow};
 
 use crate::modulos::banco::conexao::TipoBanco;
 use crate::modulos::banco::modelo::{
-    Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario,
+    Coluna, Diagrama, Indice, Ligacao, Politica, Privilegio, Regra, Tabela, TipoUsuario,
 };
 
 // #region Tipos
@@ -98,16 +98,32 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
     let mut linhas = linhas;
     let mut sem_inventario = Vec::new();
     for sql in c.inventario {
-        match consultar(db, sql, "o inventário") {
-            Ok(l) => linhas.inventario.extend(l),
-            Err(e) => sem_inventario.push(e),
+        match db.query(sql, &[]) {
+            Ok(l) => linhas.inventario.extend(l.iter().map(linha_em_texto)),
+            Err(e) => sem_inventario.push(e.to_string()),
         }
     }
     let mut diagrama = montar(&linhas);
-    for e in sem_inventario {
-        diagrama.avisos.push(format!(
-            "{e} (a conferência do que o diagrama não guarda ficou incompleta)"
-        ));
+    for bruto in sem_inventario {
+        let motivo = crate::modulos::banco::conexao::erro_conhecido(&bruto)
+            .map(str::to_string)
+            .unwrap_or_else(|| crate::modulos::banco::conexao::limpar_erro(&bruto));
+        let minusc = bruto.to_lowercase();
+        let privilegio = minusc.contains("permission denied")
+            || minusc.contains("42501")
+            || minusc.contains("access denied")
+            || minusc.contains("command denied")
+            || minusc.contains("1142")
+            || minusc.contains("1227");
+        diagrama.avisos.push(if privilegio {
+            format!(
+                "sem privilégio para ler parte do catálogo, o inventário está incompleto ({motivo})"
+            )
+        } else {
+            format!(
+                "não foi possível ler parte do catálogo, o inventário está incompleto ({motivo})"
+            )
+        });
     }
     // O pg_get_expr quebra o CASE em linhas; no diagrama (e no editor, um campo por linha) a
     // expressão fica numa linha só
@@ -130,10 +146,77 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
                 r.expressao = mysql::normalizar(&r.expressao);
             }
         }
+        defaults_do_show_create(db, &mut diagrama);
     }
     diagrama.nome = nome.to_string();
     diagrama.origem = tipo.chave().into();
     Ok(diagrama)
+}
+
+// O information_schema do MySQL é utf8mb3: o default com caractere de 4 bytes (emoji) volta
+// com `?` no lugar. Nas tabelas com `?` num default, o SHOW CREATE TABLE (que escreve esse
+// default em hexadecimal, sem perda) dá o valor certo
+fn defaults_do_show_create(db: &Db, diagrama: &mut Diagrama) {
+    for t in diagrama.tabelas.iter_mut().filter(|t| !t.view) {
+        if !t.colunas.iter().any(|c| c.padrao.contains('?')) {
+            continue;
+        }
+        let sql = format!("SHOW CREATE TABLE `{}`", t.nome.replace('`', "``"));
+        let Ok(linhas) = db.query(&sql, &[]) else {
+            continue;
+        };
+        let Some(texto) = linhas
+            .first()
+            .map(linha_em_texto)
+            .and_then(|m| m.get("create table").cloned())
+        else {
+            continue;
+        };
+        for linha in texto.lines() {
+            let Some(resto) = linha.trim_start().strip_prefix('`') else {
+                continue;
+            };
+            // O nome entre crases (`` é uma crase)
+            let mut nome = String::new();
+            let mut chars = resto.char_indices().peekable();
+            let mut fim = None;
+            while let Some((i, ch)) = chars.next() {
+                if ch == '`' {
+                    if chars.peek().map(|x| x.1) == Some('`') {
+                        nome.push('`');
+                        chars.next();
+                        continue;
+                    }
+                    fim = Some(i + 1);
+                    break;
+                }
+                nome.push(ch);
+            }
+            let Some(fim) = fim else { continue };
+            let Some(hex) = resto[fim..].split(" DEFAULT 0x").nth(1).map(|h| {
+                h.split(|c: char| !c.is_ascii_hexdigit())
+                    .next()
+                    .unwrap_or("")
+            }) else {
+                continue;
+            };
+            let bytes: Option<Vec<u8>> = (0..hex.len())
+                .step_by(2)
+                .map(|i| {
+                    hex.get(i..i + 2)
+                        .and_then(|b| u8::from_str_radix(b, 16).ok())
+                })
+                .collect();
+            let Some(valor) = bytes.and_then(|b| String::from_utf8(b).ok()) else {
+                continue;
+            };
+            if let Some(c) = t.colunas.iter_mut().find(|c| c.nome == nome)
+                && c.padrao.contains('?')
+            {
+                c.padrao = format!("'{}'", valor.replace('\'', "''"));
+            }
+        }
+    }
 }
 
 // Junta as quebras de linha (e o recuo depois delas) fora de aspas num espaço só
@@ -363,6 +446,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             adiavel: adiavel(&campo(membros[0], "definicao")),
             completa: campo(membros[0], "definicao").contains("MATCH FULL"),
             so_campos: so_campos(&campo(membros[0], "definicao")),
+            ..Default::default()
         });
     }
 
@@ -382,6 +466,7 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 nome: campo(l, "nome"),
                 expressao: expressao_do_check(&definicao),
                 nao_validada: campo(l, "nao_validada") == "YES",
+                ..Default::default()
             });
         }
     }
@@ -459,9 +544,166 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             c.srid = campo(l, "detalhe");
         }
     }
+    aplicar_inventario(&mut d, &linhas.inventario);
     let faltas = conferir_inventario(&d, &linhas.inventario);
     d.avisos.extend(faltas);
     d
+}
+
+/// Os tipos do inventário que o [`aplicar_inventario`] leva ao diagrama (não viram aviso
+/// quando a tabela dona foi lida).
+const APLICADOS: &[&str] = &[
+    "segurança por linha",
+    "herança",
+    "campo herdado",
+    "restrição herdada",
+    "armazenamento",
+    "compressão",
+    "privilégio",
+    "privilégio de campo",
+    "comentário de índice",
+    "comentário de restrição",
+    "política",
+    "extensão",
+    "índice invisível",
+];
+
+// O que o diagrama guarda e vem do inventário: RLS e políticas, herança, STORAGE/COMPRESSION,
+// privilégios, comentários de índice e de restrição, extensões
+fn aplicar_inventario(d: &mut Diagrama, inventario: &[BTreeMap<String, String>]) {
+    let campo = |l: &BTreeMap<String, String>, k: &str| l.get(k).cloned().unwrap_or_default();
+    let mut herancas: Vec<(String, String, String, i64)> = Vec::new();
+    for l in inventario {
+        let (tipo, esquema, nome, dono, detalhe) = (
+            campo(l, "tipo"),
+            campo(l, "esquema"),
+            campo(l, "nome"),
+            campo(l, "tabela"),
+            campo(l, "detalhe"),
+        );
+        if tipo == "extensão" {
+            d.extensoes.push(if esquema.is_empty() {
+                nome
+            } else {
+                format!("{esquema}.{nome}")
+            });
+            continue;
+        }
+        if tipo == "herança" {
+            herancas.push((esquema, dono, nome, detalhe.parse().unwrap_or(0)));
+            continue;
+        }
+        if tipo == "view materializada" {
+            if let Some(v) = d
+                .tabelas
+                .iter_mut()
+                .find(|t| t.view && t.nome == nome && t.schema == esquema)
+            {
+                v.materializada = true;
+            }
+            continue;
+        }
+        let Some(t) = d
+            .tabelas
+            .iter_mut()
+            .find(|t| t.nome == dono && t.schema == esquema && !t.view)
+        else {
+            continue;
+        };
+        let partes: Vec<&str> = detalhe.split('\u{1f}').collect();
+        let parte = |i: usize| partes.get(i).copied().unwrap_or("").to_string();
+        match tipo.as_str() {
+            "segurança por linha" => {
+                t.rls = detalhe.contains("ligada");
+                t.rls_forcada = detalhe.contains("forçada");
+            }
+            "campo herdado" => {
+                if let Some(c) = t.colunas.iter_mut().find(|c| c.nome == nome) {
+                    c.herdada = true;
+                }
+            }
+            "restrição herdada" => {
+                if let Some(r) = t.regras.iter_mut().find(|r| r.nome == nome) {
+                    r.herdada = true;
+                }
+            }
+            "armazenamento" => {
+                if let Some(c) = t.colunas.iter_mut().find(|c| c.nome == nome) {
+                    c.armazenamento = detalhe;
+                }
+            }
+            "compressão" => {
+                if let Some(c) = t.colunas.iter_mut().find(|c| c.nome == nome) {
+                    c.compressao = detalhe;
+                }
+            }
+            "privilégio" => t.privilegios.push(Privilegio {
+                papel: parte(0),
+                privilegio: nome,
+                coluna: String::new(),
+                repassa: parte(1) == "YES",
+            }),
+            "privilégio de campo" => t.privilegios.push(Privilegio {
+                papel: parte(0),
+                privilegio: parte(1),
+                coluna: nome,
+                repassa: parte(2) == "YES",
+            }),
+            "comentário de índice" => {
+                if let Some(i) = t.indices.iter_mut().find(|i| i.nome == nome) {
+                    i.comentario = detalhe;
+                }
+            }
+            "índice invisível" => {
+                if let Some(i) = t.indices.iter_mut().find(|i| i.nome == nome) {
+                    i.invisivel = true;
+                }
+            }
+            "comentário de restrição" => {
+                let id = t.id();
+                if let Some(r) = t.regras.iter_mut().find(|r| r.nome == nome) {
+                    r.comentario = detalhe;
+                } else if let Some(r) = t.exclusoes.iter_mut().find(|r| r.nome == nome) {
+                    r.comentario = detalhe;
+                } else if let Some(i) = t.indices.iter_mut().find(|i| i.nome == nome) {
+                    i.comentario = detalhe;
+                } else if let Some(g) = d.ligacoes.iter_mut().find(|g| g.nome == nome && g.de == id)
+                {
+                    g.comentario = detalhe;
+                }
+            }
+            "política" => t.politicas.push(Politica {
+                nome,
+                restritiva: parte(0) == "RESTRICTIVE",
+                comando: parte(1),
+                papeis: parte(2)
+                    .split('\u{1e}')
+                    .filter(|p| !p.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+                usando: parte(3),
+                verificacao: parte(4),
+            }),
+            _ => {}
+        }
+    }
+    herancas.sort_by_key(|h| h.3);
+    for (esquema, dono, mae, _) in herancas {
+        if let Some(t) = d
+            .tabelas
+            .iter_mut()
+            .find(|t| t.nome == dono && t.schema == esquema)
+        {
+            t.herda.push(mae);
+        }
+    }
+    d.extensoes.sort();
+    for t in &mut d.tabelas {
+        t.politicas.sort_by(|a, b| a.nome.cmp(&b.nome));
+        t.privilegios.sort_by(|a, b| {
+            (&a.papel, &a.coluna, &a.privilegio).cmp(&(&b.papel, &b.coluna, &b.privilegio))
+        });
+    }
 }
 
 // Um campo do tipo composto: `nome tipo` (o nome como o quote_ident devolve)
@@ -551,6 +793,18 @@ pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]
         let da_tabela = || tabela(&esquema, &dono);
         let falta: Option<String> = match tipo.as_str() {
             "srid" | "tipo multirange" => None,
+            "privilégio faltando" => Some(
+                "sem privilégio para ver, o inventário está incompleto (o que existir disso não aparece no aviso)".into(),
+            ),
+            // O que o montar aplicou: só falta quando a tabela dona não foi lida (ou é view)
+            t if APLICADOS.contains(&t) => {
+                let aplicado = match t {
+                    "extensão" | "herança" => true,
+                    "comentário de restrição" if dono.is_empty() => false,
+                    _ => d.tabelas.iter().any(|x| x.nome == dono && x.schema == esquema && !x.view),
+                };
+                (!aplicado).then(|| format!("{t}: o diagrama não guarda (não vão no DDL)"))
+            }
             "tabela" => match tabela(&esquema, &nome) {
                 None => Some("tabelas que não foram lidas".into()),
                 Some(t) if detalhe == "particionada" && t.particao.is_empty() => {
@@ -566,7 +820,13 @@ pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]
             },
             "view" | "view materializada" => tabela(&esquema, &nome)
                 .is_none()
-                .then(|| format!("{tipo}s que não foram lidas")),
+                .then(|| {
+                    if tipo == "view" {
+                        "views que não foram lidas".to_string()
+                    } else {
+                        "views materializadas que não foram lidas".to_string()
+                    }
+                }),
             "tabela externa" => {
                 Some("tabelas externas (FOREIGN TABLE), que saem como tabela comum".into())
             }
@@ -618,6 +878,13 @@ pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]
         .map(|(o_que, mut nomes)| {
             nomes.sort();
             nomes.dedup();
+            // A lista longa para nos primeiros, com "e mais N" (um aviso não vira uma página)
+            const ATE: usize = 50;
+            if nomes.len() > ATE {
+                let resto = nomes.len() - ATE;
+                nomes.truncate(ATE);
+                nomes.push(format!("e mais {resto}"));
+            }
             format!("{o_que}: {}", nomes.join(", "))
         })
         .collect()

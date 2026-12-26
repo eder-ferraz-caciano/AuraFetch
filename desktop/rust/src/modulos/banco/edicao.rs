@@ -68,7 +68,14 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
         if !c.comentario.is_empty() {
             partes.push(format!("# {}", c.comentario));
         }
-        linhas.push(partes.join(" "));
+        // A quebra de linha dentro do default ou do comentário (o editor é uma linha por
+        // campo): ␤ e ␍ no lugar, que a leitura desfaz
+        linhas.push(
+            partes
+                .join(" ")
+                .replace('\n', "\u{2424}")
+                .replace('\r', "\u{240D}"),
+        );
     }
     linhas.join("\n")
 }
@@ -94,6 +101,19 @@ fn nome_qualificado(schema: &str, nome: &str) -> String {
 pub fn identificador(nome: &str) -> String {
     if valido(nome) && !PALAVRAS.contains(&nome.to_lowercase().as_str()) {
         nome.to_string()
+    } else if nome.chars().any(char::is_control) {
+        // O nome com quebra de linha ou tab (o editor é uma linha por campo): U&"..." com o
+        // caractere de controle como \XXXX e a barra dobrada
+        let mut dentro = String::new();
+        for c in nome.chars() {
+            match c {
+                '"' => dentro.push_str("\"\""),
+                '\\' => dentro.push_str("\\\\"),
+                c if c.is_control() => dentro.push_str(&format!("\\{:04X}", c as u32)),
+                c => dentro.push(c),
+            }
+        }
+        format!("U&\"{dentro}\"")
     } else {
         format!("\"{}\"", nome.replace('"', "\"\""))
     }
@@ -163,6 +183,7 @@ fn aplicar_em(
         if linha.is_empty() || linha.starts_with("--") {
             continue;
         }
+        let linha = &linha.replace('\u{2424}', "\n").replace('\u{240D}', "\r");
         let (mut coluna, alvo) = ler_linha(linha).map_err(|e| format!("Linha {}: {e}", n + 1))?;
         // O tipo tem que existir: conhecido, do diagrama (enum/domínio), com schema, ou o
         // mesmo que o campo já tinha (lido do banco)
@@ -221,7 +242,11 @@ fn aplicar_em(
                 coluna.ao_atualizar = velha.ao_atualizar.clone();
                 coluna.invisivel = velha.invisivel;
                 coluna.srid = velha.srid.clone();
+                coluna.armazenamento = velha.armazenamento.clone();
+                coluna.compressao = velha.compressao.clone();
             }
+            // Veio da tabela-mãe (INHERITS): continua herdado
+            coluna.herdada = velha.herdada;
         }
         colunas.push(coluna);
     }
@@ -301,6 +326,18 @@ fn aplicar_em(
                 particao_de: t.particao_de.clone(),
                 limites: t.limites.clone(),
                 exclusoes: t.exclusoes.clone(),
+                // Segurança por linha, herança e privilégios não são escritos no editor: ficam
+                // (o privilégio de um campo que saiu vai junto)
+                rls: t.rls,
+                rls_forcada: t.rls_forcada,
+                politicas: t.politicas.clone(),
+                herda: t.herda.clone(),
+                privilegios: t
+                    .privilegios
+                    .iter()
+                    .filter(|p| p.coluna.is_empty() || existe(&p.coluna))
+                    .cloned()
+                    .collect(),
                 ..nova
             }
         }
@@ -1118,6 +1155,40 @@ fn tipo_conhecido(base: &str) -> bool {
     TIPOS.contains(&base.trim())
 }
 
+// O tipo aceita COLLATE: os de texto (e o array deles), e o domínio do diagrama sobre um deles
+fn tem_collation(tipo: &str, diagrama: &Diagrama) -> bool {
+    let t = tipo.trim().trim_end_matches("[]").trim().to_lowercase();
+    let cabeca = t.split('(').next().unwrap_or("").trim().to_string();
+    const TEXTO: &[&str] = &[
+        "text",
+        "varchar",
+        "character varying",
+        "char",
+        "character",
+        "bpchar",
+        "citext",
+        "name",
+        "tinytext",
+        "mediumtext",
+        "longtext",
+        "nvarchar",
+        "nchar",
+        "national character varying",
+        "enum",
+        "set",
+    ];
+    if TEXTO.contains(&cabeca.as_str()) {
+        return true;
+    }
+    let curto = cabeca.trim_matches('"');
+    let curto = curto.rsplit('.').next().unwrap_or(curto);
+    diagrama
+        .tipos
+        .iter()
+        .find(|u| u.nome.eq_ignore_ascii_case(curto))
+        .is_some_and(|u| u.tipo == "dominio" && tem_collation(&u.base, diagrama))
+}
+
 // Confere o tipo do campo: nome conhecido (ou do diagrama, ou com schema, ou o mesmo de
 // antes) e tamanhos que fazem sentido (`varchar(0)`, `varchar(-1)`, `numeric(2,5)` não)
 fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(), String> {
@@ -1136,6 +1207,12 @@ fn conferir_tipo(tipo: &str, diagrama: &Diagrama, era: Option<&str>) -> Result<(
         {
             return Err(format!(
                 "o COLLATE {c} não é um nome de collation (letras, números, _ - . @)."
+            ));
+        }
+        if !tem_collation(&sem_collate, diagrama) {
+            return Err(format!(
+                "o COLLATE só vale em tipo de texto (text, varchar, char...); {} não tem collation.",
+                sem_collate.trim()
             ));
         }
         return conferir_tipo(&sem_collate, diagrama, None);
@@ -1345,6 +1422,33 @@ fn pedacos(linha: &str) -> Result<(Vec<String>, String), String> {
 
 // Um identificador simples ou entre aspas duplas ("" dentro vira ")
 fn ler_identificador(bruto: &str) -> Option<String> {
+    // U&"..." (o nome com caractere de controle): \XXXX é o caractere, \\ é a barra
+    if let Some(dentro) = bruto
+        .strip_prefix("U&\"")
+        .or_else(|| bruto.strip_prefix("u&\""))
+        .and_then(|r| r.strip_suffix('"'))
+    {
+        let dentro = dentro.replace("\"\"", "\"");
+        let c: Vec<char> = dentro.chars().collect();
+        let mut nome = String::new();
+        let mut i = 0;
+        while i < c.len() {
+            if c[i] == '\\' {
+                if c.get(i + 1) == Some(&'\\') {
+                    nome.push('\\');
+                    i += 2;
+                    continue;
+                }
+                let hex: String = c.get(i + 1..i + 5)?.iter().collect();
+                nome.push(char::from_u32(u32::from_str_radix(&hex, 16).ok()?)?);
+                i += 5;
+                continue;
+            }
+            nome.push(c[i]);
+            i += 1;
+        }
+        return (!nome.is_empty()).then_some(nome);
+    }
     if let Some(dentro) = bruto.strip_prefix('"').and_then(|r| r.strip_suffix('"')) {
         let nome = dentro.replace("\"\"", "\"");
         return (!nome.is_empty()).then_some(nome);
@@ -1442,6 +1546,25 @@ fn valido(nome: &str) -> bool {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn nome_com_quebra_de_linha_vai_e_volta() {
+        for nome in ["t5-- \n; drop", "a\r\nb\tc", "x\\y\n\"z"] {
+            let t = identificador(nome);
+            assert!(!t.contains('\n') && !t.contains('\r'), "{t:?}");
+            assert_eq!(ler_identificador(&t).as_deref(), Some(nome), "{t}");
+        }
+    }
+
+    #[test]
+    fn collate_so_em_texto() {
+        let d = Diagrama::default();
+        assert!(conferir_tipo("varchar(20) COLLATE \"C\"", &d, None).is_ok());
+        assert!(conferir_tipo("text collate \"POSIX\"", &d, None).is_ok());
+        let e = conferir_tipo("numeric(8,2) collate \"C\"", &d, None).unwrap_err();
+        assert!(e.contains("só vale em tipo de texto"), "{e}");
+        assert!(conferir_tipo("integer COLLATE \"C\"", &d, None).is_err());
+    }
 
     #[test]
     fn cria_edita_e_renomeia() {

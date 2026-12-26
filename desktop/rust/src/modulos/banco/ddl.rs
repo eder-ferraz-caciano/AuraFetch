@@ -2,7 +2,9 @@
 //! FKs reais no fim (`ALTER TABLE ... ADD CONSTRAINT`, o que funciona mesmo com ciclos). Os
 //! tipos vêm de outro banco são traduzidos (serial ↔ AUTO_INCREMENT, boolean, jsonb...).
 
-use crate::modulos::banco::modelo::{Coluna, Diagrama, Indice, Regra, Tabela, TipoUsuario};
+use crate::modulos::banco::modelo::{
+    Coluna, Diagrama, Indice, Politica, Regra, Tabela, TipoUsuario,
+};
 use crate::modulos::banco::seguro;
 
 // #region Tipos
@@ -32,9 +34,9 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         rotulo(dialeto),
         seguro::comentario(&titulo)
     ));
-    // As partições depois das mães (o PARTITION OF precisa da mãe criada)
-    let mut tabelas: Vec<&Tabela> = diagrama.tabelas.iter().filter(|t| !t.view).collect();
-    tabelas.sort_by_key(|t| !t.particao_de.is_empty());
+    // As partições e as herdeiras depois das mães (o PARTITION OF e o INHERITS precisam da
+    // mãe criada)
+    let tabelas = em_ordem_de_dependencia(diagrama);
     let nomes = Nomes::novo(&tabelas, dialeto);
     let ctx = Contexto {
         diagrama,
@@ -43,6 +45,17 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         perdas: Default::default(),
         setvals: Default::default(),
     };
+    if dialeto == Dialeto::Mysql && !diagrama.extensoes.is_empty() {
+        let nomes_ext: Vec<&str> = diagrama
+            .extensoes
+            .iter()
+            .map(|e| e.split_once('.').map_or(e.as_str(), |(_, n)| n))
+            .collect();
+        ctx.perdas.borrow_mut().insert(format!(
+            "extensões do Postgres ({}) não existem no MySQL; o que dependia delas pode não funcionar",
+            nomes_ext.join(", ")
+        ));
+    }
     // MySQL: sem schemas, s2.filho vira filho (o aviso de quando o nome se repetia é outro)
     if dialeto == Dialeto::Mysql && diagrama.origem != "mysql" {
         let achatadas: Vec<String> = tabelas
@@ -97,6 +110,23 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
             ));
         }
         if !schemas.is_empty() {
+            sql.push('\n');
+        }
+        // As extensões antes dos tipos e das tabelas (o EXCLUDE com `=` em inteiro precisa da
+        // btree_gist; um campo pode ser de um tipo da extensão)
+        for e in &diagrama.extensoes {
+            let (esquema, nome) = e.split_once('.').unwrap_or(("", e.as_str()));
+            let com_schema = if esquema.is_empty() {
+                String::new()
+            } else {
+                format!(" WITH SCHEMA {}", ident(esquema, dialeto))
+            };
+            sql.push_str(&format!(
+                "CREATE EXTENSION IF NOT EXISTS {}{com_schema};\n",
+                ident(nome, dialeto)
+            ));
+        }
+        if !diagrama.extensoes.is_empty() {
             sql.push('\n');
         }
         // Os tipos antes das tabelas: enums primeiro (um domínio pode usar um enum)
@@ -302,18 +332,67 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         }
         sql.push_str(&linha);
         sql.push_str(";\n");
+        if !l.comentario.is_empty() {
+            if dialeto == Dialeto::Postgres {
+                sql.push_str(&format!(
+                    "COMMENT ON CONSTRAINT {} ON {} IS {};\n",
+                    ident(&nome, dialeto),
+                    nomes.de(de),
+                    texto(&l.comentario)
+                ));
+            } else {
+                ctx.perdas.borrow_mut().insert(format!(
+                    "{}: o comentário da FK {nome} não vai para o MySQL",
+                    de.nome
+                ));
+            }
+        }
     }
     for (tabela, de, para) in renomeados {
         ctx.perdas.borrow_mut().insert(format!(
             "{tabela}.{de}: o MySQL não aceita nome de campo com espaço no fim; vira \"{para}\""
         ));
     }
+    // MySQL: o nome é utf8mb3 (até 3 bytes por caractere); o emoji vira `?` no banco
+    if dialeto == Dialeto::Mysql {
+        let longo = |n: &str| n.chars().any(|c| c.len_utf8() > 3);
+        let no_banco = |n: &str| -> String {
+            n.chars()
+                .map(|c| if c.len_utf8() > 3 { '?' } else { c })
+                .collect()
+        };
+        for t in diagrama.tabelas.iter().filter(|t| !t.view) {
+            let mut nomes = vec![t.nome.clone()];
+            for x in t
+                .colunas
+                .iter()
+                .map(|c| &c.nome)
+                .chain(t.indices.iter().map(|i| &i.nome))
+                .chain(t.regras.iter().map(|r| &r.nome))
+            {
+                nomes.push(format!("{}.{x}", t.nome));
+            }
+            for n in nomes.into_iter().filter(|n| longo(n)) {
+                ctx.perdas.borrow_mut().insert(format!(
+                    "{n}: o MySQL não guarda caractere de 4 bytes (emoji) em nome; no banco fica \"{}\"",
+                    no_banco(&n)
+                ));
+            }
+        }
+    }
     // As views não entram (o DDL só cria tabelas): ficam avisadas
     for v in diagrama.tabelas.iter().filter(|t| t.view) {
-        ctx.perdas.borrow_mut().insert(format!(
-            "{}: é uma view e não entra no DDL (só as tabelas são criadas)",
-            v.id()
-        ));
+        ctx.perdas.borrow_mut().insert(if v.materializada {
+            format!(
+                "{}: é uma view materializada e não entra no DDL (nem a definição nem os dados; só as tabelas são criadas)",
+                v.id()
+            )
+        } else {
+            format!(
+                "{}: é uma view e não entra no DDL (só as tabelas são criadas)",
+                v.id()
+            )
+        });
     }
     // A conferência de segurança antes do topo: o que ela recusar entra nos avisos
     let (corpo, recusados) = conferir_script(&sql[inicio..], dialeto);
@@ -344,6 +423,27 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         sql.insert_str(inicio, &topo);
     }
     sql
+}
+
+// As tabelas (sem as views) com cada mãe antes das filhas: a da partição (PARTITION OF) e as do
+// INHERITS. Num ciclo (que o banco não deixa existir), o resto sai na ordem do diagrama
+fn em_ordem_de_dependencia(diagrama: &Diagrama) -> Vec<&Tabela> {
+    let mut pendentes: Vec<&Tabela> = diagrama.tabelas.iter().filter(|t| !t.view).collect();
+    let ids: std::collections::BTreeSet<String> = pendentes.iter().map(|t| t.id()).collect();
+    let mut feitas: std::collections::BTreeSet<String> = Default::default();
+    let mut ordem = Vec::new();
+    while !pendentes.is_empty() {
+        let pronta = pendentes.iter().position(|t| {
+            std::iter::once(&t.particao_de)
+                .chain(&t.herda)
+                .filter(|m| !m.is_empty() && ids.contains(*m))
+                .all(|m| feitas.contains(m))
+        });
+        let t = pendentes.remove(pronta.unwrap_or(0));
+        feitas.insert(t.id());
+        ordem.push(t);
+    }
+    ordem
 }
 
 // Os campos com espaço no fim, sem ele (no MySQL), com as FKs e os índices acompanhando
@@ -562,7 +662,31 @@ impl Contexto<'_> {
         }
         let mut linhas: Vec<String> = Vec::new();
         let mut depois: Vec<String> = Vec::new();
-        for c in &tabela.colunas {
+        // INHERITS no Postgres: os campos e os CHECK da mãe vêm dela (a filha só declara os
+        // próprios); no MySQL a herança não existe e tudo é copiado
+        let maes: Vec<&Tabela> = tabela
+            .herda
+            .iter()
+            .filter_map(|m| self.diagrama.tabela(m))
+            .collect();
+        let herda =
+            dialeto == Dialeto::Postgres && !maes.is_empty() && maes.len() == tabela.herda.len();
+        if !tabela.herda.is_empty() && !herda {
+            self.perdas.borrow_mut().insert(if dialeto == Dialeto::Mysql {
+                format!(
+                    "{}: herdava de {} (INHERITS); o MySQL não tem herança e os campos saem copiados",
+                    tabela.nome,
+                    tabela.herda.join(", ")
+                )
+            } else {
+                format!(
+                    "{}: herdava de {} (INHERITS), mas a mãe não está no diagrama; os campos saem copiados",
+                    tabela.nome,
+                    tabela.herda.join(", ")
+                )
+            });
+        }
+        for c in tabela.colunas.iter().filter(|c| !(herda && c.herdada)) {
             let (linha, unico_a_parte) = self.coluna(tabela, c);
             linhas.push(format!("    {linha}"));
             if unico_a_parte {
@@ -643,7 +767,12 @@ impl Contexto<'_> {
         let mut avisos = Vec::new();
         let mut nao_validadas = Vec::new();
         // No MySQL, o CHECK do domínio vira um CHECK no campo (VALUE → o nome do campo)
-        let mut regras = tabela.regras.clone();
+        let mut regras: Vec<Regra> = tabela
+            .regras
+            .iter()
+            .filter(|r| !(herda && r.herdada))
+            .cloned()
+            .collect();
         if dialeto == Dialeto::Mysql {
             for c in &tabela.colunas {
                 if let Some(t) = tipo_do_usuario(self.diagrama, &c.tipo)
@@ -671,6 +800,18 @@ impl Contexto<'_> {
                         ..Default::default()
                     });
                 }
+            }
+        }
+        // MySQL: o nome do CHECK é único no banco inteiro; o herdado (copiado da mãe) leva o
+        // nome da filha na frente
+        if dialeto == Dialeto::Mysql {
+            for r in regras.iter_mut().filter(|r| r.herdada) {
+                let novo = format!("{}_{}", tabela.nome, r.nome);
+                self.perdas.borrow_mut().insert(format!(
+                    "{}.{}: no MySQL o nome do CHECK é único no banco; o herdado sai como {}.{novo}",
+                    tabela.nome, r.nome, tabela.nome
+                ));
+                r.nome = novo;
             }
         }
         // MySQL 3823: um CHECK não pode usar campo de FK com ação (CASCADE, SET NULL...)
@@ -748,6 +889,10 @@ impl Contexto<'_> {
             ""
         };
         let mut sql = format!("CREATE {unlogged}TABLE {nome} (\n{}\n)", linhas.join(",\n"));
+        if herda {
+            let nomes_maes: Vec<String> = maes.iter().map(|m| self.nomes.de(m)).collect();
+            sql.push_str(&format!(" INHERITS ({})", nomes_maes.join(", ")));
+        }
         let campos_da_tabela: Vec<String> = tabela.colunas.iter().map(|c| c.nome.clone()).collect();
         let mut particao_mysql = None;
         if !tabela.particao.is_empty() {
@@ -851,11 +996,226 @@ impl Contexto<'_> {
         for i in tabela.indices.iter().filter(|i| !i.restricao) {
             sql.push_str(&self.indice(tabela, i));
         }
+        sql.push_str(&self.depois_da_tabela(tabela, &nome));
         sql
+    }
+
+    // O que vem depois do CREATE TABLE no Postgres: STORAGE/COMPRESSION, comentários de índice
+    // e de restrição, segurança por linha e políticas, privilégios. No MySQL, avisos
+    fn depois_da_tabela(&self, tabela: &Tabela, nome: &str) -> String {
+        let dialeto = self.dialeto;
+        let mut sql = String::new();
+        let perda = |p: String| {
+            self.perdas.borrow_mut().insert(p);
+        };
+        for c in &tabela.colunas {
+            for (o_que, valor) in [
+                ("STORAGE", &c.armazenamento),
+                ("COMPRESSION", &c.compressao),
+            ] {
+                if valor.is_empty() {
+                    continue;
+                }
+                let valido = match o_que {
+                    "STORAGE" => ["PLAIN", "EXTERNAL", "EXTENDED", "MAIN"]
+                        .contains(&valor.to_uppercase().as_str()),
+                    _ => ["pglz", "lz4"].contains(&valor.to_lowercase().as_str()),
+                };
+                if dialeto == Dialeto::Mysql {
+                    perda(format!(
+                        "{}.{}: o {o_que} {valor} do Postgres não existe no MySQL",
+                        tabela.nome, c.nome
+                    ));
+                } else if !valido {
+                    perda(format!(
+                        "{}.{}: {o_que} {valor} desconhecido, não foi gerado",
+                        tabela.nome, c.nome
+                    ));
+                } else {
+                    let valor = if o_que == "STORAGE" {
+                        valor.to_uppercase()
+                    } else {
+                        valor.to_lowercase()
+                    };
+                    sql.push_str(&format!(
+                        "ALTER TABLE ONLY {nome} ALTER COLUMN {} SET {o_que} {valor};\n",
+                        ident(&c.nome, dialeto)
+                    ));
+                }
+            }
+        }
+        // Comentários de índice e de restrição
+        let mut comentarios: Vec<(bool, &str, &str)> = Vec::new();
+        for i in &tabela.indices {
+            comentarios.push((!i.restricao, &i.nome, &i.comentario));
+        }
+        for r in tabela.regras.iter().chain(&tabela.exclusoes) {
+            comentarios.push((false, &r.nome, &r.comentario));
+        }
+        for (indice, alvo, comentario) in comentarios.into_iter().filter(|c| !c.2.is_empty()) {
+            if dialeto == Dialeto::Mysql {
+                perda(format!(
+                    "{}: o comentário de {alvo} não vai para o MySQL",
+                    tabela.nome
+                ));
+            } else if indice {
+                sql.push_str(&format!(
+                    "COMMENT ON INDEX {} IS {};\n",
+                    nome_qualificado(&tabela.schema, alvo, dialeto),
+                    texto(comentario)
+                ));
+            } else {
+                sql.push_str(&format!(
+                    "COMMENT ON CONSTRAINT {} ON {nome} IS {};\n",
+                    ident(alvo, dialeto),
+                    texto(comentario)
+                ));
+            }
+        }
+        // Segurança por linha: ligada, forçada e as políticas
+        if tabela.rls || tabela.rls_forcada || !tabela.politicas.is_empty() {
+            if dialeto == Dialeto::Mysql {
+                let nomes: Vec<&str> = tabela.politicas.iter().map(|p| p.nome.as_str()).collect();
+                perda(format!(
+                    "{}: a segurança por linha (RLS{}) não existe no MySQL; a tabela fica sem essa proteção",
+                    tabela.nome,
+                    if nomes.is_empty() {
+                        String::new()
+                    } else {
+                        format!(", políticas {}", nomes.join(", "))
+                    }
+                ));
+            } else {
+                if tabela.rls {
+                    sql.push_str(&format!("ALTER TABLE {nome} ENABLE ROW LEVEL SECURITY;\n"));
+                }
+                if tabela.rls_forcada {
+                    sql.push_str(&format!("ALTER TABLE {nome} FORCE ROW LEVEL SECURITY;\n"));
+                }
+                for p in &tabela.politicas {
+                    match self.politica(tabela, nome, p) {
+                        Ok(linha) => sql.push_str(&linha),
+                        Err(e) => perda(format!(
+                            "{}: a política {} não foi gerada ({e}); sem ela a segurança por linha recusa tudo",
+                            tabela.nome, p.nome
+                        )),
+                    }
+                }
+            }
+        }
+        // Privilégios dados a outros papéis
+        if !tabela.privilegios.is_empty() {
+            if dialeto == Dialeto::Mysql {
+                let papeis: std::collections::BTreeSet<&str> = tabela
+                    .privilegios
+                    .iter()
+                    .map(|p| p.papel.as_str())
+                    .collect();
+                perda(format!(
+                    "{}: os privilégios (GRANT) para {} não vão para o MySQL (lá os usuários e a sintaxe são outros)",
+                    tabela.nome,
+                    papeis.into_iter().collect::<Vec<_>>().join(", ")
+                ));
+            } else {
+                for p in &tabela.privilegios {
+                    let privilegio = p.privilegio.to_uppercase();
+                    if ![
+                        "SELECT",
+                        "INSERT",
+                        "UPDATE",
+                        "DELETE",
+                        "TRUNCATE",
+                        "REFERENCES",
+                        "TRIGGER",
+                    ]
+                    .contains(&privilegio.as_str())
+                    {
+                        perda(format!(
+                            "{}: o privilégio {} para {} não foi gerado",
+                            tabela.nome, p.privilegio, p.papel
+                        ));
+                        continue;
+                    }
+                    let campo = if p.coluna.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", ident(&p.coluna, dialeto))
+                    };
+                    let papel = if p.papel.eq_ignore_ascii_case("PUBLIC") {
+                        "PUBLIC".to_string()
+                    } else {
+                        ident(&p.papel, dialeto)
+                    };
+                    sql.push_str(&format!(
+                        "GRANT {privilegio}{campo} ON TABLE {nome} TO {papel}{};\n",
+                        if p.repassa { " WITH GRANT OPTION" } else { "" }
+                    ));
+                }
+            }
+        }
+        sql
+    }
+
+    // CREATE POLICY, com as expressões lidas e reescritas
+    fn politica(&self, tabela: &Tabela, nome: &str, p: &Politica) -> Result<String, String> {
+        let dialeto = self.dialeto;
+        let campos: Vec<String> = tabela.colunas.iter().map(|c| c.nome.clone()).collect();
+        let comando = p.comando.to_uppercase();
+        if !["ALL", "SELECT", "INSERT", "UPDATE", "DELETE", ""].contains(&comando.as_str()) {
+            return Err(format!("comando {} desconhecido", p.comando));
+        }
+        let mut linha = format!("CREATE POLICY {} ON {nome}", ident(&p.nome, dialeto));
+        if p.restritiva {
+            linha.push_str(" AS RESTRICTIVE");
+        }
+        if !comando.is_empty() && comando != "ALL" {
+            linha.push_str(&format!(" FOR {comando}"));
+        }
+        let papeis: Vec<String> = p
+            .papeis
+            .iter()
+            .map(|r| {
+                if r.eq_ignore_ascii_case("PUBLIC") {
+                    "PUBLIC".to_string()
+                } else {
+                    ident(r, dialeto)
+                }
+            })
+            .collect();
+        if !papeis.is_empty() && papeis != ["PUBLIC"] {
+            linha.push_str(&format!(" TO {}", papeis.join(", ")));
+        }
+        for (palavra, e) in [("USING", &p.usando), ("WITH CHECK", &p.verificacao)] {
+            if !e.trim().is_empty() {
+                let e = seguro::expressao(e, dialeto, seguro::Uso::Politica(&campos))?;
+                linha.push_str(&format!(" {palavra} ({e})"));
+            }
+        }
+        linha.push_str(";\n");
+        Ok(linha)
     }
 
     // CREATE INDEX: pelos campos (vale em qualquer dialeto); o de expressão só no Postgres de origem
     fn indice(&self, tabela: &Tabela, i: &Indice) -> String {
+        let sql = self.indice_visivel(tabela, i);
+        if !i.invisivel {
+            return sql;
+        }
+        if self.dialeto == Dialeto::Postgres {
+            self.perdas.borrow_mut().insert(format!(
+                "{}: o índice {} era INVISIBLE no MySQL; o Postgres não tem e ele fica visível",
+                tabela.nome, i.nome
+            ));
+            return sql;
+        }
+        // MySQL: o INVISIBLE no fim do CREATE INDEX (o otimizador não usa)
+        match sql.strip_suffix(";\n") {
+            Some(c) if c.starts_with("CREATE") => format!("{c} INVISIBLE;\n"),
+            _ => sql,
+        }
+    }
+
+    fn indice_visivel(&self, tabela: &Tabela, i: &Indice) -> String {
         let dialeto = self.dialeto;
         let campos_da_tabela: Vec<String> = tabela.colunas.iter().map(|c| c.nome.clone()).collect();
         let definicao = i.definicao.trim();
@@ -1728,6 +2088,11 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         && v.len() >= 2
         && !v[1..v.len() - 1].replace("''", "").contains('\'')
         || v.parse::<f64>().is_ok()
+        // O hexadecimal (X'6162' ou 0x6162) é literal: sem parênteses (senão vira expressão)
+        || (minusculo.starts_with("x'") && minusculo.ends_with('\'') && minusculo.len() >= 3
+            && minusculo[2..minusculo.len() - 1].chars().all(|c| c.is_ascii_hexdigit()))
+        || (minusculo.starts_with("0x") && minusculo.len() > 2
+            && minusculo[2..].chars().all(|c| c.is_ascii_hexdigit()))
         || matches!(
             minusculo.as_str(),
             "true" | "false" | "null" | "current_date" | "current_time"
@@ -1872,10 +2237,7 @@ fn funcoes_do_mysql(expr: &str) -> Option<String> {
                 saida.push_str(tipo);
             }
             // O texto volta como o MySQL lê: aspas dobradas e a barra escapada
-            Token::SingleQuotedString(t) => saida.push_str(&format!(
-                "'{}'",
-                t.replace('\\', "\\\\").replace('\'', "''")
-            )),
+            Token::SingleQuotedString(t) => saida.push_str(&seguro::literal(t, Dialeto::Mysql)),
             _ => saida.push_str(&f.to_string()),
         }
         if !matches!(f, Token::Whitespace(_)) {
@@ -1887,7 +2249,8 @@ fn funcoes_do_mysql(expr: &str) -> Option<String> {
 
 // Uma expressão de CHECK para o MySQL (sem casts e com crases); None se usa o que o MySQL não tem
 fn expressao_mysql(expressao: &str) -> Option<String> {
-    let e = aspas_mysql(&tirar_casts(expressao));
+    // O texto do Postgres tem a barra como caractere; no MySQL ela escapa, e vai dobrada
+    let e = aspas_mysql(&tirar_casts(&barras_mysql(expressao)));
     let maiusculo = e.to_uppercase();
     if maiusculo.contains("ARRAY[")
         || maiusculo.contains(" ANY ")
@@ -2718,7 +3081,7 @@ fn texto(valor: &str) -> String {
 
 // O texto entre aspas no MySQL: lá a barra invertida também escapa (e fecharia a aspa)
 fn texto_mysql(valor: &str) -> String {
-    format!("'{}'", valor.replace('\\', "\\\\").replace('\'', "''"))
+    seguro::literal(valor, Dialeto::Mysql)
 }
 
 /// Os tipos que o MySQL conhece (o resto vira TEXT).
@@ -3168,7 +3531,9 @@ mod testes {
             "{sql}"
         );
         assert!(
-            sql.contains("-- Índice pedido_lower_idx não gerado (o MySQL não tem expressão)"),
+            sql.contains(
+                "-- Índice pedido_lower_idx não gerado (a expressão não tem tradução segura"
+            ),
             "{sql}"
         );
         assert!(sql.contains("`Coluna Ção` TEXT"), "{sql}");

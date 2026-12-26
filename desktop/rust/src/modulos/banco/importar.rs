@@ -4,7 +4,7 @@
 //! `CREATE DOMAIN`. O resto (inserts, funções) é pulado e contado, sem erro.
 
 use crate::modulos::banco::modelo::{
-    Coluna, Diagrama, Indice, Ligacao, Regra, Tabela, TipoUsuario,
+    Coluna, Diagrama, Indice, Ligacao, Politica, Privilegio, Regra, Tabela, TipoUsuario,
 };
 
 // #region Tipos
@@ -47,11 +47,50 @@ fn resumo(comando: &[Pedaco]) -> String {
     }
     r
 }
+// CREATE [OR REPLACE] [MATERIALIZED] [ALGORITHM=...] [DEFINER=...] [SQL SECURITY ...] VIEW:
+// o VIEW vem antes de qualquer parêntese e antes do AS
+fn e_view(comando: &[Pedaco]) -> bool {
+    for p in comando.iter().skip(1) {
+        match palavra(p).as_deref() {
+            Some("VIEW") => return true,
+            Some("AS" | "TABLE" | "INDEX" | "FUNCTION" | "PROCEDURE" | "TRIGGER" | "TYPE") => {
+                return false;
+            }
+            _ if matches!(p, Pedaco::Grupo(_)) => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
 // O dialeto do script pelos sinais dele: crase, ENGINE= e AUTO_INCREMENT são do MySQL; `::`,
 // CREATE TYPE/DOMAIN/SCHEMA e serial, do Postgres ("" quando não dá para saber)
 fn dialeto_do_script(sql: &str) -> &'static str {
     let m = sql.to_uppercase();
-    if sql.contains('`')
+    // O pg_dump se anuncia (e o nome com crase dentro de aspas não o faz MySQL)
+    if m.contains("PostgreSQL database dump".to_uppercase().as_str())
+        || m.contains("STANDARD_CONFORMING_STRINGS")
+        || sql
+            .lines()
+            .any(|l| l.starts_with("\\restrict") || l.starts_with("\\connect"))
+    {
+        return "postgres";
+    }
+    if m.contains("MYSQL DUMP") || m.contains("MARIADB DUMP") {
+        return "mysql";
+    }
+    // A crase conta fora de texto e de nome entre aspas (o nome "a`b" do Postgres não é MySQL)
+    let mut fora = String::with_capacity(sql.len());
+    let mut aspas: Option<char> = None;
+    for ch in sql.chars() {
+        match aspas {
+            Some(a) if ch == a => aspas = None,
+            Some(_) => {}
+            None if ch == '\'' || ch == '"' => aspas = Some(ch),
+            None => fora.push(ch),
+        }
+    }
+    if fora.contains('`')
         || m.contains("ENGINE=")
         || m.contains("ENGINE =")
         || m.contains("AUTO_INCREMENT")
@@ -77,14 +116,43 @@ fn dialeto_do_script(sql: &str) -> &'static str {
 
 // Lê o DDL e monta o diagrama
 pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
-    let pedacos = agrupar(&mut tokens(sql)?.into_iter())?;
+    AVISOS.with(|a| a.borrow_mut().clear());
+    // Os meta-comandos do psql (uma linha que começa com `\`): o `\restrict`/`\unrestrict`
+    // do pg_dump 17 e o `\connect` são conhecidos e saem sem aviso; outro vira aviso
+    let mut meta_desconhecidos = Vec::new();
+    // (por linha com o fim dela: o `\r` de um nome com CRLF fica)
+    let sem_meta: String = sql
+        .split_inclusive('\n')
+        .filter(|l| {
+            let t = l.trim_start();
+            if !t.starts_with('\\') {
+                return true;
+            }
+            let comando = t.split_whitespace().next().unwrap_or("");
+            if !matches!(comando, "\\restrict" | "\\unrestrict" | "\\connect" | "\\c") {
+                meta_desconhecidos.push(comando.to_string());
+            }
+            false
+        })
+        .collect();
+    if !meta_desconhecidos.is_empty() {
+        meta_desconhecidos.sort();
+        meta_desconhecidos.dedup();
+        avisar(format!(
+            "meta-comandos do psql que não são SQL e ficaram de fora: {}",
+            meta_desconhecidos.join(", ")
+        ));
+    }
+    let mysql = dialeto_do_script(sql) == "mysql";
+    let pedacos = agrupar(&mut tokens(&sem_meta, mysql)?.into_iter())?;
     let mut diagrama = Diagrama {
         nome: nome.to_string(),
         versao: Diagrama::VERSAO,
         ..Default::default()
     };
     let mut pulados = 0;
-    AVISOS.with(|a| a.borrow_mut().clear());
+    let mut donos = 0;
+    let mut usadas: Vec<String> = Vec::new();
     let mut fora: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let mut sequencias: Vec<(String, Option<i64>, Option<i64>)> = Vec::new();
     for comando in pedacos
@@ -110,8 +178,20 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             | ["CREATE", "UNIQUE", "INDEX", ..]
             | ["CREATE", "FULLTEXT", "INDEX", ..]
             | ["CREATE", "SPATIAL", "INDEX", ..] => {
+                let invisivel = comando.last().and_then(palavra).as_deref() == Some("INVISIBLE");
                 if !criar_indice(comando, &mut diagrama) {
                     pulados += 1;
+                } else if invisivel
+                    && let Some(i) = comando
+                        .iter()
+                        .position(|p| palavra(p).as_deref() == Some("INDEX"))
+                    && let Some(nome) = comando.get(i + 1).map(texto_de)
+                {
+                    for t in &mut diagrama.tabelas {
+                        if let Some(x) = t.indices.iter_mut().find(|x| x.nome == nome) {
+                            x.invisivel = true;
+                        }
+                    }
                 }
             }
             ["CREATE", "TYPE", ..] | ["CREATE", "DOMAIN", ..] => {
@@ -120,12 +200,38 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 }
             }
             ["COMMENT", "ON", ..] => comentario(comando, &mut diagrama),
+            ["CREATE", "EXTENSION", ..] => criar_extensao(comando, &mut diagrama),
+            ["CREATE", "POLICY", ..] => {
+                if !criar_politica(comando, &mut diagrama) {
+                    pulados += 1;
+                }
+            }
+            ["GRANT", ..] => {
+                if !conceder(comando, &mut diagrama) {
+                    pulados += 1;
+                }
+            }
+            // O dono não vai no DDL (quem roda o script é o dono): um aviso só, no fim
+            ["ALTER", _, ..] if dono(comando) => donos += 1,
+            // A sequência ligada a um campo (o pg_dump faz o serial assim): ela é usada
+            ["ALTER", "SEQUENCE", ..]
+                if comando
+                    .iter()
+                    .any(|p| palavra(p).as_deref() == Some("OWNED")) =>
+            {
+                if let Some(i) = comando
+                    .iter()
+                    .position(|p| palavra(p).as_deref() == Some("SEQUENCE"))
+                    && let Some((schema, nome, _)) = nome_qualificado(&comando[i + 1..])
+                {
+                    usadas.push(id(&schema, &nome).to_lowercase());
+                }
+            }
             // O schema sai das tabelas e tipos que estão nele
             ["CREATE", "SCHEMA", ..] => {}
             // A view entra como view (o DDL avisa que não a cria), em vez de sumir
-            ["CREATE", "VIEW", ..]
-            | ["CREATE", "OR", "REPLACE", "VIEW"]
-            | ["CREATE", "MATERIALIZED", "VIEW", ..] => {
+            // (o mysqldump escreve `CREATE ALGORITHM=... DEFINER=... SQL SECURITY ... VIEW`)
+            ["CREATE", ..] if e_view(comando) => {
                 let depois = comando
                     .iter()
                     .position(|p| palavra(p).as_deref() == Some("VIEW"))
@@ -182,6 +288,11 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             fora.entry(chave).or_default().push(resumo(comando));
         }
     }
+    if donos > 0 {
+        avisar(format!(
+            "dono (OWNER TO) de {donos} objeto(s): não vai no DDL (o dono é quem roda o script)"
+        ));
+    }
     for (chave, lista) in fora {
         let n = lista.len();
         let mut mostra: Vec<String> = lista.into_iter().take(5).collect();
@@ -203,7 +314,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 c.padrao
                     .to_lowercase()
                     .starts_with(&format!("nextval('{}'", nome.to_lowercase()))
-            });
+            })
+            || usadas.contains(&nome.to_lowercase());
         if !usada {
             avisar(format!(
                 "sequência {nome}: nenhum campo a usa e ela não vai no DDL"
@@ -221,6 +333,18 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         }
     }
     diagrama.origem = dialeto_do_script(sql).into();
+    // MySQL: o CHECK sem nome é `tabela_chk_N` (o nome que o MySQL dá)
+    if diagrama.origem == "mysql" {
+        for t in &mut diagrama.tabelas {
+            let mut n = 0;
+            for (i, r) in t.regras.iter_mut().enumerate() {
+                if r.nome == format!("{}_check{}", t.nome, i + 1) {
+                    n += 1;
+                    r.nome = format!("{}_chk_{n}", t.nome);
+                }
+            }
+        }
+    }
     // MySQL: o ENUM/SET fica como o catálogo de lá escreve (a barra dentro do valor escapada)
     if diagrama.origem == "mysql" {
         for c in diagrama
@@ -336,7 +460,58 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
             c.seq_atual = Some(n - 1);
         }
     }
-    opcoes_da_tabela(&depois[1..], &mut tabela);
+    // INHERITS (mãe, ...): os campos e os CHECK da mãe vêm antes, marcados como herdados
+    let mut opcoes: Vec<Pedaco> = depois[1..].to_vec();
+    if let Some(i) = opcoes
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("INHERITS"))
+        && let Some(Pedaco::Grupo(g)) = opcoes.get(i + 1).cloned()
+    {
+        opcoes.drain(i..i + 2);
+        for mae in g.split(|p| *p == Pedaco::Simbolo(',')) {
+            let Some((ms, mn, _)) = nome_qualificado(mae) else {
+                continue;
+            };
+            let alvo = id(&ms, &mn);
+            let achada = diagrama
+                .tabelas
+                .iter()
+                .find(|t| t.id() == alvo || (ms.is_empty() && t.nome.eq_ignore_ascii_case(&mn)));
+            let Some(m) = achada else {
+                avisar(format!(
+                    "{}: herda de {alvo}, que não está no .sql (os campos de lá ficaram de fora)",
+                    tabela.nome
+                ));
+                continue;
+            };
+            tabela.herda.push(m.id());
+            let mut herdadas: Vec<Coluna> = Vec::new();
+            for c in &m.colunas {
+                if tabela.colunas.iter().any(|k| k.nome == c.nome) {
+                    continue;
+                }
+                herdadas.push(Coluna {
+                    herdada: true,
+                    pk: false,
+                    unico: false,
+                    ..c.clone()
+                });
+            }
+            let regras: Vec<Regra> = m
+                .regras
+                .iter()
+                .map(|r| Regra {
+                    herdada: true,
+                    comentario: String::new(),
+                    ..r.clone()
+                })
+                .collect();
+            herdadas.append(&mut tabela.colunas);
+            tabela.colunas = herdadas;
+            tabela.regras.extend(regras);
+        }
+    }
+    opcoes_da_tabela(&opcoes, &mut tabela);
     diagrama.tabelas.retain(|t| t.id() != tabela.id());
     diagrama.tabelas.push(tabela);
     diagrama.ligacoes.extend(ligacoes);
@@ -556,7 +731,11 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
             let expressao = g
                 .split(|p| *p == Pedaco::Simbolo(','))
                 .any(|p| matches!(p.first(), Some(Pedaco::Grupo(_))));
+            let invisivel = def
+                .iter()
+                .any(|p| palavra(p).as_deref() == Some("INVISIBLE"));
             tabela.indices.push(Indice {
+                invisivel,
                 definicao: if especial {
                     format!(
                         "CREATE {tipo}INDEX {} ON {} ({})",
@@ -575,8 +754,32 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
         }
         "EXCLUDE" => {
             tabela.exclusoes.push(Regra {
+                // Sem nome: o do Postgres, tabela_campos_excl (expressão vira "expr")
                 nome: if nome_restricao.is_empty() {
-                    format!("{}_excl{}", tabela.nome, tabela.exclusoes.len() + 1)
+                    let campos: Vec<String> = def
+                        .iter()
+                        .find_map(|p| match p {
+                            Pedaco::Grupo(g) => Some(g),
+                            _ => None,
+                        })
+                        .map(|g| {
+                            g.split(|p| *p == Pedaco::Simbolo(','))
+                                .map(|e| match e.first() {
+                                    Some(Pedaco::Palavra(w)) => w.to_lowercase(),
+                                    Some(Pedaco::Citado(w)) => w.clone(),
+                                    _ => "expr".into(),
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let base = format!("{}_{}_excl", tabela.nome, campos.join("_"));
+                    let mut nome = base.clone();
+                    let mut n = 0;
+                    while tabela.exclusoes.iter().any(|x| x.nome == nome) {
+                        n += 1;
+                        nome = format!("{base}{n}");
+                    }
+                    nome
                 } else {
                     nome_restricao
                 },
@@ -650,11 +853,22 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
             // COLLATE nome: fica no tipo (como o catálogo lê)
             Some("COLLATE") => {
                 if let Some(p @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) = def.get(i + 1) {
-                    coluna.tipo = format!(
-                        "{} COLLATE {}",
-                        coluna.tipo,
+                    // `pg_catalog."C"` (o pg_dump qualifica): o schema do sistema sai, como o
+                    // catálogo lê; outro schema fica
+                    let qualificado = def.get(i + 2) == Some(&Pedaco::Simbolo('.'))
+                        && matches!(def.get(i + 3), Some(Pedaco::Palavra(_) | Pedaco::Citado(_)));
+                    let nome = if qualificado {
+                        let q = &def[i + 3];
+                        i += 2;
+                        if texto_de(p).eq_ignore_ascii_case("pg_catalog") {
+                            juntar(std::slice::from_ref(q))
+                        } else {
+                            juntar(&def[i - 1..=i + 1])
+                        }
+                    } else {
                         juntar(std::slice::from_ref(p))
-                    );
+                    };
+                    coluna.tipo = format!("{} COLLATE {nome}", coluna.tipo);
                     i += 1;
                 }
             }
@@ -810,6 +1024,9 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
         return false;
     };
     let origem = id(&schema, &nome);
+    if let Some(feito) = alterar_outros(depois, &origem, comando, diagrama) {
+        return feito;
+    }
     let Some(add) = depois
         .iter()
         .position(|p| palavra(p).as_deref() == Some("ADD"))
@@ -887,12 +1104,402 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
     true
 }
 
-// COMMENT ON TABLE t IS '...' / COMMENT ON COLUMN t.c IS '...'
+// O ALTER TABLE que não é ADD: segurança por linha, ALTER COLUMN (SET DEFAULT, identidade,
+// STORAGE, COMPRESSION) e ATTACH PARTITION. None: não é nenhum deles
+fn alterar_outros(
+    depois: &[Pedaco],
+    origem: &str,
+    comando: &[Pedaco],
+    diagrama: &mut Diagrama,
+) -> Option<bool> {
+    let w: Vec<String> = depois
+        .iter()
+        .map(|p| palavra(p).unwrap_or_default())
+        .collect();
+    let primeira = w.first().map(String::as_str).unwrap_or("");
+    let sem_tabela = |diagrama: &Diagrama| {
+        diagrama.tabela(origem).is_none().then(|| {
+            avisar(format!(
+                "{}: ALTER TABLE de uma tabela que não está no .sql",
+                resumo(comando)
+            ));
+        })
+    };
+    match primeira {
+        "ENABLE" | "FORCE" if w.get(1).map(String::as_str) == Some("ROW") => {
+            if sem_tabela(diagrama).is_some() {
+                return Some(true);
+            }
+            let t = diagrama.tabela_mut(origem)?;
+            if primeira == "ENABLE" {
+                t.rls = true;
+            } else {
+                t.rls_forcada = true;
+            }
+            Some(true)
+        }
+        "ATTACH" if w.get(1).map(String::as_str) == Some("PARTITION") => {
+            let (ps, pn, limites) = nome_qualificado(&depois[2..])?;
+            let filha = id(&ps, &pn);
+            if diagrama.tabela(&filha).is_none() || sem_tabela(diagrama).is_some() {
+                avisar(format!(
+                    "{}: partição que não está no .sql",
+                    resumo(comando)
+                ));
+                return Some(true);
+            }
+            // A partição usa os campos da mãe (como o catálogo a lê)
+            let t = diagrama.tabela_mut(&filha)?;
+            t.particao_de = origem.to_string();
+            t.limites = juntar(limites);
+            t.colunas.clear();
+            t.indices.clear();
+            t.regras.clear();
+            Some(true)
+        }
+        "ALTER" if w.get(1).map(String::as_str) == Some("COLUMN") => {
+            let campo = texto_de(depois.get(2)?);
+            let resto = &depois[3..];
+            let r: Vec<&str> = w[3..].iter().map(String::as_str).collect();
+            if sem_tabela(diagrama).is_some() {
+                return Some(true);
+            }
+            let t = diagrama.tabela_mut(origem)?;
+            let Some(c) = t
+                .colunas
+                .iter_mut()
+                .find(|c| c.nome.eq_ignore_ascii_case(&campo))
+            else {
+                avisar(format!("{}: campo que não está no .sql", resumo(comando)));
+                return Some(true);
+            };
+            match r.as_slice() {
+                ["SET", "DEFAULT", ..] => c.padrao = juntar(&resto[2..]),
+                ["DROP", "DEFAULT", ..] => c.padrao.clear(),
+                ["SET", "NOT", "NULL", ..] => c.nulo = false,
+                ["DROP", "NOT", "NULL", ..] => c.nulo = true,
+                ["SET", "STORAGE", v, ..] => c.armazenamento = v.to_string(),
+                ["SET", "COMPRESSION", ..] => {
+                    c.compressao = resto
+                        .get(2)
+                        .map(texto_de)
+                        .unwrap_or_default()
+                        .to_lowercase()
+                }
+                ["ADD", "GENERATED", ..] => {
+                    c.identidade = if r.get(2) == Some(&"ALWAYS") {
+                        "ALWAYS".into()
+                    } else {
+                        "BY DEFAULT".into()
+                    };
+                    if let Some(Pedaco::Grupo(g)) =
+                        resto.iter().find(|p| matches!(p, Pedaco::Grupo(_)))
+                    {
+                        let (inicio, passo) = opcoes_sequencia(g);
+                        (c.seq_inicio, c.seq_passo) = (inicio, passo);
+                    }
+                }
+                _ => {
+                    avisar(format!(
+                        "{}: ALTER COLUMN que o diagrama não guarda",
+                        resumo(comando)
+                    ));
+                }
+            }
+            Some(true)
+        }
+        _ => None,
+    }
+}
+
+// `ALTER ... OWNER TO papel` (tabela, sequência, tipo, função, schema...)
+fn dono(comando: &[Pedaco]) -> bool {
+    let w: Vec<String> = comando
+        .iter()
+        .map(|p| palavra(p).unwrap_or_default())
+        .collect();
+    w.windows(2).any(|p| p[0] == "OWNER" && p[1] == "TO")
+}
+
+// CREATE EXTENSION [IF NOT EXISTS] nome [WITH] [SCHEMA s]
+fn criar_extensao(comando: &[Pedaco], diagrama: &mut Diagrama) {
+    let mut resto = &comando[2..];
+    if resto.first().and_then(palavra).as_deref() == Some("IF") {
+        resto = &resto[3.min(resto.len())..];
+    }
+    let Some(nome) = resto.first().map(texto_de).filter(|n| !n.is_empty()) else {
+        return;
+    };
+    let schema = resto
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("SCHEMA"))
+        .and_then(|i| resto.get(i + 1))
+        .map(texto_de)
+        .unwrap_or_default();
+    let e = if schema.is_empty() {
+        nome
+    } else {
+        format!("{schema}.{nome}")
+    };
+    if !diagrama.extensoes.contains(&e) {
+        diagrama.extensoes.push(e);
+    }
+}
+
+// CREATE POLICY nome ON tabela [AS PERMISSIVE|RESTRICTIVE] [FOR cmd] [TO papéis]
+// [USING (expr)] [WITH CHECK (expr)]
+fn criar_politica(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
+    let nome = comando.get(2).map(texto_de).unwrap_or_default();
+    if nome.is_empty() || comando.get(3).and_then(palavra).as_deref() != Some("ON") {
+        return false;
+    }
+    let Some((schema, tabela, resto)) = nome_qualificado(&comando[4..]) else {
+        return false;
+    };
+    let alvo = id(&schema, &tabela);
+    let mut p = Politica {
+        nome,
+        ..Default::default()
+    };
+    let mut i = 0;
+    while i < resto.len() {
+        match palavra(&resto[i]).as_deref() {
+            Some("AS") => {
+                p.restritiva = resto.get(i + 1).and_then(palavra).as_deref() == Some("RESTRICTIVE");
+                i += 2;
+            }
+            Some("FOR") => {
+                p.comando = resto.get(i + 1).and_then(palavra).unwrap_or_default();
+                i += 2;
+            }
+            Some("TO") => {
+                i += 1;
+                while let Some(papel) = resto.get(i).map(texto_de).filter(|n| !n.is_empty()) {
+                    let maiusc = papel.to_uppercase();
+                    if matches!(maiusc.as_str(), "USING" | "WITH") {
+                        break;
+                    }
+                    p.papeis
+                        .push(if maiusc == "PUBLIC" { maiusc } else { papel });
+                    i += 1;
+                    if resto.get(i) == Some(&Pedaco::Simbolo(',')) {
+                        i += 1;
+                    }
+                }
+            }
+            Some("USING") => {
+                if let Some(Pedaco::Grupo(g)) = resto.get(i + 1) {
+                    p.usando = juntar(g);
+                }
+                i += 2;
+            }
+            Some("WITH") => {
+                if let Some(Pedaco::Grupo(g)) = resto.get(i + 2) {
+                    p.verificacao = juntar(g);
+                }
+                i += 3;
+            }
+            _ => i += 1,
+        }
+    }
+    match diagrama.tabela_mut(&alvo).or(None) {
+        Some(t) => {
+            t.politicas.retain(|x| x.nome != p.nome);
+            t.politicas.push(p);
+            t.politicas.sort_by(|a, b| a.nome.cmp(&b.nome));
+            true
+        }
+        None => {
+            avisar(format!(
+                "{}: política de uma tabela que não está no .sql",
+                resumo(comando)
+            ));
+            true
+        }
+    }
+}
+
+// GRANT privilégios [(campos)] ON [TABLE] t TO papéis [WITH GRANT OPTION]. Só de tabela; o de
+// outro objeto (schema, sequência, função) fica de fora
+fn conceder(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
+    let Some(on) = comando
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("ON"))
+    else {
+        return false;
+    };
+    let Some(to) = comando
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("TO"))
+    else {
+        return false;
+    };
+    let mut alvo = &comando[on + 1..to];
+    match alvo.first().and_then(palavra).as_deref() {
+        Some("TABLE") => alvo = &alvo[1..],
+        Some(
+            "SCHEMA" | "SEQUENCE" | "FUNCTION" | "PROCEDURE" | "ROUTINE" | "TYPE" | "DOMAIN"
+            | "DATABASE" | "LANGUAGE" | "FOREIGN" | "LARGE" | "ALL" | "TABLESPACE",
+        ) => return false,
+        _ => {}
+    }
+    let Some((schema, tabela, _)) = nome_qualificado(alvo) else {
+        return false;
+    };
+    let repassa = comando.windows(2).any(|w| {
+        palavra(&w[0]).as_deref() == Some("GRANT") && palavra(&w[1]).as_deref() == Some("OPTION")
+    });
+    let fim_papeis = comando
+        .iter()
+        .position(|p| palavra(p).as_deref() == Some("WITH"))
+        .filter(|&w| w > to)
+        .unwrap_or(comando.len());
+    let papeis: Vec<String> = comando[to + 1..fim_papeis]
+        .split(|p| *p == Pedaco::Simbolo(','))
+        .filter_map(|g| g.first().map(texto_de))
+        .filter(|n| !n.is_empty())
+        .map(|n| {
+            if n.eq_ignore_ascii_case("PUBLIC") {
+                "PUBLIC".into()
+            } else {
+                n
+            }
+        })
+        .collect();
+    // Os privilégios: SELECT, UPDATE (a, b), ALL [PRIVILEGES]
+    let mut privilegios: Vec<(String, Vec<String>)> = Vec::new();
+    for parte in comando[1..on].split(|p| *p == Pedaco::Simbolo(',')) {
+        let Some(nome) = parte.first().and_then(palavra) else {
+            continue;
+        };
+        let campos = match parte.get(1) {
+            Some(Pedaco::Grupo(g)) => nomes_do_grupo(g),
+            _ => Vec::new(),
+        };
+        if nome == "ALL" {
+            for p in [
+                "SELECT",
+                "INSERT",
+                "UPDATE",
+                "DELETE",
+                "TRUNCATE",
+                "REFERENCES",
+                "TRIGGER",
+            ] {
+                privilegios.push((p.into(), campos.clone()));
+            }
+        } else {
+            privilegios.push((nome, campos));
+        }
+    }
+    let Some(t) = diagrama.tabela_mut(&id(&schema, &tabela)) else {
+        avisar(format!(
+            "{}: privilégio de uma tabela que não está no .sql",
+            resumo(comando)
+        ));
+        return true;
+    };
+    for papel in &papeis {
+        for (privilegio, campos) in &privilegios {
+            let colunas: Vec<String> = if campos.is_empty() {
+                vec![String::new()]
+            } else {
+                campos.clone()
+            };
+            for coluna in colunas {
+                let novo = Privilegio {
+                    papel: papel.clone(),
+                    privilegio: privilegio.clone(),
+                    coluna,
+                    repassa,
+                };
+                if !t.privilegios.contains(&novo) {
+                    t.privilegios.push(novo);
+                }
+            }
+        }
+    }
+    t.privilegios.sort_by(|a, b| {
+        (&a.papel, &a.coluna, &a.privilegio).cmp(&(&b.papel, &b.coluna, &b.privilegio))
+    });
+    true
+}
+
+// COMMENT ON TABLE t IS '...' / COMMENT ON COLUMN t.c IS '...' / INDEX / CONSTRAINT c ON t /
+// EXTENSION (o comentário da extensão vem com ela)
 fn comentario(comando: &[Pedaco], diagrama: &mut Diagrama) {
     let alvo = palavra(&comando[2]).unwrap_or_default();
     let Some(Pedaco::Texto(texto)) = comando.last() else {
         return;
     };
+    if alvo == "EXTENSION" {
+        return;
+    }
+    if alvo == "INDEX" || alvo == "CONSTRAINT" {
+        let nome = comando.get(3).map(texto_de).unwrap_or_default();
+        let (indice, restricao) = if alvo == "INDEX" {
+            // INDEX [schema.]nome
+            let (schema, n, _) = nome_qualificado(&comando[3..]).unwrap_or_default();
+            ((schema, n), None)
+        } else {
+            let tabela = comando
+                .iter()
+                .skip(4)
+                .position(|p| palavra(p).as_deref() == Some("ON"))
+                .and_then(|i| nome_qualificado(&comando[4 + i + 1..]))
+                .map(|(s, t, _)| id(&s, &t));
+            ((String::new(), nome.clone()), tabela)
+        };
+        let mut achou = false;
+        let ids: Vec<String> = diagrama.tabelas.iter().map(|t| t.id()).collect();
+        for (k, tid) in ids.iter().enumerate() {
+            if let Some(r) = &restricao
+                && !(tid == r || tid.rsplit('.').next() == Some(r.rsplit('.').next().unwrap_or(r)))
+            {
+                continue;
+            }
+            let t = &mut diagrama.tabelas[k];
+            if !indice.0.is_empty() && !t.schema.eq_ignore_ascii_case(&indice.0) {
+                continue;
+            }
+            let nome = &indice.1;
+            if let Some(i) = t.indices.iter_mut().find(|i| &i.nome == nome) {
+                i.comentario = texto.clone();
+                achou = true;
+            } else if restricao.is_some() {
+                if let Some(r) = t
+                    .regras
+                    .iter_mut()
+                    .chain(t.exclusoes.iter_mut())
+                    .find(|r| &r.nome == nome)
+                {
+                    r.comentario = texto.clone();
+                    achou = true;
+                }
+            }
+            if achou {
+                break;
+            }
+        }
+        if !achou && let Some(r) = &restricao {
+            let curto = r.rsplit('.').next().unwrap_or(r).to_string();
+            if let Some(g) = diagrama.ligacoes.iter_mut().find(|g| {
+                g.nome == indice.1
+                    && (g.de == *r || g.de.rsplit('.').next() == Some(curto.as_str()))
+            }) {
+                g.comentario = texto.clone();
+                achou = true;
+            }
+        }
+        if !achou {
+            avisar(format!(
+                "comentário de {} {}: o objeto não está no .sql (ficou de fora)",
+                alvo.to_lowercase(),
+                indice.1
+            ));
+        }
+        return;
+    }
     let partes: Vec<String> = comando[3..]
         .iter()
         .take_while(|p| palavra(p).as_deref() != Some("IS"))
@@ -1377,8 +1984,9 @@ fn unario_antes(saida: &str) -> bool {
     sem.trim_end().is_empty() || sem.trim_end().ends_with(['(', ','])
 }
 
-// Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL)
-fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
+// Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL). `mysql`: a barra
+// escapa dentro do texto e o `#` abre comentário (no Postgres não, fora do E'...')
+fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
     let c: Vec<char> = sql.chars().collect();
     let mut i = 0;
     let mut saida = Vec::new();
@@ -1386,7 +1994,7 @@ fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
         let ch = c[i];
         if ch.is_whitespace() {
             i += 1;
-        } else if ch == '-' && c.get(i + 1) == Some(&'-') || ch == '#' {
+        } else if ch == '-' && c.get(i + 1) == Some(&'-') || ch == '#' && mysql {
             while i < c.len() && c[i] != '\n' {
                 i += 1;
             }
@@ -1397,7 +2005,7 @@ fn tokens(sql: &str) -> Result<Vec<Pedaco>, String> {
             }
             i += 2;
         } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
-            let escape = ch == 'E';
+            let escape = ch == 'E' || mysql;
             if ch != '\'' {
                 i += 1;
             }
@@ -1460,14 +2068,22 @@ fn ate_fechar(
             }
             return Ok((texto, i + 1));
         }
-        // Barra: escape no E'...' do Postgres e no \' e \\ do MySQL; fora disso ela é do
-        // texto (o bytea '\x00' do Postgres guarda a barra)
-        if c[i] == '\\'
-            && abre == '\''
-            && c.get(i + 1).is_some()
-            && (escape || matches!(c[i + 1], '\'' | '\\'))
-        {
-            texto.push(c[i + 1]);
+        // Barra: escape no E'...' do Postgres e no texto do MySQL (\0 é o NUL); no texto
+        // comum do Postgres ela é um caractere como outro
+        if c[i] == '\\' && abre == '\'' && escape && c.get(i + 1).is_some() {
+            // `\%` e `\_` guardam a barra (são do LIKE)
+            if matches!(c[i + 1], '%' | '_') {
+                texto.push('\\');
+            }
+            texto.push(match c[i + 1] {
+                '0' => '\0',
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                'Z' => '\u{1a}',
+                'b' => '\u{8}',
+                outro => outro,
+            });
             i += 2;
             continue;
         }

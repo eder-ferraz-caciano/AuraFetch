@@ -106,6 +106,21 @@ pub const CONSULTAS: Consultas = Consultas {
          SELECT 'evento', EVENT_SCHEMA, EVENT_NAME, '', '' FROM information_schema.EVENTS WHERE EVENT_SCHEMA = DATABASE()",
         "SELECT 'srid' AS tipo, TABLE_SCHEMA AS esquema, COLUMN_NAME AS nome, TABLE_NAME AS tabela, CAST(SRS_ID AS CHAR) AS detalhe \
          FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND SRS_ID IS NOT NULL",
+        // MySQL 8: o índice INVISIBLE (o MariaDB chama de IGNORED e não tem a coluna)
+        "SELECT DISTINCT 'índice invisível' AS tipo, TABLE_SCHEMA AS esquema, INDEX_NAME AS nome, TABLE_NAME AS tabela, '' AS detalhe \
+         FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND IS_VISIBLE = 'NO'",
+        // O information_schema esconde o que o usuário não pode ver (rotina sem EXECUTE, gatilho
+        // sem TRIGGER, evento sem EVENT): sem o privilégio, o inventário fica incompleto
+        "SELECT 'privilégio faltando' AS tipo, '' AS esquema, p.o_que AS nome, '' AS tabela, '' AS detalhe FROM ( \
+         SELECT 'procedimentos e funções (sem EXECUTE nem SHOW_ROUTINE)' AS o_que, 'EXECUTE,CREATE ROUTINE,ALTER ROUTINE,SHOW_ROUTINE' AS precisa \
+         UNION ALL SELECT 'gatilhos (sem TRIGGER)', 'TRIGGER' \
+         UNION ALL SELECT 'eventos (sem EVENT)', 'EVENT') AS p \
+         WHERE NOT EXISTS (SELECT 1 FROM information_schema.USER_PRIVILEGES u \
+         WHERE u.GRANTEE = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''') \
+         AND FIND_IN_SET(u.PRIVILEGE_TYPE, p.precisa)) \
+         AND NOT EXISTS (SELECT 1 FROM information_schema.SCHEMA_PRIVILEGES s \
+         WHERE s.GRANTEE = CONCAT('''', SUBSTRING_INDEX(CURRENT_USER(), '@', 1), '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''') \
+         AND s.TABLE_SCHEMA = DATABASE() AND FIND_IN_SET(s.PRIVILEGE_TYPE, p.precisa))",
     ],
 };
 // #endregion

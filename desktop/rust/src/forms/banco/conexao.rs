@@ -215,12 +215,26 @@ impl FrmBanco {
                 Err(erro) => aviso.push_str(&format!(" ⚠ {erro}")),
             }
         }
+        // O inventário já avisa aqui (sem esperar o DDL): a contagem e os primeiros
+        let n = diagrama.avisos.len();
+        if n > 0 {
+            let primeiros: Vec<String> = diagrama.avisos.iter().take(2).map(|a| a.chars().take(90).collect()).collect();
+            aviso.push_str(&format!(
+                " ⚠ {n} aviso(s) do que o diagrama não guarda: {}{} (a lista completa sai no topo do DDL).",
+                primeiros.join("; "),
+                if n > 2 { format!("; e mais {}", n - 2) } else { String::new() }
+            ));
+        }
         self.edtSenha.set_text(ui, "");
         self.lblConexao.set_text(ui, aviso);
         self.lembrar_conexao(ui, &conexao);
         let projeto = format!("db:{}", conexao.chave());
         let origem = conexao.tipo.rotulo().to_string();
+        let n = diagrama.avisos.len();
         self.carregar(ui, diagrama, projeto, &origem);
+        if n > 0 {
+            self.lblStatus.set_text(ui, format!("⚠ Lido com {n} aviso(s) do que o diagrama não guarda (detalhes na conexão e no topo do DDL)."));
+        }
         self.tabLateral.set_tab_index(ui, 1);
     }
     // #endregion
