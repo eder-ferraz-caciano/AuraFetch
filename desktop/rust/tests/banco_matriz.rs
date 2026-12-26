@@ -648,11 +648,11 @@ fn sem_schema(d: &mut Diagrama) {
 // no nome (outro.o1 vira outro_o1 no MySQL)
 fn casar_nomes(destino: &mut Diagrama, fonte: &Diagrama) {
     for t in &mut destino.tabelas {
-        if let Some(f) = fonte
-            .tabelas
-            .iter()
-            .find(|f| format!("{}_{}", f.schema, f.nome).eq_ignore_ascii_case(&t.nome))
-        {
+        if let Some(f) = fonte.tabelas.iter().find(|f| {
+            format!("{}_{}", f.schema, f.nome).eq_ignore_ascii_case(&t.nome)
+                    // O nome com espaço no fim, que o MySQL não aceita (sai sem ele, avisado)
+                    || f.nome != f.nome.trim_end() && f.nome.trim_end() == t.nome
+        }) {
             let antigo = t.nome.clone();
             t.nome = f.nome.clone();
             for l in &mut destino.ligacoes {
@@ -813,14 +813,30 @@ fn normalizar_my(texto: &str) -> Vec<String> {
     let mut comandos = Vec::new();
     let mut delimitador = ";".to_string();
     let mut atual = String::new();
+    // Dentro de texto ou de nome entre aspas (um nome com `;` e quebra de linha não fecha o
+    // comando)
+    let mut dentro: Option<char> = None;
     for linha in texto.lines() {
-        if let Some(d) = linha.strip_prefix("DELIMITER ") {
+        if dentro.is_none()
+            && let Some(d) = linha.strip_prefix("DELIMITER ")
+        {
             delimitador = d.trim().to_string();
             continue;
         }
         atual.push_str(linha);
         atual.push('\n');
-        if linha.trim_end().ends_with(&delimitador) {
+        let mut chars = linha.chars();
+        while let Some(ch) = chars.next() {
+            match dentro {
+                Some('\'') if ch == '\\' => {
+                    chars.next();
+                }
+                Some(q) if ch == q => dentro = None,
+                None if matches!(ch, '\'' | '"' | '`') => dentro = Some(ch),
+                _ => {}
+            }
+        }
+        if dentro.is_none() && linha.trim_end().ends_with(&delimitador) {
             let c = atual.trim_end().trim_end_matches(&delimitador).to_string();
             comandos.push(c);
             atual.clear();
@@ -854,12 +870,38 @@ fn normalizar_my(texto: &str) -> Vec<String> {
 fn nome_limpo(n: &str) -> String {
     let n = n.trim_matches(|c| c == '(' || c == ')' || c == ',' || c == ';');
     let sem = n.replace(['"', '`'], "");
-    sem.rsplit('.').next().unwrap_or(&sem).to_lowercase()
+    sem.rsplit('.')
+        .next()
+        .unwrap_or(&sem)
+        .replace('\u{7}', " ")
+        .to_lowercase()
+}
+
+// O espaço dentro de nome entre aspas ("Esquema Ç") não separa palavras
+fn proteger(linha: &str) -> String {
+    let mut dentro: Option<char> = None;
+    linha
+        .chars()
+        .map(|c| match dentro {
+            Some(q) if c == q => {
+                dentro = None;
+                c
+            }
+            Some(_) if c == ' ' => '\u{7}',
+            None if c == '"' || c == '`' => {
+                dentro = Some(c);
+                c
+            }
+            _ => c,
+        })
+        .collect()
 }
 
 // O que o aviso do topo tem de citar para a linha do dump ficar explicada: os nomes do
 // objeto (o mais específico) e, quando a linha não é de criação, o assunto
 fn exigido(linha: &str) -> Vec<String> {
+    let protegido = proteger(linha);
+    let linha = protegido.as_str();
     let p: Vec<&str> = linha.split_whitespace().collect();
     let depois = |chave: &[&str]| -> Option<String> {
         p.windows(chave.len())
@@ -898,6 +940,18 @@ fn exigido(linha: &str) -> Vec<String> {
             p.get(3).map(|n| nome_limpo(n))
         };
         return vec![alvo.unwrap_or_default(), "coment".into()];
+    }
+    // O privilégio padrão: o aviso cita o ALTER DEFAULT PRIVILEGES
+    if maiusc.starts_with("ALTER DEFAULT PRIVILEGES") {
+        return vec!["alter default privileges".into()];
+    }
+    // A função com os argumentos (`f(x integer)`): o nome vai até o parêntese
+    if (maiusc.starts_with("GRANT") || maiusc.starts_with("REVOKE"))
+        && let Some(i) = linha.find(" ON FUNCTION ")
+    {
+        let i = i + " ON FUNCTION ".len();
+        let nome = linha[i..].split('(').next().unwrap_or("");
+        return vec![nome_limpo(nome), "privil".into()];
     }
     if maiusc.starts_with("GRANT") || maiusc.starts_with("REVOKE") {
         let alvo = depois(&["ON", "TABLE"])
@@ -1043,10 +1097,11 @@ fn caminhos(
         (".sql", sql),
         ("editor", erro_editor.map_or(Ok(editor), Err)),
     ];
-    // O .sql que o pg_dump escreve (serial por ALTER TABLE, OWNED BY, \restrict...)
+    // O .sql que o pg_dump/mysqldump escreve (serial por ALTER TABLE, OWNED BY, \restrict,
+    // DELIMITER, /*!50003 ... */...)
     if let Some(d) = pg_dump {
         saida.push((
-            ".sql do pg_dump",
+            ".sql do dump",
             importar::importar(d, "fonte").map(|i| i.diagrama),
         ));
     }
@@ -1078,11 +1133,18 @@ fn levar(
         );
         let _ = std::fs::write(arquivo, &sql);
     }
-    let banco_alvo = "aurafetch_mz_alvo";
+    let banco_alvo = &nome_banco("aurafetch_mz_alvo");
+    let t0 = std::time::Instant::now();
     let _a = criar(destino, banco_alvo);
     let alvo_db = conectar(destino, banco_alvo);
+    let t1 = t0.elapsed();
     r.linhas += 1;
-    for recusado in rodar(&alvo_db, &sql, dialeto) {
+    let recusados_ddl = rodar(&alvo_db, &sql, dialeto);
+    let t2 = t0.elapsed();
+    if std::env::var("AURAFETCH_MZ_TEMPO").is_ok() {
+        eprintln!("TEMPO {rotulo}: criar+conectar {t1:?}, ddl {:?}", t2 - t1);
+    }
+    for recusado in recusados_ddl {
         r.divergencias
             .push(format!("{rotulo}: o DDL não roda: {recusado}"));
     }
@@ -1207,9 +1269,7 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
             ));
         }
     }
-    let bruto = (origem.tipo == TipoBanco::Postgres)
-        .then(|| dump_bruto(origem, &banco_fonte))
-        .flatten();
+    let bruto = dump_bruto(origem, &banco_fonte);
     for (caminho, diagrama) in caminhos(&lido, fonte_sql, bruto.as_deref()) {
         let diagrama = match diagrama {
             Ok(d) => d,
@@ -1459,7 +1519,16 @@ struct PapelDescartavel(Option<Alvo>);
 impl Drop for PapelDescartavel {
     fn drop(&mut self) {
         if let Some(a) = &self.0 {
-            let _ = conectar(a, &a.admin).execute("DROP ROLE IF EXISTS aurafetch_mz_grantee", &[]);
+            let admin = conectar(a, &a.admin);
+            for p in [
+                "aurafetch_mz_grantee",
+                "aurafetch_mz_g1",
+                "aurafetch_mz_g2",
+                "aurafetch_mz_tmp",
+                "\"aurafetch_mz_x\"\"; drop table public.sentinela; --\"",
+            ] {
+                let _ = admin.execute(&format!("DROP ROLE IF EXISTS {p}"), &[]);
+            }
         }
     }
 }
@@ -1488,6 +1557,34 @@ fn matriz_de_fidelidade() {
             FONTE_MY
         };
         fonte(origem, fonte_sql, &destinos, &mut r);
+    }
+    // As fontes da QA r12 (com um papel que o destino não tem)
+    for (tipo, rotulo, sql) in [
+        (
+            TipoBanco::Postgres,
+            "qa12 PG",
+            include_str!("dados/qa12_pg.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa12 r11",
+            include_str!("dados/qa12_r11_pg.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa12 MySQL",
+            include_str!("dados/qa12_my.sql"),
+        ),
+    ] {
+        let Some(origem) = destinos.iter().find(|d| d.tipo == tipo) else {
+            continue;
+        };
+        let outro = destinos.iter().find(|d| d.tipo != tipo);
+        let antes = r.divergencias.len();
+        levar_fonte(origem, outro, sql, &["aurafetch_mz_tmp"], true, &mut r);
+        for d in &mut r.divergencias[antes..] {
+            *d = format!("{rotulo}: {d}");
+        }
     }
     rodar_casos(&destinos, &mut r);
     eprintln!(
@@ -1540,9 +1637,7 @@ fn sonda() {
     eprintln!("SONDA fonte recusou: {:#?}", rodar(&db, &fonte_sql, d));
     let lido = catalogo::ler(&db, tipo, banco).expect("ler");
     let df = dump(&origem, banco);
-    let bruto = (tipo == TipoBanco::Postgres)
-        .then(|| dump_bruto(&origem, banco))
-        .flatten();
+    let bruto = dump_bruto(&origem, banco);
     for (caminho, dg) in caminhos(&lido, &fonte_sql, bruto.as_deref()) {
         let dg = match dg {
             Ok(d) => d,
@@ -1583,3 +1678,650 @@ fn sonda() {
         r.divergencias.join("\n")
     );
 }
+
+// #region Gerador de schemas
+// Teste de propriedade: bancos-fonte sorteados (nomes com caractere especial, schemas vazios ou
+// só com extensão, índices de nome repetido, papéis que não existem no destino, partições com
+// GRANT, comentário de restrição, UNIQUE INVISIBLE...), levados pelos caminhos do app. A regra
+// é a da matriz: o DDL roda sem erro e cada diferença tem aviso no topo. Uma semente fixa e N
+// sorteadas (`AURAFETCH_MZ_SORTEIOS`, `AURAFETCH_MZ_SEMENTE`); a semente sai em cada falha.
+
+// Cada trabalhador do gerador tem os próprios descartáveis (e o próprio papel sumido)
+thread_local! {
+    static TRABALHADOR: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+fn nome_banco(base: &str) -> String {
+    match TRABALHADOR.with(|t| t.get()) {
+        0 => base.to_string(),
+        w => format!("{base}_{w}"),
+    }
+}
+fn papel_sumido() -> String {
+    nome_banco(PAPEL_SUMIDO)
+}
+
+// xorshift64: o mesmo sorteio para a mesma semente
+struct Sorte(u64);
+impl Sorte {
+    fn proximo(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+    fn ate(&mut self, n: usize) -> usize {
+        (self.proximo() % n.max(1) as u64) as usize
+    }
+    fn chance(&mut self, porcento: u64) -> bool {
+        self.proximo() % 100 < porcento
+    }
+    fn um<'a, T>(&mut self, v: &'a [T]) -> &'a T {
+        &v[self.ate(v.len())]
+    }
+    // `n` itens distintos da lista
+    fn varios<'a>(&mut self, v: &[&'a str], n: usize) -> Vec<&'a str> {
+        let mut resto = v.to_vec();
+        let mut saida = Vec::new();
+        while saida.len() < n && !resto.is_empty() {
+            saida.push(resto.remove(self.ate(resto.len())));
+        }
+        saida
+    }
+}
+
+fn q_pg(n: &str) -> String {
+    format!("\"{}\"", n.replace('"', "\"\""))
+}
+fn q_my(n: &str) -> String {
+    format!("`{}`", n.replace('`', "``"))
+}
+
+const PAPEL_SUMIDO: &str = "aurafetch_mz_sumido";
+
+// Um banco-fonte do Postgres sorteado
+fn sortear_pg(s: &mut Sorte) -> String {
+    let sumido = papel_sumido();
+    let mut sql = format!(
+        "DO $$ BEGIN CREATE ROLE aurafetch_mz_grantee NOLOGIN; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$;\n\
+         DO $$ BEGIN CREATE ROLE {sumido} NOLOGIN; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$;\n",
+    );
+    let mut esquemas = vec!["public".to_string()];
+    for e in {
+        let k = s.ate(3);
+        s.varios(&["s_a", "Esquema Ç", "vendas"], k)
+    } {
+        sql.push_str(&format!("CREATE SCHEMA {};\n", q_pg(e)));
+        esquemas.push(e.into());
+    }
+    if s.chance(40) {
+        sql.push_str("CREATE SCHEMA vazio;\n");
+    }
+    let ext_tipo = if s.chance(50) {
+        let (esq, ext) = *s.um(&[
+            ("ext", "citext"),
+            ("Ext Ç", "hstore"),
+            ("public", "pg_trgm"),
+        ]);
+        if esq != "public" {
+            sql.push_str(&format!("CREATE SCHEMA {};\n", q_pg(esq)));
+        }
+        sql.push_str(&format!(
+            "CREATE EXTENSION IF NOT EXISTS {} SCHEMA {};\n",
+            q_pg(ext),
+            q_pg(esq)
+        ));
+        (ext != "pg_trgm" && s.chance(60)).then(|| format!("{}.{}", q_pg(esq), q_pg(ext)))
+    } else {
+        None
+    };
+    let tipos: &[(&str, &[&str])] = &[
+        ("integer", &["", " DEFAULT 0", " DEFAULT 42"]),
+        ("bigint", &["", " DEFAULT 7"]),
+        (
+            "text",
+            &[
+                "",
+                " DEFAULT 'it''s \\ x'",
+                " DEFAULT ''",
+                " DEFAULT 'ação 🐄'",
+            ],
+        ),
+        ("character varying(40)", &["", " DEFAULT 'á'"]),
+        ("numeric(10,2)", &["", " DEFAULT 1.50"]),
+        ("boolean", &["", " DEFAULT true"]),
+        ("timestamp with time zone", &["", " DEFAULT now()"]),
+        ("date", &["", " DEFAULT CURRENT_DATE"]),
+        ("jsonb", &["", " DEFAULT '{}'::jsonb"]),
+        ("uuid", &["", " DEFAULT gen_random_uuid()"]),
+    ];
+    let nomes = [
+        "cliente",
+        "Pedido",
+        "item de venda",
+        "aspas\"dentro",
+        "ação",
+        "café ☕",
+        "order",
+        "traço-x",
+        "Maiúscula",
+    ];
+    let campos = [
+        "nome",
+        "valor",
+        "Data Criação",
+        "obs\"x",
+        "ativo",
+        "código",
+        "quantidade",
+        "order",
+        "x y",
+    ];
+    let papeis = ["aurafetch_mz_grantee", sumido.as_str(), "PUBLIC"];
+    let mut feitas: Vec<(String, String)> = Vec::new();
+    let mut ix_comum: Vec<String> = Vec::new();
+    for (i, nome) in {
+        let k = 1 + s.ate(5);
+        s.varios(&nomes, k)
+    }
+    .into_iter()
+    .enumerate()
+    {
+        let esq = s.um(&esquemas).clone();
+        let t = format!("{}.{}", q_pg(&esq), q_pg(nome));
+        let mut linhas = vec![if s.chance(30) {
+            "id integer GENERATED ALWAYS AS IDENTITY".to_string()
+        } else if s.chance(30) {
+            "id serial".to_string()
+        } else {
+            "id integer NOT NULL".to_string()
+        }];
+        let cs = {
+            let k = 1 + s.ate(4);
+            s.varios(&campos, k)
+        };
+        for c in &cs {
+            let (tipo, padroes) = *s.um(tipos);
+            let nulo = if s.chance(30) { " NOT NULL" } else { "" };
+            linhas.push(format!("{} {tipo}{}{nulo}", q_pg(c), s.um(padroes)));
+        }
+        if let Some(e) = &ext_tipo {
+            linhas.push(format!("extra {e}"));
+        }
+        let pk = if s.chance(40) {
+            format!("{}_chave", nome.replace('"', ""))
+        } else {
+            format!("{nome}_pkey")
+        };
+        linhas.push(format!("CONSTRAINT {} PRIMARY KEY (id)", q_pg(&pk)));
+        let unico = s
+            .chance(40)
+            .then(|| format!("{}_ux{i}", nome.replace('"', "")));
+        if let Some(u) = &unico {
+            linhas.push(format!("CONSTRAINT {} UNIQUE ({})", q_pg(u), q_pg(cs[0])));
+        }
+        if s.chance(30) {
+            linhas.push(format!(
+                "CONSTRAINT {} CHECK (id > 0)",
+                q_pg(&format!("ck_{i}"))
+            ));
+        }
+        if let Some((_, alvo)) = feitas.last().filter(|_| s.chance(40)) {
+            linhas.push(format!(
+                "ref integer REFERENCES {alvo} (id) ON DELETE CASCADE"
+            ));
+        }
+        sql.push_str(&format!(
+            "CREATE TABLE {t} (\n    {}\n);\n",
+            linhas.join(",\n    ")
+        ));
+        // O mesmo nome de índice em schemas diferentes (no Postgres vale)
+        let ix = if !ix_comum.contains(&esq) && s.chance(70) {
+            ix_comum.push(esq.clone());
+            "ix_comum".to_string()
+        } else {
+            format!("ix_{i}")
+        };
+        if s.chance(70) {
+            sql.push_str(&format!(
+                "CREATE INDEX {} ON {t} ({});\n",
+                q_pg(&ix),
+                q_pg(cs[0])
+            ));
+        }
+        if s.chance(50) {
+            sql.push_str(&format!("COMMENT ON TABLE {t} IS 'tabela ''{i}'' ação';\n"));
+        }
+        if s.chance(40) {
+            sql.push_str(&format!(
+                "COMMENT ON COLUMN {t}.{} IS 'campo \\ {i}';\n",
+                q_pg(cs[0])
+            ));
+        }
+        if s.chance(40) {
+            sql.push_str(&format!(
+                "COMMENT ON CONSTRAINT {} ON {t} IS 'a chave';\n",
+                q_pg(&pk)
+            ));
+        }
+        if let Some(u) = unico.as_ref().filter(|_| s.chance(50)) {
+            sql.push_str(&format!(
+                "COMMENT ON CONSTRAINT {} ON {t} IS 'o único';\n",
+                q_pg(u)
+            ));
+        }
+        if s.chance(50) {
+            let p = s.um(&papeis);
+            let papel = if *p == "PUBLIC" {
+                "PUBLIC".to_string()
+            } else {
+                q_pg(p)
+            };
+            sql.push_str(&format!("GRANT SELECT, INSERT ON {t} TO {papel};\n"));
+        }
+        if s.chance(25) {
+            let p = s.um(&papeis[..2]);
+            sql.push_str(&format!(
+                "GRANT UPDATE ({}) ON {t} TO {};\n",
+                q_pg(cs[0]),
+                q_pg(p)
+            ));
+        }
+        if s.chance(25) {
+            let alvo: Vec<String> = {
+                let k = 1 + s.ate(2);
+                s.varios(&papeis, k)
+            }
+            .iter()
+            .map(|p| {
+                if *p == "PUBLIC" {
+                    "PUBLIC".into()
+                } else {
+                    q_pg(p)
+                }
+            })
+            .collect();
+            sql.push_str(&format!(
+                "ALTER TABLE {t} ENABLE ROW LEVEL SECURITY;\nCREATE POLICY {} ON {t} FOR SELECT TO {} USING (id > 0);\n",
+                q_pg(&format!("pol {i}")),
+                alvo.join(", ")
+            ));
+        }
+        feitas.push((esq, t));
+    }
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.parte (id integer NOT NULL, dia date NOT NULL, PRIMARY KEY (id, dia)) PARTITION BY RANGE (dia);\n\
+             CREATE TABLE {esq}.parte_2025 PARTITION OF {esq}.parte FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');\n"
+        ));
+        if s.chance(70) {
+            sql.push_str(&format!(
+                "GRANT SELECT ON {esq}.parte_2025 TO {};\n",
+                q_pg(s.um(&papeis[..2]))
+            ));
+        }
+        if s.chance(50) {
+            sql.push_str(&format!(
+                "COMMENT ON TABLE {esq}.parte_2025 IS 'partição';\n"
+            ));
+        }
+    }
+    for k in 0..s.ate(3) {
+        sql.push_str(&format!(
+            "CREATE SEQUENCE {}.{};\n",
+            q_pg(s.um(&esquemas)),
+            q_pg(&format!("solta {k}"))
+        ));
+    }
+    sql
+}
+
+// Um banco-fonte do MySQL sorteado
+fn sortear_my(s: &mut Sorte) -> String {
+    let tipos: &[(&str, &[&str])] = &[
+        ("INT", &["", " DEFAULT 0", " DEFAULT 42"]),
+        ("BIGINT", &["", " DEFAULT 7"]),
+        (
+            "VARCHAR(40)",
+            &[
+                "",
+                " DEFAULT 'a\\\\b ''x'''",
+                " DEFAULT '🐄'",
+                " DEFAULT (CONCAT('🐄','🐖'))",
+                " DEFAULT 'ação'",
+            ],
+        ),
+        ("DECIMAL(10,2)", &["", " DEFAULT 1.50"]),
+        ("TINYINT(1)", &["", " DEFAULT 1"]),
+        (
+            "DATETIME(3)",
+            &[
+                "",
+                " DEFAULT CURRENT_TIMESTAMP(3)",
+                " DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)",
+            ],
+        ),
+        ("DATE", &[""]),
+        ("JSON", &[""]),
+        ("TEXT", &[""]),
+    ];
+    let nomes = [
+        "cliente",
+        "Pedido",
+        "item venda",
+        "aspas`dentro",
+        "ação",
+        "order",
+        "traço-x",
+        "Maiúscula",
+    ];
+    let campos = [
+        "nome",
+        "valor",
+        "Data Criação",
+        "ativo",
+        "código",
+        "quantidade",
+        "order",
+        "x y",
+    ];
+    let mut sql = String::new();
+    let mut feitas: Vec<String> = Vec::new();
+    for (i, nome) in {
+        let k = 1 + s.ate(5);
+        s.varios(&nomes, k)
+    }
+    .into_iter()
+    .enumerate()
+    {
+        let t = q_my(nome);
+        let mut linhas = vec!["`id` INT NOT NULL AUTO_INCREMENT".to_string()];
+        let cs = {
+            let k = 1 + s.ate(4);
+            s.varios(&campos, k)
+        };
+        let mut texto = None;
+        let mut json = None;
+        for c in &cs {
+            let (tipo, padroes) = *s.um(tipos);
+            let nulo = if s.chance(30) { " NOT NULL" } else { "" };
+            let coment = if s.chance(20) {
+                " COMMENT 'it''s ação'"
+            } else {
+                ""
+            };
+            linhas.push(format!("{} {tipo}{nulo}{}{coment}", q_my(c), s.um(padroes)));
+            if tipo == "VARCHAR(40)" {
+                texto.get_or_insert(*c);
+            }
+            if tipo == "JSON" {
+                json.get_or_insert(*c);
+            }
+        }
+        linhas.push("PRIMARY KEY (`id`)".into());
+        // O mesmo nome de índice em toda tabela (no MySQL vale; no Postgres não)
+        if let Some(c) = texto {
+            let inv = if s.chance(40) { " INVISIBLE" } else { "" };
+            if s.chance(50) {
+                linhas.push(format!("UNIQUE KEY `ux_comum` ({}){inv}", q_my(c)));
+            } else {
+                linhas.push(format!("KEY `ix_comum` ({}){inv}", q_my(c)));
+            }
+            if s.chance(40) {
+                linhas.push(format!("KEY `ix_f{i}` ((LOWER({})))", q_my(c)));
+            }
+        }
+        if let Some(c) = json.filter(|_| s.chance(60)) {
+            linhas.push(format!(
+                "KEY `ix_j{i}` ((CAST({}->>'$.k' AS CHAR(20))))",
+                q_my(c)
+            ));
+        }
+        if s.chance(30) {
+            linhas.push("`n` INT DEFAULT 0".into());
+            linhas.push(format!("CONSTRAINT `ck_{i}` CHECK (`n` >= 0)"));
+        }
+        if let Some(alvo) = feitas.last().filter(|_| s.chance(40)) {
+            linhas.push("`ref` INT".into());
+            linhas.push(format!(
+                "CONSTRAINT `fk_{i}` FOREIGN KEY (`ref`) REFERENCES {alvo} (`id`) ON DELETE CASCADE"
+            ));
+        }
+        let coment = if s.chance(40) {
+            " COMMENT='tabela ''x'' ação'"
+        } else {
+            ""
+        };
+        sql.push_str(&format!(
+            "CREATE TABLE {t} (\n    {}\n){coment};\n",
+            linhas.join(",\n    ")
+        ));
+        feitas.push(t);
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE `parte` (`id` INT NOT NULL, `dia` DATE NOT NULL, PRIMARY KEY (`id`, `dia`)) \
+             PARTITION BY RANGE (YEAR(`dia`)) (PARTITION p2024 VALUES LESS THAN (2025), PARTITION pmax VALUES LESS THAN MAXVALUE);\n",
+        );
+    }
+    sql
+}
+
+// Um sorteio: monta a fonte, lê e leva pelos caminhos (o oráculo no mesmo dialeto; no outro,
+// a mesma comparação objeto a objeto). Devolve as falhas, cada uma com a semente
+fn um_sorteio(origem: &Alvo, outro: Option<&Alvo>, semente: u64, completo: bool) -> Vec<String> {
+    let mut s = Sorte(semente | 1);
+    let pg = origem.tipo == TipoBanco::Postgres;
+    let fonte_sql = if pg {
+        sortear_pg(&mut s)
+    } else {
+        sortear_my(&mut s)
+    };
+    let mut r = Resultado {
+        linhas: 0,
+        divergencias: Vec::new(),
+        diferencas_dump: 0,
+        orfas: 0,
+    };
+    levar_fonte(
+        origem,
+        outro,
+        &fonte_sql,
+        &[&papel_sumido()],
+        completo,
+        &mut r,
+    );
+    if !r.divergencias.is_empty()
+        && let Ok(pasta) = std::env::var("AURAFETCH_MZ_DDL")
+    {
+        let _ = std::fs::write(
+            format!("{pasta}/ger_{}_{semente}.sql", nome_do(origem.tipo)),
+            &fonte_sql,
+        );
+    }
+    let rotulo = nome_do(origem.tipo);
+    r.divergencias
+        .into_iter()
+        .map(|d| format!("{rotulo} semente {semente}: {d}"))
+        .collect()
+}
+
+// Monta a fonte, lê, some com os papéis que o destino não tem e leva pelos caminhos (todos com
+// `completo`; senão catálogo, .sql e .sql do dump)
+fn levar_fonte(
+    origem: &Alvo,
+    outro: Option<&Alvo>,
+    fonte_sql: &str,
+    sumidos: &[&str],
+    completo: bool,
+    r: &mut Resultado,
+) {
+    let pg = origem.tipo == TipoBanco::Postgres;
+    let dialeto = if pg {
+        Dialeto::Postgres
+    } else {
+        Dialeto::Mysql
+    };
+    let banco = &nome_banco("aurafetch_mz_ger_fonte");
+    let _l = criar(origem, banco);
+    let db = conectar(origem, banco);
+    let recusados = rodar(&db, fonte_sql, dialeto);
+    if !recusados.is_empty() {
+        r.divergencias
+            .push(format!("a fonte não montou: {recusados:?}"));
+    }
+    let lido = match catalogo::ler(&db, origem.tipo, banco) {
+        Ok(d) => d,
+        Err(e) => {
+            r.divergencias.push(format!("não leu a fonte: {e}"));
+            return;
+        }
+    };
+    let df = dump(origem, banco);
+    let bruto = dump_bruto(origem, banco);
+    // O papel que o destino não tem: some antes do DDL rodar
+    if pg {
+        for p in sumidos {
+            let _ = db.execute(&format!("DROP OWNED BY {p}"), &[]);
+            let _ =
+                conectar(origem, &origem.admin).execute(&format!("DROP ROLE IF EXISTS {p}"), &[]);
+        }
+    }
+    for (caminho, dg) in caminhos(&lido, fonte_sql, bruto.as_deref()) {
+        if !completo && !matches!(caminho, "catálogo" | ".sql" | ".sql do dump") {
+            continue;
+        }
+        let dg = match dg {
+            Ok(d) => d,
+            Err(e) => {
+                r.divergencias
+                    .push(format!("{caminho}: o caminho falhou: {e}"));
+                continue;
+            }
+        };
+        levar(
+            &format!("ger {caminho}"),
+            &dg,
+            &lido,
+            true,
+            origem,
+            df.as_deref(),
+            r,
+        );
+        if let Some(a) = outro.filter(|_| completo || caminho == "catálogo") {
+            levar(
+                &format!("ger {caminho} → {}", nome_do(a.tipo)),
+                &dg,
+                &lido,
+                false,
+                a,
+                None,
+                r,
+            );
+        }
+    }
+}
+
+#[test]
+fn gerador_de_schemas() {
+    let pg = alvo(TipoBanco::Postgres);
+    let my = alvo(TipoBanco::Mysql);
+    let _papel = PapelDescartavel(alvo(TipoBanco::Postgres));
+    let _sumido = Sumido(alvo(TipoBanco::Postgres));
+    let n: u64 = std::env::var("AURAFETCH_MZ_SORTEIOS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    let base: u64 = std::env::var("AURAFETCH_MZ_SEMENTE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(1)
+        });
+    eprintln!("GERADOR: semente base {base}, {n} sorteios por dialeto (mais a fixa)");
+    let mut falhas = Vec::new();
+    let mut sorteios = 0;
+    for (origem, outro) in [(pg.as_ref(), my.as_ref()), (my.as_ref(), pg.as_ref())] {
+        let Some(origem) = origem else { continue };
+        if std::env::var("AURAFETCH_MZ_DIALETO").is_ok_and(|d| d != nome_do(origem.tipo)) {
+            continue;
+        }
+        let mut sementes = vec![0x5EED_u64];
+        let mut gerador = Sorte(base | 1);
+        sementes.extend((0..n).map(|_| gerador.proximo()));
+        // Para repetir uma falha: só a semente dada
+        if let Some(so) = std::env::var("AURAFETCH_MZ_SO")
+            .ok()
+            .and_then(|v| v.parse().ok())
+        {
+            sementes = vec![so];
+        }
+        // Os sorteios em paralelo (`AURAFETCH_MZ_PARALELO`), cada trabalhador com os seus bancos
+        let paralelo: usize = std::env::var("AURAFETCH_MZ_PARALELO")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(4)
+            .max(1);
+        let fila = std::sync::Mutex::new(sementes.into_iter().enumerate().collect::<Vec<_>>());
+        let achadas = std::sync::Mutex::new(Vec::new());
+        std::thread::scope(|escopo| {
+            for w in 1..=paralelo {
+                let (fila, achadas) = (&fila, &achadas);
+                escopo.spawn(move || {
+                    TRABALHADOR.with(|t| t.set(w));
+                    loop {
+                        let Some((k, semente)) = fila.lock().unwrap().pop() else {
+                            break;
+                        };
+                        let f = um_sorteio(origem, outro, semente, k == 0);
+                        if !f.is_empty() {
+                            eprintln!("GERADOR falhou: {}", f.join("\n"));
+                        }
+                        achadas.lock().unwrap().push(f);
+                    }
+                });
+            }
+        });
+        for f in achadas.into_inner().unwrap() {
+            sorteios += 1;
+            falhas.extend(f);
+        }
+    }
+    let sementes_com_falha: std::collections::BTreeSet<&str> =
+        falhas.iter().filter_map(|f| f.split(':').next()).collect();
+    eprintln!(
+        "GERADOR: {sorteios} sorteios, {} com falha, {} falhas",
+        sementes_com_falha.len(),
+        falhas.len()
+    );
+    assert!(
+        falhas.is_empty(),
+        "{} falha(s):\n{}",
+        falhas.len(),
+        falhas.join("\n")
+    );
+}
+
+// O papel que some no meio do sorteio, apagado no fim se sobrar
+struct Sumido(Option<Alvo>);
+impl Drop for Sumido {
+    fn drop(&mut self) {
+        if let Some(a) = &self.0 {
+            let admin = conectar(a, &a.admin);
+            for w in 0..=64 {
+                let p = if w == 0 {
+                    PAPEL_SUMIDO.to_string()
+                } else {
+                    format!("{PAPEL_SUMIDO}_{w}")
+                };
+                let _ = admin.execute(&format!("DROP ROLE IF EXISTS {p}"), &[]);
+            }
+        }
+    }
+}
+// #endregion

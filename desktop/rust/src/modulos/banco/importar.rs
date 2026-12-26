@@ -30,6 +30,19 @@ enum Pedaco {
 thread_local! {
     // O que a importação leu e o diagrama não guardou (vai para os avisos do diagrama)
     static AVISOS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    // O script é do MySQL (o nome do CHECK sem nome sai marcado, para o MySQL numerar)
+    static SCRIPT_MYSQL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+// O CHECK sem nome: no MySQL, marcado (vira `tabela_chk_N` no fim, na ordem); senão o nome do
+// Postgres
+const AUTOMATICO: &str = "\u{1}auto\u{1}";
+fn nome_de_check(nome: String) -> String {
+    if SCRIPT_MYSQL.with(|m| m.get()) {
+        format!("{AUTOMATICO}{nome}")
+    } else {
+        nome
+    }
 }
 
 // Guarda um aviso da importação
@@ -61,6 +74,162 @@ fn e_view(comando: &[Pedaco]) -> bool {
         }
     }
     false
+}
+
+// ALTER DEFAULT PRIVILEGES [FOR ROLE r] [IN SCHEMA s] GRANT privs ON TABLES TO papéis [WITH
+// GRANT OPTION]: guardado para as tabelas que vêm depois (o FOR ROLE fica como quem roda)
+fn guardar_padrao(comando: &[Pedaco], padroes: &mut Vec<(String, Vec<Pedaco>, Vec<Pedaco>)>) {
+    let posicao = |w: &str| {
+        comando
+            .iter()
+            .position(|p| palavra(p).as_deref() == Some(w))
+    };
+    let (Some(g), Some(on), Some(to)) = (posicao("GRANT"), posicao("ON"), posicao("TO")) else {
+        return;
+    };
+    if comando.get(on + 1).and_then(palavra).as_deref() != Some("TABLES") || !(g < on && on < to) {
+        return;
+    }
+    let schema = comando
+        .windows(3)
+        .find(|w| {
+            palavra(&w[0]).as_deref() == Some("IN") && palavra(&w[1]).as_deref() == Some("SCHEMA")
+        })
+        .map(|w| texto_de(&w[2]))
+        .unwrap_or_default();
+    padroes.push((
+        schema,
+        comando[g + 1..on].to_vec(),
+        comando[to + 1..].to_vec(),
+    ));
+}
+
+// Os privilégios padrão na tabela recém-criada (pelo mesmo caminho do GRANT)
+fn privilegios_padrao(
+    padroes: &[(String, Vec<Pedaco>, Vec<Pedaco>)],
+    schema: &str,
+    nome: &str,
+    diagrama: &mut Diagrama,
+) {
+    let esquema = if schema.is_empty() { "public" } else { schema };
+    for (s, privs, papeis) in padroes {
+        if !s.is_empty() && s != esquema {
+            continue;
+        }
+        let mut grant = vec![Pedaco::Palavra("GRANT".into())];
+        grant.extend(privs.iter().cloned());
+        grant.push(Pedaco::Palavra("ON".into()));
+        grant.push(Pedaco::Palavra("TABLE".into()));
+        if !schema.is_empty() {
+            grant.push(Pedaco::Citado(schema.into()));
+            grant.push(Pedaco::Simbolo('.'));
+        }
+        grant.push(Pedaco::Citado(nome.into()));
+        grant.push(Pedaco::Palavra("TO".into()));
+        grant.extend(papeis.iter().cloned());
+        conceder(&grant, diagrama);
+    }
+}
+
+// O tipo e o nome de gatilho, evento ou rotina no começo de um CREATE (depois de OR REPLACE,
+// DEFINER=..., SQL SECURITY ...); outro CREATE (CAST com FUNCTION no meio) não é
+fn tipo_de_rotina(comando: &[Pedaco]) -> Option<(&'static str, String)> {
+    let mut k = 1;
+    while k < comando.len().min(24) {
+        let w = palavra(&comando[k]);
+        let (rotulo, pula) = match w.as_deref() {
+            Some("TRIGGER") => ("gatilhos (TRIGGER)", 1),
+            Some("EVENT") if comando.get(k + 1).and_then(palavra).as_deref() == Some("TRIGGER") => {
+                ("gatilhos de evento (EVENT TRIGGER)", 2)
+            }
+            Some("EVENT") => ("eventos (EVENT)", 1),
+            Some("PROCEDURE") => ("procedimentos (PROCEDURE)", 1),
+            Some("FUNCTION") => ("funções (FUNCTION)", 1),
+            Some(
+                "OR" | "REPLACE" | "DEFINER" | "SQL" | "SECURITY" | "INVOKER" | "AGGREGATE"
+                | "CONSTRAINT",
+            ) => {
+                k += 1;
+                continue;
+            }
+            // O usuário do DEFINER (`root`@`%`, CURRENT_USER)
+            None if matches!(
+                comando[k],
+                Pedaco::Simbolo('=' | '@') | Pedaco::Citado(_) | Pedaco::Texto(_)
+            ) =>
+            {
+                k += 1;
+                continue;
+            }
+            Some("CURRENT_USER") => {
+                k += 1;
+                continue;
+            }
+            _ => return None,
+        };
+        let resto = comando.get(k + pula..).unwrap_or(&[]);
+        let nome = match nome_qualificado(resto) {
+            Some((s, n, _)) if !s.is_empty() => format!("{s}.{n}"),
+            Some((_, n, _)) => n,
+            None => resto.first().map(texto_de).unwrap_or_default(),
+        };
+        return Some((rotulo, nome));
+    }
+    None
+}
+
+// MySQL: o que vem com outro DELIMITER (gatilho, rotina e evento, com `;` no corpo) sai do
+// texto, avisado pelo tipo e pelo nome
+fn sem_delimitador(sql: &str) -> String {
+    let mut saida = String::with_capacity(sql.len());
+    let mut delimitador = ";".to_string();
+    let mut atual = String::new();
+    let mut fora: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+    for linha in sql.split_inclusive('\n') {
+        let t = linha.trim();
+        if t.len() > 10 && t[..10].eq_ignore_ascii_case("DELIMITER ") {
+            delimitador = t[10..].trim().to_string();
+            continue;
+        }
+        if delimitador == ";" {
+            saida.push_str(linha);
+            continue;
+        }
+        atual.push_str(linha);
+        if !atual.trim_end().ends_with(delimitador.as_str()) {
+            continue;
+        }
+        let comando = std::mem::take(&mut atual);
+        let pedacos = tokens(&comando, true).unwrap_or_default();
+        let tipo = tipo_de_rotina(&pedacos);
+        match tipo {
+            Some((rotulo, nome)) => fora.entry(rotulo).or_default().push(nome),
+            None if comando
+                .trim()
+                .trim_end_matches(delimitador.as_str())
+                .trim()
+                .is_empty() => {}
+            None => fora
+                .entry("comandos com outro DELIMITER")
+                .or_default()
+                .push(
+                    comando
+                        .split_whitespace()
+                        .take(6)
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                ),
+        }
+    }
+    saida.push_str(&atual);
+    for (rotulo, nomes) in fora {
+        avisar(format!(
+            "{rotulo} do .sql, que o diagrama não guarda (não vão no DDL) ({}): {}",
+            nomes.len(),
+            nomes.join("; ")
+        ));
+    }
+    saida
 }
 
 // O dialeto do script pelos sinais dele: crase, ENGINE= e AUTO_INCREMENT são do MySQL; `::`,
@@ -144,6 +313,12 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         ));
     }
     let mysql = dialeto_do_script(sql) == "mysql";
+    SCRIPT_MYSQL.with(|m| m.set(mysql));
+    let sem_meta = if mysql {
+        sem_delimitador(&sem_meta)
+    } else {
+        sem_meta
+    };
     let pedacos = agrupar(&mut tokens(&sem_meta, mysql)?.into_iter())?;
     let mut diagrama = Diagrama {
         nome: nome.to_string(),
@@ -155,6 +330,9 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     let mut usadas: Vec<String> = Vec::new();
     let mut fora: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let mut sequencias: Vec<(String, Option<i64>, Option<i64>)> = Vec::new();
+    // ALTER DEFAULT PRIVILEGES ... GRANT ... ON TABLES: valem para as tabelas criadas depois
+    // (o schema, ou "" para todos; o GRANT sem o alvo)
+    let mut padroes: Vec<(String, Vec<Pedaco>, Vec<Pedaco>)> = Vec::new();
     for comando in pedacos
         .split(|p| *p == Pedaco::Simbolo(';'))
         .filter(|c| !c.is_empty())
@@ -167,7 +345,20 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             | ["CREATE", "TEMPORARY", "TABLE", ..]
             | ["CREATE", "TEMP", "TABLE", ..]
             | ["CREATE", "UNLOGGED", "TABLE", ..] => {
+                let antes_tabelas = diagrama.tabelas.last().map(|t| t.id());
                 criar_tabela(comando, &mut diagrama)?;
+                let nova = diagrama
+                    .tabelas
+                    .last()
+                    .map(|t| (t.schema.clone(), t.nome.clone()));
+                if let Some((schema, nome)) = nova.filter(|(s, n)| Some(id(s, n)) != antes_tabelas)
+                {
+                    privilegios_padrao(&padroes, &schema, &nome, &mut diagrama);
+                }
+            }
+            ["ALTER", "DEFAULT", "PRIVILEGES", ..] => {
+                guardar_padrao(comando, &mut padroes);
+                pulados += 1;
             }
             ["ALTER", "TABLE", ..] => {
                 if !alterar_tabela(comando, &mut diagrama) {
@@ -228,7 +419,18 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                 }
             }
             // O schema sai das tabelas e tipos que estão nele
-            ["CREATE", "SCHEMA", ..] => {}
+            // O schema entra mesmo vazio (o DDL o cria)
+            ["CREATE", "SCHEMA", ..] => {
+                let mut resto = &comando[2..];
+                if resto.first().and_then(palavra).as_deref() == Some("IF") {
+                    resto = &resto[3.min(resto.len())..];
+                }
+                if let Some(n) = resto.first().map(texto_de).filter(|n| !n.is_empty())
+                    && !diagrama.schemas.contains(&n)
+                {
+                    diagrama.schemas.push(n);
+                }
+            }
             // A view entra como view (o DDL avisa que não a cria), em vez de sumir
             // (o mysqldump escreve `CREATE ALGORITHM=... DEFINER=... SQL SECURITY ... VIEW`)
             ["CREATE", ..] if e_view(comando) => {
@@ -236,12 +438,17 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     .iter()
                     .position(|p| palavra(p).as_deref() == Some("VIEW"))
                     .map_or(comando.len(), |i| i + 1);
+                let materializada = comando
+                    .iter()
+                    .take(depois)
+                    .any(|p| palavra(p).as_deref() == Some("MATERIALIZED"));
                 if let Some((schema, nome, _)) = nome_qualificado(&comando[depois..]) {
                     diagrama.tabelas.retain(|t| t.id() != id(&schema, &nome));
                     diagrama.tabelas.push(Tabela {
                         schema,
                         nome,
                         view: true,
+                        materializada,
                         ..Default::default()
                     });
                 } else {
@@ -274,7 +481,18 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             _ => pulados += 1,
         }
         if pulados > antes {
-            let chave = if matches!(
+            // O tipo do objeto (o mysqldump põe DEFINER=... antes): gatilho, evento, rotina
+            let tipo_objeto = tipo_de_rotina(comando);
+            let chave = if let (Some("CREATE"), Some((rotulo, nome))) =
+                (inicio.first().copied(), &tipo_objeto)
+            {
+                fora.entry(format!(
+                    "{rotulo} do .sql, que o diagrama não guarda (não vão no DDL)"
+                ))
+                .or_default()
+                .push(nome.clone());
+                continue;
+            } else if matches!(
                 inicio.first(),
                 Some(&("SET" | "USE" | "BEGIN" | "COMMIT" | "START" | "SELECT"))
             ) {
@@ -295,9 +513,9 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     }
     for (chave, lista) in fora {
         let n = lista.len();
-        let mut mostra: Vec<String> = lista.into_iter().take(5).collect();
-        if n > 5 {
-            mostra.push(format!("e mais {}", n - 5));
+        let mut mostra: Vec<String> = lista.into_iter().take(50).collect();
+        if n > 50 {
+            mostra.push(format!("e mais {}", n - 50));
         }
         avisar(format!("{chave} ({n}): {}", mostra.join("; ")));
     }
@@ -305,6 +523,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
         return Err("o arquivo não tem nenhum CREATE TABLE.".into());
     }
     resolver_referencias(&mut diagrama);
+    let mut soltas: Vec<String> = Vec::new();
     for (nome, inicio, passo) in &sequencias {
         let usada = diagrama
             .tabelas
@@ -317,9 +536,7 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             })
             || usadas.contains(&nome.to_lowercase());
         if !usada {
-            avisar(format!(
-                "sequência {nome}: nenhum campo a usa e ela não vai no DDL"
-            ));
+            soltas.push(nome.clone());
         }
         for c in diagrama
             .tabelas
@@ -332,16 +549,84 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             }
         }
     }
+    // As sequências soltas numa linha só (como o catálogo), com "e mais N"
+    if !soltas.is_empty() {
+        let n = soltas.len();
+        soltas.sort();
+        if n > 50 {
+            soltas.truncate(50);
+            soltas.push(format!("e mais {}", n - 50));
+        }
+        avisar(format!(
+            "sequências que nenhum campo usa (não vão no DDL): {}",
+            soltas.join(", ")
+        ));
+    }
     diagrama.origem = dialeto_do_script(sql).into();
-    // MySQL: o CHECK sem nome é `tabela_chk_N` (o nome que o MySQL dá)
+    // MySQL: o índice que o próprio MySQL cria para a FK (mesmo nome e campos, que o
+    // mysqldump escreve como KEY) é da FK, como no catálogo
+    if diagrama.origem == "mysql" {
+        let fks: Vec<(String, String, Vec<String>)> = diagrama
+            .ligacoes
+            .iter()
+            .map(|l| (l.de.clone(), l.nome.clone(), l.de_colunas.clone()))
+            .collect();
+        for t in &mut diagrama.tabelas {
+            let tid = t.id();
+            t.indices.retain(|i| {
+                i.unico
+                    || !fks
+                        .iter()
+                        .any(|(de, nome, cols)| *de == tid && *nome == i.nome && *cols == i.colunas)
+            });
+        }
+    }
+    // MySQL: o CHECK sem nome (de campo ou da tabela) é `tabela_chk_N`, na ordem em que
+    // aparece (o nome que o MySQL dá)
     if diagrama.origem == "mysql" {
         for t in &mut diagrama.tabelas {
             let mut n = 0;
-            for (i, r) in t.regras.iter_mut().enumerate() {
-                if r.nome == format!("{}_check{}", t.nome, i + 1) {
+            for r in t.regras.iter_mut() {
+                if r.nome.starts_with(AUTOMATICO) {
                     n += 1;
                     r.nome = format!("{}_chk_{n}", t.nome);
                 }
+            }
+        }
+        // A FK sem nome é `tabela_ibfk_N`; e o MySQL cria para ela um índice com o nome do
+        // primeiro campo, se nenhum índice começa pelos campos dela
+        let mut por_tabela: std::collections::BTreeMap<String, usize> = Default::default();
+        let mut implicitos: Vec<(String, Vec<String>)> = Vec::new();
+        for l in diagrama.ligacoes.iter_mut().filter(|l| !l.inferida) {
+            if l.nome.is_empty() {
+                let n = por_tabela.entry(l.de.clone()).or_default();
+                *n += 1;
+                let tabela = l.de.rsplit('.').next().unwrap_or(&l.de).to_string();
+                l.nome = format!("{tabela}_ibfk_{n}");
+                implicitos.push((l.de.clone(), l.de_colunas.clone()));
+            }
+        }
+        for (de, cols) in implicitos {
+            let Some(t) = diagrama.tabelas.iter_mut().find(|t| t.id() == de) else {
+                continue;
+            };
+            let coberto = t.indices.iter().any(|i| i.colunas.starts_with(&cols))
+                || {
+                    let pk: Vec<String> = t
+                        .colunas
+                        .iter()
+                        .filter(|c| c.pk)
+                        .map(|c| c.nome.clone())
+                        .collect();
+                    pk.starts_with(&cols)
+                }
+                || cols.len() == 1 && t.colunas.iter().any(|c| c.unico && c.nome == cols[0]);
+            if !coberto && let Some(primeiro) = cols.first() {
+                t.indices.push(Indice {
+                    nome: primeiro.clone(),
+                    colunas: cols.clone(),
+                    ..Default::default()
+                });
             }
         }
     }
@@ -356,6 +641,16 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             if (t.starts_with("enum") || t.starts_with("set")) && c.tipo.contains('\\') {
                 c.tipo = c.tipo.replace('\\', "\\\\");
             }
+        }
+    }
+    // A marca do CHECK sem nome não sai da importação
+    for r in diagrama
+        .tabelas
+        .iter_mut()
+        .flat_map(|t| t.regras.iter_mut())
+    {
+        if let Some(n) = r.nome.strip_prefix(AUTOMATICO) {
+            r.nome = n.to_string();
         }
     }
     diagrama.avisos = AVISOS.with(|a| std::mem::take(&mut *a.borrow_mut()));
@@ -391,6 +686,61 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
         };
         diagrama.tabelas.retain(|t| t.id() != tabela.id());
         diagrama.tabelas.push(tabela);
+        return Ok(());
+    }
+    // MySQL: CREATE TABLE nova LIKE outra — a cópia da estrutura (campos, índices, CHECK com
+    // nome novo, comentários); as FKs e o contador do AUTO_INCREMENT não vêm
+    if depois.first().and_then(palavra).as_deref() == Some("LIKE")
+        && let Some((ls, ln, _)) = nome_qualificado(&depois[1..])
+    {
+        let alvo = id(&ls, &ln);
+        let Some(mut copia) = diagrama
+            .tabelas
+            .iter()
+            .find(|t| t.id() == alvo || (ls.is_empty() && t.nome.eq_ignore_ascii_case(&ln)))
+            .cloned()
+        else {
+            avisar(format!(
+                "{}: copia {alvo} (LIKE), que não está no .sql; ficou de fora",
+                id(&schema, &nome)
+            ));
+            return Ok(());
+        };
+        let original = copia.nome.clone();
+        copia.schema = schema;
+        copia.nome = nome;
+        // O MySQL numera os CHECK da cópia na ordem dos nomes da original
+        // (o CHECK sem nome da original já com o nome que o MySQL deu: `original_chk_N`)
+        let mut n = 0;
+        let mut com_nome: Vec<(String, Regra)> = copia
+            .regras
+            .drain(..)
+            .map(|r| {
+                let nome = if r.nome.starts_with(AUTOMATICO) {
+                    n += 1;
+                    format!("{}_chk_{n}", copia.nome)
+                } else {
+                    r.nome.clone()
+                };
+                (nome, r)
+            })
+            .collect();
+        com_nome.sort_by(|a, b| a.0.cmp(&b.0));
+        copia.regras = com_nome.into_iter().map(|(_, r)| r).collect();
+        for (i, r) in copia.regras.iter_mut().enumerate() {
+            r.nome = nome_de_check(format!("{}_check{}", copia.nome, i + 1));
+        }
+        for c in &mut copia.colunas {
+            c.seq_atual = None;
+        }
+        // O índice de expressão leva a definição com o nome da tabela: o da cópia
+        let de = format!(" ON {} (", juntar(&[Pedaco::Citado(original)]));
+        let para = format!(" ON {} (", juntar(&[Pedaco::Citado(copia.nome.clone())]));
+        for i in &mut copia.indices {
+            i.definicao = i.definicao.replacen(&de, &para, 1);
+        }
+        diagrama.tabelas.retain(|t| t.id() != copia.id());
+        diagrama.tabelas.push(copia);
         return Ok(());
     }
     let Some(Pedaco::Grupo(corpo)) = depois.first() else {
@@ -511,6 +861,29 @@ fn criar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> Result<(), Strin
             tabela.regras.extend(regras);
         }
     }
+    // A PK num campo herdado (`PRIMARY KEY (a)` com `a` da mãe): vale depois da herança
+    if !tabela.herda.is_empty() {
+        for definicao in corpo.split(|p| *p == Pedaco::Simbolo(',')) {
+            let d = if definicao.first().and_then(palavra).as_deref() == Some("CONSTRAINT") {
+                definicao.get(2..).unwrap_or(&[])
+            } else {
+                definicao
+            };
+            if d.first().and_then(palavra).as_deref() != Some("PRIMARY") {
+                continue;
+            }
+            for n in colunas_do_grupo(d) {
+                if let Some(c) = tabela
+                    .colunas
+                    .iter_mut()
+                    .find(|c| c.nome.eq_ignore_ascii_case(&n))
+                {
+                    c.pk = true;
+                    c.nulo = false;
+                }
+            }
+        }
+    }
     opcoes_da_tabela(&opcoes, &mut tabela);
     diagrama.tabelas.retain(|t| t.id() != tabela.id());
     diagrama.tabelas.push(tabela);
@@ -623,6 +996,13 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
     let chave = palavra(&def[0]).unwrap_or_default();
     match chave.as_str() {
         "PRIMARY" => {
+            // O nome que não é o padrão (`tabela_pkey`; o MySQL não guarda nome de PK)
+            if !nome_restricao.is_empty()
+                && nome_restricao
+                    != crate::modulos::banco::ddl::nome_pg(&format!("{}_pkey", tabela.nome))
+            {
+                tabela.pk_nome = nome_restricao.clone();
+            }
             for nome in colunas_do_grupo(def) {
                 if let Some(c) = tabela
                     .colunas
@@ -652,7 +1032,10 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
             let padrao = nome.is_empty()
                 || nomes.len() == 1
                     && (nome == format!("{}_{}_key", tabela.nome, nomes[0]) || nome == nomes[0]);
-            if let ([unica], true) = (nomes.as_slice(), padrao)
+            let invisivel = def
+                .iter()
+                .any(|p| palavra(p).as_deref() == Some("INVISIBLE"));
+            if let ([unica], true, false) = (nomes.as_slice(), padrao, invisivel)
                 && let Some(c) = tabela
                     .colunas
                     .iter_mut()
@@ -669,6 +1052,7 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
                     colunas: nomes,
                     unico: true,
                     restricao: true,
+                    invisivel,
                     ..Default::default()
                 });
             }
@@ -681,7 +1065,7 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
         "CHECK" => {
             if let Some(Pedaco::Grupo(g)) = def.get(1) {
                 let nome = if nome_restricao.is_empty() {
-                    format!("{}_check{}", tabela.nome, tabela.regras.len() + 1)
+                    nome_de_check(format!("{}_check{}", tabela.nome, tabela.regras.len() + 1))
                 } else {
                     nome_restricao
                 };
@@ -826,6 +1210,8 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
         "COLLATE",
         "CHARACTER",
         "ON",
+        "STORAGE",
+        "COMPRESSION",
     ];
     // CHARACTER só encerra o tipo em `CHARACTER SET` (senão é `character varying(n)`)
     let encerra = |def: &[Pedaco], j: usize| {
@@ -839,6 +1225,7 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
         .unwrap_or(def.len());
     coluna.tipo = juntar(&def[1..fim_do_tipo]);
     let mut i = fim_do_tipo;
+    let mut restricao: Option<String> = None;
     while i < def.len() {
         match palavra(&def[i]).as_deref() {
             Some("NOT") => {
@@ -850,6 +1237,18 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 coluna.nulo = false;
             }
             Some("UNIQUE") => coluna.unico = true,
+            // Postgres: STORAGE / COMPRESSION do campo, como no ALTER COLUMN SET
+            Some(w @ ("STORAGE" | "COMPRESSION")) => {
+                if let Some(v) = def.get(i + 1).map(texto_de).filter(|v| !v.is_empty()) {
+                    let v = v.to_lowercase();
+                    if w == "STORAGE" {
+                        coluna.armazenamento = v;
+                    } else {
+                        coluna.compressao = v;
+                    }
+                    i += 1;
+                }
+            }
             // COLLATE nome: fica no tipo (como o catálogo lê)
             Some("COLLATE") => {
                 if let Some(p @ (Pedaco::Palavra(_) | Pedaco::Citado(_))) = def.get(i + 1) {
@@ -946,7 +1345,9 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
             Some("CHECK") => {
                 if let Some(Pedaco::Grupo(g)) = def.get(i + 1) {
                     tabela.regras.push(Regra {
-                        nome: format!("{}_{}_check", tabela.nome, nome),
+                        nome: restricao.take().unwrap_or_else(|| {
+                            nome_de_check(format!("{}_{}_check", tabela.nome, nome))
+                        }),
                         expressao: juntar(g),
                         ..Default::default()
                     });
@@ -954,7 +1355,11 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                 }
             }
             Some("NULL") | Some("KEY") => {}
-            Some("CONSTRAINT") => i += 1,
+            // O nome da restrição do campo (`CONSTRAINT x CHECK (...)`)
+            Some("CONSTRAINT") => {
+                restricao = def.get(i + 1).map(texto_de).filter(|n| !n.is_empty());
+                i += 1;
+            }
             Some("INVISIBLE") => coluna.invisivel = true,
             Some("VISIBLE") => {}
             Some("SRID") => {
@@ -1084,6 +1489,12 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
         Some("PRIMARY") => {
             let nomes = colunas_do_grupo(def);
             if let Some(t) = diagrama.tabela_mut(&origem) {
+                if !nome_restricao.is_empty()
+                    && nome_restricao
+                        != crate::modulos::banco::ddl::nome_pg(&format!("{}_pkey", t.nome))
+                {
+                    t.pk_nome = nome_restricao.clone();
+                }
                 for c in t
                     .colunas
                     .iter_mut()
@@ -1224,6 +1635,20 @@ fn dono(comando: &[Pedaco]) -> bool {
 // CREATE EXTENSION [IF NOT EXISTS] nome [WITH] [SCHEMA s]
 fn criar_extensao(comando: &[Pedaco], diagrama: &mut Diagrama) {
     let mut resto = &comando[2..];
+    for (w, aviso) in [
+        (
+            "CASCADE",
+            "o CASCADE não vai no DDL (as extensões que ela exige têm de existir no destino)",
+        ),
+        (
+            "VERSION",
+            "a VERSION não vai no DDL (o destino instala a versão que tiver)",
+        ),
+    ] {
+        if comando.iter().any(|p| palavra(p).as_deref() == Some(w)) {
+            avisar(format!("{}: {aviso}", resumo(comando)));
+        }
+    }
     if resto.first().and_then(palavra).as_deref() == Some("IF") {
         resto = &resto[3.min(resto.len())..];
     }
@@ -1322,6 +1747,18 @@ fn criar_politica(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
 // GRANT privilégios [(campos)] ON [TABLE] t TO papéis [WITH GRANT OPTION]. Só de tabela; o de
 // outro objeto (schema, sequência, função) fica de fora
 fn conceder(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
+    // GRANTED BY: quem concede é quem roda o script
+    if let Some(i) = comando.windows(2).position(|w| {
+        palavra(&w[0]).as_deref() == Some("GRANTED") && palavra(&w[1]).as_deref() == Some("BY")
+    }) {
+        avisar(format!(
+            "{}: o GRANTED BY não vai no DDL (o privilégio fica concedido por quem roda o script)",
+            resumo(comando)
+        ));
+        let mut sem = comando[..i].to_vec();
+        sem.extend_from_slice(comando.get(i + 3..).unwrap_or(&[]));
+        return conceder(&sem, diagrama);
+    }
     let Some(on) = comando
         .iter()
         .position(|p| palavra(p).as_deref() == Some("ON"))
@@ -1433,6 +1870,10 @@ fn comentario(comando: &[Pedaco], diagrama: &mut Diagrama) {
         return;
     };
     if alvo == "EXTENSION" {
+        let nome = comando.get(3).map(texto_de).unwrap_or_default();
+        avisar(format!(
+            "comentário da extensão {nome}: não vai no DDL (o CREATE EXTENSION traz o comentário de fábrica; um comentário mudado se perde)"
+        ));
         return;
     }
     if alvo == "INDEX" || alvo == "CONSTRAINT" {
@@ -1463,7 +1904,15 @@ fn comentario(comando: &[Pedaco], diagrama: &mut Diagrama) {
                 continue;
             }
             let nome = &indice.1;
-            if let Some(i) = t.indices.iter_mut().find(|i| &i.nome == nome) {
+            let pk = if t.pk_nome.is_empty() {
+                crate::modulos::banco::ddl::nome_pg(&format!("{}_pkey", t.nome))
+            } else {
+                t.pk_nome.clone()
+            };
+            if restricao.is_some() && *nome == pk && t.colunas.iter().any(|c| c.pk) {
+                t.pk_comentario = texto.clone();
+                achou = true;
+            } else if let Some(i) = t.indices.iter_mut().find(|i| &i.nome == nome) {
                 i.comentario = texto.clone();
                 achou = true;
             } else if restricao.is_some() {
@@ -1990,9 +2439,20 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
     let c: Vec<char> = sql.chars().collect();
     let mut i = 0;
     let mut saida = Vec::new();
+    // MySQL: `/*!80000 INVISIBLE */` é código (que o MySQL daquela versão em diante roda)
+    let mut versionados = 0;
     while i < c.len() {
         let ch = c[i];
-        if ch.is_whitespace() {
+        if mysql && ch == '/' && c.get(i + 1) == Some(&'*') && c.get(i + 2) == Some(&'!') {
+            i += 3;
+            while i < c.len() && c[i].is_ascii_digit() {
+                i += 1;
+            }
+            versionados += 1;
+        } else if versionados > 0 && ch == '*' && c.get(i + 1) == Some(&'/') {
+            i += 2;
+            versionados -= 1;
+        } else if ch.is_whitespace() {
             i += 1;
         } else if ch == '-' && c.get(i + 1) == Some(&'-') || ch == '#' && mysql {
             while i < c.len() && c[i] != '\n' {
@@ -2010,6 +2470,17 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
                 i += 1;
             }
             let (texto, fim) = ate_fechar(&c, i, '\'', '\'', escape)?;
+            // MySQL: o charset na frente do texto (`_utf8mb4'x'`, que o mysqldump escreve) é o
+            // da conexão; sai, como no catálogo
+            if mysql
+                && let Some(Pedaco::Palavra(w)) = saida.last()
+                && matches!(
+                    w.to_ascii_lowercase().as_str(),
+                    "_utf8mb4" | "_utf8mb3" | "_utf8" | "_latin1" | "_ascii"
+                )
+            {
+                saida.pop();
+            }
             saida.push(Pedaco::Texto(texto));
             i = fim;
         } else if ch == '"' || ch == '`' {
@@ -2110,6 +2581,55 @@ fn agrupar(entrada: &mut std::vec::IntoIter<Pedaco>) -> Result<Vec<Pedaco>, Stri
 // #region Testes
 #[cfg(test)]
 mod testes {
+    // O mysqldump: /*!NNNNN ... */ é código, o DELIMITER dos gatilhos e rotinas sai avisado
+    #[test]
+    fn mysqldump_com_versionado_e_delimiter() {
+        let sql = "/*!40101 SET NAMES utf8mb4 */;\n\
+            CREATE TABLE `p` (\n  `id` int NOT NULL,\n  `nome` varchar(80) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `ux` (`nome`) /*!80000 INVISIBLE */\n) ENGINE=InnoDB;\n\
+            DELIMITER ;;\n\
+            /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`%`*/ /*!50003 TRIGGER `tg` BEFORE INSERT ON `p` FOR EACH ROW BEGIN SET NEW.id = 1; END */;;\n\
+            DELIMITER ;\n\
+            DELIMITER ;;\n\
+            CREATE DEFINER=`root`@`%` PROCEDURE `pr`(IN x INT)\nBEGIN\n  SELECT x;\nEND ;;\n\
+            DELIMITER ;\n";
+        let i = importar(sql, "x").unwrap();
+        let t = &i.diagrama.tabelas[0];
+        assert!(
+            t.indices
+                .iter()
+                .any(|x| x.nome == "ux" && x.unico && x.invisivel),
+            "{:?}",
+            t.indices
+        );
+        let avisos = i.diagrama.avisos.join("\n");
+        assert!(
+            avisos.contains("gatilhos (TRIGGER)") && avisos.contains("tg"),
+            "{avisos}"
+        );
+        assert!(
+            avisos.contains("procedimentos (PROCEDURE)") && avisos.contains("pr"),
+            "{avisos}"
+        );
+    }
+
+    // As sequências que nenhum campo usa saem numa linha só
+    #[test]
+    fn sequencias_soltas_numa_linha() {
+        let i = importar(
+            "CREATE TABLE t (id int); CREATE SEQUENCE s1; CREATE SEQUENCE s2;",
+            "x",
+        )
+        .unwrap();
+        let linhas: Vec<&String> = i
+            .diagrama
+            .avisos
+            .iter()
+            .filter(|a| a.contains("sequência"))
+            .collect();
+        assert_eq!(linhas.len(), 1, "{linhas:?}");
+        assert!(linhas[0].contains("s1, s2"));
+    }
+
     use super::*;
 
     const POSTGRES: &str = r#"

@@ -23,6 +23,8 @@ pub mod cor {
     pub const INFERIDA: &str = "#A855F7";
     pub const DESTAQUE: &str = "#0EA5E9";
     pub const NULO: &str = "#94A3B8";
+    /// A linha de herança e de partição (filha → mãe).
+    pub const HERANCA: &str = "#0D9488";
 }
 // #endregion
 
@@ -162,8 +164,27 @@ pub fn svg(diagrama: &Diagrama, destaque: Option<&str>) -> String {
     let limites = layout::limites(diagrama);
     let margem = 40.0;
     let (ox, oy) = (limites.x - margem, limites.y - margem);
+    let legenda = format!(
+        "{} · {} tabela(s) · PK chave primária · FK chave estrangeira · ? aceita nulo · linha tracejada = FK inferida pelo nome{}",
+        if diagrama.nome.is_empty() {
+            "Diagrama"
+        } else {
+            &diagrama.nome
+        },
+        diagrama.tabelas.iter().filter(|t| !t.oculta).count(),
+        if diagrama
+            .tabelas
+            .iter()
+            .any(|t| !t.oculta && (!t.particao_de.is_empty() || !t.herda.is_empty()))
+        {
+            " · seta = herança"
+        } else {
+            ""
+        }
+    );
+    // A imagem tem pelo menos a largura da legenda (num diagrama estreito ela era cortada)
     let (largura, altura) = (
-        limites.largura + margem * 2.0,
+        (limites.largura + margem * 2.0).max(legenda.chars().count() as f32 * 6.3 + margem * 2.0),
         limites.altura + margem * 2.0 + 24.0,
     );
     let relacionadas = relacionadas(&ligacoes, destaque);
@@ -231,6 +252,74 @@ pub fn svg(diagrama: &Diagrama, destaque: Option<&str>) -> String {
                     cor::FUNDO
                 );
             }
+        }
+    }
+
+    // Herança e partição: linha tracejada da filha para a mãe, com a seta vazada na mãe
+    let caixa_de = |id: &str| {
+        diagrama
+            .tabelas
+            .iter()
+            .find(|t| !t.oculta && t.id() == id)
+            .map(|t| {
+                layout::caixa(
+                    t,
+                    &ligacoes,
+                    &layout::titulo(t, diagrama.opcoes.mostrar_schema),
+                )
+            })
+    };
+    for t in diagrama.tabelas.iter().filter(|t| !t.oculta) {
+        let maes = std::iter::once(&t.particao_de)
+            .filter(|m| !m.is_empty())
+            .chain(t.herda.iter());
+        let filha = layout::caixa(
+            t,
+            &ligacoes,
+            &layout::titulo(t, diagrama.opcoes.mostrar_schema),
+        );
+        for mae in maes {
+            let Some(m) = caixa_de(mae) else { continue };
+            let (x1, y1) = (filha.x + filha.largura / 2.0, filha.y);
+            let (mx, my) = (m.x + m.largura / 2.0, m.y + m.altura);
+            // A ponta na borda da mãe mais perto da filha (embaixo, em cima ou dos lados)
+            let (x2, y2, dx, dy) = if y1 >= my {
+                (mx, my, 0.0, 1.0)
+            } else if filha.y + filha.altura <= m.y {
+                (mx, m.y, 0.0, -1.0)
+            } else if filha.x >= m.x + m.largura {
+                (m.x + m.largura, m.y + m.altura / 2.0, 1.0, 0.0)
+            } else {
+                (m.x, m.y + m.altura / 2.0, -1.0, 0.0)
+            };
+            let (x1, y1) = if dy < 0.0 {
+                (x1, filha.y + filha.altura)
+            } else if dx > 0.0 {
+                (filha.x, filha.y + filha.altura / 2.0)
+            } else if dx < 0.0 {
+                (filha.x + filha.largura, filha.y + filha.altura / 2.0)
+            } else {
+                (x1, y1)
+            };
+            let _ = write!(
+                s,
+                r#"<line x1="{x1:.1}" y1="{y1:.1}" x2="{:.1}" y2="{:.1}" stroke="{}" stroke-width="1.4" stroke-dasharray="5 3"/>"#,
+                x2 + dx * 9.0,
+                y2 + dy * 9.0,
+                cor::HERANCA
+            );
+            // A seta: um triângulo vazado com a ponta na mãe
+            let (px, py) = (-dy, dx);
+            let _ = write!(
+                s,
+                r#"<path d="M{x2:.1} {y2:.1} L{:.1} {:.1} L{:.1} {:.1} Z" fill="{}" stroke="{}" stroke-width="1.4"/>"#,
+                x2 + dx * 9.0 + px * 5.0,
+                y2 + dy * 9.0 + py * 5.0,
+                x2 + dx * 9.0 - px * 5.0,
+                y2 + dy * 9.0 - py * 5.0,
+                cor::FUNDO,
+                cor::HERANCA
+            );
         }
     }
 
@@ -339,6 +428,80 @@ pub fn svg(diagrama: &Diagrama, destaque: Option<&str>) -> String {
                 cor::NULO
             );
         }
+        // A partição sem campo próprio: de quem é e os limites, em vez da caixa vazia
+        if colunas.is_empty() && !t.particao_de.is_empty() {
+            let mae = t.particao_de.rsplit('.').next().unwrap_or(&t.particao_de);
+            // Os limites curtos: `FROM 2026-01-01 TO 2027-01-01`, `IN 1, 2`, `DEFAULT`
+            let limites = t
+                .limites
+                .trim()
+                .trim_start_matches("FOR VALUES ")
+                .replace(['(', ')', '\''], " ")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace(" ,", ",");
+            let texto = if limites.is_empty() {
+                format!("partição de {mae}")
+            } else {
+                limites
+            };
+            let cabe = ((c.largura - 20.0) / 5.4).max(8.0) as usize;
+            let _ = write!(
+                s,
+                r#"<text x="{:.1}" y="{:.1}" font-size="10" font-style="italic" fill="{}">{}</text>"#,
+                c.x + 12.0,
+                c.y + TITULO + 15.0,
+                cor::HERANCA,
+                escapar(&abreviar(&texto, cabe))
+            );
+        }
+        // A mãe particionada: a lista das partições logo abaixo da caixa
+        if !t.particao.is_empty() {
+            let partes: Vec<&str> = diagrama
+                .tabelas
+                .iter()
+                .filter(|p| p.particao_de == id)
+                .map(|p| p.nome.as_str())
+                .collect();
+            if !partes.is_empty() {
+                // Até duas linhas no vão entre as caixas; o que não cabe vira "e mais N"
+                let cabe = ((c.largura + 30.0) / 5.6).max(16.0) as usize;
+                let mut linhas = vec![format!("{} partição(ões):", partes.len())];
+                let mut mostradas = 0;
+                for (k, p) in partes.iter().enumerate() {
+                    let atual = linhas.last_mut().unwrap();
+                    let item = if k + 1 < partes.len() {
+                        format!(" {p},")
+                    } else {
+                        format!(" {p}")
+                    };
+                    if atual.chars().count() + item.chars().count() <= cabe {
+                        atual.push_str(&item);
+                    } else if linhas.len() < 2 {
+                        linhas.push(item.trim_start().to_string());
+                    } else {
+                        break;
+                    }
+                    mostradas += 1;
+                }
+                if mostradas < partes.len() {
+                    let fim = linhas.last_mut().unwrap();
+                    *fim = abreviar(fim, cabe.saturating_sub(12));
+                    fim.push_str(&format!(" e mais {}", partes.len() - mostradas));
+                }
+                for (k, l) in linhas.iter().enumerate() {
+                    let _ = write!(
+                        s,
+                        r#"<text x="{:.1}" y="{:.1}" font-size="10" fill="{}">{}</text>"#,
+                        c.x + 4.0,
+                        c.y + c.altura + 13.0 + k as f32 * 12.0,
+                        cor::HERANCA,
+                        escapar(l)
+                    );
+                }
+            }
+        }
         let escondidos = t.colunas.len() - colunas.len();
         if escondidos > 0 {
             let y = c.y + TITULO + colunas.len() as f32 * LINHA;
@@ -357,15 +520,10 @@ pub fn svg(diagrama: &Diagrama, destaque: Option<&str>) -> String {
     let ly = limites.y + limites.altura + margem - 4.0;
     let _ = write!(
         s,
-        r#"<text x="{:.1}" y="{ly:.1}" font-size="11" fill="{}">{} · {} tabela(s) · PK chave primária · FK chave estrangeira · ? aceita nulo · linha tracejada = FK inferida pelo nome</text>"#,
+        r#"<text x="{:.1}" y="{ly:.1}" font-size="11" fill="{}">{}</text>"#,
         limites.x,
         cor::TIPO,
-        escapar(if diagrama.nome.is_empty() {
-            "Diagrama"
-        } else {
-            &diagrama.nome
-        }),
-        diagrama.tabelas.iter().filter(|t| !t.oculta).count()
+        escapar(&legenda)
     );
     s.push_str("</svg>");
     s
@@ -405,6 +563,30 @@ pub fn abreviar(texto: &str, maximo: usize) -> String {
 mod testes {
     use super::*;
     use crate::modulos::banco::importar::importar;
+
+    // A partição mostra de quem é e os limites; a mãe, a lista; e a seta de herança entre elas
+    #[test]
+    fn particoes_no_desenho() {
+        let mut d = importar(
+            "CREATE TABLE medicao (id int, dt date NOT NULL, v numeric) PARTITION BY RANGE (dt);\n\
+             CREATE TABLE medicao_2026 PARTITION OF medicao FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');\n\
+             CREATE TABLE medicao_def PARTITION OF medicao DEFAULT;\n\
+             CREATE TABLE base (a int); CREATE TABLE filha (b int) INHERITS (base);",
+            "x",
+        )
+        .unwrap()
+        .diagrama;
+        crate::modulos::banco::layout::organizar(&mut d);
+        let svg = svg(&d, None);
+        assert!(svg.contains("FROM 2026-01-01 TO 2027-01-01"), "{svg}");
+        assert!(svg.contains("2 partição(ões): medicao_2026,"), "{svg}");
+        assert!(svg.contains("medicao_def"), "{svg}");
+        assert_eq!(svg.matches(cor::HERANCA).count() >= 6, true);
+        if let Ok(arquivo) = std::env::var("AURAFETCH_PNG_PARTICOES") {
+            let png = crate::compartilhado::desenho::svg_para_png(&svg, 2.0).unwrap();
+            std::fs::write(arquivo, png).unwrap();
+        }
+    }
 
     // Um diagrama pequeno, organizado
     fn exemplo() -> Diagrama {

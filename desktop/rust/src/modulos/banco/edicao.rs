@@ -330,6 +330,17 @@ fn aplicar_em(
                 // (o privilégio de um campo que saiu vai junto)
                 rls: t.rls,
                 rls_forcada: t.rls_forcada,
+                // O nome e o comentário da PK ficam enquanto houver PK
+                pk_nome: if nova.colunas.iter().any(|c| c.pk) {
+                    t.pk_nome.clone()
+                } else {
+                    String::new()
+                },
+                pk_comentario: if nova.colunas.iter().any(|c| c.pk) {
+                    t.pk_comentario.clone()
+                } else {
+                    String::new()
+                },
                 politicas: t.politicas.clone(),
                 herda: t.herda.clone(),
                 privilegios: t

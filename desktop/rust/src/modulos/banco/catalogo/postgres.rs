@@ -159,7 +159,11 @@ pub const CONSULTAS: Consultas = Consultas {
          WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
          SELECT 'extensão', en.nspname::text, e.extname::text, '', '' FROM pg_extension e \
-         JOIN pg_namespace en ON en.oid = e.extnamespace WHERE e.extname <> 'plpgsql'",
+         JOIN pg_namespace en ON en.oid = e.extnamespace WHERE e.extname <> 'plpgsql' \
+         UNION ALL \
+         SELECT 'schema', n.nspname::text, n.nspname::text, '', '' FROM pg_namespace n \
+         WHERE n.nspname NOT LIKE 'pg\\_%' AND n.nspname NOT IN ('information_schema', 'public') \
+         AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_namespace'::regclass AND d.objid = n.oid AND d.deptype = 'e')",
         // O que o diagrama guarda e não vem das consultas principais (o montar aplica): segurança
         // por linha, herança, STORAGE, privilégios e comentários de índice e de restrição
         "SELECT 'segurança por linha' AS tipo, n.nspname::text AS esquema, c.relname::text AS nome, c.relname::text AS tabela, \
@@ -192,7 +196,7 @@ pub const CONSULTAS: Consultas = Consultas {
          n.nspname::text, x.privilege_type::text, c.relname::text, \
          CASE WHEN x.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(x.grantee) END || chr(31) || CASE WHEN x.is_grantable THEN 'YES' ELSE 'NO' END \
          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) AS x \
-         WHERE c.relacl IS NOT NULL AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND x.grantee <> c.relowner AND NOT c.relispartition \
+         WHERE c.relacl IS NOT NULL AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND x.grantee <> c.relowner \
          AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
          SELECT 'privilégio de campo', n.nspname::text, a.attname::text, c.relname::text, \
@@ -200,7 +204,7 @@ pub const CONSULTAS: Consultas = Consultas {
          CASE WHEN x.is_grantable THEN 'YES' ELSE 'NO' END \
          FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
          CROSS JOIN LATERAL aclexplode(a.attacl) AS x \
-         WHERE a.attacl IS NOT NULL AND a.attnum > 0 AND NOT a.attisdropped AND x.grantee <> c.relowner AND NOT c.relispartition \
+         WHERE a.attacl IS NOT NULL AND a.attnum > 0 AND NOT a.attisdropped AND x.grantee <> c.relowner \
          AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
          SELECT 'comentário de índice', n.nspname::text, i.relname::text, c.relname::text, ds.description \
@@ -301,7 +305,7 @@ pub const CONSULTAS: Consultas = Consultas {
          UNION ALL \
          SELECT 'opções de campo (SET (...))', n.nspname::text, a.attname::text, c.relname::text, '' FROM pg_attribute a \
          JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
-         WHERE cardinality(a.attoptions) > 0 AND a.attnum > 0 AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+         WHERE EXISTS (SELECT 1 FROM unnest(a.attoptions) o WHERE split_part(o, '=', 1) IN ('n_distinct', 'n_distinct_inherited')) AND a.attnum > 0 AND c.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
          UNION ALL \
          SELECT 'alvo de estatística do campo (SET STATISTICS)', n.nspname::text, a.attname::text, c.relname::text, '' FROM pg_attribute a \
          JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace \

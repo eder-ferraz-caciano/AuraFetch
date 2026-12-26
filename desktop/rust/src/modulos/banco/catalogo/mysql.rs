@@ -69,7 +69,7 @@ pub const CONSULTAS: Consultas = Consultas {
          CASE WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') OR MAX(s.SUB_PART) IS NOT NULL OR SUM(s.EXPRESSION IS NOT NULL) > 0 OR SUM(s.COLLATION = 'D') > 0 THEN \
          CONCAT('CREATE ', CASE WHEN MIN(s.NON_UNIQUE) = 0 THEN 'UNIQUE ' WHEN MAX(s.INDEX_TYPE) IN ('FULLTEXT', 'SPATIAL') THEN CONCAT(MAX(s.INDEX_TYPE), ' ') ELSE '' END, \
          'INDEX `', REPLACE(s.INDEX_NAME, '`', '``'), '` ON `', REPLACE(s.TABLE_NAME, '`', '``'), '` (', \
-         GROUP_CONCAT(CASE WHEN s.EXPRESSION IS NOT NULL THEN CONCAT('(', s.EXPRESSION, ')') \
+         GROUP_CONCAT(CASE WHEN s.EXPRESSION IS NOT NULL THEN CONCAT('(', CHAR(2), s.EXPRESSION, CHAR(3), ')') \
          ELSE CONCAT('`', REPLACE(s.COLUMN_NAME, '`', '``'), '`', CASE WHEN s.INDEX_TYPE = 'SPATIAL' THEN '' ELSE COALESCE(CONCAT('(', s.SUB_PART, ')'), '') END) END, \
          CASE WHEN s.COLLATION = 'D' THEN ' DESC' ELSE '' END ORDER BY s.SEQ_IN_INDEX SEPARATOR ', '), ')') \
          ELSE '' END AS definicao, \
@@ -126,6 +126,72 @@ pub const CONSULTAS: Consultas = Consultas {
 // #endregion
 
 // #region Normalização
+/// O texto que o information_schema guardou codificado duas vezes (os bytes UTF-8 lidos como
+/// latin1: `ð\u{9f}\u{90}\u{84}` no lugar de 🐄) de volta ao original. Só quando o resultado é
+/// UTF-8 válido com caractere de mais de um byte (o "ação" normal fica como está).
+pub fn desfazer_mojibake(texto: &str) -> String {
+    if !texto.chars().any(|c| ('\u{80}'..='\u{ff}').contains(&c))
+        || texto.chars().any(|c| c as u32 > 0xff)
+    {
+        return texto.to_string();
+    }
+    let bytes: Vec<u8> = texto.chars().map(|c| c as u32 as u8).collect();
+    match String::from_utf8(bytes) {
+        Ok(s) if s.chars().any(|c| c.len_utf8() > 1) => s,
+        _ => texto.to_string(),
+    }
+}
+
+/// A expressão do índice (marcada entre \u{2} e \u{3} pela consulta) sem o escape do
+/// information_schema (`\'` é a aspa) e sem a dupla codificação; o resto da definição fica.
+pub fn expressoes_do_indice(definicao: &str) -> String {
+    let mut saida = String::with_capacity(definicao.len());
+    let mut resto = definicao;
+    while let Some(i) = resto.find('\u{2}') {
+        saida.push_str(&resto[..i]);
+        let depois = &resto[i + 1..];
+        let fim = depois.find('\u{3}').unwrap_or(depois.len());
+        let mut chars = desfazer_mojibake(&depois[..fim])
+            .chars()
+            .collect::<Vec<_>>()
+            .into_iter();
+        while let Some(c) = chars.next() {
+            if c == '\\' {
+                if let Some(d) = chars.next() {
+                    // \\ fica como uma barra escapada (o leitor do MySQL a lê de novo)
+                    if d == '\\' {
+                        saida.push_str("\\\\");
+                    } else {
+                        saida.push(d);
+                    }
+                }
+            } else {
+                saida.push(c);
+            }
+        }
+        resto = depois.get(fim + 1..).unwrap_or("");
+    }
+    saida.push_str(resto);
+    sem_charset_no_cast(&saida)
+}
+
+// `cast(x as char(20) charset utf8mb4)`: o MySQL escreve o charset da conexão, que o parser
+// não lê; sem ele o MySQL põe o mesmo de volta
+fn sem_charset_no_cast(texto: &str) -> String {
+    let mut saida = texto.to_string();
+    while let Some(i) = saida.find(" charset ") {
+        let depois = &saida[i + " charset ".len()..];
+        let fim = depois
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(depois.len());
+        if fim == 0 || !depois[fim..].starts_with(')') {
+            break;
+        }
+        saida.replace_range(i..i + " charset ".len() + fim, "");
+    }
+    saida
+}
+
 /// O texto de expressão do catálogo do MySQL no jeito que o resto do app lê: sem o `\'` e o
 /// `_utf8mb4'...'` do information_schema, nomes sem crase (aspas duplas se precisam) e o
 /// `DIV` como `/` (o DDL volta a escrever DIV quando os dois lados são inteiros).
@@ -211,6 +277,22 @@ pub fn normalizar(bruto: &str) -> String {
 #[cfg(test)]
 mod testes {
     use super::normalizar;
+
+    #[test]
+    fn mojibake_e_expressao_do_indice() {
+        use super::{desfazer_mojibake, expressoes_do_indice};
+        assert_eq!(
+            desfazer_mojibake("concat('\u{f0}\u{9f}\u{90}\u{84}')"),
+            "concat('🐄')"
+        );
+        assert_eq!(desfazer_mojibake("ação"), "ação");
+        assert_eq!(
+            expressoes_do_indice(
+                "CREATE INDEX `ix` ON `t` ((\u{2}cast(json_extract(`d`,_utf8mb4\\'$.k\\') as char(20))\u{3}), `q` DESC)"
+            ),
+            "CREATE INDEX `ix` ON `t` ((cast(json_extract(`d`,_utf8mb4'$.k') as char(20))), `q` DESC)"
+        );
+    }
 
     #[test]
     fn texto_do_catalogo_do_mysql() {

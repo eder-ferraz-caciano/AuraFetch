@@ -139,14 +139,23 @@ pub fn ler(db: &Db, tipo: TipoBanco, nome: &str) -> Result<Diagrama, String> {
     if tipo == TipoBanco::Mysql {
         for t in &mut diagrama.tabelas {
             for c in &mut t.colunas {
-                c.padrao = mysql::normalizar(&c.padrao);
-                c.gerada = mysql::normalizar(&c.gerada);
+                c.padrao = mysql::normalizar(&mysql::desfazer_mojibake(&c.padrao));
+                c.gerada = mysql::normalizar(&mysql::desfazer_mojibake(&c.gerada));
             }
             for r in &mut t.regras {
-                r.expressao = mysql::normalizar(&r.expressao);
+                r.expressao = mysql::normalizar(&mysql::desfazer_mojibake(&r.expressao));
+            }
+            for i in &mut t.indices {
+                i.definicao = mysql::expressoes_do_indice(&i.definicao);
             }
         }
         defaults_do_show_create(db, &mut diagrama);
+    }
+    // O dono não vai no DDL (como o .sql do pg_dump avisa pelo OWNER TO)
+    if tipo == TipoBanco::Postgres && !diagrama.tabelas.is_empty() {
+        diagrama
+            .avisos
+            .push("dono (OWNER) dos objetos: não vai no DDL (o dono é quem roda o script)".into());
     }
     diagrama.nome = nome.to_string();
     diagrama.origem = tipo.chave().into();
@@ -397,6 +406,10 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 if campo(l, "tipo").to_uppercase().starts_with("PRIMARY") {
                     c.pk = true;
                     c.nulo = false;
+                    let padrao = format!("{}_pkey", tabelas[i].nome);
+                    if restricao != "PRIMARY" && super::ddl::nome_pg(&padrao) != restricao {
+                        tabelas[i].pk_nome = restricao.clone();
+                    }
                 } else if membros.len() == 1 {
                     c.unico = true;
                 }
@@ -581,6 +594,10 @@ fn aplicar_inventario(d: &mut Diagrama, inventario: &[BTreeMap<String, String>])
             campo(l, "tabela"),
             campo(l, "detalhe"),
         );
+        if tipo == "schema" {
+            d.schemas.push(nome);
+            continue;
+        }
         if tipo == "extensão" {
             d.extensoes.push(if esquema.is_empty() {
                 nome
@@ -657,11 +674,31 @@ fn aplicar_inventario(d: &mut Diagrama, inventario: &[BTreeMap<String, String>])
             "índice invisível" => {
                 if let Some(i) = t.indices.iter_mut().find(|i| i.nome == nome) {
                     i.invisivel = true;
+                } else if let Some(c) = t.colunas.iter_mut().find(|c| c.unico && c.nome == nome) {
+                    // O único de um campo (o MySQL dá o nome do campo) invisível: vira restrição
+                    // com nome, que leva o INVISIBLE
+                    c.unico = false;
+                    let coluna = c.nome.clone();
+                    t.indices.push(Indice {
+                        nome,
+                        colunas: vec![coluna],
+                        unico: true,
+                        restricao: true,
+                        invisivel: true,
+                        ..Default::default()
+                    });
                 }
             }
             "comentário de restrição" => {
                 let id = t.id();
-                if let Some(r) = t.regras.iter_mut().find(|r| r.nome == nome) {
+                let pk = if t.pk_nome.is_empty() {
+                    super::ddl::nome_pg(&format!("{}_pkey", t.nome))
+                } else {
+                    t.pk_nome.clone()
+                };
+                if nome == pk && t.colunas.iter().any(|c| c.pk) {
+                    t.pk_comentario = detalhe;
+                } else if let Some(r) = t.regras.iter_mut().find(|r| r.nome == nome) {
                     r.comentario = detalhe;
                 } else if let Some(r) = t.exclusoes.iter_mut().find(|r| r.nome == nome) {
                     r.comentario = detalhe;

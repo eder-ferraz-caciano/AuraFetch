@@ -23,6 +23,14 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
     // MySQL: nome de campo com espaço no fim não vale (erro 1166); sai sem o espaço, avisado
     let (ajustado, renomeados) = campos_sem_espaco_no_fim(diagrama, dialeto);
     let diagrama = ajustado.as_ref().unwrap_or(diagrama);
+    // Postgres: o nome de índice (e de único/EXCLUDE) é único no schema; o repetido (que o
+    // MySQL aceita entre tabelas) leva o nome da tabela na frente
+    let (ajustado_indices, mut indices_renomeados) = indices_com_nome_unico(diagrama, dialeto);
+    let diagrama = ajustado_indices.as_ref().unwrap_or(diagrama);
+    // MySQL: nome de tabela (e de índice) com espaço no fim não vale (erro 1103); sai sem ele
+    let (ajustado_tabelas, tabelas_renomeadas) = tabelas_sem_espaco_no_fim(diagrama, dialeto);
+    let diagrama = ajustado_tabelas.as_ref().unwrap_or(diagrama);
+    indices_renomeados.extend(tabelas_renomeadas);
     let mut sql = String::new();
     let titulo = if diagrama.nome.is_empty() {
         "diagrama".to_string()
@@ -49,7 +57,7 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         let nomes_ext: Vec<&str> = diagrama
             .extensoes
             .iter()
-            .map(|e| e.split_once('.').map_or(e.as_str(), |(_, n)| n))
+            .map(|e| e.rsplit_once('.').map_or(e.as_str(), |(_, n)| n))
             .collect();
         ctx.perdas.borrow_mut().insert(format!(
             "extensões do Postgres ({}) não existem no MySQL; o que dependia delas pode não funcionar",
@@ -95,11 +103,32 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
     sql.push('\n');
 
     if dialeto == Dialeto::Postgres {
+        // Todo schema que o script cita: o das tabelas, dos tipos, das extensões (WITH SCHEMA)
+        // e o das sequências dos defaults (nextval('s.x')), tenha ou não tabela
+        let de_sequencias: Vec<String> = tabelas
+            .iter()
+            .flat_map(|t| t.colunas.iter())
+            .filter_map(|c| {
+                let i = c.padrao.find("nextval('")?;
+                let resto = &c.padrao[i + 9..];
+                let nome = resto[..resto.find('\'')?].replace("''", "'");
+                let partes = crate::modulos::banco::edicao::separar_qualificado(&nome)?;
+                (partes.len() == 2).then(|| partes[0].clone())
+            })
+            .collect();
         let mut schemas: Vec<&str> = tabelas
             .iter()
             .map(|t| t.schema.as_str())
             .chain(diagrama.tipos.iter().map(|t| t.schema.as_str()))
-            .filter(|s| !s.is_empty() && *s != "public")
+            .chain(
+                diagrama
+                    .extensoes
+                    .iter()
+                    .filter_map(|e| e.rsplit_once('.').map(|(s, _)| s)),
+            )
+            .chain(de_sequencias.iter().map(String::as_str))
+            .chain(diagrama.schemas.iter().map(String::as_str))
+            .filter(|s| !s.is_empty() && *s != "public" && *s != "pg_catalog")
             .collect();
         schemas.sort();
         schemas.dedup();
@@ -115,7 +144,8 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
         // As extensões antes dos tipos e das tabelas (o EXCLUDE com `=` em inteiro precisa da
         // btree_gist; um campo pode ser de um tipo da extensão)
         for e in &diagrama.extensoes {
-            let (esquema, nome) = e.split_once('.').unwrap_or(("", e.as_str()));
+            // O schema pode ter ponto (entre aspas); o nome da extensão, não
+            let (esquema, nome) = e.rsplit_once('.').unwrap_or(("", e.as_str()));
             let com_schema = if esquema.is_empty() {
                 String::new()
             } else {
@@ -348,6 +378,9 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
             }
         }
     }
+    for aviso in indices_renomeados {
+        ctx.perdas.borrow_mut().insert(aviso);
+    }
     for (tabela, de, para) in renomeados {
         ctx.perdas.borrow_mut().insert(format!(
             "{tabela}.{de}: o MySQL não aceita nome de campo com espaço no fim; vira \"{para}\""
@@ -446,6 +479,129 @@ fn em_ordem_de_dependencia(diagrama: &Diagrama) -> Vec<&Tabela> {
     ordem
 }
 
+// O nome como o Postgres guarda: até 63 bytes (o resto ele corta, e dois nomes longos colidem)
+pub(crate) fn nome_pg(nome: &str) -> String {
+    cortar_bytes(nome, 63)
+}
+
+// O começo do texto com até `max` bytes, sem partir caractere
+fn cortar_bytes(nome: &str, max: usize) -> String {
+    let mut fim = nome.len().min(max);
+    while !nome.is_char_boundary(fim) {
+        fim -= 1;
+    }
+    nome[..fim].to_string()
+}
+
+// MySQL 3152: campo JSON não tem índice nem único direto; saem, avisados
+fn sem_indice_em_json(diagrama: &Diagrama) -> (Option<Diagrama>, Vec<String>) {
+    let mut d = diagrama.clone();
+    let mut avisos = Vec::new();
+    for t in d.tabelas.iter_mut().filter(|t| !t.view) {
+        let json: Vec<String> = t
+            .colunas
+            .iter()
+            .filter(|c| {
+                traduzir_tipo(&c.tipo, &c.padrao, Dialeto::Mysql)
+                    .0
+                    .eq_ignore_ascii_case("JSON")
+            })
+            .map(|c| c.nome.clone())
+            .collect();
+        if json.is_empty() {
+            continue;
+        }
+        for c in t
+            .colunas
+            .iter_mut()
+            .filter(|c| c.unico && json.contains(&c.nome))
+        {
+            c.unico = false;
+            avisos.push(format!(
+                "{}.{}: o único em campo JSON não vai para o MySQL (erro 3152: só por campo gerado)",
+                t.nome, c.nome
+            ));
+        }
+        let nome_tabela = t.nome.clone();
+        t.indices.retain(|i| {
+            let fica = !i.colunas.iter().any(|c| json.contains(c));
+            if !fica {
+                avisos.push(format!(
+                    "{nome_tabela}: o índice {} usa campo JSON e não vai para o MySQL (erro 3152: só por campo gerado)",
+                    i.nome
+                ));
+            }
+            fica
+        });
+    }
+    if avisos.is_empty() {
+        (None, avisos)
+    } else {
+        (Some(d), avisos)
+    }
+}
+
+// Os índices, únicos e EXCLUDE com nome repetido no mesmo schema (ou com o nome de uma
+// tabela), renomeados para `tabela_nome` (com número se ainda repetir), avisados
+fn indices_com_nome_unico(
+    diagrama: &Diagrama,
+    dialeto: Dialeto,
+) -> (Option<Diagrama>, Vec<String>) {
+    if dialeto == Dialeto::Mysql {
+        return sem_indice_em_json(diagrama);
+    }
+    if dialeto != Dialeto::Postgres {
+        return (None, Vec::new());
+    }
+    let mut d = diagrama.clone();
+    let mut avisos = Vec::new();
+    let mut usados: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
+        Default::default();
+    for t in &d.tabelas {
+        usados
+            .entry(t.schema.clone())
+            .or_default()
+            .insert(nome_pg(&t.nome));
+    }
+    for t in d.tabelas.iter_mut().filter(|t| !t.view) {
+        let do_schema = usados.entry(t.schema.clone()).or_default();
+        // A PK sem nome é `tabela_pkey`
+        if t.colunas.iter().any(|c| c.pk) {
+            do_schema.insert(nome_pg(&format!("{}_pkey", t.nome)));
+        }
+        let tabela = t.nome.clone();
+        let nomes = t
+            .indices
+            .iter_mut()
+            .map(|i| &mut i.nome)
+            .chain(t.exclusoes.iter_mut().map(|x| &mut x.nome));
+        for nome in nomes {
+            if !do_schema.contains(&nome_pg(nome)) {
+                do_schema.insert(nome_pg(nome));
+                continue;
+            }
+            let base = nome_pg(&format!("{tabela}_{nome}"));
+            let mut novo = base.clone();
+            let mut n = 1;
+            while do_schema.contains(&novo) {
+                n += 1;
+                let sufixo = format!("_{n}");
+                novo = format!("{}{sufixo}", cortar_bytes(&base, 63 - sufixo.len()));
+            }
+            avisos.push(format!(
+                "{tabela}.{nome}: no Postgres o nome de índice é único no schema e este se repete; sai como {tabela}.{novo}"
+            ));
+            do_schema.insert(novo.clone());
+            *nome = novo;
+        }
+    }
+    if avisos.is_empty() {
+        (None, avisos)
+    } else {
+        (Some(d), avisos)
+    }
+}
+
 // Os campos com espaço no fim, sem ele (no MySQL), com as FKs e os índices acompanhando
 fn campos_sem_espaco_no_fim(
     diagrama: &Diagrama,
@@ -486,6 +642,15 @@ fn campos_sem_espaco_no_fim(
                     }
                 }
             }
+            // O nome entre aspas nas expressões (CHECK, campo calculado): o novo
+            let citado = |n: &str| format!("\"{}\"", n.replace('"', "\"\""));
+            let (velho, novo) = (citado(de), citado(para));
+            for r in &mut t.regras {
+                r.expressao = r.expressao.replace(&velho, &novo);
+            }
+            for c in &mut t.colunas {
+                c.gerada = c.gerada.replace(&velho, &novo);
+            }
             for l in &mut d.ligacoes {
                 for (lado, cols) in [(&l.de, &mut l.de_colunas), (&l.para, &mut l.para_colunas)] {
                     if *lado == id {
@@ -500,6 +665,80 @@ fn campos_sem_espaco_no_fim(
         }
     }
     (Some(d), renomeados)
+}
+
+// MySQL: tabela e índice com espaço (ou quebra de linha) no fim do nome saem sem ele, com as
+// referências (FK, partição, herança) acompanhando; avisados
+fn tabelas_sem_espaco_no_fim(
+    diagrama: &Diagrama,
+    dialeto: Dialeto,
+) -> (Option<Diagrama>, Vec<String>) {
+    let precisa = dialeto == Dialeto::Mysql
+        && diagrama.tabelas.iter().any(|t| {
+            t.nome != t.nome.trim_end() || t.indices.iter().any(|i| i.nome != i.nome.trim_end())
+        });
+    if !precisa {
+        return (None, Vec::new());
+    }
+    let mut d = diagrama.clone();
+    let mut avisos = Vec::new();
+    let mut usados: std::collections::BTreeSet<String> =
+        d.tabelas.iter().map(|t| t.id().to_lowercase()).collect();
+    let mut trocas: Vec<(String, String)> = Vec::new();
+    for t in &mut d.tabelas {
+        for i in t.indices.iter_mut().filter(|i| i.nome != i.nome.trim_end()) {
+            let novo = format!("{}_", i.nome.trim_end());
+            avisos.push(format!(
+                "{}: o índice {} tem espaço no fim do nome, que o MySQL não aceita; sai como {novo}",
+                t.nome, i.nome
+            ));
+            i.nome = novo;
+        }
+        if t.nome == t.nome.trim_end() {
+            continue;
+        }
+        let antigo = t.id();
+        let mut novo = t.nome.trim_end().to_string();
+        loop {
+            let candidato = if t.schema.is_empty() {
+                novo.clone()
+            } else {
+                format!("{}.{novo}", t.schema)
+            };
+            if !novo.is_empty() && !usados.contains(&candidato.to_lowercase()) {
+                break;
+            }
+            novo.push('_');
+        }
+        avisos.push(format!(
+            "{}: o MySQL não aceita nome de tabela com espaço no fim; sai como {novo}",
+            t.nome
+        ));
+        t.nome = novo;
+        usados.insert(t.id().to_lowercase());
+        trocas.push((antigo, t.id()));
+    }
+    for (de, para) in &trocas {
+        for l in &mut d.ligacoes {
+            if l.de == *de {
+                l.de = para.clone();
+            }
+            if l.para == *de {
+                l.para = para.clone();
+            }
+        }
+        for t in &mut d.tabelas {
+            if t.particao_de == *de {
+                t.particao_de = para.clone();
+            }
+            for h in &mut t.herda {
+                if h == de {
+                    *h = para.clone();
+                }
+            }
+        }
+    }
+    (Some(d), avisos)
 }
 
 // Os comentários do corpo do script que nenhum aviso do topo cobre (pelo objeto: a tabela.campo
@@ -646,6 +885,8 @@ impl Contexto<'_> {
                             texto(&tabela.comentario)
                         ));
                     }
+                    // A partição tem os próprios GRANT, RLS e comentários
+                    sql.push_str(&self.depois_da_tabela(tabela, &nome));
                     sql
                 }
                 Err(e) => {
@@ -712,7 +953,16 @@ impl Contexto<'_> {
             })
             .collect();
         if !pks.is_empty() {
-            linhas.push(format!("    PRIMARY KEY ({})", pks.join(", ")));
+            // O nome da PK que não é o padrão (no MySQL ela é sempre PRIMARY)
+            if !tabela.pk_nome.is_empty() && dialeto == Dialeto::Postgres {
+                linhas.push(format!(
+                    "    CONSTRAINT {} PRIMARY KEY ({})",
+                    ident(&tabela.pk_nome, dialeto),
+                    pks.join(", ")
+                ));
+            } else {
+                linhas.push(format!("    PRIMARY KEY ({})", pks.join(", ")));
+            }
         }
         linhas.extend(depois);
         // Os únicos com nome (de vários campos, ou com o nome que veio do banco)
@@ -731,7 +981,23 @@ impl Contexto<'_> {
                     }
                 })
                 .collect();
-            if campos.len() == i.colunas.len() && !campos.is_empty() {
+            if campos.len() == i.colunas.len()
+                && !campos.is_empty()
+                && i.invisivel
+                && dialeto == Dialeto::Mysql
+            {
+                linhas.push(format!(
+                    "    UNIQUE KEY {} ({}) INVISIBLE",
+                    ident(&i.nome, dialeto),
+                    campos.join(", ")
+                ));
+            } else if campos.len() == i.colunas.len() && !campos.is_empty() {
+                if i.invisivel {
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}: o único {} era INVISIBLE no MySQL; o Postgres não tem e ele fica visível",
+                        tabela.nome, i.nome
+                    ));
+                }
                 linhas.push(format!(
                     "    CONSTRAINT {} UNIQUE ({})",
                     ident(&i.nome, dialeto),
@@ -831,12 +1097,23 @@ impl Contexto<'_> {
             .flat_map(|l| l.de_colunas.iter())
             .collect();
         let campos: Vec<String> = tabela.colunas.iter().map(|c| c.nome.clone()).collect();
+        // MySQL 3818: um CHECK não pode usar o campo AUTO_INCREMENT
+        let autos: Vec<&String> = tabela
+            .colunas
+            .iter()
+            .filter(|c| {
+                (self.tipo(tabela, c).1 || !c.identidade.is_empty()) && c.gerada.trim().is_empty()
+            })
+            .map(|c| &c.nome)
+            .collect();
         for r in &regras {
             let bloqueia = com_acao.iter().find(|c| usa_campo(&r.expressao, c));
+            let auto = autos.iter().find(|c| usa_campo(&r.expressao, c));
             // A regra é lida e reescrita (a do Postgres direto; a do MySQL depois de traduzida)
             let expressao = match dialeto {
                 Dialeto::Postgres => seguro::expressao(&r.expressao, dialeto, seguro::Uso::Campos(&campos)),
                 Dialeto::Mysql if bloqueia.is_some() => Err(format!("o campo {} é de uma FK com ação; o MySQL recusa, erro 3823", bloqueia.unwrap())),
+                Dialeto::Mysql if auto.is_some() => Err(format!("usa {}, que é AUTO_INCREMENT; o MySQL recusa, erro 3818", auto.unwrap())),
                 Dialeto::Mysql => seguro::expressao(&r.expressao, Dialeto::Postgres, seguro::Uso::Campos(&campos))
                     .and_then(|e| if seguro::tem_divisao(&e) { Err("tem divisão: no Postgres int / int corta as casas e no MySQL o / dá decimal; reescreva com DIV ou com cast".into()) } else { Ok(e) })
                     .and_then(|_| expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()))
@@ -1044,8 +1321,17 @@ impl Contexto<'_> {
                 }
             }
         }
-        // Comentários de índice e de restrição
+        // Comentários de índice e de restrição (a PK sem nome é `tabela_pkey`)
+        let pk_padrao = nome_pg(&format!("{}_pkey", tabela.nome));
         let mut comentarios: Vec<(bool, &str, &str)> = Vec::new();
+        if tabela.colunas.iter().any(|c| c.pk) {
+            let pk = if tabela.pk_nome.is_empty() {
+                pk_padrao.as_str()
+            } else {
+                tabela.pk_nome.as_str()
+            };
+            comentarios.push((false, pk, &tabela.pk_comentario));
+        }
         for i in &tabela.indices {
             comentarios.push((!i.restricao, &i.nome, &i.comentario));
         }
@@ -1117,6 +1403,19 @@ impl Contexto<'_> {
                     papeis.into_iter().collect::<Vec<_>>().join(", ")
                 ));
             } else {
+                let papeis: std::collections::BTreeSet<&str> = tabela
+                    .privilegios
+                    .iter()
+                    .map(|p| p.papel.as_str())
+                    .filter(|p| !p.eq_ignore_ascii_case("PUBLIC"))
+                    .collect();
+                if !papeis.is_empty() {
+                    perda(format!(
+                        "{}: os privilégios (GRANT) exigem no destino os papéis {}; para papel que não existir lá, o GRANT fica de fora (WARNING no script)",
+                        tabela.nome,
+                        papeis.into_iter().collect::<Vec<_>>().join(", ")
+                    ));
+                }
                 for p in &tabela.privilegios {
                     let privilegio = p.privilegio.to_uppercase();
                     if ![
@@ -1141,15 +1440,23 @@ impl Contexto<'_> {
                     } else {
                         format!(" ({})", ident(&p.coluna, dialeto))
                     };
-                    let papel = if p.papel.eq_ignore_ascii_case("PUBLIC") {
-                        "PUBLIC".to_string()
-                    } else {
-                        ident(&p.papel, dialeto)
-                    };
-                    sql.push_str(&format!(
-                        "GRANT {privilegio}{campo} ON TABLE {nome} TO {papel}{};\n",
-                        if p.repassa { " WITH GRANT OPTION" } else { "" }
-                    ));
+                    let sufixo = if p.repassa { " WITH GRANT OPTION" } else { "" };
+                    let prefixo = format!("GRANT {privilegio}{campo} ON TABLE {nome} TO ");
+                    if p.papel.eq_ignore_ascii_case("PUBLIC") {
+                        sql.push_str(&format!("{prefixo}PUBLIC{sufixo};\n"));
+                        continue;
+                    }
+                    // O papel pode não existir no destino: o bloco só aplica se ele existir
+                    match seguro::com_papeis(&prefixo, std::slice::from_ref(&p.papel), sufixo) {
+                        Ok(bloco) => {
+                            sql.push_str(&bloco);
+                            sql.push('\n');
+                        }
+                        Err(e) => perda(format!(
+                            "{}: o privilégio {} para {} não foi gerado ({e})",
+                            tabela.nome, p.privilegio, p.papel
+                        )),
+                    }
                 }
             }
         }
@@ -1165,6 +1472,7 @@ impl Contexto<'_> {
             return Err(format!("comando {} desconhecido", p.comando));
         }
         let mut linha = format!("CREATE POLICY {} ON {nome}", ident(&p.nome, dialeto));
+        let mut sufixo = String::new();
         if p.restritiva {
             linha.push_str(" AS RESTRICTIVE");
         }
@@ -1182,17 +1490,36 @@ impl Contexto<'_> {
                 }
             })
             .collect();
-        if !papeis.is_empty() && papeis != ["PUBLIC"] {
-            linha.push_str(&format!(" TO {}", papeis.join(", ")));
-        }
         for (palavra, e) in [("USING", &p.usando), ("WITH CHECK", &p.verificacao)] {
             if !e.trim().is_empty() {
                 let e = seguro::expressao(e, dialeto, seguro::Uso::Politica(&campos))?;
-                linha.push_str(&format!(" {palavra} ({e})"));
+                sufixo.push_str(&format!(" {palavra} ({e})"));
             }
         }
-        linha.push_str(";\n");
-        Ok(linha)
+        if papeis.is_empty() || papeis == ["PUBLIC"] {
+            return Ok(format!("{linha}{sufixo};\n"));
+        }
+        // Os papéis podem não existir no destino: a política vale para os que existirem
+        let _ = papeis;
+        self.perdas.borrow_mut().insert(format!(
+            "{}: a política {} exige no destino os papéis {}; sem nenhum deles ela fica de fora (WARNING no script), e vale só para os que existirem",
+            tabela.nome,
+            p.nome,
+            p.papeis.join(", ")
+        ));
+        let papeis_origem: Vec<String> = p
+            .papeis
+            .iter()
+            .map(|r| {
+                if r.eq_ignore_ascii_case("PUBLIC") {
+                    "PUBLIC".to_string()
+                } else {
+                    r.clone()
+                }
+            })
+            .collect();
+        let bloco = seguro::com_papeis(&format!("{linha} TO "), &papeis_origem, &sufixo)?;
+        Ok(format!("{bloco}\n"))
     }
 
     // CREATE INDEX: pelos campos (vale em qualquer dialeto); o de expressão só no Postgres de origem
@@ -2057,6 +2384,17 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         } else {
             "CURRENT_TIMESTAMP".into()
         });
+    }
+    // CURRENT_TIMESTAMP(3) / now(3) em DATETIME/TIMESTAMP: o literal com a precisão (como o
+    // MySQL escreve), não a expressão
+    if let Some(n) = minusculo
+        .strip_prefix("current_timestamp(")
+        .or_else(|| minusculo.strip_prefix("now("))
+        .and_then(|r| r.strip_suffix(')'))
+        .filter(|n| !n.is_empty() && n.len() <= 1 && n.chars().all(|c| c.is_ascii_digit()))
+        && (t.starts_with("DATETIME") || t.starts_with("TIMESTAMP"))
+    {
+        return Some(format!("CURRENT_TIMESTAMP({n})"));
     }
     if minusculo == "gen_random_uuid()" || minusculo == "uuid_generate_v4()" {
         return Some("(UUID())".into());
@@ -2955,6 +3293,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             }
             "json" => "jsonb".into(),
             "char" if parenteses == "(36)" => "uuid".into(),
+            // Nome entre aspas (o tipo de uma extensão em `"Ext Ç".hstore`): a caixa conta
+            _ if tipo.contains('"') => tipo.trim().to_string(),
             _ => base.clone(),
         },
         // Todo array do Postgres (`text[]`, `varchar(30)[]`, `_int4`) vira JSON no MySQL

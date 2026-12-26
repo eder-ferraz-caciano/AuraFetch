@@ -239,6 +239,99 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
 
 // #region Expressão
 /// Lê uma expressão só, confere e devolve escrita de novo (a partir da árvore).
+// #region Papéis do destino
+// O GRANT e o POLICY para papéis que podem não existir no destino: um bloco DO de forma fixa
+// que monta a lista só com os papéis que existem (na ordem de origem) e roda o comando por
+// EXECUTE; sem nenhum, só um WARNING. Um GRANT/POLICY para papel inexistente não vale para
+// ninguém, então deixá-lo de fora não muda o efeito, e o script segue sem erro.
+const GUARDA_1: &str = "DO $aurafetch$ DECLARE papeis text; BEGIN SELECT string_agg(CASE WHEN n = 'PUBLIC' THEN 'PUBLIC' ELSE quote_ident(n) END, ', ' ORDER BY i) INTO papeis FROM unnest(ARRAY[";
+const GUARDA_2: &str = "]::text[]) WITH ORDINALITY AS u(n, i) WHERE n = 'PUBLIC' OR EXISTS (SELECT FROM pg_roles WHERE rolname = n); IF papeis IS NULL THEN RAISE WARNING 'AuraFetch: nenhum destes papéis existe no destino, ficou de fora: %', ";
+const GUARDA_3: &str = "; ELSE EXECUTE ";
+const GUARDA_4: &str = " || papeis || ";
+const GUARDA_5: &str = "; END IF; END $aurafetch$";
+
+/// `prefixo` + os papéis que existirem + `sufixo`, no bloco de forma fixa. O comando com um
+/// papel qualquer no lugar passa pela conferência antes.
+pub fn com_papeis(prefixo: &str, papeis: &[String], sufixo: &str) -> Result<String, String> {
+    if papeis.is_empty() {
+        return Err("sem papéis".into());
+    }
+    for t in std::iter::once(prefixo)
+        .chain(papeis.iter().map(String::as_str))
+        .chain([sufixo])
+    {
+        if t.contains("$aurafetch$") || t.contains('\0') {
+            return Err("texto com $aurafetch$ ou NUL".into());
+        }
+    }
+    comando(
+        &format!("{prefixo}\"aurafetch_papel\"{sufixo}"),
+        Dialeto::Postgres,
+    )?;
+    let lista: Vec<String> = papeis
+        .iter()
+        .map(|p| literal(p, Dialeto::Postgres))
+        .collect();
+    let pre = literal(prefixo, Dialeto::Postgres);
+    Ok(format!(
+        "{GUARDA_1}{}{GUARDA_2}{pre}{GUARDA_3}{pre}{GUARDA_4}{}{GUARDA_5};",
+        lista.join(", "),
+        literal(sufixo, Dialeto::Postgres)
+    ))
+}
+
+// Lê um literal '...' (aspas dobradas) do começo; devolve o valor e o resto
+fn ler_literal(t: &str) -> Option<(String, &str)> {
+    let mut chars = t.strip_prefix('\'')?.char_indices();
+    let corpo = &t[1..];
+    let mut valor = String::new();
+    while let Some((i, c)) = chars.next() {
+        if c == '\'' {
+            if corpo[i + 1..].starts_with('\'') {
+                valor.push('\'');
+                chars.next();
+                continue;
+            }
+            return Some((valor, &corpo[i + 1..]));
+        }
+        valor.push(c);
+    }
+    None
+}
+
+// Confere o bloco: lê as partes, monta de novo pela `com_papeis` e exige o mesmo texto
+fn conferir_com_papeis(texto: &str) -> Result<(), String> {
+    let recusa = || "bloco DO fora da forma que o DDL escreve".to_string();
+    let t = texto.trim().trim_end_matches(';').trim_end();
+    let mut resto = t.strip_prefix(GUARDA_1).ok_or_else(recusa)?;
+    let mut papeis = Vec::new();
+    loop {
+        let (p, r) = ler_literal(resto).ok_or_else(recusa)?;
+        papeis.push(p);
+        if let Some(r) = r.strip_prefix(", ") {
+            resto = r;
+        } else {
+            resto = r;
+            break;
+        }
+    }
+    let resto = resto.strip_prefix(GUARDA_2).ok_or_else(recusa)?;
+    let (prefixo, resto) = ler_literal(resto).ok_or_else(recusa)?;
+    let resto = resto.strip_prefix(GUARDA_3).ok_or_else(recusa)?;
+    let (_, resto) = ler_literal(resto).ok_or_else(recusa)?;
+    let resto = resto.strip_prefix(GUARDA_4).ok_or_else(recusa)?;
+    let (sufixo, resto) = ler_literal(resto).ok_or_else(recusa)?;
+    if resto != GUARDA_5 {
+        return Err(recusa());
+    }
+    let refeito = com_papeis(&prefixo, &papeis, &sufixo)?;
+    if refeito.trim_end_matches(';') != t {
+        return Err(recusa());
+    }
+    Ok(())
+}
+// #endregion
+
 // #region Literais de texto
 // O Display do sqlparser não serve para escrever texto: ele toma `\'` e `''` dentro do valor
 // por "já escapados" e não dobra a aspa, e o valor `\'; drop` sai `'\'; drop'` (que no
@@ -471,7 +564,11 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 [s, n] if s == "pg_catalog" || s == "public" => n.clone(),
                 _ => return Err("função com schema não vale aqui".into()),
             };
+            // MySQL: as funções de JSON do índice de expressão (`json_unquote(json_extract(..))`)
+            let json_mysql =
+                d == Dialeto::Mysql && matches!(nome.as_str(), "json_extract" | "json_unquote");
             if !FUNCOES.contains(&nome.as_str())
+                && !json_mysql
                 && !(matches!(uso, Uso::Politica(_)) && FUNCOES_POLITICA.contains(&nome.as_str()))
             {
                 return Err(format!("a função {nome}() não está entre as permitidas"));
@@ -862,6 +959,10 @@ fn comando_permitido(s: &Statement, texto: &str) -> bool {
 
 /// Confere um comando do DDL: exatamente um, e de um tipo permitido.
 pub fn comando(texto: &str, d: Dialeto) -> Result<(), String> {
+    // O bloco que o DDL escreve para GRANT/POLICY a papéis do destino: só a forma exata
+    if d == Dialeto::Postgres && texto.trim_start().starts_with("DO $aurafetch$") {
+        return conferir_com_papeis(texto);
+    }
     let dia = dialeto(d);
     let fichas = Tokenizer::new(dia.as_ref(), texto)
         .tokenize()
@@ -1037,6 +1138,19 @@ fn sem_clausulas_extras(fichas: &[Token], d: Dialeto) -> Result<Option<String>, 
             Token::LParen => profundidade += 1,
             Token::RParen => profundidade -= 1,
             _ => {}
+        }
+        // MySQL: `UNIQUE KEY x (c) INVISIBLE` dentro do CREATE TABLE (o parser não lê o
+        // INVISIBLE do índice): sai para a leitura
+        if d == Dialeto::Mysql
+            && profundidade == 1
+            && palavra(k, "INVISIBLE")
+            && k > 0
+            && fichas[sig[k - 1]] == Token::RParen
+            && sig
+                .get(k + 1)
+                .is_some_and(|&i| matches!(fichas[i], Token::Comma | Token::RParen))
+        {
+            cortar.push((sig[k], sig[k] + 1));
         }
         // ON DELETE SET NULL|DEFAULT ( nome, nome )
         if palavra(k, "ON")
@@ -2318,3 +2432,45 @@ mod testes {
     }
 }
 // #endregion
+
+#[cfg(test)]
+mod testes_r13 {
+    use super::*;
+
+    #[test]
+    fn unique_key_invisible_do_mysql_passa() {
+        assert!(comando("CREATE TABLE `p` (\n    `id` INT,\n    `nome` VARCHAR(80),\n    PRIMARY KEY (`id`),\n    UNIQUE KEY `ux` (`nome`) INVISIBLE\n);", Dialeto::Mysql).is_ok());
+    }
+
+    // O bloco dos papéis passa como foi escrito; qualquer mudança nele é recusada
+    #[test]
+    fn bloco_dos_papeis_so_na_forma_exata() {
+        let b = com_papeis(
+            "GRANT SELECT ON TABLE \"app\".\"t\" TO ",
+            &["r1".into(), "x\"; drop".into()],
+            " WITH GRANT OPTION",
+        )
+        .unwrap();
+        assert!(comando(&b, Dialeto::Postgres).is_ok());
+        assert_eq!(
+            dividir_em(&format!("{b}\nSELECT 1;"), Dialeto::Postgres).len(),
+            2
+        );
+        for ruim in [
+            b.replace("EXECUTE", "EXECUTE 'DROP TABLE x' ||"),
+            b.replace("'r1'", "'r1' || (SELECT 'x')"),
+            b.replace("WITH GRANT OPTION'", "; DROP TABLE x'"),
+        ] {
+            assert!(comando(&ruim, Dialeto::Postgres).is_err(), "{ruim}");
+        }
+        assert!(
+            com_papeis(
+                "DROP TABLE x; GRANT SELECT ON TABLE t TO ",
+                &["r".into()],
+                ""
+            )
+            .is_err()
+        );
+        assert!(com_papeis("GRANT SELECT ON TABLE t TO ", &["$aurafetch$".into()], "").is_err());
+    }
+}

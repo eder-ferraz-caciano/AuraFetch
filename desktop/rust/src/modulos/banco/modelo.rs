@@ -25,6 +25,9 @@ pub struct Diagrama {
     /// Postgres: as extensões do banco (`btree_gist`), criadas antes de tudo no mesmo dialeto.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub extensoes: Vec<String>,
+    /// Postgres: os schemas do banco (também os vazios), criados no mesmo dialeto.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub schemas: Vec<String>,
 }
 
 /// Um tipo do usuário: enum (com os valores) ou domínio (um tipo base com regra).
@@ -136,6 +139,12 @@ pub struct Tabela {
     /// Só PK e FKs no card (os outros campos ocultos).
     pub compacta: bool,
     pub view: bool,
+    /// O nome da PK quando não é o padrão (`tabela_pkey` no Postgres).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pk_nome: String,
+    /// O comentário da restrição da PK (COMMENT ON CONSTRAINT).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub pk_comentario: String,
     /// A view é materializada (Postgres).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub materializada: bool,
