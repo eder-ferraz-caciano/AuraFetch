@@ -10,6 +10,41 @@ use aylis::prelude::{Key, KeyEvent, Modifiers};
 
 // #region Auxiliares
 // O app sem janela na tela do Banco (Ctrl+0)
+// Espera a leitura do catálogo terminar: a condição é o fim da leitura (o rótulo sai do
+// "Lendo…" para ✓ ou ⚠), não um tempo fixo. Com a matriz rodando junto no mesmo banco a
+// leitura demora mais; o limite só existe para um travamento não prender a suíte, e o erro
+// diz em que estado ficou
+fn esperar_leitura(h: &mut Headless, f: &FrmBancoComponents) {
+    let terminou = esperar_ate(h, std::time::Duration::from_secs(180), |h| {
+        let t = f.lblConexao.text(&h.ui);
+        t.starts_with('✓') || t.starts_with('⚠')
+    });
+    assert!(
+        terminou,
+        "a leitura não terminou em 180 s (travou?): {}",
+        f.lblConexao.text(&h.ui)
+    );
+}
+
+// Roda o laço da tela até a condição valer (true) ou o limite passar (false)
+fn esperar_ate(
+    h: &mut Headless,
+    limite: std::time::Duration,
+    condicao: impl Fn(&Headless) -> bool,
+) -> bool {
+    let fim = std::time::Instant::now() + limite;
+    loop {
+        h.settle();
+        if condicao(h) {
+            return true;
+        }
+        if std::time::Instant::now() >= fim {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 fn abrir() -> Headless {
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1440.0, 900.0);
@@ -116,14 +151,7 @@ fn le_postgres_pela_tela() {
     f.edtSenha.set_text(&mut h.ui, senha);
     f.chkLembrar.set_checked(&mut h.ui, false);
     assert!(h.ui.click(f.btnLer.id()));
-    for _ in 0..200 {
-        h.settle();
-        if f.lblConexao.text(&h.ui).starts_with('✓') || f.lblConexao.text(&h.ui).starts_with('⚠')
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    esperar_leitura(&mut h, &f);
     let aviso = f.lblConexao.text(&h.ui);
     assert!(aviso.starts_with('✓'), "{aviso}");
     assert!(!aviso.contains(senha), "a senha não aparece na tela");
@@ -362,14 +390,7 @@ fn le_mysql_pela_tela() {
     f.edtSenha.set_text(&mut h.ui, senha);
     f.chkLembrar.set_checked(&mut h.ui, false);
     assert!(h.ui.click(f.btnLer.id()));
-    for _ in 0..200 {
-        h.settle();
-        if f.lblConexao.text(&h.ui).starts_with('✓') || f.lblConexao.text(&h.ui).starts_with('⚠')
-        {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
+    esperar_leitura(&mut h, &f);
     let aviso = f.lblConexao.text(&h.ui);
     assert!(aviso.starts_with('✓'), "{aviso}");
     assert!(!aviso.contains(senha), "a senha não aparece na tela");
