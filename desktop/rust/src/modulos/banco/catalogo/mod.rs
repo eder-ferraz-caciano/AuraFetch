@@ -875,6 +875,8 @@ pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]
         let da_tabela = || tabela(&esquema, &dono);
         let falta: Option<String> = match tipo.as_str() {
             "srid" | "tipo multirange" => None,
+            // O schema vai no DDL (CREATE SCHEMA): só falta se o diagrama não o tem
+            "schema" => (!d.schemas.contains(&nome)).then(|| "schemas sem tabela (não vão no DDL)".into()),
             "privilégio faltando" => Some(
                 "sem privilégio para ver, o inventário está incompleto (o que existir disso não aparece no aviso)".into(),
             ),

@@ -1603,6 +1603,21 @@ fn matriz_de_fidelidade() {
             "qa13 MySQL3",
             include_str!("dados/qa13_my3.sql"),
         ),
+        (
+            TipoBanco::Postgres,
+            "qa14 PG",
+            include_str!("dados/qa14_pg.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa14 PG2",
+            include_str!("dados/qa14_pg2.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa14 MySQL",
+            include_str!("dados/qa14_my.sql"),
+        ),
     ] {
         let Some(origem) = destinos.iter().find(|d| d.tipo == tipo) else {
             continue;
@@ -2030,6 +2045,49 @@ fn sortear_pg(s: &mut Sorte) -> String {
             ));
         }
     }
+    // numeric extremo: escala negativa, escala maior que a precisão, precisão de 1000
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        let padrao = if s.chance(50) { " DEFAULT 1e999" } else { "" };
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.extremo (id integer PRIMARY KEY, neg numeric(10,-3), miudo numeric(5,8), grande numeric(1000){padrao}, curto varchar(3) DEFAULT 'longo demais');\n"
+        ));
+    }
+    // FK composta em text (pai/filho/neto), com as ações de FK
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        let acao = *s.um(&[
+            "",
+            " ON DELETE CASCADE",
+            " ON DELETE SET NULL ON UPDATE CASCADE",
+            " ON DELETE SET DEFAULT",
+            " ON DELETE RESTRICT ON UPDATE RESTRICT",
+            " ON UPDATE SET NULL",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.pai (a integer NOT NULL, b text NOT NULL, PRIMARY KEY (a, b));\n\
+             CREATE TABLE {esq}.filho (id integer PRIMARY KEY, a integer, b text, CONSTRAINT fk_ab FOREIGN KEY (a, b) REFERENCES {esq}.pai (a, b){acao});\n"
+        ));
+        if s.chance(50) {
+            sql.push_str(&format!(
+                "CREATE TABLE {esq}.neto (id integer PRIMARY KEY, fa integer, fb text, CONSTRAINT fk_neto FOREIGN KEY (fa, fb) REFERENCES {esq}.pai (a, b) ON DELETE SET NULL);\n"
+            ));
+        }
+    }
+    // Arrays (de uma e de duas dimensões) com DEFAULT
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.vetores (id integer PRIMARY KEY, tags text[] NOT NULL DEFAULT '{{}}', matriz integer[][] DEFAULT '{{{{1,2}},{{3,4}}}}', nomes text[] DEFAULT '{{\"a b\",c}}');\n"
+        ));
+    }
+    // CHECK num campo com crase no nome
+    if s.chance(30) {
+        let esq = q_pg(s.um(&esquemas));
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.crase (id integer PRIMARY KEY, \"b`c\" integer CHECK (\"b`c\" <> 0));\n"
+        ));
+    }
     for k in 0..s.ate(3) {
         sql.push_str(&format!(
             "CREATE SEQUENCE {}.{};\n",
@@ -2191,6 +2249,57 @@ fn sortear_my(s: &mut Sorte) -> String {
             "CREATE TABLE `parte` (`id` INT NOT NULL, `dia` DATE NOT NULL, PRIMARY KEY (`id`, `dia`)) \
              PARTITION BY RANGE (YEAR(`dia`)) (PARTITION p2024 VALUES LESS THAN (2025), PARTITION pmax VALUES LESS THAN MAXVALUE);\n",
         );
+    }
+    // Partições HASH e LIST COLUMNS
+    if s.chance(30) {
+        sql.push_str("CREATE TABLE `hp` (`id` INT NOT NULL, PRIMARY KEY (`id`)) PARTITION BY HASH (`id`) PARTITIONS 3;\n");
+    }
+    if s.chance(30) {
+        sql.push_str(
+            "CREATE TABLE `lp` (`id` INT NOT NULL, `r` VARCHAR(10) NOT NULL, PRIMARY KEY (`id`, `r`)) \
+             PARTITION BY LIST COLUMNS (`r`) (PARTITION p_sul VALUES IN ('sul'), PARTITION p_norte VALUES IN ('norte'));\n",
+        );
+    }
+    // Espacial (GEOMETRY sem PostGIS no destino) e unsigned AUTO_INCREMENT
+    if s.chance(40) {
+        let auto = *s.um(&["BIGINT UNSIGNED", "INT UNSIGNED", "SMALLINT UNSIGNED"]);
+        sql.push_str(&format!(
+            "CREATE TABLE `geo` (`id` {auto} NOT NULL AUTO_INCREMENT, `area` GEOMETRY, `linha` LINESTRING, `local` POINT NOT NULL SRID 4326, PRIMARY KEY (`id`), SPATIAL KEY `sp_local` (`local`)) AUTO_INCREMENT=4241;\n"
+        ));
+    }
+    // Calculadas encadeadas (uma usa a outra), com crase na expressão
+    if s.chance(40) {
+        let modo = *s.um(&["VIRTUAL", "STORED"]);
+        sql.push_str(&format!(
+            "CREATE TABLE `gerado` (`a` INT NOT NULL, `b` INT AS (`a` * 2) {modo}, `c` INT AS (`b` + 1) STORED, `d` VARCHAR(50) AS (CONCAT('v', `c`)) VIRTUAL, PRIMARY KEY (`a`), CHECK (`c` > 0));\n"
+        ));
+    }
+    // BIT e JSON com DEFAULT
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE `bits` (`id` INT NOT NULL, `b7` BIT(7) DEFAULT b'1010101', `b1` BIT(1) NOT NULL DEFAULT b'0', \
+             `dados` JSON DEFAULT (JSON_OBJECT('k','v')), `lista` JSON DEFAULT (JSON_ARRAY()), `m` MEDIUMINT UNSIGNED ZEROFILL, PRIMARY KEY (`id`));\n",
+        );
+    }
+    // Índice de prefixo e FULLTEXT
+    if s.chance(30) {
+        sql.push_str(
+            "CREATE TABLE `artigo` (`id` INT NOT NULL, `titulo` VARCHAR(200) NOT NULL, `corpo` TEXT, PRIMARY KEY (`id`), \
+             KEY `ix_pref` (`titulo`(20)), FULLTEXT KEY `ft_c` (`corpo`));\n",
+        );
+    }
+    // Todas as ações de FK que o InnoDB aceita
+    if s.chance(30) {
+        let acao = *s.um(&[
+            "ON DELETE CASCADE ON UPDATE CASCADE",
+            "ON DELETE SET NULL",
+            "ON DELETE RESTRICT ON UPDATE NO ACTION",
+            "ON UPDATE SET NULL",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE `mae` (`a` INT NOT NULL, `b` VARCHAR(20) NOT NULL, PRIMARY KEY (`a`, `b`));\n\
+             CREATE TABLE `cria` (`id` INT NOT NULL, `a` INT, `b` VARCHAR(20), PRIMARY KEY (`id`), CONSTRAINT `fk_cria` FOREIGN KEY (`a`, `b`) REFERENCES `mae` (`a`, `b`) {acao});\n"
+        ));
     }
     sql
 }

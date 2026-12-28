@@ -193,6 +193,8 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
             | Token::SingleQuotedString(_)
             | Token::DoubleQuotedString(_)
             | Token::Comma => true,
+            // B'0101': o literal de bits (só 0 e 1), igual nos dois bancos
+            Token::SingleQuotedByteStringLiteral(b) => b.chars().all(|c| c == '0' || c == '1'),
             Token::Eq
             | Token::Neq
             | Token::Lt
@@ -481,6 +483,9 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
             Value::Number(..) | Value::Boolean(_) | Value::Null | Value::HexStringLiteral(_) => {
                 Ok(())
             }
+            Value::SingleQuotedByteStringLiteral(b) if b.chars().all(|c| c == '0' || c == '1') => {
+                Ok(())
+            }
             outro => Err(format!("o valor {outro} não vale aqui")),
         },
         Expr::Identifier(i) => campo(i, d, uso),
@@ -596,8 +601,13 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 _ => return Err("função com schema não vale aqui".into()),
             };
             // MySQL: as funções de JSON do índice de expressão (`json_unquote(json_extract(..))`)
-            let json_mysql =
-                d == Dialeto::Mysql && matches!(nome.as_str(), "json_extract" | "json_unquote");
+            let json_mysql = d == Dialeto::Mysql
+                && matches!(
+                    nome.as_str(),
+                    "json_extract" | "json_unquote" | "json_object" | "json_array" | "json_quote"
+                )
+                || d == Dialeto::Postgres
+                    && matches!(nome.as_str(), "jsonb_build_object" | "jsonb_build_array");
             if !FUNCOES.contains(&nome.as_str())
                 && !json_mysql
                 && !(matches!(uso, Uso::Politica(..)) && FUNCOES_POLITICA.contains(&nome.as_str()))
@@ -2200,7 +2210,7 @@ pub fn indice_mysql_para_pg(definicao: &str) -> Result<String, String> {
         .iter()
         .filter(|f| !matches!(f, Token::Whitespace(_)))
         .collect();
-    if sem_espaco.windows(4).any(|w| matches!(w, [Token::Word(p), Token::LParen, Token::Number(..), Token::RParen] if p.quote_style.is_some())) {
+    if sem_espaco.windows(4).any(|w| matches!(w, [Token::Word(p), Token::LParen, Token::Number(..), Token::RParen] if p.quote_style.is_some() || !FUNCOES.contains(&p.value.to_lowercase().as_str()))) {
         return Err("o prefixo do MySQL (campo(n)) não existe no Postgres".into());
     }
     Ok(fichas

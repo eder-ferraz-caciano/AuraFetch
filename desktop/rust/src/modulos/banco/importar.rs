@@ -323,7 +323,34 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     } else {
         sem_meta
     };
-    let pedacos = agrupar(&mut tokens(&sem_meta, mysql)?.into_iter())?;
+    // O Postgres corta o nome em 63 bytes já na leitura (o NOTICE "will be truncated"): o
+    // nome maior fica como o banco o guardaria
+    let mut fichas = tokens(&sem_meta, mysql)?;
+    if !mysql {
+        let mut cortados = Vec::new();
+        for f in &mut fichas {
+            if let Pedaco::Palavra(w) | Pedaco::Citado(w) = f
+                && w.len() > 63
+            {
+                let mut fim = 63;
+                while !w.is_char_boundary(fim) {
+                    fim -= 1;
+                }
+                cortados.push(w.clone());
+                w.truncate(fim);
+            }
+        }
+        if !cortados.is_empty() {
+            cortados.sort();
+            cortados.dedup();
+            avisar(format!(
+                "nomes com mais de 63 bytes, cortados como o Postgres corta ({}): {}",
+                cortados.len(),
+                cortados.join(", ")
+            ));
+        }
+    }
+    let pedacos = agrupar(&mut fichas.into_iter())?;
     let mut diagrama = Diagrama {
         nome: nome.to_string(),
         versao: Diagrama::VERSAO,
@@ -922,7 +949,16 @@ fn opcoes_da_tabela(depois: &[Pedaco], tabela: &mut Tabela) {
                         .iter()
                         .any(|p| palavra(p).as_deref() == Some("PARTITIONS"));
                 tabela.particao = if com_particoes {
-                    juntar(resto)
+                    // MySQL: os nomes entre crases e sem o ENGINE de cada partição (que o
+                    // mysqldump escreve e é sempre o da tabela)
+                    let texto = if SCRIPT_MYSQL.with(|m| m.get()) {
+                        juntar_crases(resto)
+                    } else {
+                        juntar(resto)
+                    };
+                    regex::Regex::new(r"(?i)\s*ENGINE\s*=\s*InnoDB")
+                        .map(|r| r.replace_all(&texto, "").to_string())
+                        .unwrap_or(texto)
                 } else {
                     juntar(&resto[2..])
                 };
@@ -1223,6 +1259,8 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
         palavra(&def[j]).is_some_and(|w| {
             opcoes.contains(&w.as_str())
                 && (w != "CHARACTER" || def.get(j + 1).and_then(palavra).as_deref() == Some("SET"))
+                // MySQL: `b INT AS (expr)` (o GENERATED ALWAYS é opcional)
+                || w == "AS" && matches!(def.get(j + 1), Some(Pedaco::Grupo(_)))
         })
     };
     let fim_do_tipo = (1..def.len())
@@ -1316,7 +1354,10 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
             }
             // GENERATED { ALWAYS | BY DEFAULT } AS IDENTITY [(opções)] e
             // GENERATED ALWAYS AS (expr) [STORED | VIRTUAL]
-            Some("GENERATED") => {
+            Some("GENERATED") | Some("AS")
+                if palavra(&def[i]).as_deref() == Some("GENERATED")
+                    || matches!(def.get(i + 1), Some(Pedaco::Grupo(_))) =>
+            {
                 let mut j = i + 1;
                 let mut modo = Vec::new();
                 while let Some(w) = def.get(j).and_then(palavra) {
@@ -2450,14 +2491,38 @@ fn escapar_mysql(t: &str) -> String {
 }
 
 fn juntar(pedacos: &[Pedaco]) -> String {
+    // No script do MySQL, o nome simples (minúsculas, dígitos, _) sai sem aspas, como o
+    // catálogo de lá escreve (o "x" do MySQL é um texto)
+    let mysql = SCRIPT_MYSQL.with(|m| m.get());
+    juntar_com(pedacos, &|w: &str| {
+        let simples = w
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
+            && w.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if mysql && simples && !crate::modulos::banco::ddl::RESERVADAS.contains(&w) {
+            w.to_string()
+        } else {
+            format!("\"{}\"", w.replace('"', "\"\""))
+        }
+    })
+}
+
+// Como `juntar`, com os nomes entre crases (a cláusula de partição do MySQL vai como veio)
+fn juntar_crases(pedacos: &[Pedaco]) -> String {
+    juntar_com(pedacos, &|w: &str| format!("`{}`", w.replace('`', "``")))
+}
+
+fn juntar_com(pedacos: &[Pedaco], citar: &dyn Fn(&str) -> String) -> String {
     let mut saida = String::new();
     for p in pedacos {
         let parte = match p {
             Pedaco::Palavra(w) => w.clone(),
-            Pedaco::Citado(w) => format!("\"{}\"", w.replace('"', "\"\"")),
+            Pedaco::Citado(w) => citar(w),
             Pedaco::Texto(t) => format!("'{}'", t.replace('\'', "''")),
             Pedaco::Simbolo(c) => c.to_string(),
-            Pedaco::Grupo(g) => format!("({})", juntar(g)),
+            Pedaco::Grupo(g) => format!("({})", juntar_com(g, citar)),
         };
         const OPERADORES: [char; 10] = ['*', '+', '-', '/', '=', '<', '>', '|', '%', '&'];
         let operador = matches!(p, Pedaco::Simbolo(c) if OPERADORES.contains(c));
@@ -2466,7 +2531,12 @@ fn juntar(pedacos: &[Pedaco]) -> String {
         let unario = saida.trim_end().is_empty()
             || saida.trim_end().ends_with(['(', ','])
             || saida.ends_with(OPERADORES);
-        let cola = if operador {
+        // A variável do MySQL (`@x`, `@@x`): o @ com espaço antes, colado no nome
+        let cola = if matches!(p, Pedaco::Simbolo('@')) {
+            saida.ends_with('@') || saida.is_empty() || saida.ends_with('(')
+        } else if saida.ends_with('@') {
+            true
+        } else if operador {
             unario || saida.ends_with(OPERADORES)
         } else {
             matches!(p, Pedaco::Grupo(_) | Pedaco::Simbolo(_))
@@ -2600,6 +2670,17 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
             let fim = corpo.find(&tag).ok_or("corpo $$ sem fechar")?;
             saida.push(Pedaco::Texto(corpo[..fim].to_string()));
             i = fim_tag + 1 + corpo[..fim].chars().count() + tag.chars().count();
+        } else if matches!(ch, 'b' | 'B' | 'x' | 'X')
+            && c.get(i + 1) == Some(&'\'')
+            && !(i > 0 && (c[i - 1].is_alphanumeric() || c[i - 1] == '_'))
+        {
+            // b'0101' (bits) e x'ff' (hexa): um literal só, não a palavra b e um texto
+            let (texto, fim) = ate_fechar(&c, i + 1, '\'', '\'', false)?;
+            saida.push(Pedaco::Palavra(format!(
+                "{}'{texto}'",
+                ch.to_ascii_uppercase()
+            )));
+            i = fim;
         } else if ch.is_alphanumeric() || ch == '_' {
             let inicio = i;
             while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {

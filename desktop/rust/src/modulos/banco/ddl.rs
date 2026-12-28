@@ -31,6 +31,10 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
     let (ajustado_tabelas, tabelas_renomeadas) = tabelas_sem_espaco_no_fim(diagrama, dialeto);
     let diagrama = ajustado_tabelas.as_ref().unwrap_or(diagrama);
     indices_renomeados.extend(tabelas_renomeadas);
+    // MySQL: TEXT na chave da FK não vale (erro 1170): o campo da PK e das FKs vira VARCHAR
+    let (ajustado_chaves, chaves_trocadas) = chaves_de_texto_em_varchar(diagrama, dialeto);
+    let diagrama = ajustado_chaves.as_ref().unwrap_or(diagrama);
+    indices_renomeados.extend(chaves_trocadas);
     let mut sql = String::new();
     let titulo = if diagrama.nome.is_empty() {
         "diagrama".to_string()
@@ -328,9 +332,15 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
             match acao.as_str() {
                 "" | "NO ACTION" => {}
                 // O InnoDB não aceita SET DEFAULT
-                "SET DEFAULT" if dialeto == Dialeto::Mysql => linha.push_str(&format!(
-                    " /* ON {quando} SET DEFAULT: o MySQL não aceita */"
-                )),
+                "SET DEFAULT" if dialeto == Dialeto::Mysql => {
+                    ctx.perdas.borrow_mut().insert(format!(
+                        "{}: a FK {nome} era ON {quando} SET DEFAULT; o MySQL (InnoDB) não aceita e ela sai sem a ação (NO ACTION)",
+                        de.nome
+                    ));
+                    linha.push_str(&format!(
+                        " /* ON {quando} SET DEFAULT: o MySQL não aceita */"
+                    ))
+                }
                 "CASCADE" | "SET NULL" | "SET DEFAULT" | "RESTRICT" => {
                     linha.push_str(&format!(" ON {quando} {acao}"));
                     // Postgres 15+: SET NULL (b) só nesses campos
@@ -668,6 +678,67 @@ fn campos_sem_espaco_no_fim(
         }
     }
     (Some(d), renomeados)
+}
+
+// MySQL: o campo de texto longo (text, citext, varchar sem tamanho) que está numa FK, dos
+// dois lados, ou na PK de uma tabela que uma FK referencia: VARCHAR(255) (o MySQL não aceita
+// TEXT na chave de FK, erro 1170); avisado
+fn chaves_de_texto_em_varchar(
+    diagrama: &Diagrama,
+    dialeto: Dialeto,
+) -> (Option<Diagrama>, Vec<String>) {
+    if dialeto != Dialeto::Mysql || diagrama.origem == "mysql" {
+        return (None, Vec::new());
+    }
+    let mut alvo: std::collections::BTreeSet<(String, String)> = Default::default();
+    for l in &diagrama.ligacoes {
+        for c in &l.de_colunas {
+            alvo.insert((l.de.clone(), c.clone()));
+        }
+        for c in &l.para_colunas {
+            alvo.insert((l.para.clone(), c.clone()));
+        }
+        // A FK sem campos do outro lado aponta para a PK
+        if l.para_colunas.is_empty()
+            && let Some(t) = diagrama.tabelas.iter().find(|t| t.id() == l.para)
+        {
+            for c in t.colunas.iter().filter(|c| c.pk) {
+                alvo.insert((l.para.clone(), c.nome.clone()));
+            }
+        }
+    }
+    let longo = |c: &Coluna| {
+        tipo_do_usuario(diagrama, &c.tipo).is_none()
+            && texto_longo(&traduzir_tipo(&c.tipo, &c.padrao, Dialeto::Mysql).0)
+            && !c.tipo.to_lowercase().contains("bytea")
+    };
+    let precisa = diagrama.tabelas.iter().any(|t| {
+        t.colunas
+            .iter()
+            .any(|c| alvo.contains(&(t.id(), c.nome.clone())) && longo(c))
+    });
+    if !precisa {
+        return (None, Vec::new());
+    }
+    let mut d = diagrama.clone();
+    let mut avisos = Vec::new();
+    for t in &mut d.tabelas {
+        let id = t.id();
+        for c in &mut t.colunas {
+            if alvo.contains(&(id.clone(), c.nome.clone())) && longo(c) {
+                avisos.push(format!(
+                    "{}.{}: {} vira VARCHAR(255) por estar numa FK (o MySQL não aceita TEXT na chave da FK); valores maiores que 255 caracteres não cabem",
+                    t.nome, c.nome, c.tipo
+                ));
+                let collate = seguro::separar_collate(&c.tipo).1;
+                c.tipo = match collate {
+                    Some(col) => format!("varchar(255) COLLATE {col}"),
+                    None => "varchar(255)".into(),
+                };
+            }
+        }
+    }
+    (Some(d), avisos)
 }
 
 // MySQL: tabela e índice com espaço (ou quebra de linha) no fim do nome saem sem ele, com as
@@ -1665,7 +1736,8 @@ impl Contexto<'_> {
             Some(match dialeto {
                 // A do MySQL (com crase) passa a aspas duplas antes; o FULLTEXT e o prefixo não
                 Dialeto::Postgres => {
-                    let texto = if definicao.contains('`') {
+                    let texto = if definicao.contains('`') || self.origem() == Some(Dialeto::Mysql)
+                    {
                         seguro::indice_mysql_para_pg(definicao)
                     } else {
                         Ok(definicao.to_string())
@@ -1838,6 +1910,21 @@ impl Contexto<'_> {
             }
         };
         let gerada = c.gerada.trim();
+        // A identidade do Postgres só vale em smallint/integer/bigint: o bigint unsigned
+        // (numeric(20)) da identidade fica bigint, avisado
+        let tipo = if dialeto == Dialeto::Postgres
+            && !c.identidade.is_empty()
+            && gerada.is_empty()
+            && tipo.starts_with("numeric")
+        {
+            self.perdas.borrow_mut().insert(format!(
+                "{}.{}: {} da identidade vira bigint (a identidade do Postgres não aceita numeric; valores acima de 9223372036854775807 não cabem)",
+                tabela.nome, c.nome, c.tipo
+            ));
+            "bigint".to_string()
+        } else {
+            tipo
+        };
         let campos: Vec<String> = tabela.colunas.iter().map(|k| k.nome.clone()).collect();
         let autoincremento = (autoincremento || !c.identidade.is_empty()) && gerada.is_empty();
         let mut partes = vec![ident(&c.nome, dialeto), tipo.clone()];
@@ -1846,6 +1933,18 @@ impl Contexto<'_> {
             match dialeto {
                 // O Postgres (até o 17) só tem STORED: a VIRTUAL do MySQL vira STORED, com aviso
                 Dialeto::Postgres => {
+                    // A calculada que usa outra calculada (o MySQL aceita, o Postgres não): a
+                    // expressão da outra vai no lugar do nome, avisado
+                    let (expandida, usadas) = expandir_geradas(gerada, tabela, 0);
+                    if !usadas.is_empty() {
+                        self.perdas.borrow_mut().insert(format!(
+                            "{}.{}: usa a calculada {}; o Postgres não deixa uma calculada usar outra, e a expressão dela vai no lugar",
+                            tabela.nome,
+                            c.nome,
+                            usadas.join(", ")
+                        ));
+                    }
+                    let gerada = expandida.as_str();
                     match seguro::expressao(gerada, dialeto, seguro::Uso::Campos(&campos))
                         .and_then(|e| seguro::imutavel_pg(&e).map(|_| e))
                     {
@@ -2008,6 +2107,19 @@ impl Contexto<'_> {
                     }
                 });
             match convertido {
+                Ok(Some(p))
+                    if dialeto == Dialeto::Mysql && padrao_nao_cabe(&tipo, &p).is_some() =>
+                {
+                    let motivo = padrao_nao_cabe(&tipo, &p).unwrap_or_default();
+                    partes.push(format!(
+                        "/* DEFAULT {} não cabe no {tipo} */",
+                        seguro::comentario(&p)
+                    ));
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}.{}: o DEFAULT foi descartado ({motivo}; o MySQL recusa, erro 1067)",
+                        tabela.nome, c.nome
+                    ));
+                }
                 Ok(Some(p)) => partes.push(format!("DEFAULT {p}")),
                 Ok(None) if !padrao_e_sequencia(padrao) => {
                     partes.push(format!(
@@ -2157,6 +2269,16 @@ impl Contexto<'_> {
                     ));
                     Some("smallint".to_string())
                 }
+                // O espacial do MySQL sem tipo nativo no Postgres: o geometry é do PostGIS,
+                // que o destino pode não ter; vai bytea (o WKB), avisado
+                "geometry" | "linestring" | "multipoint" | "multilinestring" | "multipolygon"
+                | "geometrycollection" | "geomcollection" => {
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}.{}: {bruto} vira bytea (o Postgres só tem esse tipo com a extensão PostGIS; com ela instalada, troque por geometry)",
+                        tabela.nome, c.nome
+                    ));
+                    Some("bytea".to_string())
+                }
                 r if r.starts_with("set") => {
                     self.perdas.borrow_mut().insert(format!(
                         "{}.{}: {bruto} vira text (o Postgres não tem SET)",
@@ -2286,7 +2408,9 @@ fn perda_mysql(original: &str, traduzido: &str) -> Option<String> {
             if traduzido.starts_with("DECIMAL")
                 && !traduzido.ends_with(&t[raiz.len()..].replace(' ', "").to_uppercase()) =>
         {
-            de_para("o MySQL aceita até 65 dígitos e 30 casas")
+            de_para(
+                "o MySQL aceita até 65 dígitos e 30 casas, sem escala negativa nem escala maior que a precisão",
+            )
         }
         "character varying" | "varchar" if traduzido.ends_with("TEXT") => {
             de_para("acima de 16383 caracteres o VARCHAR passa do limite de linha do MySQL")
@@ -2566,6 +2690,9 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
             && minusculo[2..minusculo.len() - 1].chars().all(|c| c.is_ascii_hexdigit()))
         || (minusculo.starts_with("0x") && minusculo.len() > 2
             && minusculo[2..].chars().all(|c| c.is_ascii_hexdigit()))
+        // O de bits (b'0101') também
+        || (minusculo.starts_with("b'") && minusculo.ends_with('\'') && minusculo.len() >= 3
+            && minusculo[2..minusculo.len() - 1].chars().all(|c| c == '0' || c == '1'))
         || matches!(
             minusculo.as_str(),
             "true" | "false" | "null" | "current_date" | "current_time"
@@ -2807,13 +2934,25 @@ fn tirar_casts(texto: &str) -> String {
 fn aspas_mysql(texto: &str) -> String {
     let mut saida = String::new();
     let mut simples = false;
-    for c in texto.chars() {
+    let mut nome = false;
+    let mut chars = texto.chars().peekable();
+    while let Some(c) = chars.next() {
         match c {
-            '\'' => {
+            '\'' if !nome => {
                 simples = !simples;
                 saida.push(c);
             }
-            '"' if !simples => saida.push('`'),
+            // O nome entre aspas duplas vira nome entre crases: o "" de dentro é uma aspa,
+            // e a crase de dentro vai dobrada
+            '"' if !simples && nome && chars.peek() == Some(&'"') => {
+                chars.next();
+                saida.push('"');
+            }
+            '"' if !simples => {
+                nome = !nome;
+                saida.push('`');
+            }
+            '`' if nome => saida.push_str("``"),
             _ => saida.push(c),
         }
     }
@@ -2864,10 +3003,11 @@ fn eh_array(tipo: &str) -> bool {
 // Default de array no MySQL (JSON): '{}' vira '[]'; '{a,b}' vira o array JSON
 fn padrao_array_mysql(padrao: &str, tipo: &str) -> Option<String> {
     let v = tirar_casts(padrao.trim());
-    let dentro = v.trim().strip_prefix("'{")?.strip_suffix("}'")?;
-    if dentro.trim().is_empty() {
-        return Some("('[]')".into());
-    }
+    let literal = v
+        .trim()
+        .strip_prefix('\'')?
+        .strip_suffix('\'')?
+        .replace("''", "'");
     // Array de número: os itens ficam números no JSON
     let base = tipo.trim().to_lowercase();
     let numerico = [
@@ -2875,17 +3015,82 @@ fn padrao_array_mysql(padrao: &str, tipo: &str) -> Option<String> {
     ]
     .iter()
     .any(|n| base.starts_with(n));
-    let itens: Vec<String> = dentro
-        .split(',')
-        .map(|i| {
-            let i = i.trim().trim_matches('"');
-            match i.parse::<f64>() {
-                Ok(_) if numerico => i.to_string(),
-                _ => serde_json::Value::String(i.to_string()).to_string(),
+    let cs: Vec<char> = literal.trim().chars().collect();
+    let mut i = 0;
+    let valor = array_pg(&cs, &mut i, numerico)?;
+    if i != cs.len() {
+        return None;
+    }
+    Some(format!("('{}')", valor.to_string().replace('\'', "''")))
+}
+
+// O literal de array do Postgres (`{{1,2},{3,4}}`, `{"a b",NULL}`) como JSON, com o
+// aninhamento; None quando não é um literal bem formado
+fn array_pg(cs: &[char], i: &mut usize, numerico: bool) -> Option<serde_json::Value> {
+    use serde_json::Value;
+    if cs.get(*i) != Some(&'{') {
+        return None;
+    }
+    *i += 1;
+    let mut itens = Vec::new();
+    loop {
+        while cs.get(*i).is_some_and(|c| c.is_whitespace()) {
+            *i += 1;
+        }
+        match cs.get(*i)? {
+            '}' if itens.is_empty() => {
+                *i += 1;
+                return Some(Value::Array(itens));
             }
-        })
-        .collect();
-    Some(format!("('[{}]')", itens.join(",").replace('\'', "''")))
+            '{' => itens.push(array_pg(cs, i, numerico)?),
+            '"' => {
+                *i += 1;
+                let mut t = String::new();
+                loop {
+                    match cs.get(*i)? {
+                        '\\' => {
+                            t.push(*cs.get(*i + 1)?);
+                            *i += 2;
+                        }
+                        '"' => {
+                            *i += 1;
+                            break;
+                        }
+                        c => {
+                            t.push(*c);
+                            *i += 1;
+                        }
+                    }
+                }
+                itens.push(Value::String(t));
+            }
+            _ => {
+                let ini = *i;
+                while cs.get(*i).is_some_and(|c| *c != ',' && *c != '}') {
+                    *i += 1;
+                }
+                let t: String = cs[ini..*i].iter().collect::<String>().trim().to_string();
+                itens.push(if t.eq_ignore_ascii_case("null") {
+                    Value::Null
+                } else if numerico && t.parse::<f64>().is_ok() {
+                    serde_json::from_str(&t).ok().unwrap_or(Value::String(t))
+                } else {
+                    Value::String(t)
+                });
+            }
+        }
+        while cs.get(*i).is_some_and(|c| c.is_whitespace()) {
+            *i += 1;
+        }
+        match cs.get(*i)? {
+            ',' => *i += 1,
+            '}' => {
+                *i += 1;
+                return Some(Value::Array(itens));
+            }
+            _ => return None,
+        }
+    }
 }
 
 // nextval/serial: o default não é perdido, vira AUTO_INCREMENT
@@ -2913,6 +3118,150 @@ fn valor_de_enum(d: &Diagrama, tipo: &str, padrao: &str) -> Option<String> {
     let depois = resto[fim..].trim();
     (depois.is_empty() || depois.starts_with("::")).then_some(())?;
     t.valores.contains(&v).then_some(v)
+}
+
+// O DEFAULT literal que o tipo do MySQL não comporta: o número com mais dígitos inteiros
+// que o DECIMAL(p,s) (ou que nem é um número finito) e o texto maior que o VARCHAR(n)/CHAR(n)
+fn padrao_nao_cabe(tipo: &str, padrao: &str) -> Option<String> {
+    let t = tipo.trim().to_uppercase();
+    let v = padrao.trim();
+    let sem_aspas = v
+        .strip_prefix('\'')
+        .and_then(|x| x.strip_suffix('\''))
+        .map(|x| x.replace("''", "'"));
+    if let Some(dentro) = t.strip_prefix("DECIMAL(").and_then(|r| r.strip_suffix(')')) {
+        let mut n = dentro.split(',').map(|x| x.trim().parse::<usize>().ok());
+        let (p, s) = (n.next().flatten()?, n.next().flatten().unwrap_or(0));
+        let num = sem_aspas.clone().unwrap_or_else(|| v.to_string());
+        let num = num.trim().trim_start_matches(['-', '+']);
+        if !num
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_digit() || c == '.')
+        {
+            return None;
+        }
+        let f: f64 = num.parse().ok()?;
+        if !f.is_finite() {
+            return Some(format!("{num} não é um número que o DECIMAL guarde"));
+        }
+        let inteiros = if num.contains(['e', 'E']) {
+            if f < 1.0 {
+                0
+            } else {
+                f.log10().floor() as usize + 1
+            }
+        } else {
+            num.split('.')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches('0')
+                .len()
+        };
+        return (inteiros > p - s.min(p)).then(|| {
+            format!(
+                "o valor tem {inteiros} dígitos inteiros e o {t} guarda {}",
+                p - s.min(p)
+            )
+        });
+    }
+    for prefixo in ["VARCHAR(", "CHAR("] {
+        if let Some(n) = t
+            .strip_prefix(prefixo)
+            .and_then(|r| r.split(')').next())
+            .and_then(|n| n.trim().parse::<usize>().ok())
+        {
+            let texto = sem_aspas?.replace("\\\\", "\\");
+            let tam = texto.chars().count();
+            return (tam > n).then(|| format!("o texto tem {tam} caracteres e o {t} guarda {n}"));
+        }
+    }
+    None
+}
+
+// A expressão com cada calculada da tabela que ela cita trocada por `(a expressão dela)`,
+// até o fim da cadeia; e os nomes trocados
+fn expandir_geradas(expr: &str, t: &Tabela, nivel: usize) -> (String, Vec<String>) {
+    let mut saida = String::new();
+    let mut usadas: Vec<String> = Vec::new();
+    let cs: Vec<char> = expr.chars().collect();
+    let mut i = 0;
+    let palavra = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    while i < cs.len() {
+        let c = cs[i];
+        // O texto vai como está
+        if c == '\'' {
+            let ini = i;
+            i += 1;
+            while i < cs.len() {
+                if cs[i] == '\\' {
+                    i += 2;
+                    continue;
+                }
+                if cs[i] == '\'' {
+                    if cs.get(i + 1) == Some(&'\'') {
+                        i += 2;
+                        continue;
+                    }
+                    break;
+                }
+                i += 1;
+            }
+            i = (i + 1).min(cs.len());
+            saida.extend(&cs[ini..i]);
+            continue;
+        }
+        let (nome, ini, fim) = if c == '"' || c == '`' {
+            let ini = i;
+            let mut n = String::new();
+            i += 1;
+            while i < cs.len() {
+                if cs[i] == c {
+                    if cs.get(i + 1) == Some(&c) {
+                        n.push(c);
+                        i += 2;
+                        continue;
+                    }
+                    break;
+                }
+                n.push(cs[i]);
+                i += 1;
+            }
+            i = (i + 1).min(cs.len());
+            (n, ini, i)
+        } else if palavra(c) && !(i > 0 && (palavra(cs[i - 1]) || cs[i - 1] == '.')) {
+            let ini = i;
+            while i < cs.len() && palavra(cs[i]) {
+                i += 1;
+            }
+            (cs[ini..i].iter().collect::<String>(), ini, i)
+        } else {
+            saida.push(c);
+            i += 1;
+            continue;
+        };
+        let funcao = cs[fim..].iter().find(|x| !x.is_whitespace()) == Some(&'(');
+        let outra = (!funcao && nivel < 8)
+            .then(|| {
+                t.colunas.iter().find(|k| {
+                    !k.gerada.trim().is_empty()
+                        && (k.nome == nome
+                            || c != '"' && c != '`' && k.nome.eq_ignore_ascii_case(&nome))
+                })
+            })
+            .flatten();
+        match outra {
+            Some(k) => {
+                let (dentro, mais) = expandir_geradas(k.gerada.trim(), t, nivel + 1);
+                saida.push_str(&format!("({dentro})"));
+                usadas.push(k.nome.clone());
+                usadas.extend(mais);
+            }
+            None => saida.extend(&cs[ini..fim]),
+        }
+    }
+    usadas.dedup();
+    (saida, usadas)
 }
 
 // As expressões da tabela que podem citar um campo: CHECK, campo calculado, índice
@@ -3045,6 +3394,18 @@ fn padrao_postgres(padrao: &str, tipo_pg: &str) -> Option<String> {
     }
     let minusculo = p.to_lowercase();
     let tipo = tipo_pg.to_lowercase();
+    // JSON_OBJECT/JSON_ARRAY do MySQL: os do jsonb no Postgres (o leitor confere depois)
+    if (minusculo.starts_with("json_object(") || minusculo.starts_with("json_array("))
+        && tipo.starts_with("json")
+    {
+        let resto = &p[p.find('(').unwrap_or(0)..];
+        let nome = if minusculo.starts_with("json_object(") {
+            "jsonb_build_object"
+        } else {
+            "jsonb_build_array"
+        };
+        return Some(format!("{nome}{resto}"));
+    }
     Some(match minusculo.as_str() {
         "curdate()" | "current_date()" => "CURRENT_DATE".into(),
         "curtime()" | "current_time()" => "CURRENT_TIME".into(),
@@ -3456,6 +3817,18 @@ fn proximo_valor(c: &Coluna) -> Option<i64> {
 }
 
 // Os números de `(p)` ou `(p, s)`
+// `(p, s)` do numeric, com a escala que pode ser negativa (Postgres 15+)
+fn precisao_escala(parenteses: &str) -> Option<(u64, i64)> {
+    let dentro = parenteses.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let mut n = dentro.split(',').map(str::trim);
+    let p = n.next()?.parse::<u64>().ok()?;
+    let s = match n.next() {
+        Some(v) => v.parse::<i64>().ok()?,
+        None => 0,
+    };
+    Some((p, s))
+}
+
 fn tamanho(parenteses: &str) -> Option<(u64, u64)> {
     let dentro = parenteses.trim().strip_prefix('(')?.strip_suffix(')')?;
     let mut n = dentro.split(',').map(|x| x.trim().parse::<u64>());
@@ -3484,8 +3857,11 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
     let base = t
         .replace("auto_increment", "")
         .replace("unsigned", "")
-        .trim()
-        .to_string();
+        .replace("zerofill", "")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace(" (", "(");
     let parenteses = base
         .find('(')
         .map(|i| base[i..].to_string())
@@ -3574,12 +3950,21 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "double precision" | "float8" => "DOUBLE".into(),
             "real" | "float4" => "FLOAT".into(),
             // Sem precisão: DECIMAL no MySQL é (10,0) e perderia os decimais
-            "numeric" | "decimal" => match tamanho(&parenteses) {
+            "numeric" | "decimal" => match precisao_escala(&parenteses) {
                 None if parenteses.is_empty() => "DECIMAL(65,30)".into(),
-                Some((p, s)) if p > 65 || s > 30 => {
-                    format!("DECIMAL({},{})", p.min(65), s.min(30).min(p.min(65)))
+                // Escala negativa (numeric(10,-3): inteiro arredondado em milhar) vira
+                // inteiro com os dígitos todos; escala maior que a precisão (numeric(5,8))
+                // vira DECIMAL(8,8); tudo dentro de 65 dígitos e 30 casas
+                Some((p, s)) => {
+                    let (p, s) = if s < 0 {
+                        (p + (-s) as u64, 0)
+                    } else {
+                        (p.max(s as u64), s as u64)
+                    };
+                    let p = p.clamp(1, 65);
+                    format!("DECIMAL({p},{})", s.min(30).min(p))
                 }
-                _ => format!("DECIMAL{}", parenteses.replace(' ', "")),
+                None => format!("DECIMAL{}", parenteses.replace(' ', "")),
             },
             r if r.starts_with("timestamp") => "DATETIME".into(),
             r if r.starts_with("time") => "TIME".into(),
@@ -3704,7 +4089,7 @@ const MYSQL: &[&str] = &[
 ];
 
 /// Palavras que precisam de aspas como nome (as mais comuns nos dois bancos).
-const RESERVADAS: &[&str] = &[
+pub(crate) const RESERVADAS: &[&str] = &[
     "user",
     "order",
     "group",
