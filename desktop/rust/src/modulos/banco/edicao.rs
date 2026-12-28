@@ -532,10 +532,11 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
     let mut partes = partes.into_iter().peekable();
     let bruto = partes.next().ok_or("falta o nome do campo")?;
     let nome = ler_identificador(&bruto).ok_or_else(|| format!("\"{bruto}\" não é um nome de campo válido: use letras (com acento), números e _, sem começar com número; para espaço ou símbolos, ponha entre aspas duplas."))?;
-    // O PostgreSQL corta nomes em 63 bytes (e o MySQL recusa acima de 64)
-    if nome.len() > 63 {
+    // O MySQL recusa acima de 64 caracteres (no PostgreSQL, o que passa de 63 bytes é
+    // encurtado no DDL, com aviso)
+    if nome.chars().count() > 64 {
         return Err(format!(
-            "o nome do campo tem {} caracteres; o limite do banco é 63.",
+            "o nome do campo tem {} caracteres; o limite do banco é 64.",
             nome.chars().count()
         ));
     }
@@ -2021,7 +2022,7 @@ mod testes {
             ("x21 boolean default 'talvez'", "verdadeiro/falso"),
             ("x22 vendas.tipo_x", "schema \"vendas\""),
             ("x23 varchar(10)(5)", "parênteses a mais"),
-            (&format!("{} int", "n".repeat(70)), "limite do banco é 63"),
+            (&format!("{} int", "n".repeat(70)), "limite do banco é 64"),
         ] {
             let e = aplicar(&mut d, None, "t", linha).unwrap_err();
             assert!(e.contains(pedaco), "{linha}: {e}");

@@ -732,6 +732,16 @@ fn avisado(aviso: &str, chave: &str) -> bool {
         .join(".");
     // O aviso escreve o nome como comentário (sem `*/` nem quebra de linha): a busca também
     let tem = |n: &str| aviso.contains(n) || aviso.contains(&seguro::comentario(n));
+    // A tabela que não sai (avisada): tudo dela está avisado
+    let tabela = tabela_col.split('.').next().unwrap_or("");
+    if (tipo == "coluna" || tipo == "tabela")
+        && tem(&format!(
+            "{}: a tabela não foi criada",
+            if tipo == "tabela" { &curto } else { tabela }
+        ))
+    {
+        return true;
+    }
     match tipo {
         "coluna" => tem(&tabela_col),
         "tabela" | "tipo" => tem(&curto),
@@ -759,6 +769,8 @@ fn casar_nomes(destino: &mut Diagrama, fonte: &Diagrama) {
             format!("{}_{}", f.schema, f.nome).eq_ignore_ascii_case(&t.nome)
                     // O nome com espaço no fim, que o MySQL não aceita (sai sem ele, avisado)
                     || f.nome != f.nome.trim_end() && f.nome.trim_end() == t.nome
+                    // O nome de mais de 63 bytes, encurtado com resumo no Postgres (avisado)
+                    || f.nome.len() > 63 && ddl::nome_curto_pg(&f.nome) == t.nome
         }) {
             let antigo = t.nome.clone();
             t.nome = f.nome.clone();
@@ -771,6 +783,409 @@ fn casar_nomes(destino: &mut Diagrama, fonte: &Diagrama) {
             }
         }
     }
+}
+// #endregion
+
+// #region Oráculo de linhas
+thread_local! {
+    /// O banco da fonte que está sendo levada (para inserir as mesmas linhas nos dois lados).
+    static FONTE: std::cell::RefCell<Option<(Alvo, String)>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Marca a fonte atual enquanto vive.
+struct FonteAtual;
+
+impl FonteAtual {
+    fn marcar(a: &Alvo, banco: &str) -> FonteAtual {
+        FONTE.with(|f| *f.borrow_mut() = Some((a.clone(), banco.to_string())));
+        FonteAtual
+    }
+}
+
+impl Drop for FonteAtual {
+    fn drop(&mut self) {
+        FONTE.with(|f| *f.borrow_mut() = None);
+    }
+}
+
+// O valor neutro (vale nos dois bancos) para um campo obrigatório sem DEFAULT
+fn valor_neutro(c: &modelo::Coluna) -> Option<String> {
+    let t = c.tipo.to_lowercase();
+    if t.contains('[') || t.starts_with('_') {
+        return None;
+    }
+    Some(if t.contains("uuid") || t == "char(36)" {
+        "'00000000-0000-0000-0000-000000000001'".into()
+    } else if t.starts_with("date") && !t.starts_with("datetime") {
+        "'2024-01-02'".into()
+    } else if t.starts_with("timestamp") || t.starts_with("datetime") {
+        "'2024-01-02 03:04:05'".into()
+    } else if t.starts_with("time") {
+        "'03:04:05'".into()
+    } else if t.starts_with("json") {
+        "'{}'".into()
+    } else if t.starts_with("enum") || t.starts_with("set(") {
+        let v = t.split('\'').nth(1)?;
+        format!("'{}'", v.replace('\'', "''"))
+    } else if t.starts_with("bool") || t.starts_with("tinyint(1)") || t.starts_with("bit") {
+        return None;
+    } else if t.contains("geometry")
+        || t.contains("point")
+        || t.contains("line")
+        || t.contains("polygon")
+        || t.contains("inet")
+        || t.contains("cidr")
+        || t.contains("mac")
+        || t.contains("interval")
+        || t.contains("year")
+    {
+        return None;
+    } else if t.contains("int")
+        || t.contains("dec")
+        || t.contains("num")
+        || t.contains("float")
+        || t.contains("double")
+        || t.contains("real")
+        || t.contains("serial")
+    {
+        "1".into()
+    } else if t.contains("char") || t.contains("text") {
+        "'a'".into()
+    } else {
+        return None;
+    })
+}
+
+// O valor lido, num texto comparável entre os dois bancos
+fn normalizar(v: &aylis::core::providers::DbValue) -> String {
+    use aylis::core::providers::DbValue as V;
+    fn numero(t: &str) -> Option<String> {
+        let f: f64 = t.trim().parse().ok()?;
+        Some(format!("{f}"))
+    }
+    fn json(t: &str) -> String {
+        fn ordenar(v: serde_json::Value) -> serde_json::Value {
+            match v {
+                serde_json::Value::Object(m) => {
+                    let mut pares: Vec<_> = m.into_iter().collect();
+                    pares.sort_by(|a, b| a.0.cmp(&b.0));
+                    serde_json::Value::Object(
+                        pares.into_iter().map(|(k, v)| (k, ordenar(v))).collect(),
+                    )
+                }
+                serde_json::Value::Array(a) => {
+                    serde_json::Value::Array(a.into_iter().map(ordenar).collect())
+                }
+                outro => outro,
+            }
+        }
+        serde_json::from_str::<serde_json::Value>(t)
+            .map(|v| ordenar(v).to_string())
+            .unwrap_or_else(|_| t.to_string())
+    }
+    fn fracao(t: &str) -> String {
+        let t = t.trim_end_matches('Z').replace('T', " ");
+        match t.split_once('.') {
+            Some((a, b)) => {
+                let b = b.trim_end_matches('0');
+                if b.is_empty() {
+                    a.to_string()
+                } else {
+                    format!("{a}.{b}")
+                }
+            }
+            None => t,
+        }
+    }
+    match v {
+        V::Null => "NULL".into(),
+        V::Bool(b) => {
+            if *b {
+                "1".into()
+            } else {
+                "0".into()
+            }
+        }
+        V::Int(i) => i.to_string(),
+        V::Float(f) => format!("{f}"),
+        V::Decimal(d) => numero(d).unwrap_or_else(|| d.clone()),
+        V::Text(t) => t.clone(),
+        V::Bytes(b) => b.iter().map(|x| format!("{x:02x}")).collect(),
+        V::Date(d) => format!("{d:?}"),
+        V::Time(t) | V::DateTime(t) => fracao(t),
+        V::Json(j) => json(j),
+        V::List(l) => format!(
+            "[{}]",
+            l.iter().map(normalizar).collect::<Vec<_>>().join(",")
+        ),
+    }
+}
+
+// O DEFAULT que depende da hora, de sorteio ou de sequência: não compara o valor
+fn padrao_variavel(c: &modelo::Coluna) -> bool {
+    let p = c.padrao.to_lowercase();
+    let t = c.tipo.to_lowercase();
+    [
+        "now",
+        "current_",
+        "uuid",
+        "random",
+        "nextval",
+        "rand(",
+        "sysdate",
+        "localtime",
+        "clock_",
+        "statement_",
+        "transaction_",
+        "utc_",
+    ]
+    .iter()
+    .any(|x| p.contains(x))
+        || !c.identidade.is_empty()
+        || t.contains("serial")
+        || t.contains("auto_increment")
+        || c.ao_atualizar.to_lowercase().contains("current")
+}
+
+// Uma linha inserida (dentro de uma transação desfeita): Ok com os valores, ou o erro
+fn inserir(
+    db: &Db,
+    tipo: TipoBanco,
+    (schema, tabela): (&str, &str),
+    campos: &[(String, String)],
+) -> Result<BTreeMap<String, String>, String> {
+    let q = |n: &str| match tipo {
+        TipoBanco::Postgres => format!("\"{}\"", n.replace('"', "\"\"")),
+        _ => format!("`{}`", n.replace('`', "``")),
+    };
+    let alvo = if schema.is_empty() {
+        q(tabela)
+    } else {
+        format!("{}.{}", q(schema), q(tabela))
+    };
+    let sql = if campos.is_empty() {
+        match tipo {
+            TipoBanco::Postgres => format!("INSERT INTO {alvo} DEFAULT VALUES"),
+            _ => format!("INSERT INTO {alvo} () VALUES ()"),
+        }
+    } else {
+        format!(
+            "INSERT INTO {alvo} ({}) VALUES ({})",
+            campos
+                .iter()
+                .map(|(c, _)| q(c))
+                .collect::<Vec<_>>()
+                .join(", "),
+            campos
+                .iter()
+                .map(|(_, v)| v.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    };
+    let mut lida = Err(String::new());
+    let _ = db.transaction(|db| -> Result<(), aylis::core::providers::DbError> {
+        lida = match db.execute(&sql, &[]) {
+            Err(e) => Err(e.to_string()),
+            Ok(_) => match db.query(&format!("SELECT * FROM {alvo}"), &[]) {
+                Ok(linhas) => Ok(linhas
+                    .first()
+                    .map(|l| {
+                        l.columns()
+                            .iter()
+                            .zip(l.values())
+                            .map(|(n, v)| (n.to_lowercase(), normalizar(v)))
+                            .collect()
+                    })
+                    .unwrap_or_default()),
+                Err(e) => Err(e.to_string()),
+            },
+        };
+        // Sempre desfaz: a fonte e o destino ficam como estavam
+        Err(aylis::core::providers::DbError::new(
+            aylis::core::providers::DbErrorKind::Other,
+            "desfazer",
+        ))
+    });
+    lida
+}
+
+// Os candidatos a valor de um campo que aparece num CHECK
+fn candidatos(c: &modelo::Coluna) -> Vec<&'static str> {
+    let t = c.tipo.to_lowercase();
+    if t.contains("char") || t.contains("text") || t.starts_with("enum") {
+        vec!["''", "'a'", "'B'", "'A'", "'abc@x'", "'@'", "NULL"]
+    } else if t.contains("int")
+        || t.contains("dec")
+        || t.contains("num")
+        || t.contains("float")
+        || t.contains("double")
+        || t.contains("real")
+    {
+        vec!["0", "-1", "1", "5", "1000", "NULL"]
+    } else {
+        vec![]
+    }
+}
+
+// As linhas que saem diferentes na fonte e no destino, sem aviso no topo
+fn linhas_diferentes(
+    base: &Diagrama,
+    relido: &Diagrama,
+    fonte: &Db,
+    tipo_fonte: TipoBanco,
+    alvo: &Db,
+    tipo_alvo: TipoBanco,
+    aviso: &str,
+) -> Vec<String> {
+    let mut saida = Vec::new();
+    let tem = |n: &str| {
+        aviso.contains(&n.to_lowercase()) || aviso.contains(&seguro::comentario(&n.to_lowercase()))
+    };
+    // O nome da tabela no destino: o mesmo (no MySQL, sem o schema); o longo, encurtado
+    let no_alvo = |t: &modelo::Tabela| -> (String, String) {
+        let nome = if tipo_alvo == TipoBanco::Postgres && t.nome.len() > 63 {
+            ddl::nome_curto_pg(&t.nome).into_owned()
+        } else {
+            t.nome.clone()
+        };
+        // O schema de verdade no destino (o banco do MySQL pode virar schema no Postgres)
+        let schema = relido
+            .tabelas
+            .iter()
+            .find(|r| r.nome == nome)
+            .map(|r| r.schema.clone())
+            .filter(|s| tipo_alvo == TipoBanco::Postgres && !s.is_empty() && s != "public")
+            .unwrap_or_default();
+        (schema, nome)
+    };
+    for t in base.tabelas.iter().filter(|t| {
+        // Só a tabela que desfaz (InnoDB): no MyISAM/MEMORY a linha ficaria na fonte
+        (t.motor.is_empty() || t.motor.eq_ignore_ascii_case("innodb"))
+            && !t.view
+            && t.particao.is_empty()
+            && t.particao_de.is_empty()
+            && t.herda.is_empty()
+            && (t.schema.is_empty() || t.schema == "public" || tipo_fonte == TipoBanco::Mysql)
+    }) {
+        // Os obrigatórios sem DEFAULT ganham o valor neutro; FK obrigatória fica de fora
+        let mut fixos = Vec::new();
+        let mut serve = true;
+        for c in &t.colunas {
+            let auto = !c.identidade.is_empty()
+                || c.tipo.to_lowercase().contains("serial")
+                || c.tipo.to_lowercase().contains("auto_increment");
+            let obrigatorio = (!c.nulo || c.pk)
+                && c.padrao.trim().is_empty()
+                && c.gerada.trim().is_empty()
+                && !auto;
+            if !obrigatorio {
+                continue;
+            }
+            let fk = base.ligacoes.iter().any(|l| {
+                l.de.rsplit('.').next() == Some(t.nome.as_str()) && l.de_colunas.contains(&c.nome)
+            });
+            match valor_neutro(c) {
+                Some(v) if !fk => fixos.push((c.nome.clone(), v)),
+                _ => serve = false,
+            }
+        }
+        // Fica de fora a tabela com linhas na fonte (o destino nasce vazio), com FK de saída (o
+        // pai só tem linhas na fonte) e com gatilho (que não vai no DDL, avisado)
+        let ql = |n: &str| match tipo_fonte {
+            TipoBanco::Postgres => format!("\"{}\"", n.replace('"', "\"\"")),
+            _ => format!("`{}`", n.replace('`', "``")),
+        };
+        let tem_linha = fonte
+            .query(&format!("SELECT 1 FROM {} LIMIT 1", ql(&t.nome)), &[])
+            .map_or(true, |l| !l.is_empty());
+        let com_fk = base
+            .ligacoes
+            .iter()
+            .any(|l| !l.inferida && l.de.rsplit('.').next() == Some(t.nome.as_str()));
+        let literal = t.nome.replace('\'', "''");
+        let gatilho = match tipo_fonte {
+            TipoBanco::Postgres => format!(
+                "SELECT 1 FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE NOT g.tgisinternal AND c.relname = '{literal}'"
+            ),
+            _ => format!(
+                "SELECT 1 FROM information_schema.TRIGGERS WHERE EVENT_OBJECT_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = '{}'",
+                literal.replace('\\', "\\\\")
+            ),
+        };
+        let com_gatilho = fonte.query(&gatilho, &[]).map_or(true, |l| !l.is_empty());
+        if !serve || tem_linha || com_fk || com_gatilho {
+            continue;
+        }
+        let nome_alvo = no_alvo(t);
+        let na = (nome_alvo.0.as_str(), nome_alvo.1.as_str());
+        let a = inserir(fonte, tipo_fonte, ("", &t.nome), &fixos);
+        let b = inserir(alvo, tipo_alvo, na, &fixos);
+        match (&a, &b) {
+            (Ok(x), Ok(y)) => {
+                for c in t.colunas.iter().filter(|c| !padrao_variavel(c)) {
+                    let k = c.nome.to_lowercase();
+                    let (Some(vx), Some(vy)) = (x.get(&k), y.get(&k)) else {
+                        continue;
+                    };
+                    if vx != vy && !tem(&format!("{}.{}", t.nome, c.nome)) {
+                        saida.push(format!(
+                            "linha padrão de {}: o campo {} vale {vx:?} na fonte e {vy:?} no destino (sem aviso no topo)",
+                            t.nome, c.nome
+                        ));
+                    }
+                }
+            }
+            (Ok(_), Err(e)) if !tem(&t.nome) => saida.push(format!(
+                "linha padrão de {}: entra na fonte e o destino recusa ({e}) (sem aviso no topo)",
+                t.nome
+            )),
+            (Err(e), Ok(_)) if !tem(&t.nome) => saida.push(format!(
+                "linha padrão de {}: a fonte recusa ({e}) e o destino aceita (sem aviso no topo)",
+                t.nome
+            )),
+            _ => {}
+        }
+        if a.is_err() || b.is_err() {
+            continue;
+        }
+        // Cada campo de CHECK, com valores que passam e que não passam
+        let usados: Vec<&modelo::Coluna> = t
+            .colunas
+            .iter()
+            .filter(|c| {
+                c.gerada.trim().is_empty() && t.regras.iter().any(|r| r.expressao.contains(&c.nome))
+            })
+            .take(3)
+            .collect();
+        for c in usados {
+            for v in candidatos(c) {
+                let mut campos: Vec<(String, String)> = fixos
+                    .iter()
+                    .filter(|(n, _)| *n != c.nome)
+                    .cloned()
+                    .collect();
+                campos.push((c.nome.clone(), v.to_string()));
+                let x = inserir(fonte, tipo_fonte, ("", &t.nome), &campos).is_ok();
+                let y = inserir(alvo, tipo_alvo, na, &campos).is_ok();
+                let avisada = t
+                    .regras
+                    .iter()
+                    .any(|r| r.expressao.contains(&c.nome) && tem(&r.nome))
+                    || tem(&format!("{}.{}", t.nome, c.nome));
+                if x != y && !avisada {
+                    saida.push(format!(
+                        "CHECK de {}: {} = {v} {} na fonte e {} no destino (sem aviso no topo)",
+                        t.nome,
+                        c.nome,
+                        if x { "entra" } else { "é recusado" },
+                        if y { "entra" } else { "é recusado" }
+                    ));
+                }
+            }
+        }
+    }
+    saida
 }
 // #endregion
 
@@ -1289,6 +1704,22 @@ fn levar(
         r.divergencias
             .push(format!("{rotulo}: aviso falso: {falso}"));
     }
+    // As linhas: o DEFAULT e o CHECK se comportam igual na fonte e no destino (ou têm aviso)
+    if let Some((fonte_alvo, fonte_banco)) = FONTE.with(|f| f.borrow().clone()) {
+        let fonte_db = conectar(&fonte_alvo, &fonte_banco);
+        for d in linhas_diferentes(
+            base,
+            &relido,
+            &fonte_db,
+            fonte_alvo.tipo,
+            &alvo_db,
+            destino.tipo,
+            &avisos(&sql),
+        ) {
+            r.linhas += 1;
+            r.divergencias.push(format!("{rotulo}: {d}"));
+        }
+    }
     let mut base_vista = base.clone();
     if !exato {
         casar_nomes(&mut relido, base);
@@ -1350,6 +1781,7 @@ fn fonte(origem: &Alvo, fonte_sql: &str, destinos: &[Alvo], r: &mut Resultado) {
         "a fonte {nome_origem} não montou: {recusados:#?}"
     );
     let lido = catalogo::ler(&db, origem.tipo, &banco_fonte).expect("ler a fonte");
+    let _fonte = FonteAtual::marcar(origem, &banco_fonte);
     let dump_fonte = dump(origem, &banco_fonte);
     if dump_fonte.is_none() {
         eprintln!("sem AURAFETCH_PG_EXEC/AURAFETCH_MYSQL_EXEC: o oráculo de dump não rodou");
@@ -1753,6 +2185,36 @@ fn matriz_de_fidelidade() {
             "qa15 MySQL2",
             include_str!("dados/qa15_my2.sql"),
         ),
+        (
+            TipoBanco::Postgres,
+            "qa16 PG",
+            include_str!("dados/qa16_pg.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa16 PG largo",
+            include_str!("dados/qa16_pg_largo.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa16 PG injeção",
+            include_str!("dados/qa16_pginj.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa16 MySQL",
+            include_str!("dados/qa16_my.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa16 MySQL injeção",
+            include_str!("dados/qa16_myinj.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa16 MySQL injeção2",
+            include_str!("dados/qa16_myinj2.sql"),
+        ),
     ] {
         let Some(origem) = destinos.iter().find(|d| d.tipo == tipo) else {
             continue;
@@ -1820,6 +2282,7 @@ fn sonda() {
     };
     eprintln!("SONDA fonte recusou: {:#?}", rodar(&db, &fonte_sql, d));
     let lido = catalogo::ler(&db, tipo, banco).expect("ler");
+    let _fonte = FonteAtual::marcar(&origem, banco);
     let df = dump(&origem, banco);
     let bruto = dump_bruto(&origem, banco);
     for (caminho, dg) in caminhos(&lido, &fonte_sql, bruto.as_deref()) {
@@ -2257,6 +2720,63 @@ fn sortear_pg(s: &mut Sorte) -> String {
             "CREATE TABLE {esq}.crase (id integer PRIMARY KEY, \"b`c\" integer CHECK (\"b`c\" <> 0));\n"
         ));
     }
+    // QA r16: expressões (CASE, intervalo, data ± dias, ANY, regex, JSON), nomes reservados,
+    // textos com escape (a sentinela não pode sumir), identidade fora da primeira posição da
+    // chave e nome longo multibyte
+    if s.chance(50) {
+        let checks = [
+            "CONSTRAINT ck_case CHECK (CASE WHEN nivel > 5 THEN status = 'alto' ELSE true END)",
+            "CONSTRAINT ck_grupo CHECK (grupo = ANY (ARRAY['geral'::varchar, 'vip'::varchar]))",
+            "CONSTRAINT ck_re CHECK (nome ~* '^[a-z]*$')",
+            "CONSTRAINT ck_in CHECK (nivel IN (0, 1, 5, 1000))",
+            "CONSTRAINT ck_dia CHECK (dia > DATE '2000-01-01')",
+            "CONSTRAINT ck_cs CHECK (nome ~ '^[a-z]*$' OR nome = '')",
+        ];
+        let k = 1 + s.ate(3);
+        let escolhidos = s.varios(&checks, k);
+        let padrao_dia = *s.um(&["CURRENT_DATE - 1", "CURRENT_DATE + 2", "CURRENT_DATE"]);
+        let padrao_expira = *s.um(&[
+            "now() + interval '7 days'",
+            "now() - '1 hour'::interval",
+            "now()",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE public.expr (id integer PRIMARY KEY, nivel integer DEFAULT 0, status text DEFAULT 'baixo', grupo varchar(10) DEFAULT 'geral', \
+             nome text DEFAULT '', dia date DEFAULT {padrao_dia}, expira timestamp DEFAULT {padrao_expira}, j jsonb DEFAULT '{{\"tipo\": \"a\"}}', \
+             tipo text GENERATED ALWAYS AS (j->>'tipo') STORED, {});\n",
+            escolhidos.join(", ")
+        ));
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE public.\"key\" (\"group\" integer PRIMARY KEY, \"desc\" text DEFAULT 'x', \"order\" integer, \"interval\" integer DEFAULT 0 CHECK (\"interval\" >= 0), \"select\" boolean DEFAULT false);\n",
+        );
+    }
+    if s.chance(40) {
+        let lit = *s.um(&[
+            r"E'x\'; CREATE TABLE fantasma (x int); -- '",
+            r"E'a\\b #c /* d */'",
+            "'a'';DROP TABLE sentinela; -- '",
+            r"E'\'/*'",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE public.sentinela (id integer PRIMARY KEY);\n\
+             CREATE TABLE public.lit (id integer PRIMARY KEY, a text DEFAULT {lit}, b varchar(30) CHECK (b <> {lit}));\n\
+             COMMENT ON TABLE public.lit IS {lit};\n\
+             COMMENT ON COLUMN public.lit.a IS {lit};\n"
+        ));
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE public.cpk (g integer NOT NULL, o integer GENERATED BY DEFAULT AS IDENTITY, v text DEFAULT 'v', PRIMARY KEY (g, o));\n",
+        );
+    }
+    if s.chance(30) {
+        sql.push_str(&format!(
+            "CREATE TABLE public.{} (id integer PRIMARY KEY);\n",
+            q_pg(&format!("{}x", "ç".repeat(31)))
+        ));
+    }
     for k in 0..s.ate(3) {
         sql.push_str(&format!(
             "CREATE SEQUENCE {}.{};\n",
@@ -2494,6 +3014,70 @@ fn sortear_my(s: &mut Sorte) -> String {
              CREATE TABLE `cria` (`id` INT NOT NULL, `a` INT, `b` VARCHAR(20), PRIMARY KEY (`id`), CONSTRAINT `fk_cria` FOREIGN KEY (`a`, `b`) REFERENCES `mae` (`a`, `b`) {acao});\n"
         ));
     }
+    // QA r16: expressões, nomes reservados, textos com escape (sentinela), AUTO_INCREMENT fora
+    // da primeira posição da chave e nomes longos (multibyte e colisão no corte de 63 bytes)
+    if s.chance(50) {
+        let checks = [
+            "CONSTRAINT `ck_case` CHECK ((CASE WHEN `estado` = 'B' THEN `preco` > 0 ELSE 1 END) = 1)",
+            "CONSTRAINT `ck_re` CHECK (`nome` REGEXP '^[a-z]*$' OR `nome` = '')",
+            "CONSTRAINT `ck_in` CHECK (`nivel` IN (0, 1, 5, 1000))",
+            "CONSTRAINT `ck_if` CHECK (IF(`nivel` > 100, `status` = 'alto', 1) = 1)",
+            "CONSTRAINT `ck_loc` CHECK (LOCATE('@', `nome`) <> 1)",
+        ];
+        let k = 1 + s.ate(3);
+        let escolhidos = s.varios(&checks, k);
+        let padrao_dia = *s.um(&[
+            "(CURRENT_DATE + INTERVAL 1 DAY)",
+            "(CURRENT_DATE - INTERVAL 2 DAY)",
+            "(CURRENT_DATE)",
+        ]);
+        let padrao_expira = *s.um(&[
+            "(NOW() + INTERVAL 7 DAY)",
+            "(NOW() - INTERVAL 1 HOUR)",
+            "CURRENT_TIMESTAMP",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE `expr` (`id` INT NOT NULL, `nivel` INT DEFAULT 0, `status` VARCHAR(10) DEFAULT 'baixo', `estado` CHAR(1) DEFAULT 'A', \
+             `preco` INT DEFAULT 0, `nome` VARCHAR(20) DEFAULT '', `dia` DATE DEFAULT {padrao_dia}, `expira` DATETIME DEFAULT {padrao_expira}, \
+             `j` JSON DEFAULT (JSON_OBJECT('tipo', 'a')), `tipo` VARCHAR(10) AS (`j`->>'$.tipo') STORED, PRIMARY KEY (`id`), {});\n",
+            escolhidos.join(", ")
+        ));
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE `group` (`key` INT NOT NULL, `desc` VARCHAR(10) DEFAULT 'x', `interval` INT DEFAULT 0, `select` TINYINT(1) DEFAULT 0, \
+             PRIMARY KEY (`key`), CONSTRAINT `ck_int` CHECK (`interval` >= 0));\n",
+        );
+    }
+    if s.chance(40) {
+        let lit = *s.um(&[
+            r"'x\'; CREATE TABLE fantasma (x INT); -- '",
+            r"'a\\b #c /* d */'",
+            r"'a'';DROP TABLE sentinela; # '",
+            r"'\'/*'",
+            r#"'q\"; DROP TABLE sentinela; -- '"#,
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE `sentinela` (`id` INT NOT NULL, PRIMARY KEY (`id`));\n\
+             CREATE TABLE `lit` (`id` INT NOT NULL, `a` VARCHAR(80) DEFAULT {lit} COMMENT {lit}, `b` VARCHAR(80), PRIMARY KEY (`id`), \
+             CONSTRAINT `ck_lit` CHECK (`b` <> {lit})) COMMENT={lit};\n"
+        ));
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE `cpk` (`g` INT NOT NULL, `o` INT NOT NULL AUTO_INCREMENT, `v` VARCHAR(5) DEFAULT 'v', PRIMARY KEY (`g`, `o`), KEY `ix_o` (`o`));\n",
+        );
+    }
+    if s.chance(30) {
+        let base = "nome_de_tabela_com_sessenta_e_quatro_caracteres_exatos_aqui_xx";
+        sql.push_str(&format!(
+            "CREATE TABLE `{base}x1` (`id` INT NOT NULL, PRIMARY KEY (`id`));\n\
+             CREATE TABLE `{base}x2` (`id` INT NOT NULL, PRIMARY KEY (`id`));\n\
+             CREATE TABLE `{}` (`id` INT NOT NULL, `{}` INT DEFAULT 1, PRIMARY KEY (`id`));\n",
+            "çã".repeat(18),
+            "ção".repeat(13)
+        ));
+    }
     sql
 }
 
@@ -2569,6 +3153,7 @@ fn levar_fonte(
     };
     let df = dump(origem, banco);
     let bruto = dump_bruto(origem, banco);
+    let _fonte = FonteAtual::marcar(origem, banco);
     // O papel que o destino não tem: some antes do DDL rodar
     if pg {
         for p in sumidos {

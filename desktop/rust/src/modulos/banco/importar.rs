@@ -266,7 +266,7 @@ fn dialeto_do_script(sql: &str) -> &'static str {
     // ENUM(...) / SET(...) como tipo de campo e CHARACTER SET de campo também só o MySQL tem
     // (o `AS ENUM ('...')` do CREATE TYPE é do Postgres)
     let so_mysql = regex::Regex::new(
-        r"(?i)[\s,(](\w+)\s+(ENUM|SET)\s*\(\s*'|\bCHARACTER\s+SET\s+\w+\s+COLLATE\b",
+        r"(?i)[\s,(](\w+)\s+(ENUM|SET)\s*\(\s*'|\bCHARACTER\s+SET\s+\w+\s+COLLATE\b|\)\s*COMMENT\s*=\s*'",
     )
     .is_ok_and(|r| {
         r.captures_iter(sql).any(|c| {
@@ -299,6 +299,36 @@ fn dialeto_do_script(sql: &str) -> &'static str {
     }
 }
 
+// Os comandos que o lexer separou contra os do tokenizador do sqlparser no mesmo dialeto: o
+// `;` fora de texto, de nome e de comentário. Diferença é recusa (fail closed). O que o
+// sqlparser não sabe ler (U&"", um tipo de comentário dele) não é conferido aqui
+fn conferir_comandos(fichas: &[Pedaco], sql: &str, mysql: bool) -> Result<(), String> {
+    use sqlparser::dialect::{Dialect, MySqlDialect, PostgreSqlDialect};
+    use sqlparser::tokenizer::{Token, Tokenizer};
+    let nossos = fichas
+        .iter()
+        .filter(|p| **p == Pedaco::Simbolo(';'))
+        .count();
+    let dialeto: Box<dyn Dialect> = if mysql {
+        Box::new(MySqlDialect {})
+    } else {
+        Box::new(PostgreSqlDialect {})
+    };
+    // O `/*!80000 x */` do MySQL é código para nós e comentário para o sqlparser: o `;`
+    // dentro dele não acontece no mysqldump; a conferência vale para o resto
+    let Ok(t) = Tokenizer::new(dialeto.as_ref(), sql).tokenize() else {
+        return Ok(());
+    };
+    let deles = t.iter().filter(|x| matches!(x, Token::SemiColon)).count();
+    if nossos != deles {
+        return Err(format!(
+            "o .sql foi recusado: a leitura dos textos entre aspas dá {nossos} comandos e a do {} dá {deles} (um texto com escape pode estar escondendo um comando)",
+            if mysql { "MySQL" } else { "Postgres" }
+        ));
+    }
+    Ok(())
+}
+
 // Lê o DDL e monta o diagrama
 pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     AVISOS.with(|a| a.borrow_mut().clear());
@@ -328,16 +358,33 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             meta_desconhecidos.join(", ")
         ));
     }
-    let mysql = dialeto_do_script(sql) == "mysql";
+    let decidido = dialeto_do_script(sql);
+    let mysql = decidido == "mysql";
     SCRIPT_MYSQL.with(|m| m.set(mysql));
     let sem_meta = if mysql {
         sem_delimitador(&sem_meta)
     } else {
         sem_meta
     };
+    // Sem nada que diga o banco, a barra antes da aspa (`'a\'; ...`) muda onde o texto acaba:
+    // no MySQL ela escapa, no Postgres não. Se as duas leituras não dão os mesmos comandos, o
+    // script é recusado (nunca um texto vira comando)
+    if decidido.is_empty() {
+        let como_mysql = tokens(&sem_delimitador(&sem_meta), true);
+        let como_pg = tokens(&sem_meta, false);
+        if como_mysql.as_ref().ok() != como_pg.as_ref().ok() {
+            return Err(
+                "o .sql tem barra invertida antes de aspa dentro de um texto e não diz de qual banco é: no MySQL a barra escapa a aspa e no Postgres não, e os comandos sairiam diferentes. Exporte com o mysqldump ou com o pg_dump (que se identificam) e importe de novo."
+                    .into(),
+            );
+        }
+    }
+    let mut fichas = tokens(&sem_meta, mysql)?;
+    // Conferência: o tokenizador do sqlparser, no mesmo dialeto, separa os mesmos comandos
+    // (um texto com escape lido de outro jeito daria um comando a mais)
+    conferir_comandos(&fichas, &sem_meta, mysql)?;
     // O Postgres corta o nome em 63 bytes já na leitura (o NOTICE "will be truncated"): o
     // nome maior fica como o banco o guardaria
-    let mut fichas = tokens(&sem_meta, mysql)?;
     if !mysql {
         let mut cortados = Vec::new();
         for f in &mut fichas {
@@ -1152,7 +1199,7 @@ fn definicao_da_tabela(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<L
         }
         // MySQL: `[FULLTEXT|SPATIAL] KEY nome (campos)` dentro do CREATE TABLE; o de prefixo
         // (`nome(10)`), o de expressão e o FULLTEXT levam a definição (para o MySQL)
-        "KEY" | "INDEX" | "FULLTEXT" | "SPATIAL" => {
+        "KEY" | "INDEX" | "FULLTEXT" | "SPATIAL" if !campo_com_nome_de_chave(def) => {
             let tipo = if matches!(chave.as_str(), "FULLTEXT" | "SPATIAL") {
                 format!("{chave} ")
             } else {
@@ -2456,6 +2503,58 @@ fn id(schema: &str, nome: &str) -> String {
 
 // #region Pedaços do SQL
 // A palavra em maiúsculas (só palavras sem aspas)
+// `key integer NOT NULL` (o Postgres deixa a palavra sem aspas como nome de campo): é campo,
+// não o `KEY nome (campos)` do MySQL
+fn campo_com_nome_de_chave(def: &[Pedaco]) -> bool {
+    const TIPOS: &[&str] = &[
+        "INTEGER",
+        "INT",
+        "INT2",
+        "INT4",
+        "INT8",
+        "BIGINT",
+        "SMALLINT",
+        "TEXT",
+        "VARCHAR",
+        "CHARACTER",
+        "CHAR",
+        "NUMERIC",
+        "DECIMAL",
+        "BOOLEAN",
+        "BOOL",
+        "DATE",
+        "TIMESTAMP",
+        "TIMESTAMPTZ",
+        "TIME",
+        "TIMETZ",
+        "UUID",
+        "JSON",
+        "JSONB",
+        "BYTEA",
+        "SERIAL",
+        "BIGSERIAL",
+        "SMALLSERIAL",
+        "REAL",
+        "DOUBLE",
+        "FLOAT",
+        "FLOAT4",
+        "FLOAT8",
+        "INTERVAL",
+        "INET",
+        "CIDR",
+        "MACADDR",
+        "MONEY",
+        "XML",
+        "BIT",
+        "VARBIT",
+        "CITEXT",
+        "TSVECTOR",
+    ];
+    def.get(1)
+        .and_then(palavra)
+        .is_some_and(|w| TIPOS.contains(&w.as_str()))
+}
+
 fn palavra(p: &Pedaco) -> Option<String> {
     if let Pedaco::Palavra(w) = p {
         Some(w.to_uppercase())

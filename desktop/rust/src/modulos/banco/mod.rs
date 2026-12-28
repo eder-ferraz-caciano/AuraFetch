@@ -14,4 +14,5 @@ pub mod modelo;
 pub mod planilha;
 pub mod rele;
 pub mod seguro;
+pub mod traducao;
 pub mod visao;

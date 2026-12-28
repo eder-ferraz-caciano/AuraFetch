@@ -6,6 +6,7 @@ use crate::modulos::banco::modelo::{
     Coluna, Diagrama, Indice, Politica, Regra, Tabela, TipoUsuario,
 };
 use crate::modulos::banco::seguro;
+use crate::modulos::banco::traducao;
 
 // #region Tipos
 /// O banco de destino do DDL.
@@ -1016,6 +1017,41 @@ impl Contexto<'_> {
     fn criar_tabela(&self, tabela: &Tabela) -> String {
         let dialeto = self.dialeto;
         let nome = self.nomes.de(tabela);
+        // InnoDB: no máximo 1017 colunas por tabela (erro 1117); a tabela não sai, avisada
+        if dialeto == Dialeto::Mysql && !tabela.view && tabela.colunas.len() > 1017 {
+            self.perdas.borrow_mut().insert(format!(
+                "{}: a tabela não foi criada: tem {} colunas e o InnoDB aceita no máximo 1017 (erro 1117); divida a tabela",
+                tabela.nome,
+                tabela.colunas.len()
+            ));
+            return format!(
+                "-- {} NÃO criada: {} colunas passam do limite de 1017 do InnoDB\n\n",
+                seguro::comentario(&tabela.nome),
+                tabela.colunas.len()
+            );
+        }
+        // Os nomes que passam de 63 bytes no Postgres: encurtados com resumo, avisado
+        if dialeto == Dialeto::Postgres {
+            for c in tabela.colunas.iter().filter(|c| c.nome.len() > 63) {
+                self.perdas.borrow_mut().insert(format!(
+                    "{}.{}: o nome passa de 63 bytes (o limite do Postgres) e vira {}.{}",
+                    tabela.nome,
+                    c.nome,
+                    tabela.nome,
+                    nome_curto_pg(&c.nome)
+                ));
+            }
+            let nomes = std::iter::once(&tabela.nome)
+                .chain(tabela.indices.iter().map(|i| &i.nome))
+                .chain(tabela.regras.iter().map(|r| &r.nome));
+            for n in nomes.filter(|n| n.len() > 63) {
+                self.perdas.borrow_mut().insert(format!(
+                    "{}: o nome {n} passa de 63 bytes (o limite do Postgres) e vira {}",
+                    tabela.nome,
+                    nome_curto_pg(n)
+                ));
+            }
+        }
         // A partição: no Postgres, PARTITION OF a mãe; no MySQL as partições ficam na mãe
         if !tabela.particao_de.is_empty() {
             let mae = self.diagrama.tabela(&tabela.particao_de);
@@ -1115,6 +1151,58 @@ impl Contexto<'_> {
                 ));
             } else {
                 linhas.push(format!("    PRIMARY KEY ({})", pks.join(", ")));
+            }
+        }
+        // MySQL 1075: o AUTO_INCREMENT que não é o primeiro da chave precisa ser o primeiro de
+        // um índice já no CREATE TABLE (o CREATE INDEX depois chega tarde)
+        let mut indice_dentro: Option<String> = None;
+        if dialeto == Dialeto::Mysql {
+            let primeiro_pk = tabela.colunas.iter().find(|c| c.pk).map(|c| c.nome.clone());
+            let auto = tabela.colunas.iter().find(|c| {
+                c.pk && c.gerada.trim().is_empty()
+                    && (self.tipo(tabela, c).1 || !c.identidade.is_empty())
+                    && Some(&c.nome) != primeiro_pk.as_ref()
+            });
+            if let Some(a) = auto {
+                let existente = tabela
+                    .indices
+                    .iter()
+                    .find(|i| !i.restricao && i.colunas.first() == Some(&a.nome));
+                let linha = existente.and_then(|i| {
+                    let criar = self.indice(tabela, i);
+                    let resto = criar.strip_prefix("CREATE ")?.strip_suffix(";\n")?;
+                    let (unico, resto) = match resto.strip_prefix("UNIQUE ") {
+                        Some(r) => ("UNIQUE ", r),
+                        None => ("", resto),
+                    };
+                    let resto = resto
+                        .strip_prefix("INDEX ")?
+                        .strip_prefix(&ident(&i.nome, dialeto))?
+                        .strip_prefix(" ON ")?
+                        .strip_prefix(&self.nomes.de(tabela))?
+                        .strip_prefix(' ')?;
+                    resto
+                        .starts_with('(')
+                        .then(|| format!("    {unico}KEY {} {resto}", ident(&i.nome, dialeto)))
+                });
+                match (linha, existente) {
+                    (Some(l), Some(i)) => {
+                        linhas.push(l);
+                        indice_dentro = Some(i.nome.clone());
+                    }
+                    _ => {
+                        let nome_ix = format!("ix_{}_{}", tabela.nome, a.nome);
+                        self.perdas.borrow_mut().insert(format!(
+                            "{}.{}: o AUTO_INCREMENT fora da primeira posição da chave ganhou o índice {nome_ix} (o MySQL exige, erro 1075)",
+                            tabela.nome, a.nome
+                        ));
+                        linhas.push(format!(
+                            "    KEY {} ({})",
+                            ident(&nome_ix, dialeto),
+                            ident(&a.nome, dialeto)
+                        ));
+                    }
+                }
             }
         }
         linhas.extend(depois);
@@ -1287,9 +1375,21 @@ impl Contexto<'_> {
             let auto = autos.iter().find(|c| usa_campo(&r.expressao, c));
             // A regra é lida e reescrita (a do Postgres direto; a do MySQL depois de traduzida)
             let expressao = match dialeto {
+                // Do MySQL: traduzida pela árvore (REGEXP, CASE com 0/1, INTERVAL...)
+                Dialeto::Postgres if self.origem() == Some(Dialeto::Mysql) => traducao::traduzir(&r.expressao, Dialeto::Mysql, dialeto, tabela, traducao::Uso::Check)
+                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))),
+                // `x = ANY ((ARRAY[...])::text[])` (o IN como o Postgres guarda) volta a IN: senão
+                // o Postgres o guarda de outro jeito ao reler
+                Dialeto::Postgres if r.expressao.to_uppercase().contains("ANY") => traducao::traduzir(&r.expressao, dialeto, dialeto, tabela, traducao::Uso::Check)
+                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos)))
+                    .or_else(|_| seguro::expressao(&r.expressao, dialeto, seguro::Uso::Campos(&campos))),
                 Dialeto::Postgres => seguro::expressao(&r.expressao, dialeto, seguro::Uso::Campos(&campos)),
                 Dialeto::Mysql if bloqueia.is_some() => Err(format!("o campo {} é de uma FK com ação; o MySQL recusa, erro 3823", bloqueia.unwrap())),
                 Dialeto::Mysql if auto.is_some() => Err(format!("usa {}, que é AUTO_INCREMENT; o MySQL recusa, erro 3818", auto.unwrap())),
+                // Do Postgres: só pela tradução da árvore (o que ela não conhece fica de fora)
+                Dialeto::Mysql if self.origem() != Some(Dialeto::Mysql) => seguro::expressao(&r.expressao, Dialeto::Postgres, seguro::Uso::Campos(&campos))
+                    .and_then(|_| traducao::traduzir(&r.expressao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Check))
+                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))),
                 Dialeto::Mysql => seguro::expressao(&r.expressao, Dialeto::Postgres, seguro::Uso::Campos(&campos))
                     .and_then(|e| if seguro::tem_divisao(&e) { Err("tem divisão: no Postgres int / int corta as casas e no MySQL o / dá decimal; reescreva com DIV ou com cast".into()) } else { Ok(e) })
                     .and_then(|_| expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()))
@@ -1539,7 +1639,11 @@ impl Contexto<'_> {
         for a in avisos {
             sql.push_str(&a);
         }
-        for i in tabela.indices.iter().filter(|i| !i.restricao) {
+        for i in tabela
+            .indices
+            .iter()
+            .filter(|i| !i.restricao && indice_dentro.as_ref() != Some(&i.nome))
+        {
             sql.push_str(&self.indice(tabela, i));
         }
         sql.push_str(&self.depois_da_tabela(tabela, &nome));
@@ -2101,7 +2205,32 @@ impl Contexto<'_> {
                         ));
                     }
                     let gerada = expandida.as_str();
-                    match seguro::expressao(gerada, dialeto, seguro::Uso::Campos(&campos))
+                    let traduzida = if self.origem() == Some(Dialeto::Mysql) {
+                        traducao::traduzir(
+                            gerada,
+                            Dialeto::Mysql,
+                            dialeto,
+                            tabela,
+                            traducao::Uso::Calculada,
+                        )
+                        .map(|e| {
+                            // O -> / ->> dá JSON/texto; o MySQL converte sozinho para o tipo
+                            // do campo, o Postgres precisa do cast
+                            let t = tipo.to_lowercase();
+                            let texto_ou_json = ["json", "text", "varchar", "character", "char"]
+                                .iter()
+                                .any(|p| t.starts_with(p));
+                            if e.contains("->") && !texto_ou_json {
+                                format!("CAST(({e}) AS {tipo})")
+                            } else {
+                                e
+                            }
+                        })
+                    } else {
+                        Ok(gerada.to_string())
+                    };
+                    match traduzida
+                        .and_then(|g| seguro::expressao(&g, dialeto, seguro::Uso::Campos(&campos)))
                         .and_then(|e| seguro::imutavel_pg(&e).map(|_| e))
                     {
                         Ok(expr) => {
@@ -2139,7 +2268,37 @@ impl Contexto<'_> {
                     // traduz, do próprio MySQL, vai como veio)
                     let traduzida =
                         seguro::expressao(gerada, Dialeto::Postgres, seguro::Uso::Campos(&campos))
-                            .and_then(|_| gerada_mysql(gerada, tabela, &auto))
+                            .and_then(|_| {
+                                if tabela
+                                    .colunas
+                                    .iter()
+                                    .any(|k| auto(&k.nome) && usa_campo(gerada, &k.nome))
+                                {
+                                    return Err(
+                                        "usa o campo AUTO_INCREMENT; o MySQL recusa, erro 3109"
+                                            .to_string(),
+                                    );
+                                }
+                                // Do MySQL: relida e reescrita com os nomes entre crases
+                                if self.origem() == Some(Dialeto::Mysql) {
+                                    return traducao::traduzir(
+                                        gerada,
+                                        Dialeto::Mysql,
+                                        dialeto,
+                                        tabela,
+                                        traducao::Uso::Calculada,
+                                    )
+                                    .or_else(|_| gerada_mysql(gerada, tabela, &auto));
+                                }
+                                traducao::traduzir(
+                                    gerada,
+                                    Dialeto::Postgres,
+                                    dialeto,
+                                    tabela,
+                                    traducao::Uso::Calculada,
+                                )
+                                .or_else(|_| gerada_mysql(gerada, tabela, &auto))
+                            })
                             .and_then(|e| {
                                 seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))
                             })
@@ -2151,14 +2310,27 @@ impl Contexto<'_> {
                                 }
                             });
                     match traduzida {
-                        Ok(expr) => partes.push(format!(
-                            "GENERATED ALWAYS AS ({expr}) {}",
-                            if c.gerada_virtual {
-                                "VIRTUAL"
-                            } else {
-                                "STORED"
+                        Ok(expr) => {
+                            // O numeric sem casas do Postgres vira DECIMAL(65,30): a calculada que
+                            // o usa (num texto, por exemplo) sai com as 30 casas
+                            for k in tabela.colunas.iter().filter(|k| {
+                                let t = k.tipo.trim().to_lowercase();
+                                (t == "numeric" || t == "decimal") && usa_campo(gerada, &k.nome)
+                            }) {
+                                self.perdas.borrow_mut().insert(format!(
+                                    "{}.{}: a calculada usa {}, numeric sem limite de casas que vira DECIMAL(65,30); o valor pode sair com as 30 casas",
+                                    tabela.nome, c.nome, k.nome
+                                ));
                             }
-                        )),
+                            partes.push(format!(
+                                "GENERATED ALWAYS AS ({expr}) {}",
+                                if c.gerada_virtual {
+                                    "VIRTUAL"
+                                } else {
+                                    "STORED"
+                                }
+                            ))
+                        }
                         Err(motivo) => {
                             partes.push(format!(
                                 "/* calculada na origem: {} — recalcular no app */",
@@ -2267,18 +2439,54 @@ impl Contexto<'_> {
             let convertido: Result<Option<String>, String> =
                 lido.and_then(|reescrito| match dialeto {
                     Dialeto::Postgres => padrao_postgres(&reescrito, &tipo)
-                        .map(|t| seguro::expressao(&t, dialeto, seguro::Uso::Padrao))
-                        .transpose(),
+                        .map(|t| {
+                            // Expressão do MySQL que passou igual: pela árvore, nunca crua
+                            if self.origem() == Some(Dialeto::Mysql) && !literal_simples(&t) && {
+                                // Passou igual (fora os parênteses de fora, que o padrao_postgres tira)
+                                let mut r = reescrito.trim();
+                                while r.starts_with('(') && r.ends_with(')') && parenteses_externos(r) {
+                                    r = r[1..r.len() - 1].trim();
+                                }
+                                t.trim() == r || t.trim() == reescrito.trim()
+                            } {
+                                traducao::traduzir(&t, Dialeto::Mysql, dialeto, tabela, traducao::Uso::Padrao)
+                            } else {
+                                Ok(t)
+                            }
+                        })
+                        .transpose()
+                        .and_then(|t| t.map(|t| seguro::expressao(&t, dialeto, seguro::Uso::Padrao)).transpose()),
                     // O DEFAULT de enum do Postgres (`'v'::tipo`): o valor, que está no ENUM
                     Dialeto::Mysql if valor_de_enum(self.diagrama, &c.tipo, padrao).is_some() => {
                         let v = valor_de_enum(self.diagrama, &c.tipo, padrao).unwrap_or_default();
                         seguro::expressao(&texto_mysql(&v), dialeto, seguro::Uso::Padrao).map(Some)
                     }
+                    Dialeto::Mysql if tem_fuso(&tirar_casts(padrao)) => Err(
+                        "o DEFAULT tem fuso horário, que o MySQL não guarda; defina o valor na hora da sessão".to_string(),
+                    ),
                     Dialeto::Mysql => {
                         let traduzido = if eh_array(&c.tipo) {
                             padrao_array_mysql(padrao, &c.tipo)
                         } else {
-                            padrao_mysql(padrao, &tipo)
+                            // Intervalo e data ± dias: só pela árvore (tirar o cast mudaria o valor)
+                            let com_intervalo = regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]")
+                                .is_ok_and(|r| r.is_match(padrao));
+                            if com_intervalo {
+                                traducao::traduzir(padrao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Padrao)
+                                    .ok()
+                                    .map(|e| format!("({e})"))
+                            } else {
+                            padrao_mysql(padrao, &tipo).or_else(|| {
+                                // NaN/infinito: o MySQL não tem (o texto não serve no lugar)
+                                let m = tirar_casts(padrao).to_lowercase();
+                                if ["nan", "infinity", "-infinity", "inf", "-inf"].contains(&m.trim().trim_matches('\'')) {
+                                    return None;
+                                }
+                                traducao::traduzir(padrao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Padrao)
+                                    .ok()
+                                    .map(|e| format!("({e})"))
+                            })
+                            }
                         };
                         traduzido
                             .map(|t| seguro::expressao(&t, dialeto, seguro::Uso::Padrao))
@@ -2560,6 +2768,20 @@ impl Contexto<'_> {
         // A sequência própria fica no Postgres: o campo é o inteiro, com o DEFAULT nextval
         let propria = self.dialeto == Dialeto::Postgres && sequencia_propria(tabela, c).is_some();
         let traduzido = traduzir_tipo(bruto, if propria { "" } else { &c.padrao }, self.dialeto);
+        // FLOAT(7,3) do MySQL arredonda para 3 casas ao gravar; o real do Postgres não
+        let b = bruto.trim().to_lowercase();
+        if self.dialeto == Dialeto::Postgres
+            && (b.starts_with("float") || b.starts_with("double") || b.starts_with("real"))
+            && b.contains(',')
+        {
+            self.perdas.borrow_mut().insert(format!(
+                "{}.{}: {} vira {} (sem o arredondamento das casas que o MySQL fazia ao gravar)",
+                tabela.nome,
+                c.nome,
+                bruto.trim(),
+                traduzido.0
+            ));
+        }
         if self.dialeto == Dialeto::Mysql {
             if let Some(motivo) = perda_mysql(bruto, &traduzido.0) {
                 self.perdas
@@ -2586,11 +2808,18 @@ fn perda_mysql(original: &str, traduzido: &str) -> Option<String> {
     let de_para = |explica: &str| Some(format!("{} vira {traduzido} ({explica})", original.trim()));
     match raiz {
         _ if t.contains('[') => de_para("array guardado como JSON"),
+        "inet" | "cidr" | "macaddr" | "macaddr8" => {
+            de_para("texto, sem a validação e os operadores de rede do Postgres")
+        }
         "numeric" | "decimal" if !t.contains('(') => {
             de_para("o numeric do Postgres não tem limite de casas")
         }
-        "timestamptz" | "timestamp with time zone" => de_para("sem o fuso horário"),
-        "timetz" | "time with time zone" => de_para("sem o fuso horário"),
+        _ if t.starts_with("timestamptz")
+            || t.starts_with("timetz")
+            || t.contains("with time zone") =>
+        {
+            de_para("sem o fuso horário: o valor fica na hora da sessão que gravou")
+        }
         "interval" => de_para("texto, sem aritmética de datas"),
         "character varying" | "varchar" if !t.contains('(') => {
             de_para("o Postgres não limita o tamanho")
@@ -2808,6 +3037,14 @@ fn tipo_do_usuario<'a>(diagrama: &'a Diagrama, tipo: &str) -> Option<&'a TipoUsu
 // O default no MySQL: sem os casts do Postgres (`'x'::text`), now() vira CURRENT_TIMESTAMP e
 // o que não for literal simples vai entre parênteses (default de expressão); em TEXT/BLOB/
 // JSON todo default precisa de parênteses
+// O (n) do DATETIME(n)/TIMESTAMP(n) do MySQL (0 quando não tem)
+fn precisao_mysql(tipo: &str) -> u32 {
+    tipo.split_once('(')
+        .and_then(|(_, r)| r.split_once(')'))
+        .and_then(|(n, _)| n.trim().parse().ok())
+        .unwrap_or(0)
+}
+
 pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
     let sem_cast = tirar_casts(padrao.trim());
     let mut v = sem_cast.trim().to_string();
@@ -2848,7 +3085,11 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         } else if minusculo == "current_date" {
             "(CURRENT_DATE)".into()
         } else {
-            "CURRENT_TIMESTAMP".into()
+            // DATETIME(n) só aceita o CURRENT_TIMESTAMP(n) da mesma precisão (erro 1067)
+            match precisao_mysql(&t) {
+                0 => "CURRENT_TIMESTAMP".into(),
+                n => format!("CURRENT_TIMESTAMP({n})"),
+            }
         });
     }
     // CURRENT_TIMESTAMP(3) / now(3) em DATETIME/TIMESTAMP: o literal com a precisão (como o
@@ -3593,6 +3834,18 @@ fn ao_atualizar_valido(texto: &str) -> Option<String> {
 
 // O default no Postgres: o que é do MySQL ganha o nome de lá (curdate, uuid, 0x…, o 1 do
 // boolean); None quando não tem equivalente
+// Número, texto entre aspas simples, ou true/false/null: vai sem tradução
+fn literal_simples(v: &str) -> bool {
+    let v = v.trim();
+    let m = v.to_lowercase();
+    v.parse::<f64>().is_ok()
+        || matches!(m.as_str(), "true" | "false" | "null")
+        || (v.len() >= 2
+            && v.starts_with('\'')
+            && v.ends_with('\'')
+            && !v[1..v.len() - 1].replace("''", "").contains('\''))
+}
+
 fn padrao_postgres(padrao: &str, tipo_pg: &str) -> Option<String> {
     let mut p = padrao.trim();
     // Os parênteses do DEFAULT de expressão do MySQL (`(uuid())`) saem
@@ -3612,6 +3865,31 @@ fn padrao_postgres(padrao: &str, tipo_pg: &str) -> Option<String> {
             "jsonb_build_array"
         };
         return Some(format!("{nome}{resto}"));
+    }
+    // O hexadecimal (o mysqldump escreve o texto com acento assim) num campo de texto: o texto
+    // em UTF-8; o que não é UTF-8 não vai (como bytea leria outra coisa)
+    let de_texto = ["varchar", "character", "char", "text", "citext", "bpchar"]
+        .iter()
+        .any(|p| tipo.starts_with(p));
+    let hexa = if minusculo.starts_with("0x") {
+        Some(&minusculo[2..])
+    } else if minusculo.starts_with("x'") && minusculo.ends_with('\'') && minusculo.len() >= 3 {
+        Some(&minusculo[2..minusculo.len() - 1])
+    } else {
+        None
+    };
+    if de_texto
+        && let Some(h) =
+            hexa.filter(|h| h.len() % 2 == 0 && h.chars().all(|c| c.is_ascii_hexdigit()))
+    {
+        let bytes: Option<Vec<u8>> = (0..h.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok())
+            .collect();
+        return bytes
+            .and_then(|b| String::from_utf8(b).ok())
+            .filter(|t| !t.contains('\0'))
+            .map(|t| format!("'{}'", t.replace('\'', "''")));
     }
     Some(match minusculo.as_str() {
         "curdate()" | "current_date()" => "CURRENT_DATE".into(),
@@ -4047,6 +4325,21 @@ fn tamanho(parenteses: &str) -> Option<(u64, u64)> {
     Some((p, s))
 }
 
+// Os dígitos de fração do tipo de tempo do Postgres (6 quando não vem)
+fn precisao_tempo(base: &str) -> u32 {
+    base.split_once('(')
+        .and_then(|(_, r)| r.split_once(')'))
+        .and_then(|(n, _)| n.trim().parse::<u32>().ok())
+        .map(|n| n.min(6))
+        .unwrap_or(6)
+}
+
+// O texto de data/hora traz fuso (`+03`, `-0300`, `Z`, ` UTC`)
+fn tem_fuso(v: &str) -> bool {
+    regex::Regex::new(r"(?i)^'.*(\d([+-]\d{2}(:?\d{2})?)|z| utc| gmt)'$")
+        .is_ok_and(|r| r.is_match(v.trim()))
+}
+
 fn texto_longo(tipo_mysql: &str) -> bool {
     let t = tipo_mysql.to_uppercase();
     t.ends_with("TEXT") || t.ends_with("BLOB") || t == "JSON" || t == "GEOMETRY"
@@ -4104,7 +4397,8 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
             "tinyint" | "smallint" => "smallint".into(),
             "int" | "integer" | "mediumint" => "integer".into(),
             "bigint" => "bigint".into(),
-            "datetime" => "timestamp".into(),
+            "datetime" if parenteses.is_empty() => "timestamp(0)".into(),
+            "datetime" => format!("timestamp{parenteses}"),
             "double" => "double precision".into(),
             "float" => "real".into(),
             "longtext" | "mediumtext" | "tinytext" => "text".into(),
@@ -4173,8 +4467,9 @@ pub fn traduzir_tipo(tipo: &str, padrao: &str, dialeto: Dialeto) -> (String, boo
                 }
                 None => format!("DECIMAL{}", parenteses.replace(' ', "")),
             },
-            r if r.starts_with("timestamp") => "DATETIME".into(),
-            r if r.starts_with("time") => "TIME".into(),
+            // A precisão do Postgres é 6 quando não vem; o MySQL, sem ela, corta as frações
+            r if r.starts_with("timestamp") => format!("DATETIME({})", precisao_tempo(&base)),
+            r if r.starts_with("time") => format!("TIME({})", precisao_tempo(&base)),
             "date" => "DATE".into(),
             "inet" | "cidr" => "VARCHAR(45)".into(),
             "enum" | "set" => tipo.trim().to_string(),
@@ -4225,13 +4520,32 @@ pub fn ident(nome: &str, dialeto: Dialeto) -> String {
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
         && !RESERVADAS.contains(&nome);
-    if simples {
+    if simples && (dialeto == Dialeto::Mysql || nome.len() <= 63) {
         return nome.to_string();
     }
     match dialeto {
-        Dialeto::Postgres => format!("\"{}\"", nome.replace('"', "\"\"")),
+        Dialeto::Postgres => format!("\"{}\"", nome_curto_pg(nome).replace('"', "\"\"")),
         Dialeto::Mysql => format!("`{}`", nome.replace('`', "``")),
     }
+}
+
+/// O Postgres corta o nome em 63 bytes (e dois nomes longos colidiriam): o que passa disso
+/// fica com os primeiros bytes inteiros (sem partir um caractere) e um resumo do nome todo.
+pub fn nome_curto_pg(nome: &str) -> std::borrow::Cow<'_, str> {
+    if nome.len() <= 63 {
+        return std::borrow::Cow::Borrowed(nome);
+    }
+    // FNV-1a de 32 bits: o mesmo nome dá sempre o mesmo resumo
+    let mut h: u32 = 0x811c_9dc5;
+    for b in nome.as_bytes() {
+        h ^= u32::from(*b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    let mut corte = 54;
+    while !nome.is_char_boundary(corte) {
+        corte -= 1;
+    }
+    std::borrow::Cow::Owned(format!("{}_{h:08x}", &nome[..corte]))
 }
 
 // Uma lista de campos entre vírgulas
@@ -4667,7 +4981,7 @@ mod testes {
         );
         assert!(sql.contains("rotulo VARCHAR(40) DEFAULT 'a b'"), "{sql}");
         assert!(
-            sql.contains("em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"),
+            sql.contains("em DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)"),
             "{sql}"
         );
         assert!(
@@ -4684,7 +4998,7 @@ mod testes {
         assert!(sql.contains("ALTER TABLE pedido ADD CONSTRAINT pedido_fazenda_id_fkey FOREIGN KEY (fazenda_id) REFERENCES fazenda (id) ON DELETE CASCADE"), "{sql}");
         assert!(sql.contains("/* ON UPDATE SET DEFAULT: o MySQL não aceita */"));
         assert!(
-            sql.contains("CONSTRAINT pedido_valor_check CHECK ((valor >= (0)))"),
+            sql.contains("CONSTRAINT pedido_valor_check CHECK ((`valor` >= (0)))"),
             "{sql}"
         );
         assert!(
@@ -4913,9 +5227,9 @@ mod testes {
                 && sql.contains("hoje DATE DEFAULT (CURRENT_DATE)"),
             "{sql}"
         );
-        assert!(sql.contains("hora TIME DEFAULT (CURRENT_TIME)"), "{sql}");
+        assert!(sql.contains("hora TIME(6) DEFAULT (CURRENT_TIME)"), "{sql}");
         assert!(
-            sql.contains("em DATETIME DEFAULT CURRENT_TIMESTAMP"),
+            sql.contains("em DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)"),
             "{sql}"
         );
         assert!(!sql.contains("DATE DEFAULT CURRENT_TIMESTAMP"));
@@ -4949,8 +5263,9 @@ mod testes {
                 ..Default::default()
             });
         });
+        // A expressão regular vira REGEXP_LIKE com caixa ('c'), como o ~ do Postgres
         assert!(
-            sql.contains("-- CHECK t_cod_codigo não convertido para o MySQL"),
+            sql.contains("CONSTRAINT t_cod_codigo CHECK (((REGEXP_LIKE(`cod`, '^[A-Z]+$', 'c'))))"),
             "{sql}"
         );
     }
@@ -5011,7 +5326,7 @@ mod testes {
         valida(&sql, &sqlparser::dialect::MySqlDialect {});
         assert!(sql.contains("-- CHECK animal_lote_check não convertido para o MySQL (o campo lote_id é de uma FK com ação"), "{sql}");
         assert!(
-            sql.contains("CONSTRAINT animal_peso_check CHECK ((peso >= 0))"),
+            sql.contains("CONSTRAINT animal_peso_check CHECK ((`peso` >= 0))"),
             "o outro CHECK continua:\n{sql}"
         );
         // No Postgres não há essa limitação
@@ -5176,7 +5491,7 @@ mod testes {
             "{my}"
         );
         assert!(
-            corpo_my.contains("total DECIMAL(12,2) GENERATED ALWAYS AS (preco * qtd) STORED"),
+            corpo_my.contains("total DECIMAL(12,2) GENERATED ALWAYS AS (`preco` * `qtd`) STORED"),
             "{my}"
         );
         assert!(
@@ -5249,15 +5564,16 @@ mod testes {
                 ..Default::default()
             })
         });
-        assert!(sql.contains("GENERATED ALWAYS AS (a DIV b)"), "{sql}");
+        assert!(sql.contains("GENERATED ALWAYS AS (`a` DIV `b`)"), "{sql}");
         assert!(sql.contains("GENERATED ALWAYS AS (p / b)"), "{sql}");
         assert!(
-            sql.contains("GENERATED ALWAYS AS ((a + 1) DIV 2 * b)"),
+            sql.contains("GENERATED ALWAYS AS ((`a` + 1) DIV 2 * `b`)"),
             "{sql}"
         );
         assert!(sql.contains("GENERATED ALWAYS AS (a / 2.0)"), "{sql}");
+        // A divisão de inteiros no CHECK também vira DIV (o mesmo resultado do Postgres)
         assert!(
-            sql.contains("-- CHECK r1 não convertido para o MySQL (tem divisão"),
+            sql.contains("CONSTRAINT r1 CHECK (`a` DIV `b` > 1)"),
             "{sql}"
         );
     }
@@ -5280,23 +5596,23 @@ mod testes {
         let casos = [
             (
                 "(preco * (qtd)::numeric)",
-                Some("(preco * CAST((qtd) AS DECIMAL(65,30)))"),
+                Some("(`preco` * CAST((`qtd`) AS DECIMAL(65,30)))"),
             ),
             (
                 "((nome || ' - '::text) || apelido)",
-                Some("(CONCAT((CONCAT(nome, CAST(' - ' AS CHAR))), apelido))"),
+                Some("(CONCAT((CONCAT(`nome`, ' - ')), `apelido`))"),
             ),
             (
                 "COALESCE(apelido, upper(nome))",
-                Some("COALESCE(apelido, UPPER(nome))"),
+                Some("COALESCE(`apelido`, UPPER(`nome`))"),
             ),
-            ("-preco + 2 % qtd", Some("-preco + 2 % qtd")),
+            ("-preco + 2 % qtd", Some("-`preco` + 2 % `qtd`")),
             ("(id * 2)", None),
             ("md5(nome)", None),
             ("(nome)::uuid", None),
             ("preco > 10", None),
             ("nome ~ 'a'", None),
-            ("'a\\b'", None),
+            ("'a\\b'", Some("'a\\\\b'")),
             ("outra_tabela", None),
         ];
         for (expr, esperado) in casos {
@@ -5353,7 +5669,7 @@ mod testes {
             |_| {},
         );
         assert!(
-            sql.contains("b INT GENERATED ALWAYS AS (a + 1) VIRTUAL"),
+            sql.contains("b INT GENERATED ALWAYS AS (`a` + 1) VIRTUAL"),
             "{sql}"
         );
         let d = Diagrama {
@@ -5476,7 +5792,7 @@ mod testes {
 
     #[test]
     fn importar_guarda_barra_do_bytea_e_literal_do_array() {
-        let d = crate::modulos::banco::importar::importar("create table t (b bytea default '\\x00', i int[] default '{1,2}', s text default E'a\\'b');", "x").unwrap().diagrama;
+        let d = crate::modulos::banco::importar::importar("SET standard_conforming_strings = on;\ncreate table t (b bytea default '\\x00', i int[] default '{1,2}', s text default E'a\\'b');", "x").unwrap().diagrama;
         let t = &d.tabelas[0];
         assert_eq!(t.coluna("b").unwrap().padrao, "'\\x00'");
         assert_eq!(t.coluna("i").unwrap().padrao, "'{1,2}'");
@@ -5886,8 +6202,8 @@ mod testes {
         );
         let my = gerar(&d, Dialeto::Mysql);
         assert!(
-            my.contains("GENERATED ALWAYS AS (preco * qtd) STORED")
-                && my.contains("CHECK (qtd > 0 AND nome <> '')"),
+            my.contains("GENERATED ALWAYS AS (`preco` * `qtd`) STORED")
+                && my.contains("CHECK (`qtd` > 0 AND `nome` <> '')"),
             "{my}"
         );
         // Comentário com barra invertida no MySQL não fecha a aspa

@@ -377,8 +377,8 @@ fn ddl_roda_no_mysql_e_o_catalogo_le_de_volta() {
     // Nada se perde na volta: calculada, CHECK, defaults, CASCADE e o próximo id (1 animal
     // inserido e apagado: o próximo é 101)
     for trecho in [
-        "GENERATED ALWAYS AS ((qtd DIV 2)) STORED",
-        "GENERATED ALWAYS AS ((preco * qtd)) STORED",
+        "GENERATED ALWAYS AS ((`qtd` DIV 2)) STORED",
+        "GENERATED ALWAYS AS ((`preco` * `qtd`)) STORED",
         "CONSTRAINT animal_qtd_check CHECK",
         "CONSTRAINT animal_area_positivo CHECK",
         "DEFAULT ('em aberto')",

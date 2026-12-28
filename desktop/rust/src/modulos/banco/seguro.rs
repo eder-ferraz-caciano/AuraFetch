@@ -294,6 +294,8 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
             | Token::ExclamationMarkTilde
             | Token::ExclamationMarkTildeAsterisk
             | Token::HexStringLiteral(_) => true,
+            // O -> / ->> do JSON (a chave é texto, conferido como os outros)
+            Token::Arrow | Token::LongArrow => true,
             Token::StringConcat
             | Token::LParen
             | Token::RParen
@@ -614,6 +616,8 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                     | BinaryOperator::PGBitwiseXor
                     | BinaryOperator::PGBitwiseShiftLeft
                     | BinaryOperator::PGBitwiseShiftRight
+                    | BinaryOperator::Arrow
+                    | BinaryOperator::LongArrow
             );
             let comparacao = matches!(
                 op,
@@ -858,6 +862,19 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
         Expr::Subquery(q) if matches!(uso, Uso::Politica(..)) => subconsulta(q, d, uso, true),
         Expr::Subquery(_) | Expr::Exists { .. } | Expr::In { .. } => {
             Err("subconsulta (SELECT) não vale aqui".into())
+        }
+        // INTERVAL 7 DAY / INTERVAL '7 days': o valor é número ou texto
+        Expr::Interval(iv) => {
+            let simples = iv.last_field.is_none()
+                && matches!(&*iv.value, Expr::Value(v) if matches!(
+                    v.value,
+                    sqlparser::ast::Value::Number(..) | sqlparser::ast::Value::SingleQuotedString(_)
+                ));
+            if simples {
+                conferir(&mut iv.value, d, uso)
+            } else {
+                Err("esse intervalo não vale aqui".into())
+            }
         }
         _ => Err("essa construção não vale aqui".into()),
     }
