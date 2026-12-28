@@ -167,6 +167,15 @@ pub struct Tabela {
     /// Postgres: as restrições EXCLUDE (a definição inteira, `EXCLUDE USING gist (...)`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub exclusoes: Vec<Regra>,
+    /// MySQL: o ENGINE quando não é InnoDB (MyISAM, MEMORY...).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub motor: String,
+    /// MySQL: o charset e a collation da tabela quando não são os padrões (utf8mb4,
+    /// utf8mb4_0900_ai_ci).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub charset: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub collation: String,
     /// Postgres: segurança por linha ligada (`ENABLE ROW LEVEL SECURITY`) e forçada também
     /// para o dono (`FORCE`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -208,6 +217,13 @@ pub struct Coluna {
     /// A sequência recomeça do início ao passar do fim (`CYCLE`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub seq_ciclo: bool,
+    /// MINVALUE, MAXVALUE e CACHE da sequência, quando não são os padrões.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq_min: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq_max: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seq_cache: Option<i64>,
     /// MySQL: `ON UPDATE CURRENT_TIMESTAMP` (o valor do ON UPDATE; vazio quando não tem).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub ao_atualizar: String,
@@ -249,6 +265,9 @@ pub struct Ligacao {
     /// `MATCH FULL`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub completa: bool,
+    /// Postgres: a FK é `NOT VALID` (as linhas que já existem não foram conferidas).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nao_validada: bool,
     /// Postgres 15+: `ON DELETE SET NULL (b)` / `SET DEFAULT (b)`: só esses campos.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub so_campos: Vec<String>,

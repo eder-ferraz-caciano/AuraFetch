@@ -42,6 +42,83 @@ const FUNCOES_POLITICA: &[&str] = &[
     "current_setting",
 ];
 
+/// As funções nativas do MySQL que valem só no MySQL (puras: texto, número, data; nenhuma
+/// lê ou escreve dados, nem tem efeito fora da expressão).
+const FUNCOES_MYSQL: &[&str] = &[
+    "locate",
+    "instr",
+    "position",
+    "substring",
+    "substring_index",
+    "mid",
+    "lcase",
+    "ucase",
+    "trim",
+    "space",
+    "field",
+    "find_in_set",
+    "elt",
+    "char",
+    "ord",
+    "hex",
+    "unhex",
+    "bin",
+    "oct",
+    "conv",
+    "if",
+    "ifnull",
+    "isnull",
+    "truncate",
+    "crc32",
+    "sha1",
+    "sha2",
+    "from_base64",
+    "to_base64",
+    "year",
+    "month",
+    "day",
+    "dayofmonth",
+    "dayofweek",
+    "dayofyear",
+    "hour",
+    "minute",
+    "second",
+    "week",
+    "weekday",
+    "quarter",
+    "date",
+    "time",
+    "date_format",
+    "str_to_date",
+    "datediff",
+    "timestampdiff",
+    "date_add",
+    "date_sub",
+    "last_day",
+    "makedate",
+    "json_valid",
+    "json_type",
+    "json_length",
+    "json_contains",
+    "json_contains_path",
+    "json_depth",
+    "json_keys",
+    "json_search",
+    "regexp_instr",
+    "regexp_substr",
+    "strcmp",
+    "insert",
+    "export_set",
+    "make_set",
+    "soundex",
+    "inet_aton",
+    "inet6_aton",
+    "is_ipv4",
+    "is_ipv6",
+    "is_uuid",
+    "bit_count",
+];
+
 /// As funções permitidas (em minúsculas): datas, ids, texto e números simples.
 const FUNCOES: &[&str] = &[
     "now",
@@ -608,8 +685,10 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 )
                 || d == Dialeto::Postgres
                     && matches!(nome.as_str(), "jsonb_build_object" | "jsonb_build_array");
+            let nativa_mysql = d == Dialeto::Mysql && FUNCOES_MYSQL.contains(&nome.as_str());
             if !FUNCOES.contains(&nome.as_str())
                 && !json_mysql
+                && !nativa_mysql
                 && !(matches!(uso, Uso::Politica(..)) && FUNCOES_POLITICA.contains(&nome.as_str()))
             {
                 return Err(format!("a função {nome}() não está entre as permitidas"));
@@ -1051,6 +1130,19 @@ pub fn regras_dominio(texto: &str, d: Dialeto) -> Result<Vec<String>, String> {
     Ok(regras)
 }
 // #endregion
+
+/// Um nome de uma palavra só (ENGINE, charset, collation): letras, dígitos e `_`.
+pub fn nome_simples(nome: &str) -> Result<String, String> {
+    let n = nome.trim();
+    if !n.is_empty() && n.len() <= 64 && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        Ok(n.to_string())
+    } else {
+        Err(format!(
+            "\"{}\" não é um nome simples",
+            n.chars().take(40).collect::<String>()
+        ))
+    }
+}
 
 // #region Tipo
 /// Confere um tipo (`varchar(80)`, `numeric(10,2)`, `timestamp with time zone`, `text[]`,

@@ -373,6 +373,17 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
                 ));
             }
         }
+        // NOT VALID: no Postgres fica (as linhas que existem não são conferidas); o MySQL não tem
+        if l.nao_validada {
+            if dialeto == Dialeto::Postgres {
+                linha.push_str(" NOT VALID");
+            } else {
+                ctx.perdas.borrow_mut().insert(format!(
+                    "{}: a FK {nome} era NOT VALID e no MySQL sai validada (as linhas que existem são conferidas)",
+                    de.nome
+                ));
+            }
+        }
         sql.push_str(&linha);
         sql.push_str(";\n");
         if !l.comentario.is_empty() {
@@ -1185,33 +1196,51 @@ impl Contexto<'_> {
         let mut do_dominio: std::collections::BTreeMap<String, String> = Default::default();
         if dialeto == Dialeto::Mysql {
             for c in &tabela.colunas {
-                if let Some(t) = tipo_do_usuario(self.diagrama, &c.tipo)
-                    .filter(|t| t.tipo == "dominio" && !t.regra.trim().is_empty())
-                {
-                    let expressao = t
-                        .regra
-                        .trim()
-                        .strip_prefix("CHECK")
-                        .unwrap_or(t.regra.trim())
-                        .trim();
-                    let expressao = trocar_palavra(
-                        expressao,
-                        "VALUE",
-                        &format!("\"{}\"", c.nome.replace('"', "\"\"")),
-                    );
-                    let nome = format!("{}_{}_{}", tabela.nome, c.nome, t.nome);
-                    do_dominio.insert(
-                        nome.clone(),
-                        format!(
-                            "{}.{}: o domínio {} vira o tipo base",
-                            tabela.nome, c.nome, t.nome
-                        ),
-                    );
-                    regras.push(Regra {
-                        nome,
-                        expressao,
-                        ..Default::default()
-                    });
+                // A cadeia inteira (domínio sobre domínio): o CHECK de cada nível
+                let cadeia = cadeia_de_dominio(self.diagrama, &c.tipo);
+                let Some(base) = cadeia.last().map(|t| t.base.clone()) else {
+                    continue;
+                };
+                let base_mysql = traduzir_tipo(&base, "", Dialeto::Mysql).0;
+                for t in &cadeia {
+                    let partes = seguro::regras_dominio(&t.regra, Dialeto::Postgres)
+                        .unwrap_or_else(|_| {
+                            if t.regra.trim().is_empty() {
+                                Vec::new()
+                            } else {
+                                vec![t.regra.trim().to_string()]
+                            }
+                        });
+                    let varias = partes.len() > 1;
+                    for (k, regra) in partes.iter().enumerate() {
+                        let expressao = regra
+                            .trim()
+                            .strip_prefix("CHECK")
+                            .unwrap_or(regra.trim())
+                            .trim();
+                        let expressao = trocar_palavra(
+                            expressao,
+                            "VALUE",
+                            &format!("\"{}\"", c.nome.replace('"', "\"\"")),
+                        );
+                        let nome = if varias {
+                            format!("{}_{}_{}_{}", tabela.nome, c.nome, t.nome, k + 1)
+                        } else {
+                            format!("{}_{}_{}", tabela.nome, c.nome, t.nome)
+                        };
+                        do_dominio.insert(
+                            nome.clone(),
+                            format!(
+                                "{}.{}: o domínio {} vira {base_mysql} (o tipo base {base})",
+                                tabela.nome, c.nome, t.nome
+                            ),
+                        );
+                        regras.push(Regra {
+                            nome,
+                            expressao,
+                            ..Default::default()
+                        });
+                    }
                 }
             }
         }
@@ -1264,7 +1293,18 @@ impl Contexto<'_> {
                 Dialeto::Mysql => seguro::expressao(&r.expressao, Dialeto::Postgres, seguro::Uso::Campos(&campos))
                     .and_then(|e| if seguro::tem_divisao(&e) { Err("tem divisão: no Postgres int / int corta as casas e no MySQL o / dá decimal; reescreva com DIV ou com cast".into()) } else { Ok(e) })
                     .and_then(|_| expressao_mysql(&r.expressao).ok_or_else(|| "usa o que o MySQL não tem".to_string()))
-                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))),
+                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos)))
+                    // Do próprio MySQL: a função nativa de lá (LOCATE, INSTR...) vale, conferida
+                    // pelas regras do MySQL
+                    .or_else(|e| {
+                        if self.origem() == Some(Dialeto::Mysql) {
+                            expressao_mysql(&r.expressao)
+                                .ok_or(e)
+                                .and_then(|x| seguro::expressao(&x, dialeto, seguro::Uso::Campos(&campos)))
+                        } else {
+                            Err(e)
+                        }
+                    }),
             };
             if let Some(base) = do_dominio.get(&r.nome) {
                 self.perdas.borrow_mut().insert(match &expressao {
@@ -1369,6 +1409,75 @@ impl Contexto<'_> {
                 if c.seq_passo.is_some_and(|p| p != 1) {
                     self.perdas.borrow_mut().insert(format!("{}.{}: INCREMENT BY {} não existe por tabela no MySQL (é o auto_increment_increment do servidor); ficou de 1 em 1", tabela.nome, c.nome, c.seq_passo.unwrap()));
                 }
+                // O que a sequência tem e o AUTO_INCREMENT não
+                let mut sem: Vec<String> = Vec::new();
+                if let Some(n) = c.seq_min {
+                    sem.push(format!("MINVALUE {n}"));
+                }
+                if let Some(n) = c.seq_max {
+                    sem.push(format!("MAXVALUE {n}"));
+                }
+                if let Some(n) = c.seq_cache {
+                    sem.push(format!("CACHE {n}"));
+                }
+                if c.seq_ciclo {
+                    sem.push("CYCLE".into());
+                }
+                if !sem.is_empty() {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: a identidade tinha {}, que o AUTO_INCREMENT do MySQL não tem; sai sem isso", tabela.nome, c.nome, sem.join(", ")));
+                }
+                if let Some(n) = c.seq_inicio.filter(|&n| n < 1) {
+                    self.perdas.borrow_mut().insert(format!("{}.{}: a identidade começava em {n}; o AUTO_INCREMENT do MySQL só conta de 1 para cima e começa em 1", tabela.nome, c.nome));
+                }
+            }
+        }
+        // ENGINE e charset da tabela do MySQL: ficam no MySQL; no Postgres, o aviso
+        if dialeto == Dialeto::Mysql {
+            if !tabela.motor.is_empty() {
+                match seguro::nome_simples(&tabela.motor) {
+                    Ok(m) => sql.push_str(&format!(" ENGINE = {m}")),
+                    Err(e) => {
+                        self.perdas.borrow_mut().insert(format!(
+                            "{}: o ENGINE {} foi recusado ({e}); a tabela sai InnoDB",
+                            tabela.nome, tabela.motor
+                        ));
+                    }
+                }
+            }
+            for (rotulo, v) in [
+                ("DEFAULT CHARSET", &tabela.charset),
+                ("COLLATE", &tabela.collation),
+            ] {
+                if v.is_empty() {
+                    continue;
+                }
+                match seguro::nome_simples(v) {
+                    Ok(n) => sql.push_str(&format!(" {rotulo} = {n}")),
+                    Err(e) => {
+                        self.perdas.borrow_mut().insert(format!(
+                            "{}: o {rotulo} {v} foi recusado ({e}); a tabela sai utf8mb4",
+                            tabela.nome
+                        ));
+                    }
+                }
+            }
+        } else {
+            let mut opcoes = Vec::new();
+            if !tabela.motor.is_empty() {
+                opcoes.push(format!("ENGINE={}", tabela.motor));
+            }
+            if !tabela.charset.is_empty() {
+                opcoes.push(format!("CHARSET={}", tabela.charset));
+            }
+            if !tabela.collation.is_empty() {
+                opcoes.push(format!("COLLATE={}", tabela.collation));
+            }
+            if !opcoes.is_empty() {
+                self.perdas.borrow_mut().insert(format!(
+                    "{}: {} do MySQL não vão para o Postgres (lá o armazenamento e a codificação são do banco)",
+                    tabela.nome,
+                    opcoes.join(", ")
+                ));
             }
         }
         if dialeto == Dialeto::Mysql && !tabela.comentario.is_empty() {
@@ -1413,7 +1522,12 @@ impl Contexto<'_> {
             {
                 // setval com o último usado: o próximo nextval é ele mais o passo (tabela vazia,
                 // com o último abaixo do início: nada, a sequência começa do início)
-                if let Some(atual) = c.seq_atual.filter(|&a| a >= c.seq_inicio.unwrap_or(1)) {
+                // (a que desce: o último abaixo do início)
+                let desce = c.seq_passo.is_some_and(|p| p < 0);
+                if let Some(atual) = c.seq_atual.filter(|&a| {
+                    let inicio = c.seq_inicio.unwrap_or(if desce { -1 } else { 1 });
+                    if desce { a <= inicio } else { a >= inicio }
+                }) {
                     sql.push_str(&format!(
                         "SELECT setval(pg_get_serial_sequence({}, {}), {atual});\n",
                         texto(&nome),
@@ -1846,10 +1960,24 @@ impl Contexto<'_> {
         let [Statement::CreateIndex(ci)] = v.as_slice() else {
             return Ok(definicao.to_string());
         };
+        // Só campos: vai como veio, a não ser que tenha DESC, NULLS ou classe de operador
+        // num índice btree simples (sem WHERE nem INCLUDE), que se reescreve pelos campos
+        let com_opcoes = ci.columns.iter().any(|c| {
+            c.column.options.sort.is_some()
+                || c.column.options.nulls_first.is_some()
+                || c.operator_class.is_some()
+        });
+        let simples = ci.predicate.is_none()
+            && ci.include.is_empty()
+            && ci
+                .using
+                .as_ref()
+                .is_none_or(|u| u.to_string().eq_ignore_ascii_case("btree"));
         if !ci
             .columns
             .iter()
             .any(|c| !matches!(c.column.expr, Expr::Identifier(_)))
+            && !(com_opcoes && simples)
         {
             return Ok(definicao.to_string());
         }
@@ -1868,8 +1996,27 @@ impl Contexto<'_> {
         }
         let nada = |_: &str| false;
         let mut itens = Vec::new();
+        let mut sem: Vec<String> = Vec::new();
         for c in &ci.columns {
+            if let Some(op) = &c.operator_class {
+                sem.push(format!("a classe de operador {op}"));
+            }
+            if let Some(n) = c.column.options.nulls_first {
+                sem.push(if n {
+                    "NULLS FIRST".into()
+                } else {
+                    "NULLS LAST".into()
+                });
+            }
             let texto = match &c.column.expr {
+                // O texto longo no MySQL precisa de prefixo
+                Expr::Identifier(i)
+                    if tabela
+                        .coluna(&i.value)
+                        .is_some_and(|k| texto_longo(&self.tipo(tabela, k).0)) =>
+                {
+                    format!("{}(255)", ident(&i.value, Dialeto::Mysql))
+                }
                 Expr::Identifier(i) => ident(&i.value, Dialeto::Mysql),
                 Expr::Nested(e) => format!("({})", gerada_mysql(&e.to_string(), tabela, &nada)?),
                 e => format!("({})", gerada_mysql(&e.to_string(), tabela, &nada)?),
@@ -1879,6 +2026,15 @@ impl Contexto<'_> {
                 _ => "",
             };
             itens.push(format!("{texto}{ordem}"));
+        }
+        if !sem.is_empty() {
+            sem.dedup();
+            self.perdas.borrow_mut().insert(format!(
+                "{}: o índice {} sai sem {} (o MySQL não tem)",
+                tabela.nome,
+                i_nome(ci),
+                sem.join(", ")
+            ));
         }
         Ok(format!(
             "CREATE {}INDEX {} ON {} ({})",
@@ -2031,6 +2187,15 @@ impl Contexto<'_> {
             if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
                 opcoes.push(format!("INCREMENT BY {n}"));
             }
+            if let Some(n) = c.seq_min {
+                opcoes.push(format!("MINVALUE {n}"));
+            }
+            if let Some(n) = c.seq_max {
+                opcoes.push(format!("MAXVALUE {n}"));
+            }
+            if let Some(n) = c.seq_cache {
+                opcoes.push(format!("CACHE {n}"));
+            }
             if c.seq_ciclo {
                 opcoes.push("CYCLE".into());
             }
@@ -2053,8 +2218,16 @@ impl Contexto<'_> {
                         && (self.tipo(tabela, k).1 || !k.identidade.is_empty())
                 })
                 .is_some_and(|k| k.nome == c.nome);
+            // O aviso da sequência só quando ela vira mesmo AUTO_INCREMENT
+            let propria = sequencia_propria(tabela, c);
             if primeira {
                 partes.push("AUTO_INCREMENT".into());
+                if let Some(nome) = &propria {
+                    self.perdas.borrow_mut().insert(format!(
+                        "{}.{}: a sequência {nome} vira AUTO_INCREMENT",
+                        tabela.nome, c.nome
+                    ));
+                }
                 if c.identidade.eq_ignore_ascii_case("ALWAYS") {
                     self.perdas.borrow_mut().insert(format!(
                         "{}.{}: GENERATED ALWAYS AS IDENTITY vira AUTO_INCREMENT, que aceita valor informado no INSERT (o ALWAYS recusava)",
@@ -2066,12 +2239,18 @@ impl Contexto<'_> {
                     "/* era {}: sequência não convertida */",
                     seguro::comentario(c.tipo.trim())
                 ));
-                self.perdas.borrow_mut().insert(format!(
-                    "{}.{}: {} fora da chave vira inteiro sem AUTO_INCREMENT",
-                    tabela.nome,
-                    c.nome,
-                    c.tipo.trim()
-                ));
+                self.perdas.borrow_mut().insert(match &propria {
+                    Some(nome) => format!(
+                        "{}.{}: a sequência {nome} fora da chave vira inteiro sem AUTO_INCREMENT",
+                        tabela.nome, c.nome
+                    ),
+                    None => format!(
+                        "{}.{}: {} fora da chave vira inteiro sem AUTO_INCREMENT",
+                        tabela.nome,
+                        c.nome,
+                        c.tipo.trim()
+                    ),
+                });
             }
         }
         let unico_a_parte = c.unico && !c.pk && dialeto == Dialeto::Mysql && texto_longo(&tipo);
@@ -2231,7 +2410,10 @@ impl Contexto<'_> {
         // COLLATE: fica no mesmo dialeto; entre dialetos os nomes de collation são outros
         let (base, collate) = seguro::separar_collate(texto);
         if let Some(col) = collate {
-            if self.dialeto == Dialeto::Postgres && origem != Some(Dialeto::Mysql) {
+            // No mesmo dialeto o nome da collation vale: fica
+            if self.dialeto == Dialeto::Postgres && origem != Some(Dialeto::Mysql)
+                || self.dialeto == Dialeto::Mysql && origem == Some(Dialeto::Mysql)
+            {
                 let sem = Coluna {
                     tipo: base.clone(),
                     ..c.clone()
@@ -2252,8 +2434,15 @@ impl Contexto<'_> {
             let minusculo = bruto.to_lowercase();
             let raiz = minusculo.split('(').next().unwrap_or("").trim().to_string();
             if minusculo.contains("unsigned") {
-                let destino = traduzir_tipo(bruto, &c.padrao, Dialeto::Postgres).0;
-                let cabe = !(raiz == "bigint" && destino == "bigserial");
+                let mut destino = traduzir_tipo(bruto, &c.padrao, Dialeto::Postgres).0;
+                // Na identidade o numeric(20) não vale: fica bigint (o campo diz o mesmo)
+                if destino.starts_with("numeric")
+                    && !c.identidade.is_empty()
+                    && c.gerada.trim().is_empty()
+                {
+                    destino = "bigint".into();
+                }
+                let cabe = !(raiz == "bigint" && (destino == "bigserial" || destino == "bigint"));
                 self.perdas.borrow_mut().insert(if cabe {
                     format!("{}.{}: {bruto} vira {destino} (o Postgres não tem unsigned; o tipo maior guarda toda a faixa, sem a garantia de não negativo)", tabela.nome, c.nome)
                 } else {
@@ -2327,18 +2516,30 @@ impl Contexto<'_> {
                                     tabela.nome, c.nome, t.nome
                                 ));
                             }
+                            // Valores que só diferem na caixa ('x' e 'X'): o MySQL compara sem
+                            // caixa e recusa (erro 1291); com a collation binária são dois
+                            let mut vistos = std::collections::BTreeSet::new();
+                            let caixa = t.valores.iter().any(|v| !vistos.insert(v.to_lowercase()));
                             format!(
-                                "ENUM({})",
+                                "ENUM({}){}",
                                 t.valores
                                     .iter()
                                     .map(|v| texto_mysql(v))
                                     .collect::<Vec<_>>()
-                                    .join(", ")
+                                    .join(", "),
+                                if caixa { " COLLATE utf8mb4_bin" } else { "" }
                             )
                         },
                         false,
                     ),
-                    _ => traduzir_tipo(&t.base, &c.padrao, self.dialeto),
+                    // O domínio: o tipo base do fim da cadeia (domínio sobre domínio)
+                    _ => {
+                        let base = cadeia_de_dominio(self.diagrama, bruto)
+                            .last()
+                            .map(|d| d.base.clone())
+                            .unwrap_or_else(|| t.base.clone());
+                        traduzir_tipo(&base, &c.padrao, self.dialeto)
+                    }
                 };
             }
         }
@@ -2359,15 +2560,6 @@ impl Contexto<'_> {
         // A sequência própria fica no Postgres: o campo é o inteiro, com o DEFAULT nextval
         let propria = self.dialeto == Dialeto::Postgres && sequencia_propria(tabela, c).is_some();
         let traduzido = traduzir_tipo(bruto, if propria { "" } else { &c.padrao }, self.dialeto);
-        if self.dialeto == Dialeto::Mysql
-            && traduzido.1
-            && let Some(nome) = sequencia_propria(tabela, c)
-        {
-            self.perdas.borrow_mut().insert(format!(
-                "{}.{}: a sequência {nome} vira AUTO_INCREMENT",
-                tabela.nome, c.nome
-            ));
-        }
         if self.dialeto == Dialeto::Mysql {
             if let Some(motivo) = perda_mysql(bruto, &traduzido.0) {
                 self.perdas
@@ -2572,6 +2764,21 @@ fn valores_entre_aspas(texto: &str) -> Vec<String> {
 }
 
 // O tipo do usuário pelo nome que aparece no campo (`tipo_animal`, `vendas.tipo_x`, `"Tipo"`)
+// Os domínios de um tipo, do próprio ao do fim da cadeia (o `base` do último é o tipo de
+// verdade); vazio quando não é domínio
+fn cadeia_de_dominio<'a>(diagrama: &'a Diagrama, tipo: &str) -> Vec<&'a TipoUsuario> {
+    let mut cadeia: Vec<&TipoUsuario> = Vec::new();
+    let mut atual = tipo.to_string();
+    while let Some(t) = tipo_do_usuario(diagrama, &atual).filter(|t| t.tipo == "dominio") {
+        if cadeia.iter().any(|x| std::ptr::eq(*x, t)) || cadeia.len() > 32 {
+            break;
+        }
+        cadeia.push(t);
+        atual = t.base.clone();
+    }
+    cadeia
+}
+
 fn tipo_do_usuario<'a>(diagrama: &'a Diagrama, tipo: &str) -> Option<&'a TipoUsuario> {
     // As partes do nome, com as aspas desfeitas (`"e""q"` é e"q)
     let mut partes = vec![String::new()];

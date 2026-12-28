@@ -27,6 +27,11 @@ pub const CONSULTAS: Consultas = Consultas {
               CASE a.attidentity WHEN 'a' THEN 'ALWAYS' WHEN 'd' THEN 'BY DEFAULT' ELSE '' END AS identidade, \
               COALESCE(s.seqstart::text, '') AS seq_inicio, COALESCE(s.seqincrement::text, '') AS seq_passo, \
               CASE WHEN s.seqcycle THEN 'YES' ELSE 'NO' END AS seq_ciclo, \
+              CASE WHEN s.seqmin = CASE WHEN s.seqincrement > 0 THEN 1 WHEN s.seqtypid = 'int2'::regtype THEN -32768 \
+              WHEN s.seqtypid = 'int4'::regtype THEN -2147483648 ELSE -9223372036854775808 END THEN '' ELSE COALESCE(s.seqmin::text, '') END AS seq_min, \
+              CASE WHEN s.seqmax = CASE WHEN s.seqincrement < 0 THEN -1 WHEN s.seqtypid = 'int2'::regtype THEN 32767 \
+              WHEN s.seqtypid = 'int4'::regtype THEN 2147483647 ELSE 9223372036854775807 END THEN '' ELSE COALESCE(s.seqmax::text, '') END AS seq_max, \
+              CASE WHEN s.seqcache = 1 THEN '' ELSE COALESCE(s.seqcache::text, '') END AS seq_cache, \
               COALESCE(CASE WHEN sp.pode THEN pg_sequence_last_value(s.seqrelid)::text END, '') AS seq_atual, \
               CASE WHEN sp.pode IS FALSE THEN 'NO' ELSE 'YES' END AS seq_leitura, \
               COALESCE(col_description(c.oid, a.attnum), '') AS comentario, a.attnum::bigint AS ordem \

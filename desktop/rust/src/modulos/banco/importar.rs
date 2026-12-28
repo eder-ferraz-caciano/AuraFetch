@@ -263,10 +263,22 @@ fn dialeto_do_script(sql: &str) -> &'static str {
             None => fora.push(ch),
         }
     }
+    // ENUM(...) / SET(...) como tipo de campo e CHARACTER SET de campo também só o MySQL tem
+    // (o `AS ENUM ('...')` do CREATE TYPE é do Postgres)
+    let so_mysql = regex::Regex::new(
+        r"(?i)[\s,(](\w+)\s+(ENUM|SET)\s*\(\s*'|\bCHARACTER\s+SET\s+\w+\s+COLLATE\b",
+    )
+    .is_ok_and(|r| {
+        r.captures_iter(sql).any(|c| {
+            c.get(1)
+                .is_none_or(|w| !w.as_str().eq_ignore_ascii_case("AS"))
+        })
+    });
     if fora.contains('`')
         || m.contains("ENGINE=")
         || m.contains("ENGINE =")
         || m.contains("AUTO_INCREMENT")
+        || so_mysql
     {
         "mysql"
     } else if sql.contains("::")
@@ -495,11 +507,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     depois
                 };
                 if let Some((schema, nome, resto)) = nome_qualificado(depois) {
-                    let (inicio, passo) = opcoes_sequencia(resto);
-                    let ciclo = resto.iter().enumerate().any(|(i, p)| {
-                        palavra(p).as_deref() == Some("CYCLE")
-                            && (i == 0 || palavra(&resto[i - 1]).as_deref() != Some("NO"))
-                    });
+                    let o = opcoes_sequencia(resto);
+                    let (inicio, passo, ciclo) = (o.inicio, o.passo, o.ciclo);
                     sequencias.push((schema, nome, inicio, passo, ciclo));
                 } else {
                     pulados += 1;
@@ -968,13 +977,16 @@ fn opcoes_da_tabela(depois: &[Pedaco], tabela: &mut Tabela) {
                 i = valor(i).0 + 1;
                 continue;
             }
+            // MySQL: o ENGINE e o charset da tabela ficam guardados (o padrão não)
             Some("ENGINE") => {
                 let (j, v) = valor(i);
-                if !v.as_ref().and_then(palavra).is_some_and(|e| e == "INNODB") {
-                    outras.push(format!(
-                        "ENGINE={}",
-                        v.as_ref().map(texto_de).unwrap_or_default()
-                    ));
+                let motor = v.as_ref().map(texto_de).unwrap_or_default();
+                if !motor.eq_ignore_ascii_case("InnoDB") {
+                    if SCRIPT_MYSQL.with(|m| m.get()) && !motor.is_empty() {
+                        tabela.motor = motor;
+                    } else {
+                        outras.push(format!("ENGINE={motor}"));
+                    }
                 }
                 i = j + 1;
                 continue;
@@ -985,20 +997,15 @@ fn opcoes_da_tabela(depois: &[Pedaco], tabela: &mut Tabela) {
             }
             Some("CHARSET") | Some("COLLATE") => {
                 let (j, v) = valor(i);
-                outras.push(format!(
-                    "{}={}",
-                    w.unwrap_or_default(),
-                    v.as_ref().map(texto_de).unwrap_or_default()
-                ));
+                let valor = v.as_ref().map(texto_de).unwrap_or_default();
+                guardar_charset(tabela, w.as_deref() == Some("COLLATE"), valor, &mut outras);
                 i = j + 1;
                 continue;
             }
             Some("CHARACTER") if depois.get(i + 1).and_then(palavra).as_deref() == Some("SET") => {
                 let (j, v) = valor(i + 1);
-                outras.push(format!(
-                    "CHARACTER SET={}",
-                    v.as_ref().map(texto_de).unwrap_or_default()
-                ));
+                let valor = v.as_ref().map(texto_de).unwrap_or_default();
+                guardar_charset(tabela, false, valor, &mut outras);
                 i = j + 1;
                 continue;
             }
@@ -1011,6 +1018,32 @@ fn opcoes_da_tabela(depois: &[Pedaco], tabela: &mut Tabela) {
         i += 1;
     }
     finalizar_opcoes(outras, tabela);
+}
+
+// O charset (ou a collation) da tabela do MySQL: guardado, menos o padrão (utf8mb4 com
+// utf8mb4_0900_ai_ci); no script do Postgres vira aviso
+fn guardar_charset(tabela: &mut Tabela, collation: bool, valor: String, outras: &mut Vec<String>) {
+    if !SCRIPT_MYSQL.with(|m| m.get()) {
+        outras.push(format!(
+            "{}={valor}",
+            if collation { "COLLATE" } else { "CHARSET" }
+        ));
+        return;
+    }
+    let v = valor.to_lowercase();
+    if collation {
+        tabela.collation = if v == "utf8mb4_0900_ai_ci" {
+            String::new()
+        } else {
+            v
+        };
+    } else {
+        tabela.charset = if v == "utf8mb4" { String::new() } else { v };
+    }
+    // utf8mb4 com outra collation: o charset fica dito (a collation sozinha o diria também)
+    if !tabela.collation.is_empty() && tabela.charset.is_empty() {
+        tabela.charset = tabela.collation.split('_').next().unwrap_or("").to_string();
+    }
 }
 
 // O aviso das opções da tabela que não foram guardadas
@@ -1253,6 +1286,9 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
         "ON",
         "STORAGE",
         "COMPRESSION",
+        // MySQL: `segredo INT INVISIBLE` (o modificador encerra o tipo)
+        "INVISIBLE",
+        "VISIBLE",
     ];
     // CHARACTER só encerra o tipo em `CHARACTER SET` (senão é `character varying(n)`)
     let encerra = |def: &[Pedaco], j: usize| {
@@ -1376,8 +1412,10 @@ fn campo(def: &[Pedaco], tabela: &mut Tabela, ligacoes: &mut Vec<Ligacao>) {
                         };
                         j += 1;
                         if let Some(Pedaco::Grupo(g)) = def.get(j) {
-                            let (inicio, passo) = opcoes_sequencia(g);
-                            (coluna.seq_inicio, coluna.seq_passo) = (inicio, passo);
+                            let o = opcoes_sequencia(g);
+                            (coluna.seq_inicio, coluna.seq_passo) = (o.inicio, o.passo);
+                            (coluna.seq_min, coluna.seq_max) = (o.min, o.max);
+                            (coluna.seq_cache, coluna.seq_ciclo) = (o.cache, o.ciclo);
                             j += 1;
                         }
                     }
@@ -1535,12 +1573,8 @@ fn alterar_tabela(comando: &[Pedaco], diagrama: &mut Diagrama) -> bool {
     };
     match def.first().and_then(palavra).as_deref() {
         Some("FOREIGN") => {
-            if nao_validada {
-                avisar(format!(
-                    "{nome}: a FK {nome_restricao} era NOT VALID e sai validada"
-                ));
-            }
-            if let Some(l) = chave_estrangeira(def_sem, &origem, nome_restricao) {
+            if let Some(mut l) = chave_estrangeira(def_sem, &origem, nome_restricao) {
+                l.nao_validada = nao_validada;
                 diagrama.ligacoes.push(l);
             }
         }
@@ -1686,8 +1720,10 @@ fn alterar_outros(
                     if let Some(Pedaco::Grupo(g)) =
                         resto.iter().find(|p| matches!(p, Pedaco::Grupo(_)))
                     {
-                        let (inicio, passo) = opcoes_sequencia(g);
-                        (c.seq_inicio, c.seq_passo) = (inicio, passo);
+                        let o = opcoes_sequencia(g);
+                        (c.seq_inicio, c.seq_passo) = (o.inicio, o.passo);
+                        (c.seq_min, c.seq_max) = (o.min, o.max);
+                        (c.seq_cache, c.seq_ciclo) = (o.cache, o.ciclo);
                     }
                 }
                 _ => {
@@ -2554,8 +2590,20 @@ fn juntar_com(pedacos: &[Pedaco], citar: &dyn Fn(&str) -> String) -> String {
 }
 
 // START WITH n / INCREMENT BY n (o `BY` e o `WITH` são opcionais) da identidade
-fn opcoes_sequencia(g: &[Pedaco]) -> (Option<i64>, Option<i64>) {
-    let (mut inicio, mut passo) = (None, None);
+// As opções da sequência de uma identidade (START, INCREMENT, MINVALUE, MAXVALUE, CACHE,
+// CYCLE; o `BY` e o `WITH` são opcionais, e `NO MINVALUE`/`NO CYCLE` são o padrão)
+#[derive(Default)]
+struct OpcoesSeq {
+    inicio: Option<i64>,
+    passo: Option<i64>,
+    min: Option<i64>,
+    max: Option<i64>,
+    cache: Option<i64>,
+    ciclo: bool,
+}
+
+fn opcoes_sequencia(g: &[Pedaco]) -> OpcoesSeq {
+    let mut o = OpcoesSeq::default();
     let mut i = 0;
     while i < g.len() {
         let w = palavra(&g[i]);
@@ -2578,17 +2626,24 @@ fn opcoes_sequencia(g: &[Pedaco]) -> (Option<i64>, Option<i64>) {
                     }
                 })
                 .map(|n| if negativo { -n } else { n });
-            *i = j;
+            if v.is_some() {
+                *i = j;
+            }
             v
         };
         match w.as_deref() {
-            Some("START") => inicio = numero(&mut i),
-            Some("INCREMENT") => passo = numero(&mut i),
+            Some("NO") => i += 1,
+            Some("START") => o.inicio = numero(&mut i),
+            Some("INCREMENT") => o.passo = numero(&mut i),
+            Some("MINVALUE") => o.min = numero(&mut i),
+            Some("MAXVALUE") => o.max = numero(&mut i),
+            Some("CACHE") => o.cache = numero(&mut i).filter(|&n| n != 1),
+            Some("CYCLE") => o.ciclo = true,
             _ => {}
         }
         i += 1;
     }
-    (inicio, passo)
+    o
 }
 
 // O operador no fim do texto é unário (`-` no começo, depois de `(` ou de `,`)
@@ -2652,9 +2707,11 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
             saida.push(Pedaco::Citado(texto));
             i = fim;
         } else if ch == '['
-            && !(i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ')' | ']')))
+            && !(i > 0 && (c[i - 1].is_alphanumeric() || matches!(c[i - 1], '_' | ')' | ']' | '"')))
+            && c.get(i + 1) != Some(&']')
         {
-            // [nome] do SQL Server (depois de um tipo ou ARRAY, `[` é símbolo: `text[]`)
+            // [nome] do SQL Server (depois de um tipo, de um nome entre aspas ou de ARRAY, `[`
+            // é símbolo: `text[]`, `"e v"[]`; `[]` nunca é um nome)
             let (texto, fim) = ate_fechar(&c, i, '[', ']', false)?;
             saida.push(Pedaco::Citado(texto));
             i = fim;

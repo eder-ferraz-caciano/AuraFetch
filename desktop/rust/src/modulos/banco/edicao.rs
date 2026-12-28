@@ -48,6 +48,18 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
             if let Some(n) = c.seq_passo.filter(|&n| n != 1) {
                 partes.push(format!("increment {n}"));
             }
+            if let Some(n) = c.seq_min {
+                partes.push(format!("minvalue {n}"));
+            }
+            if let Some(n) = c.seq_max {
+                partes.push(format!("maxvalue {n}"));
+            }
+            if let Some(n) = c.seq_cache {
+                partes.push(format!("cache {n}"));
+            }
+            if c.seq_ciclo {
+                partes.push("cycle".into());
+            }
         }
         if let Some(l) = diagrama
             .ligacoes
@@ -66,7 +78,19 @@ pub fn para_texto(diagrama: &Diagrama, id: &str) -> String {
             partes.push(format!("-> {alvo}.{}", identificador(&campo)));
         }
         if !c.comentario.is_empty() {
-            partes.push(format!("# {}", c.comentario));
+            // O espaço no começo e no fim do comentário (a linha é aparada na leitura): ␠
+            let meio = c.comentario.trim_matches(' ');
+            let antes = c.comentario.len() - c.comentario.trim_start_matches(' ').len();
+            let depois = c.comentario.len() - c.comentario.trim_end_matches(' ').len();
+            partes.push(if meio.is_empty() {
+                format!("# {}", "\u{2420}".repeat(c.comentario.len()))
+            } else {
+                format!(
+                    "# {}{meio}{}",
+                    "\u{2420}".repeat(antes),
+                    "\u{2420}".repeat(depois)
+                )
+            });
         }
         // A quebra de linha dentro do default ou do comentário (o editor é uma linha por
         // campo): ␤ e ␍ no lugar, que a leitura desfaz
@@ -326,6 +350,10 @@ fn aplicar_em(
                 particao_de: t.particao_de.clone(),
                 limites: t.limites.clone(),
                 exclusoes: t.exclusoes.clone(),
+                // ENGINE e charset do MySQL não são escritos no editor: ficam
+                motor: t.motor.clone(),
+                charset: t.charset.clone(),
+                collation: t.collation.clone(),
                 // Segurança por linha, herança e privilégios não são escritos no editor: ficam
                 // (o privilégio de um campo que saiu vai junto)
                 rls: t.rls,
@@ -570,10 +598,24 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
                 } else {
                     "BY DEFAULT".into()
                 };
-                // start N / increment N, em qualquer ordem
+                // start N / increment N / minvalue N / maxvalue N / cache N / cycle, em
+                // qualquer ordem
                 while let Some(opcao) = partes.next_if(|w| {
-                    w.eq_ignore_ascii_case("start") || w.eq_ignore_ascii_case("increment")
+                    [
+                        "start",
+                        "increment",
+                        "minvalue",
+                        "maxvalue",
+                        "cache",
+                        "cycle",
+                    ]
+                    .iter()
+                    .any(|o| w.eq_ignore_ascii_case(o))
                 }) {
+                    if opcao.eq_ignore_ascii_case("cycle") {
+                        coluna.seq_ciclo = true;
+                        continue;
+                    }
                     let valor = partes
                         .next()
                         .and_then(|v| v.parse::<i64>().ok())
@@ -584,6 +626,15 @@ fn ler_linha(linha: &str) -> Result<(Coluna, Option<String>), String> {
                         })?;
                     if opcao.eq_ignore_ascii_case("start") {
                         coluna.seq_inicio = Some(valor);
+                    } else if opcao.eq_ignore_ascii_case("minvalue") {
+                        coluna.seq_min = Some(valor);
+                    } else if opcao.eq_ignore_ascii_case("maxvalue") {
+                        coluna.seq_max = Some(valor);
+                    } else if opcao.eq_ignore_ascii_case("cache") {
+                        if valor < 1 {
+                            return Err("cache pede um número de 1 para cima.".into());
+                        }
+                        coluna.seq_cache = (valor != 1).then_some(valor);
                     } else if valor == 0 {
                         return Err("increment 0 não anda: use 1 (ou -1 para descer).".into());
                     } else {
@@ -1420,7 +1471,7 @@ fn pedacos(linha: &str) -> Result<(Vec<String>, String), String> {
                 if !atual.is_empty() {
                     partes.push(std::mem::take(&mut atual));
                 }
-                return Ok((partes, linha[i + 1..].trim().to_string()));
+                return Ok((partes, linha[i + 1..].trim().replace('\u{2420}', " ")));
             }
             (None, c) if c.is_whitespace() && nivel == 0 => {
                 if !atual.is_empty() {

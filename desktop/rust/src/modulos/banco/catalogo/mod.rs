@@ -351,6 +351,9 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
             view: campo(l, "tipo").to_uppercase().contains("VIEW"),
             unlogged: campo(l, "unlogged") == "YES",
             particao: campo(l, "particao"),
+            motor: campo(l, "motor"),
+            charset: campo(l, "charset"),
+            collation: campo(l, "collation"),
             particao_de: campo(l, "particao_de"),
             limites: campo(l, "limites"),
             ..Default::default()
@@ -396,6 +399,9 @@ pub fn montar(linhas: &Linhas) -> Diagrama {
                 gerada_virtual: campo(l, "gerada_virtual") == "YES",
                 seq_inicio: campo(l, "seq_inicio").parse().ok(),
                 seq_passo: campo(l, "seq_passo").parse().ok(),
+                seq_min: campo(l, "seq_min").parse().ok(),
+                seq_max: campo(l, "seq_max").parse().ok(),
+                seq_cache: campo(l, "seq_cache").parse().ok(),
                 seq_atual: campo(l, "seq_atual").parse().ok(),
                 seq_ciclo: campo(l, "seq_ciclo") == "YES",
                 ao_atualizar: campo(l, "ao_atualizar"),
@@ -642,6 +648,16 @@ fn aplicar_inventario(d: &mut Diagrama, inventario: &[BTreeMap<String, String>])
         if tipo == "schema" {
             d.schemas.push(nome);
             continue;
+        }
+        // A FK NOT VALID: o DDL do Postgres a mantém assim
+        if tipo == "restrição f" && detalhe == "not valid" {
+            for g in d
+                .ligacoes
+                .iter_mut()
+                .filter(|g| !g.inferida && g.nome == nome)
+            {
+                g.nao_validada = true;
+            }
         }
         if tipo == "extensão" {
             d.extensoes.push(if esquema.is_empty() {
@@ -937,10 +953,7 @@ pub fn conferir_inventario(d: &Diagrama, inventario: &[BTreeMap<String, String>]
             }))
             .then(|| "restrições UNIQUE que não foram lidas".into()),
             "restrição f" => (!d.ligacoes.iter().any(|g| !g.inferida && g.nome == nome))
-                .then(|| "FKs que não foram lidas".into())
-                .or_else(|| {
-                    (detalhe == "not valid").then(|| "FKs NOT VALID (saem validadas)".into())
-                }),
+                .then(|| "FKs que não foram lidas".into()),
             "restrição c" => {
                 match da_tabela().and_then(|t| t.regras.iter().find(|r| r.nome == nome)) {
                     None => Some("CHECKs que não foram lidas".into()),

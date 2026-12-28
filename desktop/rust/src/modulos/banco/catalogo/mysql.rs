@@ -13,7 +13,13 @@ pub const CONSULTAS: Consultas = Consultas {
               ELSE CONCAT('IN (', p.PARTITION_DESCRIPTION, ')') END) ORDER BY p.PARTITION_ORDINAL_POSITION SEPARATOR ', '), ')') \
               ELSE CONCAT(' PARTITIONS ', COUNT(*)) END) \
               FROM information_schema.PARTITIONS p WHERE p.TABLE_SCHEMA = TABLES.TABLE_SCHEMA AND p.TABLE_NAME = TABLES.TABLE_NAME \
-              AND p.PARTITION_NAME IS NOT NULL HAVING COUNT(*) > 0), '') AS particao \
+              AND p.PARTITION_NAME IS NOT NULL HAVING COUNT(*) > 0), '') AS particao, \
+              CASE WHEN ENGINE IS NULL OR ENGINE = 'InnoDB' THEN '' ELSE ENGINE END AS motor, \
+              CASE WHEN TABLE_COLLATION IS NULL OR TABLE_COLLATION = 'utf8mb4_0900_ai_ci' THEN '' \
+              ELSE COALESCE((SELECT co.CHARACTER_SET_NAME FROM information_schema.COLLATIONS co \
+              WHERE co.COLLATION_NAME = TABLES.TABLE_COLLATION), '') END AS charset, \
+              CASE WHEN TABLE_COLLATION IS NULL OR TABLE_COLLATION = 'utf8mb4_0900_ai_ci' THEN '' \
+              ELSE TABLE_COLLATION END AS collation \
               FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
     // O default literal volta entre aspas, com a barra quadruplicada: o `normalizar` tira um
     // nível (o escape do information_schema) e o leitor do MySQL tira outro

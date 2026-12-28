@@ -605,6 +605,110 @@ fn familia(tipo: &str, d: &Diagrama) -> String {
 }
 
 // O aviso do topo do DDL (as linhas `--` antes do primeiro comando)
+// Os avisos do topo que afirmam algo que o banco de destino desmente: "t.c: ... vira TIPO"
+// (o campo relido tem outro tipo), "vira AUTO_INCREMENT" (não é), "sem AUTO_INCREMENT" (é),
+// "o COLLATE x não vai" (foi) e "a calculada virou campo comum" (continua calculada)
+fn avisos_falsos(sql: &str, relido: &Diagrama) -> Vec<String> {
+    let raiz = |t: &str| -> String {
+        let t = t.trim().to_lowercase();
+        let r = t
+            .split(|c: char| c == '(' || c.is_whitespace())
+            .next()
+            .unwrap_or("")
+            .to_string();
+        match r.as_str() {
+            "int" | "integer" | "int4" | "serial" | "mediumint" => "int".into(),
+            "bigint" | "int8" | "bigserial" => "bigint".into(),
+            "smallint" | "int2" | "smallserial" => "smallint".into(),
+            "decimal" | "numeric" => "decimal".into(),
+            "character" | "char" | "bpchar" => {
+                if t.starts_with("character varying") {
+                    "varchar".into()
+                } else {
+                    "char".into()
+                }
+            }
+            "varchar" => "varchar".into(),
+            "bool" | "boolean" => "boolean".into(),
+            _ => r,
+        }
+    };
+    const TIPOS: &[&str] = &[
+        "int",
+        "bigint",
+        "smallint",
+        "decimal",
+        "varchar",
+        "char",
+        "text",
+        "mediumtext",
+        "longtext",
+        "json",
+        "jsonb",
+        "bytea",
+        "longblob",
+        "double",
+        "real",
+        "float",
+        "boolean",
+        "date",
+        "datetime",
+        "time",
+        "uuid",
+        "enum",
+    ];
+    let mut falsos = Vec::new();
+    for linha in sql
+        .lines()
+        .take_while(|l| l.trim().is_empty() || l.trim_start().starts_with("--"))
+    {
+        let texto = linha.trim_start_matches('-').trim();
+        for t in &relido.tabelas {
+            for c in &t.colunas {
+                let Some(resto) = texto.strip_prefix(&format!("{}.{}: ", t.nome, c.nome)) else {
+                    continue;
+                };
+                let tipo = c.tipo.to_lowercase();
+                let auto = tipo.contains("auto_increment")
+                    || !c.identidade.is_empty()
+                    || c.padrao.to_lowercase().contains("nextval");
+                let minusculo = resto.to_lowercase();
+                if minusculo.contains("sem auto_increment") {
+                    if auto {
+                        falsos.push(format!("{texto} (no destino é autoincremento)"));
+                    }
+                } else if let Some(depois) = minusculo.split(" vira ").nth(1) {
+                    let alvo = depois.split([' ', ',', ';']).next().unwrap_or("");
+                    if alvo == "auto_increment" {
+                        if !auto {
+                            falsos.push(format!("{texto} (no destino não é autoincremento)"));
+                        }
+                    } else if TIPOS.contains(&raiz(alvo).as_str())
+                        && !resto.contains("virou campo comum")
+                        && raiz(alvo) != raiz(&tipo)
+                        // o JSON do MySQL sobre o Postgres é jsonb; o enum vira o tipo do enum
+                        && !(raiz(alvo) == "json" && raiz(&tipo) == "jsonb")
+                    {
+                        falsos.push(format!("{texto} (no destino é {})", c.tipo));
+                    }
+                }
+                if let Some(col) = minusculo
+                    .strip_prefix("o collate ")
+                    .and_then(|r| r.split(' ').next())
+                    .filter(|_| minusculo.contains("não vai"))
+                    && tipo.contains(&format!("collate {}", col.trim_matches('"')))
+                {
+                    falsos.push(format!("{texto} (no destino tem o COLLATE)"));
+                }
+                if minusculo.contains("virou campo comum") && !c.gerada.trim().is_empty() {
+                    falsos.push(format!("{texto} (no destino continua calculada)"));
+                }
+            }
+        }
+    }
+    falsos
+}
+
 fn avisos(sql: &str) -> String {
     sql.lines()
         .take_while(|l| l.trim().is_empty() || l.trim_start().starts_with("--"))
@@ -1179,6 +1283,12 @@ fn levar(
             return None;
         }
     };
+    // Todo aviso precisa ser verdadeiro: o que ele diz que o campo virou, o destino tem
+    for falso in avisos_falsos(&sql, &relido) {
+        r.linhas += 1;
+        r.divergencias
+            .push(format!("{rotulo}: aviso falso: {falso}"));
+    }
     let mut base_vista = base.clone();
     if !exato {
         casar_nomes(&mut relido, base);
@@ -1617,6 +1727,31 @@ fn matriz_de_fidelidade() {
             TipoBanco::Mysql,
             "qa14 MySQL",
             include_str!("dados/qa14_my.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa15 PG",
+            include_str!("dados/qa15_pg.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa15 PG2",
+            include_str!("dados/qa15_pg2.sql"),
+        ),
+        (
+            TipoBanco::Postgres,
+            "qa15 PG3",
+            include_str!("dados/qa15_pg3.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa15 MySQL",
+            include_str!("dados/qa15_my.sql"),
+        ),
+        (
+            TipoBanco::Mysql,
+            "qa15 MySQL2",
+            include_str!("dados/qa15_my2.sql"),
         ),
     ] {
         let Some(origem) = destinos.iter().find(|d| d.tipo == tipo) else {
@@ -2081,6 +2216,40 @@ fn sortear_pg(s: &mut Sorte) -> String {
             "CREATE TABLE {esq}.vetores (id integer PRIMARY KEY, tags text[] NOT NULL DEFAULT '{{}}', matriz integer[][] DEFAULT '{{{{1,2}},{{3,4}}}}', nomes text[] DEFAULT '{{\"a b\",c}}');\n"
         ));
     }
+    // Domínio sobre domínio (a cadeia inteira) e enum com valores que só diferem na caixa
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        sql.push_str(&format!(
+            "CREATE DOMAIN {esq}.d_pos AS integer CHECK (VALUE > 0);\n\
+             CREATE DOMAIN {esq}.d_pos_pequeno AS {esq}.d_pos CHECK (VALUE < 1000);\n\
+             CREATE TYPE {esq}.caixa AS ENUM ('x', 'X', 'y');\n\
+             CREATE TABLE {esq}.cadeia (id integer PRIMARY KEY, idade {esq}.d_pos_pequeno, c {esq}.caixa);\n\
+             CREATE INDEX ix_cadeia_idade ON {esq}.cadeia (idade);\n"
+        ));
+    }
+    // Identidade com as opções da sequência (MINVALUE, MAXVALUE, CACHE, CYCLE, START negativo)
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        let opcoes = *s.um(&[
+            "START 50 INCREMENT 10 MAXVALUE 99999 CACHE 3",
+            "MINVALUE -10 START -10 INCREMENT -1 CYCLE",
+            "START 5 MINVALUE 5 MAXVALUE 500 CYCLE",
+        ]);
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.ida (id integer GENERATED BY DEFAULT AS IDENTITY ({opcoes}) PRIMARY KEY, v text);\n"
+        ));
+    }
+    // Collation de campo, índice DESC com classe de operador, CHECK com função nativa, FK NOT VALID
+    if s.chance(40) {
+        let esq = q_pg(s.um(&esquemas));
+        sql.push_str(&format!(
+            "CREATE TABLE {esq}.col (id integer PRIMARY KEY, nome varchar(40) COLLATE \"C\", cod integer, CHECK (position('@' in nome) <> 1), CHECK (length(nome) < 30));\n\
+             CREATE UNIQUE INDEX col_cod_uq ON {esq}.col (cod DESC);\n\
+             CREATE INDEX col_nome_idx ON {esq}.col (nome text_pattern_ops DESC NULLS FIRST, cod NULLS FIRST);\n\
+             CREATE TABLE {esq}.col_ref (id integer PRIMARY KEY, col_id integer);\n\
+             ALTER TABLE {esq}.col_ref ADD CONSTRAINT fk_col FOREIGN KEY (col_id) REFERENCES {esq}.col (id) NOT VALID;\n"
+        ));
+    }
     // CHECK num campo com crase no nome
     if s.chance(30) {
         let esq = q_pg(s.um(&esquemas));
@@ -2286,6 +2455,30 @@ fn sortear_my(s: &mut Sorte) -> String {
         sql.push_str(
             "CREATE TABLE `artigo` (`id` INT NOT NULL, `titulo` VARCHAR(200) NOT NULL, `corpo` TEXT, PRIMARY KEY (`id`), \
              KEY `ix_pref` (`titulo`(20)), FULLTEXT KEY `ft_c` (`corpo`));\n",
+        );
+    }
+    // INVISIBLE, ENGINE/CHARSET, CHECK com função nativa, ENUM só diferindo na caixa, COLLATE
+    if s.chance(40) {
+        let motor = *s.um(&[
+            " ENGINE=MyISAM DEFAULT CHARSET=latin1",
+            " ENGINE=MEMORY",
+            " DEFAULT CHARSET=ascii",
+            "",
+        ]);
+        let texto = if motor.contains("MEMORY") {
+            "VARCHAR(60)"
+        } else {
+            "TEXT"
+        };
+        sql.push_str(&format!(
+            "CREATE TABLE `oculto` (`id` INT NOT NULL, `segredo` INT INVISIBLE DEFAULT 7, `email` VARCHAR(80), `u` VARCHAR(10), `obs` {texto}, \
+             PRIMARY KEY (`id`), CONSTRAINT `ck_email` CHECK (LOCATE('@', `email`) > 1), CONSTRAINT `ck_u` CHECK (CHAR_LENGTH(`u`) < 9)){motor};\n"
+        ));
+    }
+    if s.chance(40) {
+        sql.push_str(
+            "CREATE TABLE `caixa` (`id` INT NOT NULL, `e` ENUM('a','A','') COLLATE utf8mb4_bin, `n` VARCHAR(20) COLLATE utf8mb4_bin, \
+             `m` VARCHAR(20) CHARACTER SET latin1 COLLATE latin1_swedish_ci, PRIMARY KEY (`id`));\n",
         );
     }
     // Todas as ações de FK que o InnoDB aceita
