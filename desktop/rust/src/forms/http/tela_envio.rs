@@ -181,6 +181,7 @@ impl FrmHttp {
             self.log(ui, &format!("  {l}"));
         }
         self.data.testes = Some((id.to_string(), titulo, linhas.join("\n")));
+        self.mostrar_resultado_testes(ui);
     }
 
     // #region Corpos dos eventos

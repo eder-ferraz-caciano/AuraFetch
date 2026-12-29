@@ -34,6 +34,7 @@ mod importar_exportar;
 mod tela_websocket;
 mod tela_runner;
 mod confirmacao;
+mod opcoes;
 mod funcoes;
 use funcoes::*;
 // #endregion
@@ -75,6 +76,8 @@ pub struct Data {
     historico_ids: Vec<String>,
     /// O resultado dos últimos testes: requisição, título ("Testes: 2 de 3") e linhas.
     testes: Option<(String, String, String)>,
+    /// O download para arquivo em andamento (Baixar…).
+    download: Option<opcoes::Download>,
     /// As linhas do console (as últimas 500).
     console: VecDeque<String>,
     /// A conexão WebSocket aberta e o id da requisição dela.
@@ -432,6 +435,15 @@ impl FrmHttp {
 
     // Escolhe o arquivo do corpo binário
     pub fn btnArquivo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        // No modo QA, pelo campo de caminho (vários separados por ;)
+        match self.caminho_qa(ui) {
+            Some(Some(caminhos)) => {
+                let lista = caminhos.split(';').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
+                return self.dlgArquivo_select(ui, self.dlgArquivo, lista);
+            }
+            Some(None) => return,
+            None => {}
+        }
         self.dlgArquivo.execute(ui);
     }
 
@@ -1049,5 +1061,112 @@ impl FrmHttp {
         self.executar_confirmado(ui);
     }
 
+    // #endregion
+
+    // #region Opções, Testes, OAuth 2, Cookies, Baixar e Abrir
+    // A URL do token OAuth 2
+    pub fn edtOAuthUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.access_token_url, value));
+    }
+
+    // Pede o token client credentials e preenche o Access token
+    pub fn btnObterToken_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.obter_token(ui);
+    }
+
+    // O Client ID do OAuth 2
+    pub fn edtOAuthId_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.client_id, value));
+    }
+
+    // O Client Secret do OAuth 2
+    pub fn edtOAuthSegredo_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.client_secret, value));
+    }
+
+    // O escopo do OAuth 2
+    pub fn edtOAuthEscopo_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.scope, value));
+    }
+
+    // O roteiro de testes da requisição (vazio não vai para o arquivo)
+    pub fn memTestes_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        let novo = (!value.trim().is_empty()).then_some(value);
+        if self.alterar(|r| troca(&mut r.test_script, novo)) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // O prazo da requisição (0 = o padrão)
+    pub fn nbxTimeout_change(&mut self, ui: &mut Ui, _sender: crate::generated::NumberBox, value: f64) {
+        let ms = (value > 0.0).then(|| value.round() as u64);
+        self.alterar_opcoes(ui, |o| o.timeout_ms = ms);
+    }
+
+    // Seguir redirecionamentos (o máximo só vale ligado)
+    pub fn chkRedirecionar_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.nbxMaxRedir.set_enabled(ui, value);
+        self.alterar_opcoes(ui, |o| o.follow_redirects = (!value).then_some(false));
+    }
+
+    // Quantos redirecionamentos seguir
+    pub fn nbxMaxRedir_change(&mut self, ui: &mut Ui, _sender: crate::generated::NumberBox, value: f64) {
+        let max = value.clamp(0.0, 50.0).round() as u32;
+        self.alterar_opcoes(ui, |o| o.max_redirects = (max != 5).then_some(max));
+    }
+
+    // Aceitar certificado TLS inválido (avisa no console)
+    pub fn chkTlsInseguro_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if value {
+            self.log(ui, "⚠ TLS inseguro ligado nesta requisição: o certificado do servidor não é conferido.");
+        }
+        self.alterar_opcoes(ui, |o| o.insecure_tls = value.then_some(true));
+    }
+
+    // Guardar e mandar os cookies do workspace
+    pub fn chkCookies_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alterar_opcoes(ui, |o| o.cookies = (!value).then_some(false));
+    }
+
+    // O proxy da requisição (vazio: o do sistema)
+    pub fn edtProxy_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let proxy = (!value.trim().is_empty()).then(|| value.trim().to_string());
+        self.alterar_opcoes(ui, |o| o.proxy = proxy);
+    }
+
+    // Baixar para arquivo (ou cancelar o download em andamento); no modo QA, pelo campo de caminho
+    pub fn btnBaixar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.download.is_some() {
+            return self.cancelar_download(ui);
+        }
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => return self.baixar_para(ui, caminho),
+            Some(None) => return,
+            None => {}
+        }
+        self.dlgBaixar.execute(ui);
+    }
+
+    // Abre o corpo da resposta no programa padrão do sistema
+    pub fn btnAbrirResposta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.abrir_resposta(ui);
+    }
+
+    // Apaga os cookies do workspace
+    pub fn btnLimparCookies_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.limpar_cookies(ui);
+    }
+
+    // Escolheu o arquivo do download
+    pub fn dlgBaixar_select(&mut self, ui: &mut Ui, _sender: crate::generated::SaveDialog, value: Vec<String>) {
+        if let Some(destino) = value.into_iter().next() {
+            self.baixar_para(ui, destino);
+        }
+    }
+
+    // O andamento do download
+    pub fn tmrBaixar_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.mostrar_progresso(ui);
+    }
     // #endregion
 }

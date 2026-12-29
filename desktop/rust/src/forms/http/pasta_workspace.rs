@@ -43,6 +43,7 @@ impl FrmHttp {
         self.memGlobais
             .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
         self.mostrar_historico(ui);
+        self.mostrar_cookies(ui);
     }
 
     // O combo de cima: os ambientes do workspace do nó aberto e o ativo

@@ -28,6 +28,8 @@ impl FrmHttp {
             .set_enabled(ui, !resposta.corpo.is_empty());
         self.btnSalvarResposta
             .set_enabled(ui, !resposta.corpo.is_empty());
+        self.btnAbrirResposta
+            .set_enabled(ui, Self::pode_abrir(&resposta));
         self.data.resposta = Some(resposta);
     }
 
@@ -82,6 +84,7 @@ impl FrmHttp {
         self.memResposta.set_text(ui, "");
         self.memHeadersResposta.set_text(ui, "");
         self.btnCopiarResposta.set_enabled(ui, false);
+        self.btnAbrirResposta.set_enabled(ui, false);
         self.btnSalvarResposta.set_enabled(ui, false);
     }
 }

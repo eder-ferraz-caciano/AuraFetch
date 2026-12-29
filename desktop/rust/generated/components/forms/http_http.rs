@@ -61,6 +61,14 @@ pub struct FrmHttp {
     pub pnlAuth2: Panel,
     pub lblAuth2: Label,
     pub edtAuth2: Edit,
+    pub pnlOAuth2: Panel,
+    pub pnlOAuthUrl: Panel,
+    pub edtOAuthUrl: Edit,
+    pub btnObterToken: Button,
+    pub grdOAuth: GridLayout,
+    pub edtOAuthId: Edit,
+    pub edtOAuthSegredo: Edit,
+    pub edtOAuthEscopo: Edit,
     pub lblAuthHerdada: Label,
     pub tabBody: TabItem,
     pub pnlCorpoTipo: Panel,
@@ -71,12 +79,31 @@ pub struct FrmHttp {
     pub lblGraphqlVars: Label,
     pub memGraphqlVariaveis: CodeEditor,
     pub memCorpo: CodeEditor,
+    pub tabTestes: TabItem,
+    pub lblTestes: Label,
+    pub memTestes: CodeEditor,
+    pub tabOpcoes: TabItem,
+    pub pnlTimeout: Panel,
+    pub lblTimeout: Label,
+    pub nbxTimeout: NumberBox,
+    pub pnlRedirecionar: FlowLayout,
+    pub chkRedirecionar: CheckBox,
+    pub lblMaxRedir: Label,
+    pub nbxMaxRedir: NumberBox,
+    pub pnlOpcoesCaixas: FlowLayout,
+    pub chkTlsInseguro: CheckBox,
+    pub chkCookies: CheckBox,
+    pub pnlProxy: Panel,
+    pub lblProxy: Label,
+    pub edtProxy: Edit,
     pub splResposta: Splitter,
     pub pnlResposta: Panel,
     pub pnlStatus: Panel,
     pub lblStatus: Label,
     pub btnSalvarResposta: Button,
     pub btnCopiarResposta: Button,
+    pub btnBaixar: Button,
+    pub btnAbrirResposta: Button,
     pub tabResposta: TabControl,
     pub tabCorpoResposta: TabItem,
     pub estResposta: EmptyState,
@@ -142,9 +169,16 @@ pub struct FrmHttp {
     pub lblHistorico: Label,
     pub btnLimparHistorico: Button,
     pub lstHistorico: ListBox,
+    pub tabCookies: TabItem,
+    pub pnlCookiesTopo: Panel,
+    pub lblCookies: Label,
+    pub btnLimparCookies: Button,
+    pub memCookies: Memo,
     pub tabRunnerWorkspace: TabItem,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
+    pub dlgBaixar: SaveDialog,
+    pub tmrBaixar: Timer,
     pub data: super::http_http::Data,
 }
 
@@ -210,6 +244,14 @@ pub struct FrmHttpComponents {
     pub pnlAuth2: Panel,
     pub lblAuth2: Label,
     pub edtAuth2: Edit,
+    pub pnlOAuth2: Panel,
+    pub pnlOAuthUrl: Panel,
+    pub edtOAuthUrl: Edit,
+    pub btnObterToken: Button,
+    pub grdOAuth: GridLayout,
+    pub edtOAuthId: Edit,
+    pub edtOAuthSegredo: Edit,
+    pub edtOAuthEscopo: Edit,
     pub lblAuthHerdada: Label,
     pub tabBody: TabItem,
     pub pnlCorpoTipo: Panel,
@@ -220,12 +262,31 @@ pub struct FrmHttpComponents {
     pub lblGraphqlVars: Label,
     pub memGraphqlVariaveis: CodeEditor,
     pub memCorpo: CodeEditor,
+    pub tabTestes: TabItem,
+    pub lblTestes: Label,
+    pub memTestes: CodeEditor,
+    pub tabOpcoes: TabItem,
+    pub pnlTimeout: Panel,
+    pub lblTimeout: Label,
+    pub nbxTimeout: NumberBox,
+    pub pnlRedirecionar: FlowLayout,
+    pub chkRedirecionar: CheckBox,
+    pub lblMaxRedir: Label,
+    pub nbxMaxRedir: NumberBox,
+    pub pnlOpcoesCaixas: FlowLayout,
+    pub chkTlsInseguro: CheckBox,
+    pub chkCookies: CheckBox,
+    pub pnlProxy: Panel,
+    pub lblProxy: Label,
+    pub edtProxy: Edit,
     pub splResposta: Splitter,
     pub pnlResposta: Panel,
     pub pnlStatus: Panel,
     pub lblStatus: Label,
     pub btnSalvarResposta: Button,
     pub btnCopiarResposta: Button,
+    pub btnBaixar: Button,
+    pub btnAbrirResposta: Button,
     pub tabResposta: TabControl,
     pub tabCorpoResposta: TabItem,
     pub estResposta: EmptyState,
@@ -291,9 +352,16 @@ pub struct FrmHttpComponents {
     pub lblHistorico: Label,
     pub btnLimparHistorico: Button,
     pub lstHistorico: ListBox,
+    pub tabCookies: TabItem,
+    pub pnlCookiesTopo: Panel,
+    pub lblCookies: Label,
+    pub btnLimparCookies: Button,
+    pub memCookies: Memo,
     pub tabRunnerWorkspace: TabItem,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
+    pub dlgBaixar: SaveDialog,
+    pub tmrBaixar: Timer,
 }
 
 impl std::ops::Deref for FrmHttp {
@@ -368,6 +436,14 @@ impl FrmHttp {
             pnlAuth2: Panel { id: handles::resolve(ui, root, "pnlAuth2", "Panel", &mut problems) },
             lblAuth2: Label { id: handles::resolve(ui, root, "lblAuth2", "Label", &mut problems) },
             edtAuth2: Edit { id: handles::resolve(ui, root, "edtAuth2", "Edit", &mut problems) },
+            pnlOAuth2: Panel { id: handles::resolve(ui, root, "pnlOAuth2", "Panel", &mut problems) },
+            pnlOAuthUrl: Panel { id: handles::resolve(ui, root, "pnlOAuthUrl", "Panel", &mut problems) },
+            edtOAuthUrl: Edit { id: handles::resolve(ui, root, "edtOAuthUrl", "Edit", &mut problems) },
+            btnObterToken: Button { id: handles::resolve(ui, root, "btnObterToken", "Button", &mut problems) },
+            grdOAuth: GridLayout { id: handles::resolve(ui, root, "grdOAuth", "GridLayout", &mut problems) },
+            edtOAuthId: Edit { id: handles::resolve(ui, root, "edtOAuthId", "Edit", &mut problems) },
+            edtOAuthSegredo: Edit { id: handles::resolve(ui, root, "edtOAuthSegredo", "Edit", &mut problems) },
+            edtOAuthEscopo: Edit { id: handles::resolve(ui, root, "edtOAuthEscopo", "Edit", &mut problems) },
             lblAuthHerdada: Label { id: handles::resolve(ui, root, "lblAuthHerdada", "Label", &mut problems) },
             tabBody: TabItem { id: handles::resolve(ui, root, "tabBody", "TabItem", &mut problems) },
             pnlCorpoTipo: Panel { id: handles::resolve(ui, root, "pnlCorpoTipo", "Panel", &mut problems) },
@@ -378,12 +454,31 @@ impl FrmHttp {
             lblGraphqlVars: Label { id: handles::resolve(ui, root, "lblGraphqlVars", "Label", &mut problems) },
             memGraphqlVariaveis: CodeEditor { id: handles::resolve(ui, root, "memGraphqlVariaveis", "CodeEditor", &mut problems) },
             memCorpo: CodeEditor { id: handles::resolve(ui, root, "memCorpo", "CodeEditor", &mut problems) },
+            tabTestes: TabItem { id: handles::resolve(ui, root, "tabTestes", "TabItem", &mut problems) },
+            lblTestes: Label { id: handles::resolve(ui, root, "lblTestes", "Label", &mut problems) },
+            memTestes: CodeEditor { id: handles::resolve(ui, root, "memTestes", "CodeEditor", &mut problems) },
+            tabOpcoes: TabItem { id: handles::resolve(ui, root, "tabOpcoes", "TabItem", &mut problems) },
+            pnlTimeout: Panel { id: handles::resolve(ui, root, "pnlTimeout", "Panel", &mut problems) },
+            lblTimeout: Label { id: handles::resolve(ui, root, "lblTimeout", "Label", &mut problems) },
+            nbxTimeout: NumberBox { id: handles::resolve(ui, root, "nbxTimeout", "NumberBox", &mut problems) },
+            pnlRedirecionar: FlowLayout { id: handles::resolve(ui, root, "pnlRedirecionar", "FlowLayout", &mut problems) },
+            chkRedirecionar: CheckBox { id: handles::resolve(ui, root, "chkRedirecionar", "CheckBox", &mut problems) },
+            lblMaxRedir: Label { id: handles::resolve(ui, root, "lblMaxRedir", "Label", &mut problems) },
+            nbxMaxRedir: NumberBox { id: handles::resolve(ui, root, "nbxMaxRedir", "NumberBox", &mut problems) },
+            pnlOpcoesCaixas: FlowLayout { id: handles::resolve(ui, root, "pnlOpcoesCaixas", "FlowLayout", &mut problems) },
+            chkTlsInseguro: CheckBox { id: handles::resolve(ui, root, "chkTlsInseguro", "CheckBox", &mut problems) },
+            chkCookies: CheckBox { id: handles::resolve(ui, root, "chkCookies", "CheckBox", &mut problems) },
+            pnlProxy: Panel { id: handles::resolve(ui, root, "pnlProxy", "Panel", &mut problems) },
+            lblProxy: Label { id: handles::resolve(ui, root, "lblProxy", "Label", &mut problems) },
+            edtProxy: Edit { id: handles::resolve(ui, root, "edtProxy", "Edit", &mut problems) },
             splResposta: Splitter { id: handles::resolve(ui, root, "splResposta", "Splitter", &mut problems) },
             pnlResposta: Panel { id: handles::resolve(ui, root, "pnlResposta", "Panel", &mut problems) },
             pnlStatus: Panel { id: handles::resolve(ui, root, "pnlStatus", "Panel", &mut problems) },
             lblStatus: Label { id: handles::resolve(ui, root, "lblStatus", "Label", &mut problems) },
             btnSalvarResposta: Button { id: handles::resolve(ui, root, "btnSalvarResposta", "Button", &mut problems) },
             btnCopiarResposta: Button { id: handles::resolve(ui, root, "btnCopiarResposta", "Button", &mut problems) },
+            btnBaixar: Button { id: handles::resolve(ui, root, "btnBaixar", "Button", &mut problems) },
+            btnAbrirResposta: Button { id: handles::resolve(ui, root, "btnAbrirResposta", "Button", &mut problems) },
             tabResposta: TabControl { id: handles::resolve(ui, root, "tabResposta", "TabControl", &mut problems) },
             tabCorpoResposta: TabItem { id: handles::resolve(ui, root, "tabCorpoResposta", "TabItem", &mut problems) },
             estResposta: EmptyState { id: handles::resolve(ui, root, "estResposta", "EmptyState", &mut problems) },
@@ -449,9 +544,16 @@ impl FrmHttp {
             lblHistorico: Label { id: handles::resolve(ui, root, "lblHistorico", "Label", &mut problems) },
             btnLimparHistorico: Button { id: handles::resolve(ui, root, "btnLimparHistorico", "Button", &mut problems) },
             lstHistorico: ListBox { id: handles::resolve(ui, root, "lstHistorico", "ListBox", &mut problems) },
+            tabCookies: TabItem { id: handles::resolve(ui, root, "tabCookies", "TabItem", &mut problems) },
+            pnlCookiesTopo: Panel { id: handles::resolve(ui, root, "pnlCookiesTopo", "Panel", &mut problems) },
+            lblCookies: Label { id: handles::resolve(ui, root, "lblCookies", "Label", &mut problems) },
+            btnLimparCookies: Button { id: handles::resolve(ui, root, "btnLimparCookies", "Button", &mut problems) },
+            memCookies: Memo { id: handles::resolve(ui, root, "memCookies", "Memo", &mut problems) },
             tabRunnerWorkspace: TabItem { id: handles::resolve(ui, root, "tabRunnerWorkspace", "TabItem", &mut problems) },
             tmrRunner: Timer { id: handles::resolve(ui, root, "tmrRunner", "Timer", &mut problems) },
             dlgRelatorio: SaveDialog { id: handles::resolve(ui, root, "dlgRelatorio", "SaveDialog", &mut problems) },
+            dlgBaixar: SaveDialog { id: handles::resolve(ui, root, "dlgBaixar", "SaveDialog", &mut problems) },
+            tmrBaixar: Timer { id: handles::resolve(ui, root, "tmrBaixar", "Timer", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -516,6 +618,14 @@ impl FrmHttp {
             pnlAuth2: instance.pnlAuth2,
             lblAuth2: instance.lblAuth2,
             edtAuth2: instance.edtAuth2,
+            pnlOAuth2: instance.pnlOAuth2,
+            pnlOAuthUrl: instance.pnlOAuthUrl,
+            edtOAuthUrl: instance.edtOAuthUrl,
+            btnObterToken: instance.btnObterToken,
+            grdOAuth: instance.grdOAuth,
+            edtOAuthId: instance.edtOAuthId,
+            edtOAuthSegredo: instance.edtOAuthSegredo,
+            edtOAuthEscopo: instance.edtOAuthEscopo,
             lblAuthHerdada: instance.lblAuthHerdada,
             tabBody: instance.tabBody,
             pnlCorpoTipo: instance.pnlCorpoTipo,
@@ -526,12 +636,31 @@ impl FrmHttp {
             lblGraphqlVars: instance.lblGraphqlVars,
             memGraphqlVariaveis: instance.memGraphqlVariaveis,
             memCorpo: instance.memCorpo,
+            tabTestes: instance.tabTestes,
+            lblTestes: instance.lblTestes,
+            memTestes: instance.memTestes,
+            tabOpcoes: instance.tabOpcoes,
+            pnlTimeout: instance.pnlTimeout,
+            lblTimeout: instance.lblTimeout,
+            nbxTimeout: instance.nbxTimeout,
+            pnlRedirecionar: instance.pnlRedirecionar,
+            chkRedirecionar: instance.chkRedirecionar,
+            lblMaxRedir: instance.lblMaxRedir,
+            nbxMaxRedir: instance.nbxMaxRedir,
+            pnlOpcoesCaixas: instance.pnlOpcoesCaixas,
+            chkTlsInseguro: instance.chkTlsInseguro,
+            chkCookies: instance.chkCookies,
+            pnlProxy: instance.pnlProxy,
+            lblProxy: instance.lblProxy,
+            edtProxy: instance.edtProxy,
             splResposta: instance.splResposta,
             pnlResposta: instance.pnlResposta,
             pnlStatus: instance.pnlStatus,
             lblStatus: instance.lblStatus,
             btnSalvarResposta: instance.btnSalvarResposta,
             btnCopiarResposta: instance.btnCopiarResposta,
+            btnBaixar: instance.btnBaixar,
+            btnAbrirResposta: instance.btnAbrirResposta,
             tabResposta: instance.tabResposta,
             tabCorpoResposta: instance.tabCorpoResposta,
             estResposta: instance.estResposta,
@@ -597,9 +726,16 @@ impl FrmHttp {
             lblHistorico: instance.lblHistorico,
             btnLimparHistorico: instance.btnLimparHistorico,
             lstHistorico: instance.lstHistorico,
+            tabCookies: instance.tabCookies,
+            pnlCookiesTopo: instance.pnlCookiesTopo,
+            lblCookies: instance.lblCookies,
+            btnLimparCookies: instance.btnLimparCookies,
+            memCookies: instance.memCookies,
             tabRunnerWorkspace: instance.tabRunnerWorkspace,
             tmrRunner: instance.tmrRunner,
             dlgRelatorio: instance.dlgRelatorio,
+            dlgBaixar: instance.dlgBaixar,
+            tmrBaixar: instance.tmrBaixar,
         }));
         Ok(Box::new(instance))
     }
@@ -669,9 +805,12 @@ impl FrmHttp {
             "btnCurlFechar" => Some(self.btnCurlFechar),
             "btnCurlCriar" => Some(self.btnCurlCriar),
             "btnEnviar" => Some(self.btnEnviar),
+            "btnObterToken" => Some(self.btnObterToken),
             "btnArquivo" => Some(self.btnArquivo),
             "btnSalvarResposta" => Some(self.btnSalvarResposta),
             "btnCopiarResposta" => Some(self.btnCopiarResposta),
+            "btnBaixar" => Some(self.btnBaixar),
+            "btnAbrirResposta" => Some(self.btnAbrirResposta),
             "btnLimparConsole" => Some(self.btnLimparConsole),
             "btnCopiarCodigo" => Some(self.btnCopiarCodigo),
             "btnWsLimpar" => Some(self.btnWsLimpar),
@@ -681,6 +820,7 @@ impl FrmHttp {
             "btnNovoAmbiente" => Some(self.btnNovoAmbiente),
             "btnExcluirAmbiente" => Some(self.btnExcluirAmbiente),
             "btnLimparHistorico" => Some(self.btnLimparHistorico),
+            "btnLimparCookies" => Some(self.btnLimparCookies),
             _ => None,
         }
     }
@@ -688,6 +828,21 @@ impl FrmHttp {
     /// O Button que disparou o evento (`None` se o `sender` não é um Button deste form).
     pub fn sender_as_button(&self, ui: &Ui, sender: ComponentId) -> Option<Button> {
         self.find_button(ui.name(sender)?)
+    }
+
+    /// O CheckBox deste form com o nome (`None` se não há um CheckBox com ele).
+    pub fn find_check_box(&self, name: &str) -> Option<CheckBox> {
+        match name {
+            "chkRedirecionar" => Some(self.chkRedirecionar),
+            "chkTlsInseguro" => Some(self.chkTlsInseguro),
+            "chkCookies" => Some(self.chkCookies),
+            _ => None,
+        }
+    }
+
+    /// O CheckBox que disparou o evento (`None` se o `sender` não é um CheckBox deste form).
+    pub fn sender_as_check_box(&self, ui: &Ui, sender: ComponentId) -> Option<CheckBox> {
+        self.find_check_box(ui.name(sender)?)
     }
 
     /// O Clipboard deste form com o nome (`None` se não há um Clipboard com ele).
@@ -711,6 +866,7 @@ impl FrmHttp {
             "memHeaders" => Some(self.memHeaders),
             "memGraphqlVariaveis" => Some(self.memGraphqlVariaveis),
             "memCorpo" => Some(self.memCorpo),
+            "memTestes" => Some(self.memTestes),
             "memResposta" => Some(self.memResposta),
             "memCodigoGerado" => Some(self.memCodigoGerado),
             "memHeadersPasta" => Some(self.memHeadersPasta),
@@ -758,7 +914,12 @@ impl FrmHttp {
             "edtUrl" => Some(self.edtUrl),
             "edtAuth1" => Some(self.edtAuth1),
             "edtAuth2" => Some(self.edtAuth2),
+            "edtOAuthUrl" => Some(self.edtOAuthUrl),
+            "edtOAuthId" => Some(self.edtOAuthId),
+            "edtOAuthSegredo" => Some(self.edtOAuthSegredo),
+            "edtOAuthEscopo" => Some(self.edtOAuthEscopo),
             "edtArquivo" => Some(self.edtArquivo),
+            "edtProxy" => Some(self.edtProxy),
             "edtWsMensagem" => Some(self.edtWsMensagem),
             "edtAuthPasta1" => Some(self.edtAuthPasta1),
             "edtAuthPasta2" => Some(self.edtAuthPasta2),
@@ -791,6 +952,8 @@ impl FrmHttp {
         match name {
             "pnlAcoesColecao" => Some(self.pnlAcoesColecao),
             "pnlAuth" => Some(self.pnlAuth),
+            "pnlRedirecionar" => Some(self.pnlRedirecionar),
+            "pnlOpcoesCaixas" => Some(self.pnlOpcoesCaixas),
             "pnlAuthPastaTipo" => Some(self.pnlAuthPastaTipo),
             "pnlAmbientesTopo" => Some(self.pnlAmbientesTopo),
             _ => None,
@@ -800,6 +963,19 @@ impl FrmHttp {
     /// O FlowLayout que disparou o evento (`None` se o `sender` não é um FlowLayout deste form).
     pub fn sender_as_flow_layout(&self, ui: &Ui, sender: ComponentId) -> Option<FlowLayout> {
         self.find_flow_layout(ui.name(sender)?)
+    }
+
+    /// O GridLayout deste form com o nome (`None` se não há um GridLayout com ele).
+    pub fn find_grid_layout(&self, name: &str) -> Option<GridLayout> {
+        match name {
+            "grdOAuth" => Some(self.grdOAuth),
+            _ => None,
+        }
+    }
+
+    /// O GridLayout que disparou o evento (`None` se o `sender` não é um GridLayout deste form).
+    pub fn sender_as_grid_layout(&self, ui: &Ui, sender: ComponentId) -> Option<GridLayout> {
+        self.find_grid_layout(ui.name(sender)?)
     }
 
     /// O Image deste form com o nome (`None` se não há um Image com ele).
@@ -826,6 +1002,10 @@ impl FrmHttp {
             "lblAuth2" => Some(self.lblAuth2),
             "lblAuthHerdada" => Some(self.lblAuthHerdada),
             "lblGraphqlVars" => Some(self.lblGraphqlVars),
+            "lblTestes" => Some(self.lblTestes),
+            "lblTimeout" => Some(self.lblTimeout),
+            "lblMaxRedir" => Some(self.lblMaxRedir),
+            "lblProxy" => Some(self.lblProxy),
             "lblStatus" => Some(self.lblStatus),
             "lblConsole" => Some(self.lblConsole),
             "lblCodigo" => Some(self.lblCodigo),
@@ -835,6 +1015,7 @@ impl FrmHttp {
             "lblRunner" => Some(self.lblRunner),
             "lblRunnerAviso" => Some(self.lblRunnerAviso),
             "lblHistorico" => Some(self.lblHistorico),
+            "lblCookies" => Some(self.lblCookies),
             _ => None,
         }
     }
@@ -862,6 +1043,7 @@ impl FrmHttp {
         match name {
             "memHeadersResposta" => Some(self.memHeadersResposta),
             "memConsole" => Some(self.memConsole),
+            "memCookies" => Some(self.memCookies),
             _ => None,
         }
     }
@@ -869,6 +1051,20 @@ impl FrmHttp {
     /// O Memo que disparou o evento (`None` se o `sender` não é um Memo deste form).
     pub fn sender_as_memo(&self, ui: &Ui, sender: ComponentId) -> Option<Memo> {
         self.find_memo(ui.name(sender)?)
+    }
+
+    /// O NumberBox deste form com o nome (`None` se não há um NumberBox com ele).
+    pub fn find_number_box(&self, name: &str) -> Option<NumberBox> {
+        match name {
+            "nbxTimeout" => Some(self.nbxTimeout),
+            "nbxMaxRedir" => Some(self.nbxMaxRedir),
+            _ => None,
+        }
+    }
+
+    /// O NumberBox que disparou o evento (`None` se o `sender` não é um NumberBox deste form).
+    pub fn sender_as_number_box(&self, ui: &Ui, sender: ComponentId) -> Option<NumberBox> {
+        self.find_number_box(ui.name(sender)?)
     }
 
     /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
@@ -899,8 +1095,12 @@ impl FrmHttp {
             "pnlUrl" => Some(self.pnlUrl),
             "pnlAuth1" => Some(self.pnlAuth1),
             "pnlAuth2" => Some(self.pnlAuth2),
+            "pnlOAuth2" => Some(self.pnlOAuth2),
+            "pnlOAuthUrl" => Some(self.pnlOAuthUrl),
             "pnlCorpoTipo" => Some(self.pnlCorpoTipo),
             "pnlGraphqlVars" => Some(self.pnlGraphqlVars),
+            "pnlTimeout" => Some(self.pnlTimeout),
+            "pnlProxy" => Some(self.pnlProxy),
             "pnlResposta" => Some(self.pnlResposta),
             "pnlStatus" => Some(self.pnlStatus),
             "pnlConsoleTopo" => Some(self.pnlConsoleTopo),
@@ -913,6 +1113,7 @@ impl FrmHttp {
             "pnlRunnerTopo" => Some(self.pnlRunnerTopo),
             "pnlWorkspace" => Some(self.pnlWorkspace),
             "pnlHistoricoTopo" => Some(self.pnlHistoricoTopo),
+            "pnlCookiesTopo" => Some(self.pnlCookiesTopo),
             _ => None,
         }
     }
@@ -928,6 +1129,7 @@ impl FrmHttp {
             "dlgExportar" => Some(self.dlgExportar),
             "dlgSalvarResposta" => Some(self.dlgSalvarResposta),
             "dlgRelatorio" => Some(self.dlgRelatorio),
+            "dlgBaixar" => Some(self.dlgBaixar),
             _ => None,
         }
     }
@@ -974,6 +1176,8 @@ impl FrmHttp {
             "tabHeaders" => Some(self.tabHeaders),
             "tabAuth" => Some(self.tabAuth),
             "tabBody" => Some(self.tabBody),
+            "tabTestes" => Some(self.tabTestes),
+            "tabOpcoes" => Some(self.tabOpcoes),
             "tabCorpoResposta" => Some(self.tabCorpoResposta),
             "tabHeadersResposta" => Some(self.tabHeadersResposta),
             "tabConsole" => Some(self.tabConsole),
@@ -985,6 +1189,7 @@ impl FrmHttp {
             "tabAmbientes" => Some(self.tabAmbientes),
             "tabGlobais" => Some(self.tabGlobais),
             "tabHistorico" => Some(self.tabHistorico),
+            "tabCookies" => Some(self.tabCookies),
             "tabRunnerWorkspace" => Some(self.tabRunnerWorkspace),
             _ => None,
         }
@@ -1001,6 +1206,7 @@ impl FrmHttp {
             "tmrWs" => Some(self.tmrWs),
             "tmrGravar" => Some(self.tmrGravar),
             "tmrRunner" => Some(self.tmrRunner),
+            "tmrBaixar" => Some(self.tmrBaixar),
             _ => None,
         }
     }

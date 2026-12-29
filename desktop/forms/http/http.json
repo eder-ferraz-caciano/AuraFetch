@@ -47,8 +47,9 @@
       {
         "class": "OpenDialog",
         "name": "dlgArquivo",
-        "title": "Escolha o arquivo do corpo",
-        "on_select": "dlgArquivo_select"
+        "title": "Escolha o arquivo do corpo (no form-data, um ou mais)",
+        "on_select": "dlgArquivo_select",
+        "multiple": true
       },
       {
         "class": "SaveDialog",
@@ -615,6 +616,87 @@
                         ]
                       },
                       {
+                        "class": "Panel",
+                        "name": "pnlOAuth2",
+                        "align": "top",
+                        "height": 88,
+                        "visible": false,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Panel",
+                            "name": "pnlOAuthUrl",
+                            "align": "top",
+                            "height": 40,
+                            "children": [
+                              {
+                                "class": "Edit",
+                                "name": "edtOAuthUrl",
+                                "align": "client",
+                                "placeholder": "Access Token URL ({{base_url}}/oauth/token)",
+                                "on_change": "edtOAuthUrl_change"
+                              },
+                              {
+                                "class": "Button",
+                                "name": "btnObterToken",
+                                "text": "Obter token",
+                                "icon": "material:key",
+                                "align": "right",
+                                "width": 140,
+                                "margins": [
+                                  8,
+                                  0,
+                                  0,
+                                  0
+                                ],
+                                "on_click": "btnObterToken_click",
+                                "hint": "Pede um token client credentials e preenche o Access token"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "GridLayout",
+                            "name": "grdOAuth",
+                            "align": "top",
+                            "height": 40,
+                            "margins": [
+                              0,
+                              8,
+                              0,
+                              0
+                            ],
+                            "columns": 3,
+                            "gap": 8,
+                            "children": [
+                              {
+                                "class": "Edit",
+                                "name": "edtOAuthId",
+                                "placeholder": "Client ID",
+                                "on_change": "edtOAuthId_change"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtOAuthSegredo",
+                                "placeholder": "Client Secret",
+                                "password": true,
+                                "on_change": "edtOAuthSegredo_change"
+                              },
+                              {
+                                "class": "Edit",
+                                "name": "edtOAuthEscopo",
+                                "placeholder": "Scope (opcional)",
+                                "on_change": "edtOAuthEscopo_change"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
                         "class": "Label",
                         "name": "lblAuthHerdada",
                         "align": "top",
@@ -741,6 +823,181 @@
                         "syntax": "json"
                       }
                     ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabTestes",
+                    "caption": "Testes",
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTestes",
+                        "align": "bottom",
+                        "auto_size": true,
+                        "wrap": true,
+                        "min_height": 22,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "show_mnemonic": false
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memTestes",
+                        "align": "client",
+                        "line_numbers": true,
+                        "minimap": false,
+                        "on_change": "memTestes_change",
+                        "placeholder": "Asserções sobre a resposta, uma por linha (como no Runner):\nespera status = 200\nespera json id = 7\nespera header Content-Type contém json\ntoken = json access_token -> ambiente\ndefinir lote = 7   (roda antes do envio)"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabOpcoes",
+                    "caption": "Opções",
+                    "children": [
+                      {
+                        "class": "Panel",
+                        "name": "pnlTimeout",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblTimeout",
+                            "align": "left",
+                            "width": 150,
+                            "text": "Timeout (ms)"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbxTimeout",
+                            "align": "left",
+                            "width": 140,
+                            "min": 0,
+                            "max": 600000,
+                            "value": 0,
+                            "on_change": "nbxTimeout_change",
+                            "hint": "0 = o padrão do app (30 s)"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlRedirecionar",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 12,
+                        "line_gap": 8,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "CheckBox",
+                            "name": "chkRedirecionar",
+                            "text": "Seguir redirecionamentos",
+                            "checked": true,
+                            "on_change": "chkRedirecionar_change",
+                            "width": 230,
+                            "height": 36
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblMaxRedir",
+                            "text": "Máximo"
+                          },
+                          {
+                            "class": "NumberBox",
+                            "name": "nbxMaxRedir",
+                            "width": 100,
+                            "height": 36,
+                            "min": 0,
+                            "max": 50,
+                            "value": 5,
+                            "on_change": "nbxMaxRedir_change"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlOpcoesCaixas",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 12,
+                        "line_gap": 8,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "CheckBox",
+                            "name": "chkTlsInseguro",
+                            "text": "Ignorar certificado TLS (inseguro)",
+                            "checked": false,
+                            "on_change": "chkTlsInseguro_change",
+                            "width": 300,
+                            "height": 36
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkCookies",
+                            "text": "Usar os cookies do workspace",
+                            "checked": true,
+                            "on_change": "chkCookies_change",
+                            "width": 260,
+                            "height": 36
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Panel",
+                        "name": "pnlProxy",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblProxy",
+                            "align": "left",
+                            "width": 150,
+                            "text": "Proxy"
+                          },
+                          {
+                            "class": "Edit",
+                            "name": "edtProxy",
+                            "align": "client",
+                            "placeholder": "http://127.0.0.1:3128 (vazio: o do sistema)",
+                            "on_change": "edtProxy_change"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -811,6 +1068,41 @@
                         "style": "secondary",
                         "enabled": false,
                         "on_click": "btnCopiarResposta_click"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnBaixar",
+                        "text": "Baixar…",
+                        "icon": "material:download",
+                        "align": "right",
+                        "width": 110,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "style": "secondary",
+                        "on_click": "btnBaixar_click",
+                        "hint": "Envia de novo e grava o corpo direto num arquivo (sem limite de tamanho)"
+                      },
+                      {
+                        "class": "Button",
+                        "name": "btnAbrirResposta",
+                        "text": "Abrir",
+                        "icon": "material:open_in_new",
+                        "align": "right",
+                        "width": 100,
+                        "margins": [
+                          8,
+                          0,
+                          0,
+                          0
+                        ],
+                        "style": "secondary",
+                        "enabled": false,
+                        "on_click": "btnAbrirResposta_click",
+                        "hint": "Abre o corpo (PDF, áudio, vídeo...) no programa padrão do sistema"
                       }
                     ]
                   },
@@ -930,8 +1222,8 @@
                                 "class": "ComboBox",
                                 "name": "cmbCodigo",
                                 "align": "left",
-                                "width": 150,
-                                "items": "cURL;fetch (JavaScript);Python (requests)",
+                                "width": 170,
+                                "items": "cURL;fetch (JavaScript);Python (requests);axios (Node);Go (net/http);Rust (reqwest)",
                                 "item_index": 0,
                                 "on_change": "cmbCodigo_change"
                               },
@@ -1486,6 +1778,54 @@
                   },
                   {
                     "class": "TabItem",
+                    "name": "tabCookies",
+                    "caption": "Cookies",
+                    "children": [
+                      {
+                        "class": "Panel",
+                        "name": "pnlCookiesTopo",
+                        "align": "top",
+                        "height": 40,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblCookies",
+                            "align": "client",
+                            "text": "Cookies guardados das respostas deste workspace (vão nos envios seguintes)."
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnLimparCookies",
+                            "text": "Limpar",
+                            "align": "right",
+                            "width": 90,
+                            "style": "secondary",
+                            "on_click": "btnLimparCookies_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Memo",
+                        "name": "memCookies",
+                        "align": "client",
+                        "read_only": true,
+                        "margins": [
+                          0,
+                          8,
+                          0,
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
                     "name": "tabRunnerWorkspace",
                     "caption": "Runner",
                     "children": []
@@ -1510,6 +1850,20 @@
         "filter": "Relatório JSON|*.json",
         "file_name": "relatorio_runner.json",
         "on_select": "dlgRelatorio_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgBaixar",
+        "title": "Baixar a resposta para um arquivo",
+        "file_name": "download",
+        "on_select": "dlgBaixar_select"
+      },
+      {
+        "class": "Timer",
+        "name": "tmrBaixar",
+        "interval": 200,
+        "enabled": false,
+        "on_timer": "tmrBaixar_timer"
       }
     ]
   }

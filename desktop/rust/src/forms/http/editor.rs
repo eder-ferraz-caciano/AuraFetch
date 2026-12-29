@@ -67,6 +67,8 @@ impl FrmHttp {
         let corpo = CORPOS.iter().position(|c| *c == r.body_type).unwrap_or(1);
         self.cmbCorpo.set_item_index(ui, corpo as i64);
         self.mostrar_corpo(ui, r);
+        self.mostrar_opcoes(ui, &r.options);
+        self.mostrar_testes(ui, r);
         self.aviso(ui, "");
         self.modo_ws(ui, r.method == "WS");
     }
@@ -88,6 +90,7 @@ impl FrmHttp {
             _ => "Use {{variavel}} para não deixar o segredo na requisição.".to_string(),
         };
         mostrar_auth_em(ui, self.controles_requisicao(), &r.auth, &dica);
+        self.mostrar_oauth(ui, r);
     }
 
     // O editor do corpo de cada tipo (JSON, formulário em linhas, arquivo, nada)
