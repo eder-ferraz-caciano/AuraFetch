@@ -31,6 +31,16 @@ pub fn ler(texto: &str) -> Result<Endereco, String> {
         .or_else(|| texto.strip_prefix("RTSP://"))
         .ok_or("O endereço precisa começar com rtsp://")?;
     let (autoridade, caminho) = resto.split_once('/').map_or((resto, ""), |(a, c)| (a, c));
+    // Uma barra crua na senha corta o endereço no meio dela: o resto da senha viraria host e
+    // caminho, à vista na tela e na lista. O erro não repete nada do que foi digitado
+    if caminho
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .contains('@')
+    {
+        return Err("Há um \"@\" depois da primeira \"/\" do endereço. Se a senha tem \"/\" ou \"@\", escreva %2F no lugar da \"/\" e %40 no lugar do \"@\" (no caminho, também %40).".into());
+    }
     let (credenciais, servidor) = match autoridade.rsplit_once('@') {
         Some((c, s)) => (Some(c), s),
         None => (None, autoridade),
@@ -217,6 +227,21 @@ mod testes {
         assert!(ler("rtsp://host/a b").is_err());
         assert!(ler("http://host/").is_err());
         assert!(ler("rtsp://host:99999/").is_err());
+    }
+
+    // Senha com barra crua: recusada sem mostrar pedaço nenhum dela
+    #[test]
+    fn senha_com_barra_nao_vaza() {
+        for url in [
+            "rtsp://admin:abc@localhost/SEGREDO@127.0.0.1:554/x",
+            "rtsp://admin:abc/SEGREDO@127.0.0.1/x",
+        ] {
+            let erro = ler(url).unwrap_err();
+            assert!(erro.contains("%2F"), "{erro}");
+            assert!(!erro.contains("abc") && !erro.contains("SEGREDO"), "{erro}");
+        }
+        let certo = ler("rtsp://admin:abc%2FS%40x@127.0.0.1/x?a=b@c").unwrap();
+        assert_eq!(certo.senha, "abc/S@x");
     }
 }
 // #endregion

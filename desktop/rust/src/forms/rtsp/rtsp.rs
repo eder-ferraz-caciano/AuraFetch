@@ -38,6 +38,8 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
+    /// O número do pedido de remover, para o prazo não desfazer um novo.
+    remover_pedido: u64,
     /// A contagem de quadros no último tique do vigia e desde quando ela não muda.
     quadros_vistos: (u64, Option<std::time::Instant>),
     /// O primeiro clique em Apagar (zonas) ou Apagar tudo (alertas): o segundo confirma em
@@ -399,6 +401,14 @@ impl FrmRtsp {
             self.tmrProgresso.set_enabled(ui, false);
             return;
         }
+        // A ponte já sabe que não abre: diz o motivo sem esperar o prazo
+        if let Some(erro) = self.data.ponte.as_ref().and_then(Ponte::falha) {
+            self.parar_video(ui);
+            self.memDiagnostico
+                .set_text(ui, format!("✖ O vídeo não abriu.\n\n{erro}"));
+            self.tabLateral.set_tab_index(ui, 0);
+            return;
+        }
         let tentativa = crate::modulos::rtsp::ponte::TENTATIVA
             .load(std::sync::atomic::Ordering::SeqCst);
         let texto = texto_da_fase(
@@ -558,6 +568,10 @@ impl FrmRtsp {
         _sender: crate::generated::VideoPlayer,
         value: String,
     ) {
+        // O erro atrasado de um vídeo já parado não interessa (e pararia o próximo)
+        if !self.data.ao_vivo {
+            return;
+        }
         self.parar_video(ui);
         // A mensagem do player pode trazer o endereço: a senha não aparece
         let mensagem = match self.endereco(ui) {
@@ -696,9 +710,21 @@ impl FrmRtsp {
         if self.data.remover_pendente.as_deref() != Some(url.as_str()) {
             self.data.remover_pendente = Some(url);
             self.btnRemover.set_text(ui, "Confirmar");
+            self.data.pedidos += 1;
+            let (dono, pedido) = (self.form.id(), self.data.pedidos);
+            self.data.remover_pedido = pedido;
+            // Sem o segundo clique em 5 s, o botão volta: um clique perdido não apaga
+            ui.set_timeout(5000, move |ui| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    if form.data.remover_pedido == pedido && form.data.remover_pendente.is_some() {
+                        form.data.remover_pendente = None;
+                        form.btnRemover.set_text(ui, "Remover");
+                    }
+                });
+            });
             self.memDiagnostico.set_text(
                 ui,
-                format!("Remover {legivel} das câmeras salvas (e a senha dela do chaveiro)?\nClique em Confirmar para remover."),
+                format!("Remover {legivel} das câmeras salvas (e a senha dela do chaveiro)?\nClique em Confirmar em até 5 segundos para remover."),
             );
             return Ok(());
         }
@@ -1124,9 +1150,11 @@ impl FrmRtsp {
         if let Some(aviso) = aviso_gst_debug(url, std::env::var_os("GST_DEBUG").is_some()) {
             eprintln!("aurafetch[aviso] {aviso}");
         }
-        self.vidCamera.set_file(ui, url);
-        self.vidCamera.play(ui);
         self.data.ao_vivo = true;
+        self.vidCamera.set_file(ui, url);
+        // A busca limpa a marca de "fim" que o vídeo anterior deixa na fila do player
+        self.vidCamera.seek(ui, 0.0);
+        self.vidCamera.play(ui);
         self.data.pronto = false;
         // A detecção ligada recomeça as contas com o vídeo novo
         self.data.status_escrito = None;

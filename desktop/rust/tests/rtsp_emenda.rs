@@ -132,7 +132,9 @@ impl Camera {
                 "RTSP/1.0 {codigo}\r\nCSeq: {cseq}\r\n{extras}\r\n{corpo}"
             ))
         };
-        let autorizado = campo("Authorization:").is_some_and(|a| a.contains("nonce=\"abc\""));
+        let uri = pedido.split_whitespace().nth(1).unwrap_or_default();
+        let autorizado = campo("Authorization:")
+            .is_some_and(|a| a.contains(&format!("response=\"{}\"", digest(metodo, uri))));
         match metodo {
             "OPTIONS" => {
                 return resposta(
@@ -152,6 +154,7 @@ impl Camera {
             _ => {}
         }
         match metodo {
+            "DESCRIBE" if !uri.ends_with("/onvif1") => resposta("404 Not Found", "", ""),
             "DESCRIBE" => {
                 let sdp = "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=teste\r\nt=0 0\r\nm=video 0 RTP/AVP 98\r\na=rtpmap:98 H265/90000\r\na=control:trackID=1\r\n";
                 resposta(
@@ -228,6 +231,22 @@ impl Camera {
             }
         }
     }
+}
+
+// A resposta Digest certa para admin / teste
+fn digest(metodo: &str, uri: &str) -> String {
+    use md5::{Digest, Md5};
+    let md5 = |t: String| -> String {
+        Md5::digest(t.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    };
+    let (ha1, ha2) = (
+        md5("admin:teste:teste".into()),
+        md5(format!("{metodo}:{uri}")),
+    );
+    md5(format!("{ha1}:abc:{ha2}"))
 }
 
 // Os quadros do vídeo: os NALs de cada um (os parâmetros vão com o quadro seguinte)
@@ -445,6 +464,60 @@ fn sessao_viva_e_encerrada() {
     drop(ponte);
     thread::sleep(Duration::from_millis(800));
     assert_eq!(camera.encerradas.load(Ordering::SeqCst), 1);
+}
+
+// Sem senha, ou com a errada, a ponte diz o motivo logo, sem insistir na câmera
+#[test]
+fn senha_que_falta_ou_errada_sai_logo() {
+    let camera = Camera {
+        com_senha: true,
+        ..Default::default()
+    };
+    let porta = camera.ligar(0);
+    for (acesso, motivo) in [("", "pede usuário e senha"), ("admin:errada@", "recusou")] {
+        let e = endereco::ler(&format!("rtsp://{acesso}127.0.0.1:{porta}/onvif1")).unwrap();
+        let ponte = Ponte::iniciar(e).unwrap();
+        let fonte = MediaSource::File(ponte.url.clone().into());
+        // O decodificador fica aberto: solto na hora, ele nem chega ao PLAY
+        thread::spawn(move || {
+            aylis::media::gst::GStreamer
+                .open(&fonte)
+                .map(|mut d| d.next_frame().is_some())
+        });
+        let inicio = std::time::Instant::now();
+        while ponte.falha().is_none() && inicio.elapsed() < Duration::from_secs(4) {
+            thread::sleep(Duration::from_millis(50));
+        }
+        let falha = ponte.falha().expect("a ponte não disse o motivo");
+        assert!(falha.contains(motivo), "{falha}");
+    }
+}
+
+// Um vídeo aberto logo depois do outro não herda o "fim" do anterior: o decodificador antigo
+// termina antes, e a busca do player não mexe na conexão
+#[test]
+fn abrir_de_novo_nao_encerra_o_video() {
+    use aura_fetch::modulos::rtsp::quadros;
+    quadros::instalar();
+    let camera = Camera {
+        repete: true,
+        pausa: Duration::from_millis(20),
+        ..Default::default()
+    };
+    let porta = camera.ligar(0);
+    for _ in 0..3 {
+        let e = endereco::ler(&url(porta)).unwrap();
+        let ponte = Ponte::iniciar_padrao(e).unwrap();
+        let fonte = MediaSource::File(ponte.url.clone().into());
+        let Ok(mut d) = aylis::media::open_video(&fonte) else {
+            eprintln!("PULADO: sem GStreamer");
+            return;
+        };
+        for i in 0..20 {
+            assert!(d.next_frame().is_some(), "o vídeo terminou no quadro {i}");
+            d.seek(0.0);
+        }
+    }
 }
 
 // A câmera falsa no ar para o QA na tela. AURAFETCH_CAMERA_PORTA (a porta; na seguinte, a que

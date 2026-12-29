@@ -27,6 +27,7 @@ pub struct Ponte {
     /// A câmera recusa o DESCRIBE, e o vídeo veio sem ele.
     pub sem_describe: bool,
     parar: Arc<AtomicBool>,
+    falha: Arc<Mutex<Option<String>>>,
 }
 
 /// Como a ponte chega ao vídeo da câmera.
@@ -42,6 +43,10 @@ enum Aberta {
     SemDescribe(#[allow(dead_code)] SessaoNaCamera),
     Padrao(Box<padrao::Sessao>),
 }
+
+const SEM_SENHA: &str =
+    "A câmera pede usuário e senha (401): ponha os dois no endereço (rtsp://usuário:senha@…).";
+const SENHA_RECUSADA: &str = "A câmera recusou o usuário ou a senha (401).";
 
 const PRAZO: Duration = Duration::from_secs(5);
 
@@ -152,6 +157,13 @@ pub fn abrir_sem_describe(
             &pedido("SETUP", &trilha, cseq, &autorizacao, &transporte),
         )?;
     }
+    if setup.codigo == 401 {
+        return Err(if endereco.usuario.is_empty() {
+            SEM_SENHA.into()
+        } else {
+            SENHA_RECUSADA.into()
+        });
+    }
     if setup.codigo / 100 != 2 {
         return Err(format!(
             "A câmera respondeu {} ao SETUP de {trilha}.",
@@ -216,6 +228,11 @@ fn abrir_com_tentativas(
                 TENTATIVA.store(0, Ordering::SeqCst);
                 return Ok(aberto);
             }
+            // Senha errada não muda com a insistência (e várias tentativas podem bloquear)
+            Err(erro) if erro == SEM_SENHA || erro == SENHA_RECUSADA => {
+                TENTATIVA.store(0, Ordering::SeqCst);
+                return Err(erro);
+            }
             Err(erro) => ultimo = erro,
         }
     }
@@ -278,6 +295,11 @@ impl Ponte {
         Ponte::abrir(endereco, Origem::Padrao(Box::new(sessao)))
     }
 
+    // Por que a câmera não abriu, se já se sabe (a tela não precisa esperar o prazo)
+    pub fn falha(&self) -> Option<String> {
+        self.falha.lock().ok().and_then(|f| f.clone())
+    }
+
     // Abre o ouvinte numa porta livre de 127.0.0.1
     fn abrir(endereco: Endereco, origem: Origem) -> Result<Ponte, String> {
         let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Ponte local: {e}."))?;
@@ -298,6 +320,8 @@ impl Ponte {
         let url = format!("rtsp://127.0.0.1:{porta}{segredo}{caminho}");
         let parar = Arc::new(AtomicBool::new(false));
         let sinal = parar.clone();
+        let falha = Arc::new(Mutex::new(None));
+        let aviso = falha.clone();
         let sem_describe = matches!(origem, Origem::SemDescribe);
         thread::spawn(move || {
             // Um cliente por ponte: depois do player, as outras conexões são recusadas
@@ -311,8 +335,9 @@ impl Ponte {
                         };
                         let (endereco, sinal, segredo) =
                             (endereco.clone(), sinal.clone(), segredo.clone());
+                        let aviso = aviso.clone();
                         thread::spawn(move || {
-                            atender(cliente, &endereco, &sinal, &segredo, origem)
+                            atender(cliente, &endereco, &sinal, &segredo, origem, &aviso)
                         });
                     }
                     Err(_) => thread::sleep(Duration::from_millis(50)),
@@ -323,6 +348,7 @@ impl Ponte {
             url,
             sem_describe,
             parar,
+            falha,
         })
     }
 }
@@ -350,6 +376,7 @@ fn atender(
     parar: &AtomicBool,
     segredo: &str,
     origem: Origem,
+    falha: &Mutex<Option<String>>,
 ) {
     let _ = cliente.set_read_timeout(Some(Duration::from_millis(200)));
     let Ok(escrita) = cliente.try_clone() else {
@@ -451,6 +478,9 @@ fn atender(
                     }
                     Err(erro) => {
                         eprintln!("aurafetch[ponte] PLAY na câmera falhou: {erro}");
+                        if let Ok(mut f) = falha.lock() {
+                            *f = Some(erro.clone());
+                        }
                         format!(
                             "RTSP/1.0 502 Bad Gateway\r\nCSeq: {cseq}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{erro}",
                             erro.len()

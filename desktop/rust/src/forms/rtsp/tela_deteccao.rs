@@ -271,17 +271,24 @@ impl FrmRtsp {
     }
 }
 
-// "✔ 1 objeto · 6,1 análises/s · 70 ms por quadro (2 lentes) · CPU do app 18% da máquina ·
-// 8 quadros/s do vídeo sem análise", com números arredondados para os textos se repetirem
+// "✔ 1 objeto · 6 análises/s · 70 ms por quadro (2 lentes) · CPU do app ~20% da máquina ·
+// 8 quadros/s do vídeo sem análise", com números arredondados para os textos se repetirem: o Aylis
+// guarda cada texto diferente que já desenhou (~20 KB cada)
 pub(super) fn status(r: &trabalhador::Resultado, cpu: f64, pulados_por_s: f64) -> String {
     let lentes = crate::modulos::deteccao::preparo::lentes(r.largura, r.altura).len();
     let objetos = crate::compartilhado::texto::plural(r.caixas.len(), "objeto", "objetos");
-    let ms = ((r.ms / 5.0).round() * 5.0).max(5.0);
+    let de_5_em_5 = |v: f64| ((v / 5.0).round() * 5.0).max(5.0);
+    let ms = de_5_em_5(r.ms.into());
+    // Abaixo de 1 por segundo a casa decimal importa (0,4 não é zero)
+    let fps = if r.fps < 0.95 {
+        format!("{:.1}", r.fps)
+    } else {
+        format!("{:.0}", r.fps)
+    };
     format!(
-        "✔ {objetos} · {:.1} análises/s · {ms:.0} ms por quadro ({}) · CPU do app {:.0}% da máquina · {:.0} quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)",
-        r.fps,
+        "✔ {objetos} · {fps} análises/s · {ms:.0} ms por quadro ({}) · CPU do app ~{:.0}% da máquina · {:.0} quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)",
         crate::compartilhado::texto::plural(lentes, "lente", "lentes"),
-        cpu,
+        de_5_em_5(cpu),
         pulados_por_s,
     )
     .replace('.', ",")
@@ -627,7 +634,7 @@ mod testes {
         };
         assert_eq!(
             status(&r, 18.2, 7.6),
-            "✔ 0 objetos · 6,1 análises/s · 70 ms por quadro (2 lentes) · CPU do app 18% da máquina · 8 quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)"
+            "✔ 0 objetos · 6 análises/s · 70 ms por quadro (2 lentes) · CPU do app ~20% da máquina · 8 quadros/s do vídeo sem análise (o modelo analisa até 8 por segundo)"
         );
         // Números perto viram o mesmo texto (o cache de textos acerta)
         let r2 = trabalhador::Resultado { ms: 69.1, fps: 6.12, ..r.clone() };

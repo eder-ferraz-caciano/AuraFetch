@@ -5,6 +5,8 @@
 //! ninguém leu a tempo ficam para trás, que é o descarte sob carga).
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use aylis::media::{Frame, MediaSource, VideoDecoder, VideoDecoderFactory, VideoInfo};
 
@@ -91,9 +93,10 @@ impl VideoDecoderFactory for Torneira {
         if !rtsp {
             return Err("não é RTSP".into());
         }
+        esperar_o_anterior();
         esquecer();
         let interno = aylis::media::gst::GStreamer.open(source)?;
-        Ok(Box::new(Embrulho { interno }))
+        Ok(Box::new(Embrulho::novo(interno)))
     }
 }
 
@@ -102,13 +105,39 @@ struct Embrulho {
     interno: Box<dyn VideoDecoder>,
 }
 
+/// Quantos decodificadores de RTSP ainda não foram soltos.
+static ABERTOS: AtomicUsize = AtomicUsize::new(0);
+
+impl Embrulho {
+    // Conta o decodificador aberto
+    fn novo(interno: Box<dyn VideoDecoder>) -> Self {
+        ABERTOS.fetch_add(1, Ordering::SeqCst);
+        Embrulho { interno }
+    }
+}
+
+impl Drop for Embrulho {
+    fn drop(&mut self) {
+        ABERTOS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+// Espera o vídeo anterior terminar (até 3 s). O player do Aylis usa a mesma fila para os dois:
+// o antigo, terminando depois, marcava "fim" no vídeo novo, que congelava no primeiro quadro
+fn esperar_o_anterior() {
+    let limite = Instant::now() + Duration::from_secs(3);
+    while ABERTOS.load(Ordering::SeqCst) > 0 && Instant::now() < limite {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 impl VideoDecoder for Embrulho {
     fn info(&self) -> VideoInfo {
         self.interno.info()
     }
-    fn seek(&mut self, seconds: f64) {
-        self.interno.seek(seconds);
-    }
+    // Vídeo ao vivo não tem para onde ir: a busca só faria o GStreamer refazer a conexão (ou
+    // terminar o vídeo). O player ainda a usa para limpar a fila dele
+    fn seek(&mut self, _seconds: f64) {}
     fn next_frame(&mut self) -> Option<Frame> {
         let frame = self.interno.next_frame()?;
         guardar(&frame);
@@ -117,9 +146,7 @@ impl VideoDecoder for Embrulho {
     fn set_output_size(&mut self, width: u32, height: u32) {
         self.interno.set_output_size(width, height);
     }
-    fn seek_keyframe(&mut self, seconds: f64) {
-        self.interno.seek_keyframe(seconds);
-    }
+    fn seek_keyframe(&mut self, _seconds: f64) {}
     fn skip_until(&mut self, seconds: f64) {
         self.interno.skip_until(seconds);
     }
