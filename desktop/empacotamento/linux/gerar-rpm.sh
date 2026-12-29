@@ -21,7 +21,7 @@ versao="$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml | head -1)"
 
 # #region Pacote
 mkdir -p "$trabalho/fontes" "$saida"
-cp "$aqui/aurafetch.desktop" "$aqui/aurafetch.png" "$desktop/LICENSE" "$trabalho/fontes/"
+cp "$aqui/aurafetch.desktop" "$aqui/aurafetch.png" "$desktop/LICENSE" "$desktop/NOTICE" "$trabalho/fontes/"
 rpmbuild -bb "$aqui/aurafetch.spec" \
     --define "_topdir $trabalho/rpmbuild" \
     --define "versao $versao" \

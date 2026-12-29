@@ -321,7 +321,20 @@ impl FrmRtsp {
                 // DESCRIBE sem 2xx (400 do firmware, ou 401 sem senha): o player vai pela
                 // ponte, que abre a câmera pulando o DESCRIBE
                 match sonda::testar(&endereco) {
-                    Ok(d) if (200..300).contains(&d.codigo_describe) => Ok((url, None)),
+                    Ok(d) if (200..300).contains(&d.codigo_describe) => {
+                        // H.265: pela ponte, que emenda os quadros perdidos (tela cinza). Se
+                        // a câmera não servir por TCP, o player vai direto, como sempre
+                        if !d.midias.iter().any(|m| m.to_ascii_uppercase().starts_with("VIDEO H265")) {
+                            return Ok((url, None));
+                        }
+                        match Ponte::iniciar_padrao(endereco.clone()) {
+                            Ok(ponte) => Ok((ponte.url.clone(), Some(ponte))),
+                            Err(erro) => {
+                                eprintln!("aurafetch[ponte] sem a emenda do H.265 ({erro}); player direto na câmera");
+                                Ok((url, None))
+                            }
+                        }
+                    }
                     // O caminho não existe: a ponte não resolveria, e o player só daria o
                     // prazo esgotado sem dizer por quê
                     Ok(d) if d.codigo_describe == 404 => Err(format!(
@@ -345,7 +358,7 @@ impl FrmRtsp {
                     match resultado {
                         Ok((url, ponte)) => {
                             let com_senha = form.endereco(ui).is_ok_and(|e| !e.senha.is_empty());
-                            let caminho = match (ponte.is_some(), com_senha) {
+                            let caminho = match (ponte.as_ref().is_some_and(|p| p.sem_describe), com_senha) {
                                 (true, true) => " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)",
                                 (true, false) => " pelo caminho sem DESCRIBE (a câmera não aceitou o DESCRIBE)",
                                 _ => "",
@@ -466,10 +479,13 @@ impl FrmRtsp {
         self.btnFotoVideo.set_enabled(ui, true);
         if let Ok(e) = self.endereco(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
-            let caminho = if self.data.ponte.is_some() {
+            let caminho = if self.data.ponte.as_ref().is_some_and(|p| p.sem_describe) {
                 "\n\nCaminho: sem DESCRIBE, pela ponte local (OPTIONS → SETUP track1 em TCP → \
                  PLAY). O firmware desta câmera recusa o DESCRIBE com senha; esse caminho não \
                  precisa dela."
+            } else if self.data.ponte.is_some() {
+                "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY), pela ponte local, que emenda os \
+                 quadros H.265 perdidos."
             } else {
                 "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY)."
             };

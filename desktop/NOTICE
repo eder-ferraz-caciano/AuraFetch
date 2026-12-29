@@ -1,0 +1,32 @@
+AuraFetch
+Copyright (c) 2026 Eder Ferraz Caciano (licença MIT, no arquivo LICENSE)
+
+Este programa inclui código de outros projetos:
+
+myopsee — https://github.com/e-rust/myopsee
+  A emenda dos quadros H.265 perdidos (rust/src/modulos/rtsp/emenda.rs), a leitura do H.265
+  (rust/src/modulos/rtsp/h265.rs) e a dos pacotes RTP (rust/src/modulos/rtsp/emenda_rtp.rs),
+  portadas e modificadas a partir de shared/src/emenda.rs, shared/src/h26x.rs e
+  shared/src/depk/h265.rs, commit ddfc83e3262eb5e2811b77a6df1395b0b292a0d0. Licença:
+
+    MIT License
+
+    Copyright (c) 2026 Eduardo
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.

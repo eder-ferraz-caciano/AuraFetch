@@ -29,12 +29,14 @@ install -Dm0755 %{binario} %{buildroot}%{_bindir}/aurafetch
 install -Dm0644 %{fontes}/aurafetch.desktop %{buildroot}%{_datadir}/applications/aurafetch.desktop
 install -Dm0644 %{fontes}/aurafetch.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/aurafetch.png
 install -Dm0644 %{fontes}/LICENSE %{buildroot}%{_datadir}/licenses/aurafetch/LICENSE
+install -Dm0644 %{fontes}/NOTICE %{buildroot}%{_datadir}/licenses/aurafetch/NOTICE
 
 %files
 %{_bindir}/aurafetch
 %{_datadir}/applications/aurafetch.desktop
 %{_datadir}/icons/hicolor/256x256/apps/aurafetch.png
 %license %{_datadir}/licenses/aurafetch/LICENSE
+%license %{_datadir}/licenses/aurafetch/NOTICE
 
 %changelog
 * Thu Dec 24 2026 AuraFetch <aurafetch@localhost> - 1.0.0-1

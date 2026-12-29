@@ -83,7 +83,7 @@ empacotamento/linux/gerar-rpm.sh
 ```
 
 Ele sai em `empacotamento/linux/saida/aurafetch-<versão>-1.fc<NN>.x86_64.rpm` e instala o
-binário `aurafetch`, o atalho do menu (`aurafetch.desktop`), o ícone e a LICENSE (MIT). Para
+binário `aurafetch`, o atalho do menu (`aurafetch.desktop`), o ícone, a LICENSE (MIT) e o NOTICE. Para
 instalar (esses comandos são seus, com sudo):
 
 ```bash
@@ -100,6 +100,14 @@ O RTSP e o MJPEG tocam pelo GStreamer. O RPM pede `gstreamer1-plugins-base` e
 `gstreamer1-plugins-good`, e recomenda `gstreamer1-plugin-libav`: sem o libav não há
 decodificador de **H.265**, o formato da maioria das câmeras (a Yoosee manda H.265 1920×2160).
 Sem ele, o Ver ao vivo diz qual pacote falta, em vez de ficar na tela preta.
+
+**Quadro perdido não deixa a tela cinza.** O vídeo H.265 passa pela ponte local
+(`modulos/rtsp/ponte.rs`), que descarta o quadro que chegou pela metade e renumera os seguintes
+para se apoiarem na última imagem boa (`emenda.rs`, `emenda_rtp.rs`). Vale para a Yoosee sem
+DESCRIBE e para a câmera comum, que abre pelo caminho padrão (`padrao.rs`); se ela não entregar
+por TCP, o player vai direto. A ideia e parte do código vêm do
+[myopsee](https://github.com/e-rust/myopsee) (MIT, veja o `NOTICE`). Para conferir na câmera:
+`docs/h265-roteiro-ao-vivo.md`.
 
 ### Detecção de objetos (local)
 
@@ -193,6 +201,8 @@ cd desktop/rust && cargo test
   caracteres) em todas as funções de entrada: nada entra em pânico e nenhuma mensagem de erro
   mostra caractere invisível cru.
 - `tests/apos_erro.rs`, `etiquetas.rs`, `fotos.rs` — fluxos de tela de ponta a ponta (sem janela).
+- `tests/rtsp_emenda.rs` — câmera falsa com H.265 de verdade e quadros perdidos: a tela não
+  fica cinza (com `servir`, a mesma câmera fica no ar para o QA).
 - `tests/http*.rs` — HTTP de ponta a ponta contra servidores locais: envio, ambiente e pasta,
   cURL/código/importar/exportar, WebSocket, wss e GraphQL, Runner (`http_runner.rs`).
 
@@ -201,10 +211,11 @@ Os relatórios de QA ficam em `docs/qa/` (fora do Git); o histórico resumido es
 
 ## Limites conhecidos
 
-- **Senha da câmera no pipeline (B2):** numa câmera que aceita o DESCRIBE, a URL com a senha vai
+- **Senha da câmera no pipeline (B2):** numa câmera H.264 que aceita o DESCRIBE (ou H.265 só por
+  UDP), a URL com a senha vai
   no texto do pipeline do GStreamer, que o `aylis-media` monta. Com `GST_DEBUG` ligado, o log
   do GStreamer mostra a senha; o AuraFetch avisa no próprio log quando isso acontece. A ponte
-  da Yoosee não leva senha: o player só vê `127.0.0.1` com um caminho aleatório.
+  (H.265) não leva senha: o player só vê `127.0.0.1` com um caminho aleatório.
 - **Renderização por CPU no Linux (B4):** o projeto usa `render.linux = cpu` porque a GPU
   travava em `eglSwapBuffers` no Wayland. Custa CPU em janelas grandes e no vídeo; a GPU no X11
   ainda precisa ser reavaliada antes de trocar.
