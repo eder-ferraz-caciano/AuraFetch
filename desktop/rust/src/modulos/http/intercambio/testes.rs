@@ -69,6 +69,7 @@ fn snippets() {
     assert!(para_python(&p).contains("requests.request(\"POST\", url"));
     assert!(para_axios(&p).contains("method: \"POST\""));
     assert!(para_go(&p).contains("http.NewRequest(\"POST\""));
+    assert!(para_reqwest(&p).contains(".request(reqwest::Method::POST"));
 }
 
 #[test]

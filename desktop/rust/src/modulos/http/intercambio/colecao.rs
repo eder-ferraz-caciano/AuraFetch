@@ -557,22 +557,41 @@ pub(super) fn requisicao_postman(nome: &str, req: &Value, item: &Value) -> No {
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
-                    .map(|c| {
+                    .flat_map(|c| {
                         let p = par_postman(c);
                         let arquivo = c.get("type").and_then(Value::as_str) == Some("file");
-                        let caminho = texto_de(c.get("src"));
-                        CampoForm {
-                            id: p.id,
-                            key: p.key,
-                            value: if arquivo { String::new() } else { p.value },
-                            enabled: p.enabled,
-                            tipo: if arquivo { "file" } else { "text" }.into(),
-                            file_info: arquivo.then(|| ArquivoEscolhido {
-                                name: caminho.rsplit('/').next().unwrap_or("").into(),
-                                path: caminho,
-                            }),
-                            ..Default::default()
-                        }
+                        // O Postman v2.1 guarda vários arquivos num campo: "src": ["/a", "/b"]
+                        let caminhos: Vec<String> = match c.get("src") {
+                            Some(Value::Array(l)) if arquivo => l
+                                .iter()
+                                .map(|x| texto_de(Some(x)))
+                                .filter(|x| !x.is_empty())
+                                .collect(),
+                            outro => vec![texto_de(outro)],
+                        };
+                        let caminhos = if caminhos.is_empty() {
+                            vec![String::new()]
+                        } else {
+                            caminhos
+                        };
+                        caminhos
+                            .into_iter()
+                            .map(|caminho| CampoForm {
+                                id: modelo::novo_id(),
+                                key: p.key.clone(),
+                                value: if arquivo {
+                                    String::new()
+                                } else {
+                                    p.value.clone()
+                                },
+                                enabled: p.enabled,
+                                tipo: if arquivo { "file" } else { "text" }.into(),
+                                file_info: arquivo.then(|| ArquivoEscolhido {
+                                    name: nome_do_arquivo(&caminho),
+                                    path: caminho,
+                                }),
+                            })
+                            .collect::<Vec<_>>()
                     })
                     .collect();
             }
@@ -585,7 +604,7 @@ pub(super) fn requisicao_postman(nome: &str, req: &Value, item: &Value) -> No {
                 r.body_type = "binary".into();
                 let caminho = texto_de(corpo.pointer("/file/src"));
                 r.binary_file = (!caminho.is_empty()).then(|| ArquivoEscolhido {
-                    name: caminho.rsplit('/').next().unwrap_or("").into(),
+                    name: nome_do_arquivo(&caminho),
                     path: caminho,
                 });
             }
@@ -696,6 +715,11 @@ pub(super) fn evento_postman(v: &Value, ouvir: &str) -> Option<String> {
 }
 
 // O texto de um valor qualquer do JSON (número vira texto)
+// O nome do arquivo de um caminho Unix ou Windows ("C:\\x\\foto.png" → foto.png)
+pub(super) fn nome_do_arquivo(caminho: &str) -> String {
+    caminho.rsplit(['/', '\\']).next().unwrap_or("").to_string()
+}
+
 pub(super) fn texto_de(v: Option<&Value>) -> String {
     match v {
         Some(Value::String(s)) => s.clone(),

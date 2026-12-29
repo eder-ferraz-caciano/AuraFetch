@@ -104,6 +104,7 @@ impl FrmHttp {
                 2 => (intercambio::para_python(&p), "python"),
                 3 => (intercambio::para_axios(&p), "javascript"),
                 4 => (intercambio::para_go(&p), "go"),
+                5 => (intercambio::para_reqwest(&p), "rust"),
                 _ => (intercambio::para_curl(&p), "shell"),
             },
             Err(erro) => (format!("# {erro}"), "shell"),

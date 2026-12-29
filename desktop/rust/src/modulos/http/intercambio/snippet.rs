@@ -119,6 +119,31 @@ pub fn para_go(p: &Pedido) -> String {
     s
 }
 
+// O reqwest (bloqueante) do Rust
+pub fn para_reqwest(p: &Pedido) -> String {
+    let metodo = match p.metodo.as_str() {
+        m @ ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS") => {
+            format!("reqwest::Method::{m}")
+        }
+        outro => format!("reqwest::Method::from_bytes(b{})?", py(outro)),
+    };
+    let mut s = format!(
+        "// Cargo.toml: reqwest = {{ version = \"0.12\", features = [\"blocking\"] }}\nfn main() -> Result<(), Box<dyn std::error::Error>> {{\n    let resposta = reqwest::blocking::Client::new()\n        .request({metodo}, {})\n",
+        py(&p.url)
+    );
+    for (k, v) in &p.headers {
+        s.push_str(&format!("        .header({}, {})\n", py(k), py(v)));
+    }
+    if !p.corpo.is_empty() {
+        match std::str::from_utf8(&p.corpo) {
+            Ok(texto) => s.push_str(&format!("        .body({})\n", py(texto))),
+            Err(_) => s.push_str("        .body(std::fs::read(\"arquivo\")?) // corpo binário\n"),
+        }
+    }
+    s.push_str("        .send()?;\n    println!(\"{} {}\", resposta.status(), resposta.text()?);\n    Ok(())\n}");
+    s
+}
+
 // Aspas simples do shell ('it'\''s')
 pub(super) fn aspas(texto: &str) -> String {
     format!("'{}'", texto.replace('\'', "'\\''"))
