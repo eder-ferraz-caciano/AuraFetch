@@ -3,7 +3,7 @@
 
 use base64::Engine;
 
-use super::modelo::{Ambiente, Auth, Banco, No, Par, Requisicao, Variavel, caminho};
+use super::modelo::{Ambiente, Auth, Banco, No, Opcoes, Par, Requisicao, Variavel, caminho};
 
 // #region Tipos
 /// O pedido pronto para enviar.
@@ -15,6 +15,10 @@ pub struct Pedido {
     pub corpo: Vec<u8>,
     /// Variáveis `{{x}}` que ficaram sem valor (para avisar no console).
     pub sem_valor: Vec<String>,
+    /// Prazo, redirecionamentos, TLS e proxy (já com as variáveis aplicadas).
+    pub opcoes: Opcoes,
+    /// Os cookies do workspace (None: a requisição não usa cookies).
+    pub cookies: Option<super::cookies::Pote>,
 }
 
 /// Onde procurar as variáveis: ambiente ativo, pastas (da mais funda para a raiz) e globais.
@@ -288,6 +292,11 @@ pub fn montar_com(
         headers,
         corpo,
         sem_valor: faltando,
+        opcoes: Opcoes {
+            proxy: r.options.proxy.as_deref().map(|p| v(p.trim())),
+            ..r.options.clone()
+        },
+        cookies: None,
     })
 }
 
@@ -535,7 +544,8 @@ fn corpo(
         }
         "binary" => match &r.binary_file {
             Some(a) if !a.path.is_empty() => {
-                padrao(headers, "application/octet-stream");
+                // O tipo pela extensão (foto.png → image/png); sem extensão, octet-stream
+                padrao(headers, super::mime::por_nome(&a.name));
                 ler_arquivo(&a.path, &a.name)?
             }
             _ => return Err("Escolha o arquivo do corpo binário.".into()),
@@ -544,7 +554,7 @@ fn corpo(
             let fronteira = format!("----AuraFetch{}", uuid::Uuid::new_v4().simple());
             let mut saida = Vec::new();
             for f in ativos() {
-                let chave = v(&f.key).replace('"', "%22");
+                let chave = nome_de_parte(&v(&f.key));
                 saida.extend(format!("--{fronteira}\r\n").into_bytes());
                 if f.tipo == "file" {
                     let Some(info) = f.file_info.as_ref().filter(|i| !i.path.is_empty()) else {
@@ -555,8 +565,9 @@ fn corpo(
                     };
                     saida.extend(
                         format!(
-                            "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: application/octet-stream\r\n\r\n",
-                            info.name.replace('"', "%22")
+                            "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                            nome_de_parte(&info.name),
+                            super::mime::por_nome(&info.name)
                         )
                         .into_bytes(),
                     );
@@ -586,6 +597,14 @@ fn corpo(
 // #endregion
 
 // #region Auxiliares
+// Nome de campo ou de arquivo no Content-Disposition: aspas e quebras de linha escapadas
+// (como os navegadores), para um nome não abrir outra parte
+fn nome_de_parte(nome: &str) -> String {
+    nome.replace('"', "%22")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
 // Define o header (troca o valor de um com o mesmo nome, sem diferenciar maiúsculas)
 fn definir(headers: &mut Vec<(String, String)>, chave: &str, valor: &str) {
     match headers
@@ -630,7 +649,7 @@ pub fn codificar(texto: &str) -> String {
 }
 
 // Codificação de formulário (espaço vira +)
-fn codificar_form(texto: &str) -> String {
+pub fn codificar_form(texto: &str) -> String {
     codificar(texto).replace("%20", "+")
 }
 

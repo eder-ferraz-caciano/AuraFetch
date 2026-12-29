@@ -123,6 +123,37 @@ pub struct MensagemWs {
     pub timestamp: i64,
 }
 
+/// As opções de envio de uma requisição; `None` é o padrão do app.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Opcoes {
+    /// Prazo em milissegundos (padrão 30 s).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timeout_ms: Option<u64>,
+    /// Seguir os redirecionamentos (padrão sim).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow_redirects: Option<bool>,
+    /// Quantos redirecionamentos seguir (padrão 5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_redirects: Option<u32>,
+    /// Aceitar certificado inválido (autoassinado, vencido, de outro nome).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub insecure_tls: Option<bool>,
+    /// Proxy HTTP (http://host:porta); vazio usa HTTP(S)_PROXY do sistema.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxy: Option<String>,
+    /// Guardar e mandar os cookies do workspace (padrão sim).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<bool>,
+}
+
+impl Opcoes {
+    // Nada definido: não vai para o arquivo
+    pub fn vazia(&self) -> bool {
+        self == &Opcoes::default()
+    }
+}
+
 /// Uma requisição.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -147,6 +178,12 @@ pub struct Requisicao {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ws_messages: Option<Vec<MensagemWs>>,
     pub binary_file: Option<ArquivoEscolhido>,
+    /// Prazo, redirecionamentos, TLS e proxy desta requisição (vazio: o padrão).
+    #[serde(skip_serializing_if = "Opcoes::vazia")]
+    pub options: Opcoes,
+    /// Testes e extrações que rodam depois da resposta (sintaxe do Runner).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_script: Option<String>,
     /// Campos que este app não usa, preservados.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -174,6 +211,8 @@ impl Default for Requisicao {
             graphql_variables: None,
             ws_messages: None,
             binary_file: None,
+            options: Opcoes::default(),
+            test_script: None,
             extra: Map::new(),
         }
     }

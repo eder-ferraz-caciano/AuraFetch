@@ -2,11 +2,14 @@
 //! O formato dos dados é o mesmo do AuraFetch React, para importar o que já existe.
 
 pub mod armazenamento;
+pub mod cookies;
 pub mod envio;
 pub mod exibicao;
 pub mod intercambio;
+pub mod mime;
 pub mod modelo;
 pub mod montagem;
+pub mod oauth2;
 pub mod pares;
 pub mod runner;
 pub mod segredos;

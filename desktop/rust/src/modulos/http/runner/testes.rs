@@ -86,6 +86,7 @@ fn grava_e_compara() {
         corpo: br#"{"n": 7, "s": "Ana Maria", "l": [1, 2]}"#.to_vec(),
         tipo: "json",
         cortado: false,
+        cookies: None,
     };
     let j: Value = serde_json::from_slice(&r.corpo).unwrap();
     let caso = |linha: &str| {
@@ -118,6 +119,7 @@ fn ajustes_da_r14() {
         corpo: br#"{"user": {"nulo": null}, "msg": "tudo ok"}"#.to_vec(),
         tipo: "json",
         cortado: false,
+        cookies: None,
     };
     let j: Value = serde_json::from_slice(&r.corpo).unwrap();
     let caso = |linha: &str| {
@@ -171,4 +173,45 @@ fn nomes_repetidos_tem_referencia_unica() {
     );
     let erro = preparar(&banco, &id, &analisar("passo Login [3]").unwrap()).unwrap_err();
     assert!(erro[0].contains("[3] não existe"), "{erro:?}");
+}
+
+#[test]
+fn testes_da_requisicao() {
+    let r = Resposta {
+        status: 200,
+        status_texto: "OK".into(),
+        tempo_ms: 5,
+        tempo_us: 5_000,
+        headers: vec![("Content-Type".into(), "application/json".into())],
+        content_type: "application/json".into(),
+        corpo: br#"{"token": "t-1"}"#.to_vec(),
+        tipo: "json",
+        cortado: false,
+        cookies: None,
+    };
+    let mut banco = Banco::default();
+    let mut w = modelo::novo_workspace("W");
+    let req = modelo::nova_requisicao("R");
+    let id = req.id.clone();
+    w.children = Some(vec![req]);
+    banco.collection.push(w);
+    let passo = ler_testes(
+        "definir quando = agora -> global\ntoken = json $.token -> global\nespera status = 200\nespera json $.token = t-2",
+    )
+    .unwrap();
+    let antes = definir_antes(&passo, &mut banco, &id);
+    assert_eq!(antes[0].valor, "agora");
+    let resultado = testar_resposta(&passo, &r, &mut banco, &id);
+    assert_eq!(resultado.placar(), (1, 2));
+    assert!(
+        banco
+            .globals
+            .iter()
+            .any(|v| v.key == "token" && v.value == "t-1")
+    );
+    let erro = ler_testes("espera status = 200\nrepetir 3").unwrap_err();
+    assert!(erro[0].starts_with("Linha 2:"), "{erro:?}");
+    let erro = ler_testes("espera status").unwrap_err();
+    assert!(erro[0].starts_with("Linha 1:"), "{erro:?}");
+    assert_eq!(ler_testes("  ").unwrap(), Passo::default());
 }

@@ -27,6 +27,8 @@ serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision
 serde_yaml = "0.9"
 # Diff de textos
 similar = "2"
+# Decodifica o corpo da resposta pelo charset (latin1, windows-1252, shift_jis...)
+encoding_rs = "0.8"
 # Teste de expressões regulares (tempo linear)
 regex = "1"
 # Geradores: UUID e sorteio seguro (senhas, nó do UUID v1)
@@ -46,7 +48,7 @@ base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
 # Envio da tela HTTP e dos testes: `Agent::shutdown` fecha o socket no Cancelar (M5)
-ureq3 = { package = "ureq", version = "3.6" }
+ureq3 = { package = "ureq", version = "3.6", features = ["brotli"] }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 serde = { version = "1.0.230", features = ["derive"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }

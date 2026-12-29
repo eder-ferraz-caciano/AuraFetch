@@ -109,27 +109,80 @@ pub fn tempo(us: u128) -> String {
     }
 }
 
-// O corpo para o editor: JSON formatado, texto como está, binário descrito
+// O corpo para o editor: JSON formatado, texto no charset declarado, binário em hex
 pub fn corpo(r: &Resposta) -> String {
     let texto = match r.tipo {
         "json" => serde_json::from_slice::<serde_json::Value>(&r.corpo)
             .ok()
             .and_then(|v| serde_json::to_string_pretty(&v).ok())
-            .unwrap_or_else(|| String::from_utf8_lossy(&r.corpo).into_owned()),
+            .unwrap_or_else(|| texto_do_corpo(r)),
         "image" => format!(
             "(imagem {}, {})",
             tipo_curto(&r.content_type),
             tamanho(r.corpo.len())
         ),
-        "pdf" | "binary" => format!(
-            "(conteúdo binário {}, {}: use Salvar… para guardar o arquivo)",
+        "pdf" | "binary" | "audio" | "video" if !r.corpo.is_empty() => format!(
+            "(conteúdo binário {}, {}: use Salvar… para guardar o arquivo ou Abrir para ver no app do sistema)\n\n{}",
             tipo_curto(&r.content_type),
-            tamanho(r.corpo.len())
+            tamanho(r.corpo.len()),
+            hex(&r.corpo, LIMITE_HEX)
         ),
         _ if r.corpo.is_empty() => "(sem corpo)".to_string(),
-        _ => String::from_utf8_lossy(&r.corpo).into_owned(),
+        _ => texto_do_corpo(r),
     };
     cortar(texto)
+}
+
+/// Quantos bytes o hex mostra.
+pub const LIMITE_HEX: usize = 4096;
+
+// O texto pelo charset do Content-Type (sem charset: UTF-8, com BOM respeitado)
+pub fn texto_do_corpo(r: &Resposta) -> String {
+    let rotulo = r
+        .content_type
+        .split(';')
+        .filter_map(|p| p.trim().split_once('='))
+        .find(|(k, _)| k.trim().eq_ignore_ascii_case("charset"))
+        .map(|(_, v)| v.trim().trim_matches('"').to_string());
+    let codificacao = rotulo
+        .as_deref()
+        .and_then(|c| encoding_rs::Encoding::for_label(c.as_bytes()))
+        .unwrap_or(encoding_rs::UTF_8);
+    let (texto, _, _) = codificacao.decode(&r.corpo);
+    texto.into_owned()
+}
+
+// Hex com deslocamento e ASCII ("00000000  89 50 4e 47 …  |.PNG|"), até `limite` bytes
+pub fn hex(bytes: &[u8], limite: usize) -> String {
+    let mut saida = String::new();
+    for (i, linha) in bytes[..bytes.len().min(limite)].chunks(16).enumerate() {
+        let mut numeros = String::new();
+        for (j, b) in linha.iter().enumerate() {
+            numeros.push_str(&format!("{b:02x} "));
+            if j == 7 {
+                numeros.push(' ');
+            }
+        }
+        let ascii: String = linha
+            .iter()
+            .map(|&b| {
+                if (0x20..0x7f).contains(&b) {
+                    b as char
+                } else {
+                    '.'
+                }
+            })
+            .collect();
+        saida.push_str(&format!("{:08x}  {numeros:<49} |{ascii}|\n", i * 16));
+    }
+    if bytes.len() > limite {
+        saida.push_str(&format!(
+            "… (mostrando {} de {})",
+            tamanho(limite),
+            tamanho(bytes.len())
+        ));
+    }
+    saida
 }
 
 // A sintaxe do editor para o tipo da resposta
@@ -163,21 +216,17 @@ pub fn tamanho(bytes: usize) -> String {
     }
 }
 
-// A extensão sugerida para salvar a resposta
+// A extensão sugerida para salvar a resposta (pelo Content-Type; sem ele, pelo tipo visto)
 pub fn extensao(r: &Resposta) -> &'static str {
-    let ct = r.content_type.to_ascii_lowercase();
+    let pelo_tipo = super::mime::extensao(&r.content_type);
+    if pelo_tipo != "bin" {
+        return pelo_tipo;
+    }
     match r.tipo {
         "json" => "json",
         "html" => "html",
-        "pdf" => "pdf",
-        "image" if ct.contains("png") => "png",
-        "image" if ct.contains("gif") => "gif",
-        "image" if ct.contains("svg") => "svg",
-        "image" if ct.contains("webp") => "webp",
-        "image" => "jpg",
-        _ if ct.contains("xml") => "xml",
         "text" => "txt",
-        _ => "bin",
+        _ => super::mime::por_assinatura(&r.corpo).map_or("bin", super::mime::extensao),
     }
 }
 
@@ -246,6 +295,7 @@ mod testes {
             corpo: b"{\"b\":1,\"a\":12345678901234567890}".to_vec(),
             tipo: "json",
             cortado: false,
+            cookies: None,
         };
         assert_eq!(status(&r), "✔ 200 OK · 12 ms · 32 B");
         assert_eq!(

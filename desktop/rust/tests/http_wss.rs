@@ -276,6 +276,8 @@ fn wss_autoassinado_e_valido() {
         headers: vec![],
         corpo: vec![],
         sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
     };
     let r = aura_fetch::modulos::http::envio::enviar(&pedido, Duration::from_secs(5))
         .expect("https com a CA do sistema");
@@ -337,6 +339,8 @@ fn wss_autoassinado_e_valido() {
         headers: vec![],
         corpo: vec![],
         sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
     };
     let erro = aura_fetch::modulos::http::envio::enviar(&pedido, Duration::from_secs(5))
         .err()

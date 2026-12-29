@@ -18,13 +18,52 @@ pub const AUTHS_SUPORTADAS: [&str; 6] = ["inherit", "none", "bearer", "basic", "
 pub fn importar(texto: &str) -> Result<Importado, String> {
     // Editores no Windows salvam com BOM: não faz parte do JSON
     let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
-    let valor: Value = serde_json::from_str(texto).map_err(|e| {
-        format!(
-            "O arquivo não é um JSON válido (linha {}, coluna {}).",
-            e.line(),
-            e.column()
-        )
-    })?;
+    let valor: Value = match serde_json::from_str(texto) {
+        Ok(v) => v,
+        Err(e) => {
+            // OpenAPI/Swagger em YAML
+            let yaml = serde_yaml::from_str::<Value>(texto)
+                .ok()
+                .filter(|v| v.get("openapi").is_some() || v.get("swagger").is_some());
+            match yaml {
+                Some(v) => v,
+                None => {
+                    return Err(format!(
+                        "O arquivo não é um JSON válido (linha {}, coluna {}).",
+                        e.line(),
+                        e.column()
+                    ));
+                }
+            }
+        }
+    };
+    if valor.get("openapi").is_some() || valor.get("swagger").is_some() {
+        let mut avisos = Vec::new();
+        let w = de_openapi(&valor, &mut avisos)?;
+        return Ok(Importado {
+            workspaces: vec![w],
+            globais: Vec::new(),
+            origem: if valor.get("swagger").is_some() {
+                "Swagger 2"
+            } else {
+                "OpenAPI"
+            },
+            avisos,
+        });
+    }
+    if valor.get("_type").and_then(Value::as_str) == Some("export")
+        && valor.get("resources").is_some()
+    {
+        let mut avisos = Vec::new();
+        let mut workspaces = de_insomnia(&valor, &mut avisos)?;
+        sanear_auths(&mut workspaces, "", &mut avisos);
+        return Ok(Importado {
+            workspaces,
+            globais: Vec::new(),
+            origem: "Insomnia",
+            avisos,
+        });
+    }
     if valor
         .get("info")
         .and_then(|i| i.get("schema"))

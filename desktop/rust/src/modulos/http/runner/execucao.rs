@@ -595,19 +595,7 @@ pub(super) fn rodar_passo(
         .map(|a| conferir(a, &resposta, json.as_ref()))
         .collect();
     for e in &p.extracoes {
-        let valor = match &e.origem {
-            Origem::Status => Some(resposta.status.to_string()),
-            Origem::Header(nome) => resposta
-                .headers
-                .iter()
-                .find(|(k, _)| k.eq_ignore_ascii_case(nome))
-                .map(|(_, v)| v.clone()),
-            Origem::Json(caminho) => json
-                .as_ref()
-                .and_then(|j| no_caminho(j, caminho))
-                .map(como_texto),
-        };
-        match valor {
+        match extrair(&e.origem, &resposta, json.as_ref()) {
             Some(v) => {
                 let onde = gravar(banco, dono, &e.variavel, &v, e.escopo);
                 let g = Gravacao {
@@ -637,6 +625,141 @@ pub(super) fn rodar_passo(
         ));
     }
     Some(resultado)
+}
+
+// O valor de uma extração na resposta (None: não há o que extrair)
+pub(super) fn extrair(o: &Origem, resposta: &Resposta, json: Option<&Value>) -> Option<String> {
+    match o {
+        Origem::Status => Some(resposta.status.to_string()),
+        Origem::Header(nome) => resposta
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(nome))
+            .map(|(_, v)| v.clone()),
+        Origem::Json(caminho) => json.and_then(|j| no_caminho(j, caminho)).map(como_texto),
+    }
+}
+
+/// O resultado dos testes de uma requisição (aba Testes).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ResultadoTestes {
+    pub assercoes: Vec<ResultadoAssercao>,
+    pub gravacoes: Vec<Gravacao>,
+    pub avisos: Vec<String>,
+}
+
+impl ResultadoTestes {
+    // Quantas asserções passaram, de quantas
+    pub fn placar(&self) -> (usize, usize) {
+        (
+            self.assercoes.iter().filter(|a| a.passou).count(),
+            self.assercoes.len(),
+        )
+    }
+}
+
+// Lê os testes de uma requisição: as linhas de um passo, sem o "passo" (espera…, x = json…,
+// definir…). Os "definir" rodam antes do envio; o resto, depois da resposta
+pub fn ler_testes(texto: &str) -> Result<Passo, Vec<String>> {
+    if texto.trim().is_empty() {
+        return Ok(Passo::default());
+    }
+    let recusadas = [
+        "passo ",
+        "repetir",
+        "intervalo",
+        "parar na falha",
+        "continuar",
+    ];
+    let mut erros = Vec::new();
+    for (i, l) in texto.lines().enumerate() {
+        let l = l.trim().to_lowercase();
+        if recusadas.iter().any(|r| l.starts_with(r)) {
+            erros.push(format!(
+                "Linha {}: \"{}\" é do Runner da pasta; aqui só vão espera, extrações e definir.",
+                i + 1,
+                l.split_whitespace().next().unwrap_or("")
+            ));
+        }
+    }
+    if !erros.is_empty() {
+        return Err(erros);
+    }
+    let plano = analisar(&format!("passo _\n{texto}"))
+        .map_err(|e| e.into_iter().map(|m| renumerar(&m)).collect::<Vec<_>>())?;
+    let mut passo = plano.passos.into_iter().next().unwrap_or_default();
+    // O "definir" antes de qualquer passo ficou no plano: também vale aqui
+    let mut definicoes = plano.definicoes;
+    definicoes.append(&mut passo.definicoes);
+    passo.definicoes = definicoes;
+    Ok(passo)
+}
+
+// "Linha 3: …" do texto com o "passo _" na frente → "Linha 2: …"
+fn renumerar(m: &str) -> String {
+    if let Some(resto) = m.strip_prefix("Linha ")
+        && let Some((n, depois)) = resto.split_once(':')
+        && let Ok(n) = n.trim().parse::<usize>()
+    {
+        return format!("Linha {}:{depois}", n.saturating_sub(1).max(1));
+    }
+    m.to_string()
+}
+
+// Roda as asserções e extrações dos testes na resposta, gravando as variáveis no banco
+pub fn testar_resposta(
+    passo: &Passo,
+    resposta: &Resposta,
+    banco: &mut Banco,
+    dono: &str,
+) -> ResultadoTestes {
+    let json: Option<Value> = serde_json::from_slice(&resposta.corpo).ok();
+    let mut r = ResultadoTestes {
+        assercoes: passo
+            .assercoes
+            .iter()
+            .map(|a| conferir(a, resposta, json.as_ref()))
+            .collect(),
+        ..Default::default()
+    };
+    for e in &passo.extracoes {
+        match extrair(&e.origem, resposta, json.as_ref()) {
+            Some(v) => {
+                let onde = gravar(banco, dono, &e.variavel, &v, e.escopo);
+                r.gravacoes.push(Gravacao {
+                    variavel: e.variavel.clone(),
+                    valor: v,
+                    escopo: e.escopo,
+                    onde,
+                });
+            }
+            None => r.avisos.push(format!(
+                "{}: nada para extrair ({})",
+                e.variavel,
+                descrever_origem(&e.origem)
+            )),
+        }
+    }
+    r
+}
+
+// Os "definir" antes do envio (pré-requisição): valores com {{variáveis}} já aplicadas
+pub fn definir_antes(passo: &Passo, banco: &mut Banco, dono: &str) -> Vec<Gravacao> {
+    let escopo = montagem::escopo(banco, dono);
+    passo
+        .definicoes
+        .iter()
+        .map(|d| {
+            let valor = escopo.aplicar(&d.valor);
+            let onde = gravar(banco, dono, &d.variavel, &valor, d.escopo);
+            Gravacao {
+                variavel: d.variavel.clone(),
+                valor,
+                escopo: d.escopo,
+                onde,
+            }
+        })
+        .collect()
 }
 
 // "json $.token", "header X", "status"

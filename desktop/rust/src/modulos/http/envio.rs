@@ -25,10 +25,12 @@ pub struct Resposta {
     pub headers: Vec<(String, String)>,
     pub content_type: String,
     pub corpo: Vec<u8>,
-    /// json, image, pdf, html, text ou binary.
+    /// json, image, pdf, audio, video, html, text ou binary.
     pub tipo: &'static str,
     /// O corpo passou do limite e foi cortado.
     pub cortado: bool,
+    /// O pote de cookies depois desta resposta (e dos redirecionamentos), para gravar.
+    pub cookies: Option<super::cookies::Pote>,
 }
 
 /// Prazo padrão de uma requisição (o mesmo do React).
@@ -65,12 +67,70 @@ pub fn enviar_cancelavel(
     prazo: Duration,
     cancelar: &AtomicBool,
 ) -> Result<Resposta, String> {
+    enviar_para(pedido, prazo, cancelar, None)
+}
+
+/// O andamento de um download: bytes recebidos e o total (0: o servidor não disse).
+#[derive(Debug, Default)]
+pub struct Progresso {
+    pub baixados: std::sync::atomic::AtomicU64,
+    pub total: std::sync::atomic::AtomicU64,
+}
+
+/// Para onde vai o corpo num download direto para arquivo.
+pub struct Destino<'a> {
+    pub arquivo: &'a mut dyn std::io::Write,
+    pub progresso: &'a Progresso,
+}
+
+/// Quanto do corpo um download guarda na memória (para a prévia e o tipo).
+pub const PREVIA_DOWNLOAD: usize = 64 * 1024;
+
+// Baixa a resposta direto num arquivo, em pedaços e sem o limite de 50 MB, contando o
+// progresso; o corpo da Resposta traz só o começo (PREVIA_DOWNLOAD)
+pub fn baixar(
+    pedido: &Pedido,
+    prazo: Duration,
+    cancelar: &AtomicBool,
+    arquivo: &mut dyn std::io::Write,
+    progresso: &Progresso,
+) -> Result<Resposta, String> {
+    enviar_para(
+        pedido,
+        prazo,
+        cancelar,
+        Some(Destino { arquivo, progresso }),
+    )
+}
+
+// O envio com o corpo na memória (destino None) ou num arquivo
+fn enviar_para(
+    pedido: &Pedido,
+    prazo: Duration,
+    cancelar: &AtomicBool,
+    destino: Option<Destino>,
+) -> Result<Resposta, String> {
     // ws:// com método HTTP: aponta o método certo em vez de "URL inválida"
     let esquema = pedido.url.trim_start().to_ascii_lowercase();
     if esquema.starts_with("ws://") || esquema.starts_with("wss://") {
         return Err("Esta URL é de WebSocket (ws://): escolha WS no método.".into());
     }
+    let prazo = pedido
+        .opcoes
+        .timeout_ms
+        .filter(|ms| *ms > 0)
+        .map_or(prazo, Duration::from_millis);
+    let tls = if pedido.opcoes.insecure_tls == Some(true) {
+        crate::compartilhado::tls::config_ureq_inseguro()
+    } else {
+        crate::compartilhado::tls::config_ureq()
+    };
+    let proxy = match pedido.opcoes.proxy.as_deref().map(str::trim) {
+        Some(p) if !p.is_empty() => Some(ler_proxy(p)?),
+        _ => ureq3::Proxy::try_from_env(),
+    };
     let agente: ureq3::Agent = ureq3::Agent::config_builder()
+        .proxy(proxy)
         .timeout_global(Some(prazo))
         .timeout_connect(Some(PRAZO_CONEXAO.min(prazo)))
         // Os redirecionamentos são seguidos aqui, para os headers não vazarem de host
@@ -80,7 +140,7 @@ pub fn enviar_cancelavel(
         .allow_non_standard_methods(true)
         .max_idle_connections(0)
         .user_agent("AuraFetch")
-        .tls_config(crate::compartilhado::tls::config_ureq())
+        .tls_config(tls)
         .build()
         .into();
     // O vigia fecha o socket quando o Cancelar liga; sai sozinho quando o envio acaba
@@ -100,7 +160,7 @@ pub fn enviar_cancelavel(
                 }
             }
         });
-        let resultado = enviar_com(&agente, pedido, prazo, cancelar);
+        let resultado = enviar_com(&agente, pedido, prazo, cancelar, destino);
         drop(fim);
         // Qualquer erro depois do Cancelar é o próprio Cancelar (socket fechado)
         match resultado {
@@ -116,14 +176,34 @@ fn enviar_com(
     pedido: &Pedido,
     prazo: Duration,
     cancelar: &AtomicBool,
+    mut destino: Option<Destino>,
 ) -> Result<Resposta, String> {
     let inicio = Instant::now();
     let (mut metodo, mut url) = (pedido.metodo.clone(), pedido.url.clone());
     let mut headers_envio = pedido.headers.clone();
     let mut corpo_envio = pedido.corpo.clone();
     let mut saltos = 0;
+    let seguir = pedido.opcoes.follow_redirects != Some(false);
+    let maximo = pedido
+        .opcoes
+        .max_redirects
+        .map_or(MAX_REDIRECIONAMENTOS, |m| m as usize);
+    let mut pote = pedido.cookies.clone();
     let resposta = loop {
-        let req = montar(&metodo, &url, &headers_envio)?;
+        let mut com_cookie = headers_envio.clone();
+        if let Some(c) = pote
+            .as_ref()
+            .and_then(|p| p.cabecalho(&url, super::cookies::agora()))
+        {
+            // O Cookie digitado pelo usuário vence o do pote
+            if !com_cookie
+                .iter()
+                .any(|(k, _)| k.eq_ignore_ascii_case("cookie"))
+            {
+                com_cookie.push(("Cookie".into(), c));
+            }
+        }
+        let req = montar(&metodo, &url, &com_cookie)?;
         let resultado =
             if corpo_envio.is_empty() && !matches!(metodo.as_str(), "POST" | "PUT" | "PATCH") {
                 agente.run(req.body(()).map_err(|e| erro_montagem(&e))?)
@@ -135,14 +215,21 @@ fn enviar_com(
             };
         let resposta = resultado.map_err(|e| erro_envio(&e, prazo))?;
         let status = resposta.status().as_u16();
+        if let Some(p) = pote.as_mut() {
+            let novos: Vec<String> = resposta
+                .headers()
+                .get_all("set-cookie")
+                .iter()
+                .map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+                .collect();
+            p.guardar(&url, &novos, super::cookies::agora());
+        }
         let destino = match resposta
             .headers()
             .get("location")
             .and_then(|l| l.to_str().ok())
         {
-            Some(l) if (300..400).contains(&status) && saltos < MAX_REDIRECIONAMENTOS => {
-                l.to_string()
-            }
+            Some(l) if seguir && (300..400).contains(&status) && saltos < maximo => l.to_string(),
             _ => break resposta,
         };
         let Ok(novo) = url::Url::parse(&url).and_then(|base| base.join(&destino)) else {
@@ -184,11 +271,26 @@ fn enviar_com(
     }
     // Em pedaços: o Cancelar também é visto entre um pedaço e outro
     let mut corpo = Vec::new();
+    if let Some(d) = destino.as_ref() {
+        let total = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+            .and_then(|(_, v)| v.trim().parse::<u64>().ok())
+            .unwrap_or(0);
+        d.progresso.total.store(total, Ordering::SeqCst);
+        d.progresso.baixados.store(0, Ordering::SeqCst);
+    }
+    let limite = if destino.is_some() {
+        u64::MAX
+    } else {
+        LIMITE_RESPOSTA + 1
+    };
     let mut leitor = resposta
         .into_body()
         .into_with_config()
+        .limit(u64::MAX)
         .reader()
-        .take(LIMITE_RESPOSTA + 1);
+        .take(limite);
     let mut pedaco = vec![0u8; 64 * 1024];
     loop {
         let lidos = leitor.read(&mut pedaco).map_err(|e| {
@@ -206,10 +308,33 @@ fn enviar_com(
         if lidos == 0 {
             break;
         }
-        corpo.extend_from_slice(&pedaco[..lidos]);
+        match destino.as_mut() {
+            Some(d) => {
+                d.arquivo.write_all(&pedaco[..lidos]).map_err(|e| {
+                    format!(
+                        "Não consegui gravar o arquivo: {}",
+                        crate::compartilhado::rede::erro_pt(&e.to_string())
+                    )
+                })?;
+                d.progresso
+                    .baixados
+                    .fetch_add(lidos as u64, Ordering::SeqCst);
+                let falta = PREVIA_DOWNLOAD.saturating_sub(corpo.len());
+                corpo.extend_from_slice(&pedaco[..lidos.min(falta)]);
+            }
+            None => corpo.extend_from_slice(&pedaco[..lidos]),
+        }
         if cancelar.load(Ordering::SeqCst) {
             return Err(CANCELADO.into());
         }
+    }
+    if let Some(d) = destino.as_mut() {
+        d.arquivo.flush().map_err(|e| {
+            format!(
+                "Não consegui gravar o arquivo: {}",
+                crate::compartilhado::rede::erro_pt(&e.to_string())
+            )
+        })?;
     }
     let cortado = corpo.len() as u64 > LIMITE_RESPOSTA;
     corpo.truncate(LIMITE_RESPOSTA as usize);
@@ -224,6 +349,29 @@ fn enviar_com(
         corpo,
         tipo,
         cortado,
+        cookies: pote,
+    })
+}
+
+// O proxy digitado: só http:// ou https:// (host:porta sem esquema vira http://)
+fn ler_proxy(texto: &str) -> Result<ureq3::Proxy, String> {
+    let com_esquema = if texto.contains("://") {
+        texto.to_string()
+    } else {
+        format!("http://{texto}")
+    };
+    let minusculo = com_esquema.to_ascii_lowercase();
+    if !(minusculo.starts_with("http://") || minusculo.starts_with("https://")) {
+        return Err(format!(
+            "Proxy {} não suportado: use http://host:porta (SOCKS não é suportado).",
+            crate::compartilhado::texto::valor(texto)
+        ));
+    }
+    ureq3::Proxy::new(&com_esquema).map_err(|_| {
+        format!(
+            "Proxy inválido: {} (use http://host:porta).",
+            crate::compartilhado::texto::valor(texto)
+        )
     })
 }
 
@@ -312,7 +460,19 @@ fn headers_no_redirecionamento(
 
 // O tipo da resposta pelo Content-Type (sem tipo: JSON se o texto for JSON)
 pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
-    let ct = content_type.to_ascii_lowercase();
+    let mut ct = content_type.to_ascii_lowercase();
+    // Sem tipo ou com o genérico: a assinatura dos bytes decide (PNG, PDF, MP3…)
+    if ct.trim().is_empty() || ct.contains("octet-stream") || ct.contains("binary/") {
+        if let Some(t) = super::mime::por_assinatura(corpo) {
+            ct = t.to_string();
+        }
+    }
+    if ct.contains("audio/") {
+        return "audio";
+    }
+    if ct.contains("video/") {
+        return "video";
+    }
     if ct.contains("image/") {
         return "image";
     }
@@ -428,6 +588,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         assert_eq!(
             enviar(&pedido, Duration::from_secs(1)).unwrap_err(),
@@ -490,6 +652,8 @@ mod testes {
             headers: vec![("Content-Type".into(), "application/json".into())],
             corpo: b"{\"a\":1}".to_vec(),
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let r = enviar(&p, PRAZO_PADRAO).unwrap();
         assert_eq!((r.status, r.tipo), (201, "json"));
@@ -512,6 +676,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let r = enviar(&p, PRAZO_PADRAO).unwrap();
         assert_eq!(
@@ -530,6 +696,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         assert!(
             enviar(&p, PRAZO_PADRAO)
@@ -572,6 +740,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let cancelar = std::sync::Arc::new(AtomicBool::new(false));
         let sinal = cancelar.clone();
@@ -624,6 +794,8 @@ mod testes {
             ],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let r = enviar_cancelavel(&p, PRAZO_PADRAO, &AtomicBool::new(false)).unwrap();
         assert_eq!(r.status, 200);
@@ -667,6 +839,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
         assert!(
@@ -696,6 +870,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
         assert!(!erro.to_ascii_lowercase().contains("eof"), "{erro}");
@@ -723,6 +899,8 @@ mod testes {
             headers: vec![],
             corpo: vec![],
             sem_valor: vec![],
+            opcoes: Default::default(),
+            cookies: None,
         };
         let erro = enviar(&pedido, Duration::from_secs(5)).unwrap_err();
         eprintln!("tls: {erro}");

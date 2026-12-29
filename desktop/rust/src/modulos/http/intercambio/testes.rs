@@ -57,6 +57,8 @@ fn snippets() {
         headers: vec![("Content-Type".into(), "application/json".into())],
         corpo: b"{\"a\":\"it's\"}".to_vec(),
         sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
     };
     let c = para_curl(&p);
     assert!(c.contains("--data-raw '{\"a\":\"it'\\''s\"}'"), "{c}");

@@ -1,5 +1,6 @@
 //! Importar e exportar: cURL → requisição, requisição montada → snippet (cURL, fetch,
-//! Python), coleção do React (o mesmo JSON) e coleção do Postman v2.x → workspace.
+//! Python), coleção do React (o mesmo JSON), Postman v2.x, Insomnia v4 e OpenAPI 3 /
+//! Swagger 2 (JSON ou YAML) → workspace.
 
 use serde_json::{Map, Value};
 
@@ -14,10 +15,12 @@ use super::montagem::Pedido;
 mod auxiliares;
 mod colecao;
 mod curl;
+mod outros;
 mod snippet;
 use auxiliares::*;
 pub use colecao::*;
 pub use curl::*;
+use outros::*;
 pub use snippet::*;
 // #endregion
 
