@@ -204,7 +204,10 @@
             "on_change": "trvColecao_change",
             "on_expand": "trvColecao_expand",
             "on_collapse": "trvColecao_collapse",
-            "on_key_down": "trvColecao_keyDown"
+            "on_key_down": "trvColecao_keyDown",
+            "on_pointer_down": "trvColecao_pointerDown",
+            "on_pointer_move": "trvColecao_pointerMove",
+            "on_pointer_up": "trvColecao_pointerUp"
           },
           {
             "class": "Edit",

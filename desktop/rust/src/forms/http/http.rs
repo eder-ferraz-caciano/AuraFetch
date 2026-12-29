@@ -76,6 +76,8 @@ pub struct Data {
     historico_ids: Vec<String>,
     /// O resultado dos últimos testes: requisição, título ("Testes: 2 de 3") e linhas.
     testes: Option<(String, String, String)>,
+    /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
+    arrastando: Option<(String, (f32, f32), bool)>,
     /// O download para arquivo em andamento (Baixar…).
     download: Option<opcoes::Download>,
     /// As linhas do console (as últimas 500).
@@ -1167,6 +1169,27 @@ impl FrmHttp {
     // O andamento do download
     pub fn tmrBaixar_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         self.mostrar_progresso(ui);
+    }
+    // #endregion
+
+    // #region Arrastar na árvore
+    // Apertou na árvore: guarda o nó, que pode virar arrasto
+    pub fn trvColecao_pointerDown(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        if value.button == aylis::prelude::PointerButton::Primary {
+            self.comecar_arrasto(ui, value.position.x, value.position.y);
+        }
+    }
+
+    // Andou: mostra para onde o nó vai
+    pub fn trvColecao_pointerMove(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        let (x, y) = self.mouse_na_arvore(ui).unwrap_or((value.position.x, value.position.y));
+        self.mover_arrasto(ui, x, y);
+    }
+
+    // Soltou: move o nó
+    pub fn trvColecao_pointerUp(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        let (x, y) = self.mouse_na_arvore(ui).unwrap_or((value.position.x, value.position.y));
+        self.terminar_arrasto(ui, x, y);
     }
     // #endregion
 }

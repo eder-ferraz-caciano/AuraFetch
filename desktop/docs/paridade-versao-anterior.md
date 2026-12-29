@@ -196,7 +196,7 @@ Na coluna "Anterior", "bug" quer dizer que o recurso existia mas quebrava (detal
 |---|---|---|---|
 | Histórico | ✅ 50 | ✅ | paridade |
 | Console | 🟡 sem limite | ✅ 500 linhas | melhor |
-| Snippet | 🟡 cURL, Fetch, Axios, só JSON | ✅ cURL, fetch e Python com qualquer corpo | paridade (falta Axios, ver seção 4) |
+| Snippet | 🟡 cURL, Fetch, Axios, só JSON | ✅ cURL, fetch, Python, **axios, Go e Rust reqwest (novo)**, com qualquer corpo | melhor |
 
 ### Importar e exportar
 
@@ -265,5 +265,16 @@ Os imports estão em `tests/http_importar_outros.rs`.
 | OAuth 2 authorization code / PKCE | Não feito. Só client credentials e token colado. |
 | Abas de requisições abertas | Não feito. Na anterior também não havia. |
 | Buscar na árvore e arrastar para mover | Não feito. |
-| Exportar para Postman e Axios/Go no snippet | Não feito. |
+| Exportar para Postman | Não feito (o export é o JSON do AuraFetch). |
 | Brotli sem teste automático | O teste local de br não existe porque não há codificador sem dependência nova. O gzip tem teste. |
+
+## 5. Na tela
+
+- **Aba Opções** da requisição: timeout, seguir redirecionamentos e máximo, TLS inseguro, proxy, cookies.
+- **Aba Testes**: o roteiro e o placar do último envio.
+- **Auth OAuth 2**: Access Token URL, Client ID, Client Secret, Scope e o botão **Obter token**. O segredo e o token ficam no chaveiro.
+- **Resposta**: **Baixar…**, direto para arquivo com progresso no status (clicar de novo cancela), e **Abrir** (PDF, áudio, vídeo, binário), num temporário 0600 aberto sem shell.
+- **Workspace**: a **aba Cookies** com a lista e o botão Limpar.
+- **Form-data**: o Escolher… aceita vários arquivos de uma vez.
+
+Teste de tela: `rust/tests/http_opcoes_tela.rs`. Fotos em `docs/design/desktop/paridade-http/`.

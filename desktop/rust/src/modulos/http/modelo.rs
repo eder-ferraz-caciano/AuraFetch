@@ -500,6 +500,65 @@ fn renovar_ids(no: &mut No) {
 // #endregion
 
 // #region Testes
+/// Onde soltar um nó arrastado em relação ao alvo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Posicao {
+    Antes,
+    Dentro,
+    Depois,
+}
+
+// Põe o nó logo antes do irmão `id`, em qualquer nível; sem o irmão, recusa
+fn inserir_antes(nos: &mut Vec<No>, id: &str, no: No) -> Result<(), No> {
+    if let Some(i) = nos.iter().position(|n| n.id == id) {
+        nos.insert(i, no);
+        return Ok(());
+    }
+    let mut no = no;
+    for irmao in nos.iter_mut() {
+        if let Some(filhos) = irmao.children.as_mut() {
+            match inserir_antes(filhos, id, no) {
+                Ok(()) => return Ok(()),
+                Err(devolvido) => no = devolvido,
+            }
+        }
+    }
+    Err(no)
+}
+
+// Move o nó `id` para antes, dentro ou depois de `alvo` (arrastar na árvore). Recusa: mover
+// workspace, soltar em si mesmo ou num descendente, pasta/requisição fora de um workspace,
+// e "dentro" de uma requisição. Nada muda quando recusa.
+pub fn mover(nos: &mut Vec<No>, id: &str, alvo: &str, posicao: Posicao) -> Result<(), String> {
+    if id == alvo {
+        return Err("Solte em outro lugar: o item não vai para dentro dele mesmo.".into());
+    }
+    let origem = achar(nos, id).ok_or("O item arrastado não existe mais.")?;
+    if origem.tipo == "workspace" {
+        return Err("Workspaces não se movem: arraste as pastas e requisições de dentro.".into());
+    }
+    if caminho(nos, alvo).iter().any(|n| n.id == id) {
+        return Err("Uma pasta não vai para dentro dela mesma nem de uma subpasta sua.".into());
+    }
+    let destino = achar(nos, alvo).ok_or("O destino não existe mais.")?;
+    match posicao {
+        Posicao::Dentro if destino.tipo == "request" => {
+            return Err("Solte dentro de uma pasta ou de um workspace.".into());
+        }
+        Posicao::Antes | Posicao::Depois if destino.tipo == "workspace" => {
+            return Err("Fora de um workspace não há lugar: solte dentro dele.".into());
+        }
+        _ => {}
+    }
+    let no = remover(nos, id).ok_or("O item arrastado não existe mais.")?;
+    let colocado = match posicao {
+        Posicao::Dentro => inserir(nos, alvo, no),
+        Posicao::Antes => inserir_antes(nos, alvo, no),
+        Posicao::Depois => inserir_depois(nos, alvo, no),
+    };
+    colocado.map_err(|_| "Não achou o destino.".to_string())
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -603,6 +662,43 @@ mod testes {
         inserir(&mut banco.collection, "w1", r).unwrap();
         assert!(inserir(&mut banco.collection, "r1", copia).is_err());
         assert_eq!(caminho(&banco.collection, "r1").len(), 2);
+    }
+
+    // Arrastar: dentro de pasta, reordenar, e as recusas (pasta em si mesma, workspace)
+    #[test]
+    fn mover_na_arvore() {
+        let no = |id: &str, tipo: &str, filhos: Option<Vec<No>>| No {
+            id: id.into(),
+            tipo: tipo.into(),
+            children: filhos,
+            ..Default::default()
+        };
+        let sub = no("s", "folder", Some(vec![]));
+        let pasta = no("p", "folder", Some(vec![sub]));
+        let w = no("w", "workspace", Some(vec![no("a", "request", None), no("b", "request", None), pasta]));
+        let mut nos = vec![w];
+        let ids = |nos: &[No], pai: &str| -> Vec<String> {
+            achar(nos, pai).unwrap().children.as_ref().unwrap().iter().map(|n| n.id.clone()).collect()
+        };
+        mover(&mut nos, "b", "a", Posicao::Antes).unwrap();
+        assert_eq!(ids(&nos, "w"), ["b", "a", "p"]);
+        mover(&mut nos, "b", "p", Posicao::Depois).unwrap();
+        assert_eq!(ids(&nos, "w"), ["a", "p", "b"]);
+        mover(&mut nos, "a", "s", Posicao::Dentro).unwrap();
+        assert_eq!(ids(&nos, "s"), ["a"]);
+        let antes = nos.clone();
+        assert!(mover(&mut nos, "p", "s", Posicao::Dentro).is_err());
+        assert!(mover(&mut nos, "p", "a", Posicao::Antes).is_err());
+        assert!(mover(&mut nos, "p", "p", Posicao::Dentro).is_err());
+        assert!(mover(&mut nos, "w", "p", Posicao::Dentro).is_err());
+        assert!(mover(&mut nos, "b", "p", Posicao::Antes).is_ok());
+        let antes2 = nos.clone();
+        assert!(mover(&mut nos, "b", "a", Posicao::Dentro).is_err());
+        assert!(mover(&mut nos, "b", "w", Posicao::Antes).is_err());
+        assert_eq!(nos, antes2);
+        assert_ne!(nos, antes);
+        mover(&mut nos, "s", "w", Posicao::Dentro).unwrap();
+        assert_eq!(ids(&nos, "w"), ["b", "p", "s"]);
     }
 }
 // #endregion

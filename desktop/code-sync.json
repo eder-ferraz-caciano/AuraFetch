@@ -363,6 +363,9 @@
         "frmHttp/trvColecao.on_collapse": "trvColecao_collapse",
         "frmHttp/trvColecao.on_expand": "trvColecao_expand",
         "frmHttp/trvColecao.on_key_down": "trvColecao_keyDown",
+        "frmHttp/trvColecao.on_pointer_down": "trvColecao_pointerDown",
+        "frmHttp/trvColecao.on_pointer_move": "trvColecao_pointerMove",
+        "frmHttp/trvColecao.on_pointer_up": "trvColecao_pointerUp",
         "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
         "frmIngest/btnCancelar.on_click": "btnCancelar_click",
         "frmIngest/btnCopiar.on_click": "btnCopiar_click",
@@ -1010,6 +1013,18 @@
         "frmHttp.trvColecao_keyDown": {
           "hash": "v2:6efb0d22fb475c39",
           "seen": 1
+        },
+        "frmHttp.trvColecao_pointerDown": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
+        },
+        "frmHttp.trvColecao_pointerMove": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
+        },
+        "frmHttp.trvColecao_pointerUp": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmIngest.btnAbrirCaminho_click": {
           "hash": "v2:6e66fbd42582e739",

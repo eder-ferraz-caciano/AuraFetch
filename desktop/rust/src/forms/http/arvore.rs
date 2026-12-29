@@ -76,4 +76,99 @@ impl FrmHttp {
         self.redesenhar_arvore(ui);
         self.abrir(ui, abrir);
     }
+
+    // #region Arrastar
+    // O nó no ponto (coordenadas da árvore) e a altura relativa dentro da linha (0 a 1)
+    pub(super) fn no_no_ponto(&self, ui: &Ui, x: f32, y: f32) -> Option<(String, f32)> {
+        let arvore = ui.get::<TreeView>(self.trvColecao.id())?;
+        self.data.caminhos.iter().find_map(|(caminho, no)| {
+            let linha = arvore.node_rects(caminho)?.row;
+            let dentro = x >= linha.x
+                && x <= linha.x + linha.width
+                && y >= linha.y
+                && y < linha.y + linha.height;
+            dentro.then(|| (no.clone(), ((y - linha.y) / linha.height.max(1.0)).clamp(0.0, 1.0)))
+        })
+    }
+
+    // O mouse em coordenadas da árvore (o do evento muda de referência no meio do arrasto)
+    pub(super) fn mouse_na_arvore(&self, ui: &Ui) -> Option<(f32, f32)> {
+        let id = self.trvColecao.id();
+        let ponto = ui.pointer_position(ui.root_of(id))?;
+        let area = ui.absolute_rect(id)?;
+        Some((ponto.x - area.x, ponto.y - area.y))
+    }
+
+    // Apertou numa linha: pode virar arrasto (workspace não se move)
+    pub(super) fn comecar_arrasto(&mut self, ui: &Ui, x: f32, y: f32) {
+        self.data.arrastando = self
+            .no_no_ponto(ui, x, y)
+            .filter(|(id, _)| {
+                modelo::achar(&self.data.banco.collection, id).is_some_and(|n| n.tipo != "workspace")
+            })
+            .map(|(id, _)| (id, (x, y), false));
+    }
+
+    // Andou com o botão apertado: passou de 6 pontos, vira arrasto e diz o que acontece
+    pub(super) fn mover_arrasto(&mut self, ui: &mut Ui, x: f32, y: f32) {
+        let Some((id, inicio, ativo)) = self.data.arrastando.clone() else {
+            return;
+        };
+        if !ativo && (x - inicio.0).abs().max((y - inicio.1).abs()) < 6.0 {
+            return;
+        }
+        if let Some(a) = self.data.arrastando.as_mut() {
+            a.2 = true;
+        }
+        // Sem texto ao vivo (um aviso acima da árvore a empurraria): a linha de destino fica marcada
+        let alvo = self.no_no_ponto(ui, x, y).and_then(|(alvo, _)| exibicao::caminho_de(&self.data.caminhos, &alvo));
+        if let Some(arvore) = ui.get_mut::<TreeView>(self.trvColecao.id()) {
+            arvore.set_selected_path(alvo);
+        }
+        ui.invalidate();
+        let _ = id;
+    }
+
+    // Soltou: se arrastava, move o nó para o ponto
+    pub(super) fn terminar_arrasto(&mut self, ui: &mut Ui, x: f32, y: f32) {
+        let Some((id, _, true)) = self.data.arrastando.take() else {
+            self.data.arrastando = None;
+            return;
+        };
+        if let Some((alvo, fracao)) = self.no_no_ponto(ui, x, y) {
+            self.soltar_no(ui, &id, &alvo, fracao);
+        } else {
+            self.redesenhar_arvore(ui);
+        }
+    }
+
+    // Em cima/embaixo da linha reordena; no meio de pasta (ou em workspace) entra nela
+    fn posicao_de(&self, alvo: &str, fracao: f32) -> (modelo::Posicao, String) {
+        let no = modelo::achar(&self.data.banco.collection, alvo);
+        let posicao = match no.map(|n| n.tipo.as_str()) {
+            Some("workspace") => modelo::Posicao::Dentro,
+            Some("request") if fracao < 0.5 => modelo::Posicao::Antes,
+            Some("request") => modelo::Posicao::Depois,
+            _ if fracao < 0.25 => modelo::Posicao::Antes,
+            _ if fracao > 0.75 => modelo::Posicao::Depois,
+            _ => modelo::Posicao::Dentro,
+        };
+        (posicao, no.map(|n| n.name.clone()).unwrap_or_default())
+    }
+
+    // Move o nó arrastado; a recusa vira aviso e nada muda
+    fn soltar_no(&mut self, ui: &mut Ui, arrastado: &str, alvo: &str, fracao: f32) {
+        let (posicao, _) = self.posicao_de(alvo, fracao);
+        match modelo::mover(&mut self.data.banco.collection, arrastado, alvo, posicao) {
+            Ok(()) => {
+                self.redesenhar_arvore(ui);
+                self.agendar_gravacao(ui);
+            }
+            Err(erro) => {
+                self.redesenhar_arvore(ui);
+                self.aviso_colecao(ui, &format!("⚠ {erro}"));
+            }
+        }
+    }
+    // #endregion
 }

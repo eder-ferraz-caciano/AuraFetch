@@ -58,8 +58,8 @@ pub fn ambiente_ativo(workspace: &No) -> Option<Ambiente> {
 }
 
 impl Escopo {
-    // O valor da variável, como no Postman: ambiente ativo, depois pastas (da mais funda para
-    // a raiz, como as variáveis de coleção), depois globais
+    // O valor da variável, como na versão anterior: pastas (da mais funda para a raiz), depois o
+    // ambiente ativo do workspace, depois globais (global < workspace < pasta)
     pub fn valor(&self, chave: &str) -> Option<String> {
         let procurar = |lista: &[Variavel]| {
             lista
@@ -67,10 +67,10 @@ impl Escopo {
                 .find(|v| v.key == chave)
                 .map(|v| v.value.clone())
         };
-        self.ambiente
-            .as_ref()
-            .and_then(|a| procurar(&a.variables))
-            .or_else(|| self.pastas.iter().find_map(|p| procurar(p)))
+        self.pastas
+            .iter()
+            .find_map(|p| procurar(p))
+            .or_else(|| self.ambiente.as_ref().and_then(|a| procurar(&a.variables)))
             .or_else(|| procurar(&self.globais))
     }
 
@@ -698,8 +698,8 @@ mod testes {
         };
         assert_eq!(
             escopo.aplicar("/{{rota}}"),
-            "/env",
-            "o ambiente vence a pasta, como no Postman"
+            "/echo",
+            "a pasta vence o ambiente (global < workspace < pasta), como na versão anterior"
         );
         let mut r = Requisicao {
             url: "http://eu:s%40nha@h/x".into(),
