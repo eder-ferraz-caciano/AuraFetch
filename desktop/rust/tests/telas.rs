@@ -15,6 +15,7 @@ fn telas_abrem() {
     FrmRede::create(ui).expect("rede");
     FrmHttp::create(ui).expect("http");
     FrmBanco::create(ui).expect("banco");
+    FrmFluxos::create(ui).expect("fluxos");
     FrmTexto::create(ui).expect("texto");
 }
 

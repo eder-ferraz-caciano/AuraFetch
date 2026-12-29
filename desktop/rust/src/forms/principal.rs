@@ -235,6 +235,20 @@ impl FrmPrincipal {
         Ok(())
     }
 
+    // qa_fluxos: estado e operação do diagrama do Fluxos (hover num campo, clique, arrasto)
+    pub fn mcpQaFluxos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let id = ui.find_path("frmFluxos").ok_or("a tela do Fluxos não está aberta.")?;
+        let saida = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let guarda = saida.clone();
+        ui.with_form::<crate::generated::FrmFluxos>(id, move |form, ui| {
+            *guarda.borrow_mut() = Some(form.qa_fluxos(ui, &a));
+        });
+        let resposta = saida.borrow_mut().take().unwrap_or_else(|| Err("o Fluxos está ocupado; tente de novo.".into()))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
     // qa_avisos: os últimos toasts (título, texto, tipo, há quantos segundos)
     pub fn mcpQaAvisos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
         let a = aylis::prelude::McpTool::arguments(args);

@@ -1,0 +1,1977 @@
+//! Tela do Fluxos: projetos com tabelas, ações e fluxos num SQLite local; as visões (misto,
+//! tabelas, fluxos e um fluxo só), o passo a passo das ações e dos fluxos, as propostas de
+//! mudança (como está × como vai ficar) e o MCP para a IA propor.
+
+#[allow(unused_imports)]
+use aylis::prelude::*;
+
+use crate::generated::FrmFluxos;
+use crate::modulos::fluxos::canvas::{CanvasFluxos, Destaque};
+use crate::modulos::fluxos::comparar;
+use crate::modulos::fluxos::dados::{
+    Banco, auditoria, config, fluxos, layout, projetos, propostas, tabelas,
+};
+use crate::modulos::fluxos::modelo::{
+    Acao, EstadoProposta, Fluxo, Mudanca, Projeto, ProjetoCompleto, Proposta, Tabela, Visao,
+};
+use crate::modulos::fluxos::{importar, seed, texto, visoes};
+
+// #region Estado
+/// O que o passo a passo está percorrendo.
+#[derive(Clone, Debug, PartialEq)]
+enum Roteiro {
+    Acao(i64),
+    Fluxo(i64),
+}
+
+/// Um passo: o nó que pulsa, o destaque nas tabelas e o texto do painel.
+#[derive(Clone, Debug)]
+struct Passo {
+    no: Option<String>,
+    destaque: Destaque,
+    texto: String,
+}
+
+/// O que a confirmação vai fazer.
+#[derive(Clone, Debug)]
+enum Confirmar {
+    ApagarProjeto(i64),
+    ApagarTabela(String),
+    ApagarAcao(i64),
+    ApagarFluxo(i64),
+    Aceitar(i64),
+    Recusar(i64),
+    Exemplo,
+}
+
+/// O estado do form.
+#[derive(Default)]
+pub struct Data {
+    banco: Option<Banco>,
+    projetos: Vec<Projeto>,
+    projeto: Option<ProjetoCompleto>,
+    /// As visões na ordem do `cmbVisao`.
+    visoes: Vec<Visao>,
+    canvas: Option<ComponentId>,
+    canvas_depois: Option<ComponentId>,
+    /// Os ids na ordem das listas.
+    acoes: Vec<i64>,
+    fluxos: Vec<i64>,
+    propostas: Vec<Proposta>,
+    /// A tabela no editor (`None`: nova).
+    tabela: Option<i64>,
+    acao: Option<i64>,
+    fluxo: Option<i64>,
+    proposta: Option<i64>,
+    /// A visão desenhada agora (o `on_change` do combo que chega depois não a refaz).
+    visao_mostrada: Option<Visao>,
+    roteiro: Option<Roteiro>,
+    passos: Vec<Passo>,
+    /// O passo mostrado (`None`: a ação inteira, antes do primeiro passo).
+    passo: Option<usize>,
+}
+// #endregion
+
+// Os handlers têm o nome do componente (`btnSalvar_click`).
+#[allow(non_snake_case)]
+impl FrmFluxos {
+    // #region Abertura
+    // Na primeira vez: abre o SQLite, semeia o exemplo e cria os dois diagramas
+    pub fn frmFluxos_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if self.data.banco.is_some() {
+            return;
+        }
+        let aberto = Banco::caminho_padrao().and_then(|c| Banco::abrir(&c));
+        let banco = match aberto {
+            Ok(b) => b,
+            Err(e) => {
+                self.lblStatus
+                    .set_text(ui, format!("Não foi possível abrir o banco do Fluxos: {e}"));
+                return;
+            }
+        };
+        if let Ok(db) = banco.db() {
+            let _ = seed::semear_se_vazio(&db);
+        }
+        self.data.banco = Some(banco);
+        self.data.canvas = self.criar_canvas(ui, self.pnlAntes.id, "dgrFluxos");
+        self.data.canvas_depois = self.criar_canvas(ui, self.pnlDepois.id, "dgrDepois");
+        self.preparar_qa(ui);
+        self.carregar_projetos(ui, None);
+        self.mostrar_mcp(ui);
+    }
+
+    // O campo de QA aparece só com AURAFETCH_QA (os diálogos de nome leem dele)
+    fn preparar_qa(&mut self, ui: &mut Ui) {
+        let qa = std::env::var_os("AURAFETCH_QA").is_some();
+        self.edtQa.set_visible(ui, qa);
+    }
+
+    // Cria um CanvasFluxos dentro do painel e liga seleção, arrasto e zoom
+    fn criar_canvas(&mut self, ui: &mut Ui, pai: ComponentId, nome: &str) -> Option<ComponentId> {
+        let Ok(id) = ui.create("CanvasFluxos", Some(pai)) else {
+            self.lblStatus.set_text(ui, "Não foi possível criar o diagrama (o componente CanvasFluxos não está registrado).");
+            return None;
+        };
+        let _ = ui.set_prop(id, "align", "client");
+        let _ = ui.set_prop(id, "name", nome);
+        let dono = self.form.id;
+        let principal = nome == "dgrFluxos";
+        ui.on(id, "on_select", move |ui, _, args| {
+            let chave = args.text().unwrap_or_default().to_string();
+            ui.with_form::<FrmFluxos>(dono, move |form, ui| {
+                form.no_escolhido(ui, &chave, principal)
+            });
+        });
+        ui.on(id, "on_moved", move |ui, _, _| {
+            if principal {
+                ui.with_form::<FrmFluxos>(dono, |form, ui| form.gravar_layout(ui, false));
+            }
+        });
+        ui.on(id, "on_zoom", move |ui, _, _| {
+            ui.with_form::<FrmFluxos>(dono, move |form, ui| form.zoom_mudou(ui, principal));
+        });
+        Some(id)
+    }
+
+    // Mexe num diagrama e pede a repintura
+    fn com_canvas<R>(
+        &self,
+        ui: &mut Ui,
+        id: Option<ComponentId>,
+        mudanca: impl FnOnce(&mut CanvasFluxos) -> R,
+    ) -> Option<R> {
+        let id = id?;
+        let r = ui.get_mut::<CanvasFluxos>(id).map(mudanca);
+        ui.damage(id);
+        r
+    }
+
+    // Uma conexão do banco do Fluxos
+    fn db(&self) -> Result<aylis::db::Db, String> {
+        self.data
+            .banco
+            .as_ref()
+            .ok_or("O banco do Fluxos não abriu.")?
+            .db()
+    }
+    // #endregion
+
+    // #region Projetos
+    // Lê os projetos e escolhe um (o dado, o atual ou o primeiro)
+    fn carregar_projetos(&mut self, ui: &mut Ui, escolher: Option<i64>) {
+        let lidos = self.db().and_then(|db| projetos::listar(&db));
+        let lista = match lidos {
+            Ok(l) => l,
+            Err(e) => return self.erro(ui, &e),
+        };
+        let atual = escolher.or_else(|| self.data.projeto.as_ref().map(|p| p.projeto.id));
+        let nomes: Vec<String> = lista.iter().map(|p| p.nome.clone()).collect();
+        self.cmbProjeto.set_items(ui, &nomes);
+        let indice = atual
+            .and_then(|id| lista.iter().position(|p| p.id == id))
+            .or(if lista.is_empty() { None } else { Some(0) });
+        self.data.projetos = lista;
+        match indice {
+            Some(i) => {
+                self.cmbProjeto.set_item_index(ui, i as i64);
+                let id = self.data.projetos[i].id;
+                self.abrir_projeto(ui, id);
+            }
+            None => {
+                self.data.projeto = None;
+                self.cmbProjeto.set_item_index(ui, -1);
+                self.com_canvas(ui, self.data.canvas, |c| c.definir(Default::default()));
+                self.lblStatus.set_text(
+                    ui,
+                    "Nenhum projeto. Clique em Novo projeto (ou Recriar exemplo, na aba Importar).",
+                );
+                self.atualizar_listas(ui);
+            }
+        }
+        let tem = self.data.projeto.is_some();
+        self.btnRenomearProjeto.set_enabled(ui, tem);
+        self.btnApagarProjeto.set_enabled(ui, tem);
+        self.btnOrganizar.set_enabled(ui, tem);
+        self.btnSalvarLayout.set_enabled(ui, tem);
+        self.btnEnquadrar.set_enabled(ui, tem);
+    }
+
+    // Carrega o projeto do banco, mantendo a visão escolhida quando ela ainda existe
+    fn abrir_projeto(&mut self, ui: &mut Ui, id: i64) {
+        let visao_antes = self.visao_atual(ui);
+        let lido = self.db().and_then(|db| projetos::carregar(&db, id));
+        let p = match lido {
+            Ok(p) => p,
+            Err(e) => return self.erro(ui, &e),
+        };
+        let mesmo = self
+            .data
+            .projeto
+            .as_ref()
+            .is_some_and(|a| a.projeto.id == id);
+        self.data.projeto = Some(p);
+        self.preencher_visoes(ui, if mesmo { visao_antes } else { None });
+        if !mesmo {
+            self.data.tabela = None;
+            self.data.acao = None;
+            self.data.fluxo = None;
+            self.data.proposta = None;
+            self.limpar_passo(ui);
+            self.limpar_editores(ui);
+        }
+        self.atualizar_listas(ui);
+        self.mostrar_visao(ui, !mesmo);
+    }
+
+    // O projeto escolhido no combo
+    pub fn cmbProjeto_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let i = self.cmbProjeto.item_index(ui);
+        if let Some(p) = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.data.projetos.get(i))
+        {
+            let id = p.id;
+            if self.data.projeto.as_ref().map(|x| x.projeto.id) != Some(id) {
+                self.abrir_projeto(ui, id);
+            }
+        }
+    }
+
+    // Novo projeto: pergunta o nome
+    pub fn btnNovoProjeto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let dono = self.form.id;
+        let sugestao = self.texto_qa(ui);
+        prompt(
+            ui,
+            "Novo projeto",
+            "Nome do projeto (ex.: Manejo Animal):",
+            &sugestao,
+            move |ui, nome| {
+                let Some(nome) = nome else { return };
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| {
+                match form.db().and_then(|db| projetos::criar(&db, &nome, "")) {
+                    Ok(id) => {
+                        form.carregar_projetos(ui, Some(id));
+                        form.lblStatus.set_text(ui, format!("Projeto \"{}\" criado. Crie tabelas em Detalhes → Nova, ou importe de um banco.", nome.trim()));
+                    }
+                    Err(e) => form.erro(ui, &e),
+                }
+            });
+            },
+        );
+    }
+
+    // Renomeia o projeto atual
+    pub fn btnRenomearProjeto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.as_ref().map(|p| p.projeto.clone()) else {
+            return;
+        };
+        let dono = self.form.id;
+        let atual = {
+            let q = self.texto_qa(ui);
+            if q.is_empty() { p.nome.clone() } else { q }
+        };
+        prompt(
+            ui,
+            "Renomear projeto",
+            "Novo nome:",
+            &atual,
+            move |ui, nome| {
+                let Some(nome) = nome else { return };
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| {
+                    match form
+                        .db()
+                        .and_then(|db| projetos::renomear(&db, p.id, &nome, &p.descricao))
+                    {
+                        Ok(()) => {
+                            form.data.projeto = None;
+                            form.carregar_projetos(ui, Some(p.id));
+                            form.lblStatus.set_text(ui, "Projeto renomeado.");
+                        }
+                        Err(e) => form.erro(ui, &e),
+                    }
+                });
+            },
+        );
+    }
+
+    // Apaga o projeto (com confirmação)
+    pub fn btnApagarProjeto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.as_ref() else {
+            return;
+        };
+        let texto = format!(
+            "Apagar o projeto \"{}\" com {} tabela(s), {} ação(ões) e {} fluxo(s)? Não dá para desfazer.",
+            p.projeto.nome,
+            p.tabelas.len(),
+            p.acoes.len(),
+            p.fluxos.len()
+        );
+        let id = p.projeto.id;
+        self.confirmar(ui, &texto, Confirmar::ApagarProjeto(id));
+    }
+
+    // O texto do campo de QA (vazio fora do modo QA)
+    fn texto_qa(&self, ui: &Ui) -> String {
+        if self.edtQa.visible(ui) {
+            self.edtQa.text(ui)
+        } else {
+            String::new()
+        }
+    }
+    // #endregion
+
+    // #region Visões
+    // As visões do projeto no combo (mantém a escolhida se ainda existe)
+    fn preencher_visoes(&mut self, ui: &mut Ui, manter: Option<Visao>) {
+        let Some(p) = &self.data.projeto else { return };
+        let mut visoes = vec![Visao::Misto, Visao::Tabelas, Visao::Fluxos];
+        let mut nomes = vec![
+            "Diagrama completo (fluxo + tabelas)".to_string(),
+            "Tabelas".to_string(),
+            "Todos os fluxos".to_string(),
+        ];
+        for f in &p.fluxos {
+            visoes.push(Visao::Fluxo(f.id));
+            nomes.push(format!("Fluxo: {}", f.nome));
+        }
+        let i = manter
+            .and_then(|v| visoes.iter().position(|x| *x == v))
+            .unwrap_or(0);
+        self.data.visoes = visoes;
+        self.cmbVisao.set_items(ui, &nomes);
+        self.cmbVisao.set_item_index(ui, i as i64);
+    }
+
+    // A visão escolhida
+    fn visao_atual(&self, ui: &Ui) -> Option<Visao> {
+        usize::try_from(self.cmbVisao.item_index(ui))
+            .ok()
+            .and_then(|i| self.data.visoes.get(i).copied())
+    }
+
+    // Trocou a visão
+    pub fn cmbVisao_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        if self.visao_atual(ui) == self.data.visao_mostrada {
+            return;
+        }
+        self.limpar_passo(ui);
+        self.mostrar_visao(ui, true);
+    }
+
+    // Monta a cena da visão atual (e a comparação, se houver) e mostra
+    fn mostrar_visao(&mut self, ui: &mut Ui, enquadrar: bool) {
+        let (Some(p), Some(visao)) = (self.data.projeto.clone(), self.visao_atual(ui)) else {
+            return;
+        };
+        self.data.visao_mostrada = Some(visao);
+        let posicoes = self
+            .db()
+            .and_then(|db| layout::ler(&db, p.projeto.id, &visao.chave()))
+            .unwrap_or_default();
+        let modo = self.cmbComparar.item_index(ui);
+        let proposta = self
+            .data
+            .proposta
+            .and_then(|id| self.data.propostas.iter().find(|x| x.id == id))
+            .cloned();
+        let comparacao = match (&proposta, modo) {
+            (Some(pr), 1 | 2) => match propostas::aplicar(&p, &pr.mudancas) {
+                Ok(depois) => Some((comparar::comparar(&p, &depois, &pr.mudancas), depois)),
+                Err(e) => {
+                    self.lblStatus.set_text(
+                        ui,
+                        format!("A proposta não se aplica mais ao schema de agora: {e}"),
+                    );
+                    None
+                }
+            },
+            _ => None,
+        };
+        let lado_a_lado = comparacao.is_some() && modo == 1;
+        let (base, marcas_antes) = match (&comparacao, modo) {
+            (Some((cmp, depois)), 2) => (
+                comparar::sobreposto(depois, cmp),
+                comparar::marcas(cmp, None),
+            ),
+            (Some((cmp, _)), _) => (p.clone(), comparar::marcas(cmp, Some(false))),
+            _ => (p.clone(), Default::default()),
+        };
+        let cena = match visoes::montar(&base, visao, &posicoes) {
+            Ok(c) => c,
+            Err(e) => return self.erro(ui, &e),
+        };
+        let sem_rota = cena.ligacoes.iter().filter(|l| l.pontos.len() < 2).count();
+        let resumo = self.resumo(&p, &cena, sem_rota);
+        let rotulo = if lado_a_lado {
+            "Como está"
+        } else if comparacao.is_some() {
+            "Sobreposta: como vai ficar"
+        } else {
+            ""
+        };
+        self.com_canvas(ui, self.data.canvas, |c| {
+            c.definir(cena);
+            c.marcar(marcas_antes);
+            c.rotulo = rotulo.to_string();
+        });
+        // O outro lado da comparação
+        self.pnlDepois.set_visible(ui, lado_a_lado);
+        if lado_a_lado && let Some((cmp, depois)) = &comparacao {
+            let largura = ui
+                .bounds(self.pnlDesenho.id)
+                .map(|b| b.width / 2.0)
+                .unwrap_or(400.0);
+            self.pnlDepois.set_width(ui, largura as f64);
+            let cena_depois = visoes::montar(depois, visao, &posicoes).unwrap_or_default();
+            let marcas = comparar::marcas(cmp, Some(true));
+            let vista = self.com_canvas(ui, self.data.canvas, |c| c.vista());
+            self.com_canvas(ui, self.data.canvas_depois, |c| {
+                c.definir(cena_depois);
+                c.marcar(marcas);
+                c.rotulo = "Como vai ficar".into();
+                if let Some(v) = vista {
+                    c.definir_vista(v);
+                }
+            });
+        }
+        self.lblStatus.set_text(ui, resumo);
+        if enquadrar {
+            let dono = self.form.id;
+            ui.poster().post(move |ui| {
+                ui.with_form::<FrmFluxos>(dono, |form, ui| {
+                    form.com_canvas(ui, form.data.canvas, |c| c.enquadrar());
+                    let vista = form.com_canvas(ui, form.data.canvas, |c| c.vista());
+                    if let Some(v) = vista {
+                        form.com_canvas(ui, form.data.canvas_depois, |c| c.definir_vista(v));
+                    }
+                    form.zoom_mudou(ui, true);
+                });
+            });
+        }
+    }
+
+    // A linha de status da visão
+    fn resumo(&self, p: &ProjetoCompleto, cena: &visoes::Cena, sem_rota: usize) -> String {
+        let tabelas = cena
+            .nos
+            .iter()
+            .filter(|n| matches!(n.tipo, visoes::TipoNo::Tabela(_)))
+            .count();
+        let mut s = format!(
+            "{} · {} tabela(s) na visão de {} · {} ligação(ões). Passe o mouse num campo FK para ver as ligações; clique numa tabela ou ação.",
+            p.projeto.nome,
+            tabelas,
+            p.tabelas.len(),
+            cena.ligacoes.len()
+        );
+        if sem_rota > 0 {
+            s.push_str(&format!(" {sem_rota} ligação(ões) sem caminho livre (cards encostados): afaste os cards ou clique em Organizar."));
+        }
+        s
+    }
+
+    // Refaz o layout automático da visão (esquece as posições gravadas)
+    pub fn btnOrganizar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let (Some(p), Some(v)) = (
+            self.data.projeto.as_ref().map(|p| p.projeto.id),
+            self.visao_atual(ui),
+        ) else {
+            return;
+        };
+        if let Err(e) = self.db().and_then(|db| layout::limpar(&db, p, &v.chave())) {
+            return self.erro(ui, &e);
+        }
+        self.mostrar_visao(ui, true);
+        self.gravar_layout(ui, false);
+        self.lblStatus.set_text(ui, "Layout refeito e gravado.");
+    }
+
+    // Grava as posições da visão
+    pub fn btnSalvarLayout_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.gravar_layout(ui, true);
+    }
+
+    // Grava o layout atual (avisa, se pedido)
+    fn gravar_layout(&mut self, ui: &mut Ui, avisar: bool) {
+        // Na comparação, a cena mostra o "depois": não grava por cima do layout real
+        if self.cmbComparar.item_index(ui) == 2 && self.data.proposta.is_some() {
+            if avisar {
+                self.lblStatus.set_text(
+                    ui,
+                    "Na visão sobreposta o layout não é gravado (volte para Só o atual).",
+                );
+            }
+            return;
+        }
+        let (Some(p), Some(v)) = (
+            self.data.projeto.as_ref().map(|p| p.projeto.id),
+            self.visao_atual(ui),
+        ) else {
+            return;
+        };
+        let Some(posicoes) = self.com_canvas(ui, self.data.canvas, |c| c.cena().posicoes()) else {
+            return;
+        };
+        match self
+            .db()
+            .and_then(|db| layout::gravar(&db, p, &v.chave(), &posicoes))
+        {
+            Ok(()) if avisar => self.lblStatus.set_text(
+                ui,
+                format!("Layout da visão gravado ({} posições).", posicoes.len()),
+            ),
+            Ok(()) => {}
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Mostra o diagrama inteiro
+    pub fn btnEnquadrar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.com_canvas(ui, self.data.canvas, |c| c.enquadrar());
+        let vista = self.com_canvas(ui, self.data.canvas, |c| c.vista());
+        if let Some(v) = vista {
+            self.com_canvas(ui, self.data.canvas_depois, |c| c.definir_vista(v));
+        }
+        self.zoom_mudou(ui, true);
+    }
+
+    // O zoom mudou: atualiza o rótulo e, na comparação, o outro lado acompanha
+    fn zoom_mudou(&mut self, ui: &mut Ui, principal: bool) {
+        let (de, para) = if principal {
+            (self.data.canvas, self.data.canvas_depois)
+        } else {
+            (self.data.canvas_depois, self.data.canvas)
+        };
+        if let Some(v) = self.com_canvas(ui, de, |c| c.vista()) {
+            self.lblZoom.set_text(ui, format!("{:.0}%", v.0 * 100.0));
+            if self.pnlDepois.visible(ui) {
+                self.com_canvas(ui, para, |c| c.definir_vista(v));
+            }
+        }
+    }
+
+    // Busca nos cards
+    pub fn edtBusca_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.com_canvas(ui, self.data.canvas, |c| c.buscar(&value));
+        let achados = self
+            .com_canvas(ui, self.data.canvas, |c| c.encontrados())
+            .unwrap_or_default();
+        if !value.trim().is_empty() {
+            self.lblStatus.set_text(
+                ui,
+                format!("{} card(s) com \"{}\".", achados.len(), value.trim()),
+            );
+        }
+        if let Some(primeiro) = achados.first().cloned() {
+            self.com_canvas(ui, self.data.canvas, |c| c.selecionar(Some(primeiro), true));
+        }
+    }
+
+    // Clicou num card do diagrama
+    fn no_escolhido(&mut self, ui: &mut Ui, chave: &str, principal: bool) {
+        if !principal {
+            return;
+        }
+        if let Some(t) = chave.strip_prefix("t:") {
+            let nome = t.to_string();
+            self.mostrar_tabela(ui, &nome);
+            self.tabLateral.set_tab_index(ui, 0);
+        } else if let Some(id) = chave.strip_prefix("a:").and_then(|s| s.parse::<i64>().ok()) {
+            self.escolher_acao(ui, id);
+            self.tabLateral.set_tab_index(ui, 1);
+        } else if let Some(id) = chave.strip_prefix("p:").and_then(|s| s.parse::<i64>().ok()) {
+            let achado = self.data.projeto.as_ref().and_then(|p| {
+                p.fluxos
+                    .iter()
+                    .find_map(|f| f.passos.iter().position(|s| s.id == id).map(|i| (f.id, i)))
+            });
+            if let Some((fluxo, i)) = achado {
+                self.iniciar_fluxo(ui, fluxo);
+                self.ir_para(ui, Some(i));
+                self.tabLateral.set_tab_index(ui, 1);
+            }
+        } else {
+            self.lblDetalhe
+                .set_text(ui, "Clique numa tabela ou numa ação no diagrama.");
+        }
+    }
+    // #endregion
+
+    // #region Tabelas
+    // Mostra a tabela no painel de detalhes e no editor
+    fn mostrar_tabela(&mut self, ui: &mut Ui, nome: &str) {
+        let Some(p) = &self.data.projeto else { return };
+        let Some(t) = p.tabela(nome).cloned() else {
+            // Tabela só da proposta (ainda não existe)
+            self.lblDetalhe
+                .set_text(ui, format!("{nome} (só na proposta)"));
+            self.lblDetalheInfo
+                .set_text(ui, "Esta tabela entra se a proposta for aceita.");
+            self.lstCampos.set_items(ui, &[] as &[String]);
+            return;
+        };
+        let usos: Vec<String> = p
+            .acoes
+            .iter()
+            .filter(|a| a.operacoes.iter().any(|o| o.tabela == t.nome))
+            .map(|a| {
+                let mut letras: Vec<&str> = Vec::new();
+                for o in a.operacoes.iter().filter(|o| o.tabela == t.nome) {
+                    if !letras.contains(&o.operacao.letra()) {
+                        letras.push(o.operacao.letra());
+                    }
+                }
+                format!("{} ({})", a.nome, letras.join(""))
+            })
+            .collect();
+        let referenciada: Vec<String> = p
+            .tabelas
+            .iter()
+            .filter(|o| o.campos.iter().any(|c| c.fk_tabela == t.nome))
+            .map(|o| o.nome.clone())
+            .collect();
+        let mut info = String::new();
+        if !t.descricao.is_empty() {
+            info.push_str(&t.descricao);
+            info.push('\n');
+        }
+        info.push_str(&format!(
+            "{} campo(s), {} índice(s).",
+            t.campos.len(),
+            t.indices.len()
+        ));
+        if !referenciada.is_empty() {
+            info.push_str(&format!("\nReferenciada por: {}.", referenciada.join(", ")));
+        }
+        info.push_str(&if usos.is_empty() {
+            "\nNenhuma ação usa esta tabela.".to_string()
+        } else {
+            format!("\nUsada por: {}.", usos.join(", "))
+        });
+        let linhas: Vec<String> = t
+            .campos
+            .iter()
+            .map(|c| {
+                let mut s = format!(
+                    "{}{} {}{}",
+                    if c.pk {
+                        "PK "
+                    } else if c.e_fk() {
+                        "FK "
+                    } else {
+                        ""
+                    },
+                    c.nome,
+                    c.tipo,
+                    if c.nulo { " (nulo)" } else { "" }
+                );
+                if c.e_fk() {
+                    s.push_str(&format!(
+                        " → {}{}",
+                        c.fk_tabela,
+                        if c.fk_campo.is_empty() {
+                            String::new()
+                        } else {
+                            format!(".{}", c.fk_campo)
+                        }
+                    ));
+                }
+                if !c.padrao.is_empty() {
+                    s.push_str(&format!(" = {}", c.padrao));
+                }
+                if !c.descricao.is_empty() {
+                    s.push_str(&format!(" — {}", c.descricao));
+                }
+                s
+            })
+            .chain(t.indices.iter().map(|i| {
+                format!(
+                    "{} {} ({})",
+                    if i.unico { "UNIQUE" } else { "INDEX" },
+                    i.nome,
+                    i.campos.join(", ")
+                )
+            }))
+            .collect();
+        self.lblDetalhe.set_text(ui, &t.nome);
+        self.lblDetalheInfo.set_text(ui, info);
+        self.lstCampos.set_items(ui, &linhas);
+        self.data.tabela = Some(t.id);
+        self.lblEditarTabela
+            .set_text(ui, format!("Editar tabela {}", t.nome));
+        self.edtNomeTabela.set_text(ui, &t.nome);
+        self.edtDescTabela.set_text(ui, &t.descricao);
+        self.memCampos
+            .set_text(ui, texto::campos_para_texto(&t.campos));
+        self.memIndices
+            .set_text(ui, texto::indices_para_texto(&t.indices));
+        self.btnApagarTabela.set_enabled(ui, true);
+        let chave = format!("t:{}", t.nome);
+        self.com_canvas(ui, self.data.canvas, |c| {
+            if c.selecionado() != Some(chave.as_str()) {
+                c.selecionar(Some(chave), true);
+            }
+        });
+    }
+
+    // Clique num campo da lista: destaca a tabela ligada pela FK
+    pub fn lstCampos_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        value: String,
+    ) {
+        if let Some((_, alvo)) = value.split_once(" → ") {
+            let tabela = alvo
+                .split(['.', ' '])
+                .next()
+                .unwrap_or_default()
+                .to_string();
+            self.lblStatus.set_text(ui, format!("FK para {tabela}."));
+        }
+    }
+
+    // Editor vazio para uma tabela nova
+    pub fn btnNovaTabela_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.projeto.is_none() {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        }
+        self.data.tabela = None;
+        self.lblEditarTabela.set_text(ui, "Nova tabela");
+        self.edtNomeTabela.set_text(ui, "");
+        self.edtDescTabela.set_text(ui, "");
+        self.memCampos.set_text(
+            ui,
+            "id serial pk\nnome varchar(120)\ncriado_em timestamp default=now()",
+        );
+        self.memIndices.set_text(ui, "");
+        self.btnApagarTabela.set_enabled(ui, false);
+        self.tabLateral.set_tab_index(ui, 0);
+        self.edtNomeTabela.set_focus(ui);
+    }
+
+    // Grava a tabela do editor (nova ou a escolhida)
+    pub fn btnSalvarTabela_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.clone() else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let r = (|| -> Result<String, String> {
+            let campos = texto::texto_para_campos(&self.memCampos.text(ui))?;
+            if campos.is_empty() {
+                return Err("A tabela precisa de pelo menos um campo.".into());
+            }
+            let nome = self.edtNomeTabela.text(ui).trim().to_string();
+            for c in campos.iter().filter(|c| c.e_fk()) {
+                if c.fk_tabela != nome && p.tabela(&c.fk_tabela).is_none() {
+                    return Err(format!(
+                        "O campo {} aponta para a tabela {}, que não existe no projeto.",
+                        c.nome, c.fk_tabela
+                    ));
+                }
+                let alvo = if c.fk_tabela == nome {
+                    Some(&campos)
+                } else {
+                    p.tabela(&c.fk_tabela).map(|t| &t.campos)
+                };
+                if !c.fk_campo.is_empty()
+                    && !alvo.is_some_and(|v| v.iter().any(|x| x.nome == c.fk_campo))
+                {
+                    return Err(format!(
+                        "O campo {} aponta para {}.{}, que não existe.",
+                        c.nome, c.fk_tabela, c.fk_campo
+                    ));
+                }
+            }
+            let indices = texto::texto_para_indices(&self.memIndices.text(ui), &campos)?;
+            let t = Tabela {
+                id: self.data.tabela.unwrap_or(0),
+                schema: String::new(),
+                nome: nome.clone(),
+                descricao: self.edtDescTabela.text(ui),
+                campos,
+                indices,
+            };
+            let db = self.db()?;
+            match self.data.tabela {
+                Some(id) => {
+                    let schema = p
+                        .tabelas
+                        .iter()
+                        .find(|x| x.id == id)
+                        .map(|x| x.schema.clone())
+                        .unwrap_or_default();
+                    tabelas::salvar(&db, p.projeto.id, id, &Tabela { schema, ..t })?;
+                }
+                None => {
+                    tabelas::criar(&db, p.projeto.id, &t)?;
+                }
+            }
+            Ok(nome)
+        })();
+        match r {
+            Ok(nome) => {
+                self.abrir_projeto(ui, p.projeto.id);
+                self.mostrar_tabela(ui, &nome);
+                self.lblStatus
+                    .set_text(ui, format!("Tabela {nome} gravada."));
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Apaga a tabela do editor (confirma)
+    pub fn btnApagarTabela_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(t) = self
+            .data
+            .tabela
+            .and_then(|id| {
+                self.data
+                    .projeto
+                    .as_ref()?
+                    .tabelas
+                    .iter()
+                    .find(|t| t.id == id)
+            })
+            .cloned()
+        else {
+            return;
+        };
+        self.confirmar(ui, &format!("Apagar a tabela {}? As operações das ações sobre ela saem e as FKs para ela deixam de ser FK.", t.nome), Confirmar::ApagarTabela(t.nome));
+    }
+    // #endregion
+
+    // #region Ações
+    // As listas de ações, fluxos e propostas
+    fn atualizar_listas(&mut self, ui: &mut Ui) {
+        let (acoes, fluxos): (Vec<Acao>, Vec<Fluxo>) = self
+            .data
+            .projeto
+            .as_ref()
+            .map(|p| (p.acoes.clone(), p.fluxos.clone()))
+            .unwrap_or_default();
+        self.data.acoes = acoes.iter().map(|a| a.id).collect();
+        let nomes: Vec<String> = acoes
+            .iter()
+            .map(|a| format!("{}  ·  {} tabela(s)", a.nome, a.tabelas().len()))
+            .collect();
+        self.lstAcoes.set_items(ui, &nomes);
+        self.data.fluxos = fluxos.iter().map(|f| f.id).collect();
+        let nomes: Vec<String> = fluxos
+            .iter()
+            .map(|f| format!("{}  ·  {} passo(s)", f.nome, f.passos.len()))
+            .collect();
+        self.lstFluxos.set_items(ui, &nomes);
+        if let Some(i) = self
+            .data
+            .acao
+            .and_then(|id| self.data.acoes.iter().position(|x| *x == id))
+        {
+            self.lstAcoes.set_item_index(ui, i as i64);
+        }
+        if let Some(i) = self
+            .data
+            .fluxo
+            .and_then(|id| self.data.fluxos.iter().position(|x| *x == id))
+        {
+            self.lstFluxos.set_item_index(ui, i as i64);
+        }
+        self.atualizar_propostas(ui);
+    }
+
+    // Escolheu uma ação na lista
+    pub fn lstAcoes_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        let i = self.lstAcoes.item_index(ui);
+        if let Some(&id) = usize::try_from(i).ok().and_then(|i| self.data.acoes.get(i)) {
+            if self.data.roteiro != Some(Roteiro::Acao(id)) {
+                self.escolher_acao(ui, id);
+            }
+        }
+    }
+
+    // Mostra a ação: o editor e, no diagrama, tudo o que ela faz (antes do passo 1)
+    fn escolher_acao(&mut self, ui: &mut Ui, id: i64) {
+        let Some(a) = self.data.projeto.as_ref().and_then(|p| p.acao(id)).cloned() else {
+            return;
+        };
+        self.data.acao = Some(id);
+        self.edtNomeAcao.set_text(ui, &a.nome);
+        self.memOperacoes
+            .set_text(ui, texto::operacoes_para_texto(&a));
+        self.lblEditarAcao
+            .set_text(ui, format!("Editar ação {}", a.nome));
+        if let Some(i) = self.data.acoes.iter().position(|x| *x == id) {
+            self.lstAcoes.set_item_index(ui, i as i64);
+        }
+        // Na visão sem as tabelas, vai para a completa
+        if matches!(self.visao_atual(ui), Some(Visao::Fluxos)) {
+            self.cmbVisao.set_item_index(ui, 0);
+            self.mostrar_visao(ui, false);
+        }
+        self.data.roteiro = Some(Roteiro::Acao(id));
+        self.data.passos = a
+            .grupos()
+            .into_iter()
+            .enumerate()
+            .map(|(i, (t, ops))| {
+                let mut d = Destaque::new();
+                for o in &ops {
+                    d.entry(t.clone())
+                        .or_default()
+                        .entry(o.campo.clone())
+                        .or_default()
+                        .push(o.operacao);
+                }
+                let campos: Vec<String> = ops
+                    .iter()
+                    .map(|o| {
+                        if o.campo.is_empty() {
+                            format!("{} (linha inteira)", o.operacao.sigla())
+                        } else {
+                            format!("{} {}", o.operacao.sigla(), o.campo)
+                        }
+                    })
+                    .collect();
+                Passo {
+                    no: Some(format!("a:{id}")),
+                    destaque: d,
+                    texto: format!(
+                        "{} · passo {} de {}: {}\n{}",
+                        a.nome,
+                        i + 1,
+                        a.grupos().len(),
+                        t,
+                        campos.join(", ")
+                    ),
+                }
+            })
+            .collect();
+        self.ir_para(ui, None);
+    }
+
+    // Editor vazio para uma ação nova
+    pub fn btnNovaAcao_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.projeto.is_none() {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        }
+        self.data.acao = None;
+        self.lblEditarAcao.set_text(ui, "Nova ação");
+        self.edtNomeAcao.set_text(ui, "");
+        self.memOperacoes.set_text(ui, "");
+        self.lstAcoes.set_item_index(ui, -1);
+        self.edtNomeAcao.set_focus(ui);
+    }
+
+    // Grava a ação do editor
+    pub fn btnSalvarAcao_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.clone() else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let r = (|| -> Result<i64, String> {
+            let operacoes = texto::texto_para_operacoes(&self.memOperacoes.text(ui), &p)?;
+            let nome = self.edtNomeAcao.text(ui);
+            if nome.trim().is_empty() {
+                return Err("Dê um nome à ação.".into());
+            }
+            let db = self.db()?;
+            db.transaction(|db| -> Result<i64, String> {
+                let id = match self.data.acao {
+                    Some(id) => id,
+                    None => fluxos::criar_acao(db, p.projeto.id, &nome, "")?,
+                };
+                let descricao = p.acao(id).map(|a| a.descricao.clone()).unwrap_or_default();
+                fluxos::salvar_acao(
+                    db,
+                    p.projeto.id,
+                    &Acao {
+                        id,
+                        nome: nome.clone(),
+                        descricao,
+                        operacoes,
+                    },
+                )?;
+                Ok(id)
+            })
+        })();
+        match r {
+            Ok(id) => {
+                self.data.acao = Some(id);
+                self.abrir_projeto(ui, p.projeto.id);
+                self.escolher_acao(ui, id);
+                self.lblStatus.set_text(ui, "Ação gravada.");
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Apaga a ação do editor (confirma)
+    pub fn btnApagarAcao_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(a) = self
+            .data
+            .acao
+            .and_then(|id| self.data.projeto.as_ref()?.acao(id))
+            .cloned()
+        else {
+            return self.erro(ui, "Escolha uma ação na lista.");
+        };
+        self.confirmar(
+            ui,
+            &format!(
+                "Apagar a ação \"{}\"? Os passos de fluxo que a usam ficam sem ação.",
+                a.nome
+            ),
+            Confirmar::ApagarAcao(a.id),
+        );
+    }
+    // #endregion
+
+    // #region Fluxos
+    // Escolheu um fluxo: vai para a visão dele e começa o passo a passo
+    pub fn lstFluxos_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        let i = self.lstFluxos.item_index(ui);
+        if let Some(&id) = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.data.fluxos.get(i))
+        {
+            if self.data.roteiro != Some(Roteiro::Fluxo(id)) {
+                self.iniciar_fluxo(ui, id);
+            }
+        }
+    }
+
+    // Prepara o passo a passo do fluxo (e a visão dele)
+    fn iniciar_fluxo(&mut self, ui: &mut Ui, id: i64) {
+        let Some(p) = self.data.projeto.clone() else {
+            return;
+        };
+        let Some(f) = p.fluxo(id).cloned() else {
+            return;
+        };
+        self.data.fluxo = Some(id);
+        self.edtNomeFluxo.set_text(ui, &f.nome);
+        self.memPassos
+            .set_text(ui, texto::passos_para_texto(&f.passos, &p));
+        if let Some(i) = self.data.fluxos.iter().position(|x| *x == id) {
+            self.lstFluxos.set_item_index(ui, i as i64);
+        }
+        let visao = self.visao_atual(ui);
+        if !matches!(visao, Some(Visao::Fluxo(x)) if x == id)
+            && !matches!(visao, Some(Visao::Fluxos))
+        {
+            if let Some(i) = self.data.visoes.iter().position(|v| *v == Visao::Fluxo(id)) {
+                self.cmbVisao.set_item_index(ui, i as i64);
+                self.mostrar_visao(ui, true);
+            }
+        }
+        self.data.roteiro = Some(Roteiro::Fluxo(id));
+        let total = f.passos.len();
+        self.data.passos = f
+            .passos
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let acao = s.acao_id.and_then(|a| p.acao(a));
+                let mut d = Destaque::new();
+                let mut linhas = Vec::new();
+                if let Some(a) = acao {
+                    for (t, ops) in a.grupos() {
+                        for o in &ops {
+                            d.entry(t.clone())
+                                .or_default()
+                                .entry(o.campo.clone())
+                                .or_default()
+                                .push(o.operacao);
+                        }
+                        let mut letras: Vec<&str> = Vec::new();
+                        for o in &ops {
+                            if !letras.contains(&o.operacao.sigla()) {
+                                letras.push(o.operacao.sigla());
+                            }
+                        }
+                        linhas.push(format!("{t}: {}", letras.join("/")));
+                    }
+                }
+                let nome = acao
+                    .map(|a| a.nome.clone())
+                    .unwrap_or_else(|| "(sem ação)".into());
+                Passo {
+                    no: Some(format!("p:{}", s.id)),
+                    destaque: d,
+                    texto: format!(
+                        "{} · passo {} de {}: {}\n{}",
+                        f.nome,
+                        i + 1,
+                        total,
+                        nome,
+                        linhas.join(" · ")
+                    ),
+                }
+            })
+            .collect();
+        self.ir_para(ui, None);
+    }
+
+    // Editor vazio para um fluxo novo
+    pub fn btnNovoFluxo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.projeto.is_none() {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        }
+        self.data.fluxo = None;
+        self.edtNomeFluxo.set_text(ui, "");
+        self.memPassos.set_text(ui, "");
+        self.lstFluxos.set_item_index(ui, -1);
+        self.edtNomeFluxo.set_focus(ui);
+    }
+
+    // Grava o fluxo do editor
+    pub fn btnSalvarFluxo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.clone() else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let r = (|| -> Result<i64, String> {
+            let passos = texto::texto_para_passos(&self.memPassos.text(ui), &p)?;
+            let nome = self.edtNomeFluxo.text(ui);
+            if nome.trim().is_empty() {
+                return Err("Dê um nome ao fluxo.".into());
+            }
+            let db = self.db()?;
+            db.transaction(|db| -> Result<i64, String> {
+                let id = match self.data.fluxo {
+                    Some(id) => id,
+                    None => fluxos::criar_fluxo(db, p.projeto.id, &nome, "")?,
+                };
+                let descricao = p.fluxo(id).map(|f| f.descricao.clone()).unwrap_or_default();
+                fluxos::salvar_fluxo(
+                    db,
+                    p.projeto.id,
+                    &Fluxo {
+                        id,
+                        nome: nome.clone(),
+                        descricao,
+                        passos,
+                    },
+                )?;
+                Ok(id)
+            })
+        })();
+        match r {
+            Ok(id) => {
+                self.data.fluxo = Some(id);
+                self.data.roteiro = None;
+                self.abrir_projeto(ui, p.projeto.id);
+                self.iniciar_fluxo(ui, id);
+                self.lblStatus.set_text(ui, "Fluxo gravado.");
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Apaga o fluxo do editor (confirma)
+    pub fn btnApagarFluxo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(f) = self
+            .data
+            .fluxo
+            .and_then(|id| self.data.projeto.as_ref()?.fluxo(id))
+            .cloned()
+        else {
+            return self.erro(ui, "Escolha um fluxo na lista.");
+        };
+        self.confirmar(
+            ui,
+            &format!(
+                "Apagar o fluxo \"{}\" ({} passos)? As ações continuam.",
+                f.nome,
+                f.passos.len()
+            ),
+            Confirmar::ApagarFluxo(f.id),
+        );
+    }
+    // #endregion
+
+    // #region Passo a passo
+    // Vai a um passo (`None`: tudo de uma vez) e anima
+    fn ir_para(&mut self, ui: &mut Ui, passo: Option<usize>) {
+        let total = self.data.passos.len();
+        let passo = passo.filter(|i| *i < total);
+        self.data.passo = passo;
+        let (destaque, no, texto) = match passo {
+            Some(i) => {
+                let p = &self.data.passos[i];
+                (p.destaque.clone(), p.no.clone(), p.texto.clone())
+            }
+            None => {
+                // Tudo junto: a soma dos passos
+                let mut d = Destaque::new();
+                for p in &self.data.passos {
+                    for (t, campos) in &p.destaque {
+                        for (c, ops) in campos {
+                            d.entry(t.clone())
+                                .or_default()
+                                .entry(c.clone())
+                                .or_default()
+                                .extend(ops.iter().copied());
+                        }
+                    }
+                }
+                let nome = match &self.data.roteiro {
+                    Some(Roteiro::Acao(id)) => self
+                        .data
+                        .projeto
+                        .as_ref()
+                        .and_then(|p| p.acao(*id))
+                        .map(|a| format!("Ação \"{}\"", a.nome)),
+                    Some(Roteiro::Fluxo(id)) => self
+                        .data
+                        .projeto
+                        .as_ref()
+                        .and_then(|p| p.fluxo(*id))
+                        .map(|f| format!("Fluxo \"{}\"", f.nome)),
+                    None => None,
+                }
+                .unwrap_or_default();
+                let no = match &self.data.roteiro {
+                    Some(Roteiro::Acao(id)) => Some(format!("a:{id}")),
+                    _ => None,
+                };
+                (
+                    d,
+                    no,
+                    if total == 0 {
+                        format!("{nome}: nenhum passo ainda.")
+                    } else {
+                        format!(
+                            "{nome}: tudo o que faz, em {total} passo(s). Clique em Próximo para ver um por vez."
+                        )
+                    },
+                )
+            }
+        };
+        self.lblPasso.set_text(ui, texto);
+        self.com_canvas(ui, self.data.canvas, |c| c.destacar(destaque, no));
+        self.tmrAnim.set_enabled(ui, true);
+        self.btnAnterior.set_enabled(ui, passo.is_some());
+        self.btnProximo
+            .set_enabled(ui, total > 0 && passo.is_none_or(|i| i + 1 < total));
+        self.btnTocar.set_enabled(ui, total > 0);
+    }
+
+    // Passo anterior
+    pub fn btnAnterior_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.tmrPasso.set_enabled(ui, false);
+        self.btnTocar.set_text(ui, "Tocar");
+        let anterior = match self.data.passo {
+            Some(0) | None => None,
+            Some(i) => Some(i - 1),
+        };
+        self.ir_para(ui, anterior);
+    }
+
+    // Próximo passo
+    pub fn btnProximo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.proximo(ui);
+    }
+
+    // Avança um passo (false: já estava no último)
+    fn proximo(&mut self, ui: &mut Ui) -> bool {
+        let seguinte = self.data.passo.map_or(0, |i| i + 1);
+        if seguinte >= self.data.passos.len() {
+            return false;
+        }
+        self.ir_para(ui, Some(seguinte));
+        true
+    }
+
+    // Tocar/parar: avança sozinho
+    pub fn btnTocar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.tmrPasso.enabled(ui) {
+            self.tmrPasso.set_enabled(ui, false);
+            self.btnTocar.set_text(ui, "Tocar");
+            return;
+        }
+        if self.data.passos.is_empty() {
+            return;
+        }
+        // No fim, recomeça
+        if self
+            .data
+            .passo
+            .is_some_and(|i| i + 1 >= self.data.passos.len())
+        {
+            self.data.passo = None;
+        }
+        self.proximo(ui);
+        self.tmrPasso.set_enabled(ui, true);
+        self.btnTocar.set_text(ui, "Parar");
+    }
+
+    // O tempo do Tocar
+    pub fn tmrPasso_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        if !self.proximo(ui) {
+            self.tmrPasso.set_enabled(ui, false);
+            self.btnTocar.set_text(ui, "Tocar");
+        }
+    }
+
+    // Repinta enquanto a animação do passo corre
+    pub fn tmrAnim_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let animando = self
+            .com_canvas(ui, self.data.canvas, |c| c.animando())
+            .unwrap_or(false);
+        if !animando {
+            self.tmrAnim.set_enabled(ui, false);
+            // Uma última pintura no estado final
+            if let Some(id) = self.data.canvas {
+                ui.damage(id);
+            }
+        }
+    }
+
+    // Tira o destaque
+    pub fn btnLimparPasso_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.limpar_passo(ui);
+    }
+
+    // Sem roteiro nem destaque
+    fn limpar_passo(&mut self, ui: &mut Ui) {
+        self.tmrPasso.set_enabled(ui, false);
+        self.btnTocar.set_text(ui, "Tocar");
+        self.data.roteiro = None;
+        self.data.passos.clear();
+        self.data.passo = None;
+        self.lblPasso.set_text(
+            ui,
+            "Escolha uma ação ou um fluxo para ver o que cada passo faz.",
+        );
+        self.com_canvas(ui, self.data.canvas, |c| c.destacar(Destaque::new(), None));
+        self.btnAnterior.set_enabled(ui, false);
+        self.btnProximo.set_enabled(ui, false);
+        self.btnTocar.set_enabled(ui, false);
+        self.lstAcoes.set_item_index(ui, -1);
+        self.lstFluxos.set_item_index(ui, -1);
+    }
+
+    // ← e → no diagrama: passo anterior e próximo (Ctrl+F busca)
+    pub fn frmFluxos_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Form,
+        value: KeyEvent,
+    ) -> Result<(), String> {
+        let raiz = ui.root_of(self.form.id);
+        let digitando = ui
+            .focused(raiz)
+            .and_then(|f| ui.class_name(f))
+            .is_some_and(|c| matches!(c, "Edit" | "Memo" | "CodeEditor" | "ComboBox" | "ListBox"));
+        if value.modifiers.ctrl && matches!(value.key, Key::Char('f' | 'F')) {
+            self.edtBusca.set_focus(ui);
+            ui.suppress_key();
+            return Ok(());
+        }
+        if digitando || self.data.passos.is_empty() || value.modifiers.ctrl || value.modifiers.alt {
+            return Ok(());
+        }
+        match value.key {
+            Key::PageDown => {
+                self.proximo(ui);
+            }
+            Key::PageUp => {
+                let anterior = self.data.passo.and_then(|i| i.checked_sub(1));
+                self.ir_para(ui, anterior);
+            }
+            _ => return Ok(()),
+        }
+        ui.suppress_key();
+        Ok(())
+    }
+    // #endregion
+
+    // #region Propostas
+    // A lista de propostas do projeto
+    fn atualizar_propostas(&mut self, ui: &mut Ui) {
+        let lidas = match (&self.data.projeto, self.db()) {
+            (Some(p), Ok(db)) => propostas::listar(&db, p.projeto.id).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+        let nomes: Vec<String> = lidas
+            .iter()
+            .map(|p| {
+                format!(
+                    "#{} [{}] {} ({})",
+                    p.id,
+                    p.estado.texto(),
+                    p.titulo,
+                    p.origem
+                )
+            })
+            .collect();
+        self.data.propostas = lidas;
+        self.lstPropostas.set_items(ui, &nomes);
+        let pendentes = self
+            .data
+            .propostas
+            .iter()
+            .filter(|p| p.estado == EstadoProposta::Pendente)
+            .count();
+        self.tabPropostas.set_caption(
+            ui,
+            if pendentes > 0 {
+                format!("Propostas ({pendentes})")
+            } else {
+                "Propostas".into()
+            },
+        );
+        match self
+            .data
+            .proposta
+            .and_then(|id| self.data.propostas.iter().position(|p| p.id == id))
+        {
+            Some(i) => self.lstPropostas.set_item_index(ui, i as i64),
+            None => self.data.proposta = None,
+        }
+        self.mostrar_proposta(ui);
+    }
+
+    // Escolheu uma proposta
+    pub fn lstPropostas_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        let i = self.lstPropostas.item_index(ui);
+        let id = usize::try_from(i)
+            .ok()
+            .and_then(|i| self.data.propostas.get(i))
+            .map(|p| p.id);
+        if id == self.data.proposta {
+            return;
+        }
+        self.data.proposta = id;
+        self.mostrar_proposta(ui);
+        // Escolheu: já mostra lado a lado
+        if id.is_some() && self.cmbComparar.item_index(ui) == 0 {
+            self.cmbComparar.set_item_index(ui, 1);
+        }
+        self.mostrar_visao(ui, false);
+    }
+
+    // O resumo e os botões da proposta escolhida
+    fn mostrar_proposta(&mut self, ui: &mut Ui) {
+        let p = self
+            .data
+            .proposta
+            .and_then(|id| self.data.propostas.iter().find(|p| p.id == id))
+            .cloned();
+        match p {
+            Some(p) => {
+                self.lblProposta
+                    .set_text(ui, format!("#{} {} — {}", p.id, p.titulo, p.estado.texto()));
+                let mut s = String::new();
+                if !p.justificativa.is_empty() {
+                    s.push_str(&format!("{}\n\n", p.justificativa));
+                }
+                s.push_str(&format!(
+                    "Origem: {} · criada em {}\n",
+                    p.origem, p.criada_em
+                ));
+                for (i, m) in p.mudancas.iter().enumerate() {
+                    s.push_str(&format!("{}. {}\n", i + 1, m.resumo()));
+                }
+                self.memProposta.set_text(ui, s);
+                let pendente = p.estado == EstadoProposta::Pendente;
+                self.btnAceitar.set_enabled(ui, pendente);
+                self.btnRecusar.set_enabled(ui, pendente);
+            }
+            None => {
+                self.lblProposta.set_text(ui, "Nenhuma proposta escolhida.");
+                self.memProposta.set_text(ui, "");
+                self.btnAceitar.set_enabled(ui, false);
+                self.btnRecusar.set_enabled(ui, false);
+            }
+        }
+    }
+
+    // Trocou o modo de comparação
+    pub fn cmbComparar_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        if self.cmbComparar.item_index(ui) > 0 && self.data.proposta.is_none() {
+            self.lblStatus
+                .set_text(ui, "Escolha uma proposta na lista para comparar.");
+        }
+        self.mostrar_visao(ui, false);
+    }
+
+    // Aceita a proposta (confirma: aplica no schema)
+    pub fn btnAceitar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self
+            .data
+            .proposta
+            .and_then(|id| self.data.propostas.iter().find(|p| p.id == id))
+            .cloned()
+        else {
+            return;
+        };
+        self.confirmar(ui, &format!("Aceitar a proposta #{} \"{}\"? As {} mudança(s) serão aplicadas no schema do projeto.", p.id, p.titulo, p.mudancas.len()), Confirmar::Aceitar(p.id));
+    }
+
+    // Recusa a proposta (nada muda)
+    pub fn btnRecusar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self
+            .data
+            .proposta
+            .and_then(|id| self.data.propostas.iter().find(|p| p.id == id))
+            .cloned()
+        else {
+            return;
+        };
+        self.confirmar(
+            ui,
+            &format!(
+                "Recusar a proposta #{} \"{}\"? Nada muda no schema.",
+                p.id, p.titulo
+            ),
+            Confirmar::Recusar(p.id),
+        );
+    }
+
+    // Uma proposta feita aqui (o mesmo JSON de mudanças do MCP), já enviada
+    pub fn btnCriarProposta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(p) = self.data.projeto.clone() else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let r = (|| -> Result<i64, String> {
+            let texto = self.memNovaProposta.text(ui);
+            if texto.trim().is_empty() {
+                return Err("Escreva as mudanças em JSON, por exemplo:\n[{\"tipo\": \"novo_campo\", \"tabela\": \"animal\", \"campo\": {\"nome\": \"peso_nascer\", \"tipo\": \"numeric(6,2)\", \"nulo\": true}}]".into());
+            }
+            let mudancas: Vec<Mudanca> = serde_json::from_str(&texto)
+                .map_err(|e| format!("JSON das mudanças inválido: {e}."))?;
+            let db = self.db()?;
+            let id = propostas::criar(
+                &db,
+                &p,
+                &self.edtTituloProposta.text(ui),
+                "",
+                "ui",
+                &mudancas,
+            )?;
+            propostas::enviar(&db, id)?;
+            Ok(id)
+        })();
+        match r {
+            Ok(id) => {
+                self.data.proposta = Some(id);
+                self.atualizar_propostas(ui);
+                self.cmbComparar.set_item_index(ui, 1);
+                self.mostrar_visao(ui, false);
+                self.lblStatus
+                    .set_text(ui, format!("Proposta #{id} criada (pendente)."));
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+    // #endregion
+
+    // #region Importar
+    // Lê as tabelas de um banco (só leitura, em segundo plano) e grava no projeto
+    pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id) else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        use crate::modulos::banco::conexao::{Conexao, TipoBanco};
+        let tipo = if self.cmbTipo.item_index(ui) == 1 {
+            TipoBanco::Mysql
+        } else {
+            TipoBanco::Postgres
+        };
+        let host = match crate::compartilhado::rede::ler_host(&self.edtHost.text(ui)) {
+            Ok(h) => h,
+            Err(e) => return self.erro(ui, &e),
+        };
+        let porta = self.edtPorta.text(ui).trim().parse::<u16>().unwrap_or(0);
+        let banco = self.edtBanco.text(ui).trim().to_string();
+        if banco.is_empty() {
+            return self.erro(ui, "Diga o nome do banco.");
+        }
+        let conexao = Conexao {
+            tipo,
+            host,
+            porta,
+            banco,
+            usuario: self.edtUsuario.text(ui).trim().to_string(),
+            lembrar_senha: false,
+        };
+        let senha = self.edtSenha.text(ui);
+        self.btnImportar.set_enabled(ui, false);
+        self.lblImportar
+            .set_text(ui, "Lendo o catálogo (só leitura)…");
+        let dono = self.form.id;
+        ui.background(
+            dono,
+            move || importar::ler_do_banco(&conexao, &senha),
+            move |ui, r| {
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| {
+                    form.fim_importacao(ui, projeto, r)
+                });
+            },
+        );
+    }
+
+    // A leitura terminou: grava no projeto (se ele ainda é o aberto)
+    fn fim_importacao(&mut self, ui: &mut Ui, projeto: i64, r: Result<Vec<Tabela>, String>) {
+        self.btnImportar.set_enabled(ui, true);
+        let gravado = r.and_then(|t| {
+            if t.is_empty() {
+                return Err("O banco não tem tabelas (ou o usuário não as enxerga).".into());
+            }
+            importar::gravar(&self.db()?, projeto, &t)
+        });
+        match gravado {
+            Ok(resumo) => {
+                let texto = format!(
+                    "Importadas: {} tabela(s) nova(s), {} atualizada(s).",
+                    resumo.novas, resumo.atualizadas
+                );
+                self.lblImportar.set_text(ui, &texto);
+                self.lblStatus.set_text(ui, texto);
+                if self
+                    .data
+                    .projeto
+                    .as_ref()
+                    .is_some_and(|p| p.projeto.id == projeto)
+                {
+                    self.abrir_projeto(ui, projeto);
+                    self.mostrar_visao(ui, true);
+                }
+            }
+            Err(e) => {
+                self.lblImportar.set_text(ui, format!("Não importou: {e}"));
+                self.erro(ui, &e);
+            }
+        }
+    }
+
+    // Grava de novo o exemplo (confirma)
+    pub fn btnExemplo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.confirmar(ui, &format!("Recriar o projeto \"{}\" com os dados fictícios? Se ele existir, é apagado e gravado de novo.", seed::NOME), Confirmar::Exemplo);
+    }
+    // #endregion
+
+    // #region MCP
+    // Liga ou desliga o MCP do Fluxos
+    pub fn chkMcp_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        let r = self.db().and_then(|db| {
+            config::gravar(&db, config::MCP_LIGADO, if value { "1" } else { "0" })?;
+            auditoria::registrar(
+                &db,
+                "ui",
+                if value { "ligar_mcp" } else { "desligar_mcp" },
+                "",
+                "",
+            )
+        });
+        if let Err(e) = r {
+            return self.erro(ui, &e);
+        }
+        self.mostrar_mcp(ui);
+    }
+
+    // O estado do MCP, a configuração para o cliente e o log
+    fn mostrar_mcp(&mut self, ui: &mut Ui) {
+        let Ok(db) = self.db() else { return };
+        let ligado = config::mcp_ligado(&db).unwrap_or(false);
+        if self.chkMcp.checked(ui) != ligado {
+            self.chkMcp.set_checked(ui, ligado);
+        }
+        self.lblMcp.set_text(
+            ui,
+            if ligado {
+                "Ligado. O cliente de IA abre o AuraFetch com --mcp-fluxos (stdio, sem rede). Ele lê projetos, visões, fluxos e ações e cria propostas; aplicar, só você, na aba Propostas."
+            } else {
+                "Desligado: o --mcp-fluxos recusa e sai. Ligue para a IA ler e propor mudanças (nada é aplicado sem você)."
+            },
+        );
+        let exe = std::env::current_exe()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| "aura_fetch".into());
+        let config = serde_json::json!({"mcpServers": {"aurafetch-fluxos": {"command": exe, "args": ["--mcp-fluxos"]}}});
+        self.memMcpConfig.set_text(
+            ui,
+            serde_json::to_string_pretty(&config).unwrap_or_default(),
+        );
+        let linhas: Vec<String> = auditoria::ultimos(&db, 200)
+            .unwrap_or_default()
+            .iter()
+            .map(|r| {
+                format!(
+                    "{} · {} · {} · {}",
+                    r.quando,
+                    r.origem,
+                    r.ferramenta,
+                    r.resultado.chars().take(120).collect::<String>()
+                )
+            })
+            .collect();
+        self.lstAuditoria.set_items(ui, &linhas);
+    }
+
+    // Relê o log (e as propostas que a IA possa ter criado)
+    pub fn btnAtualizarLog_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.mostrar_mcp(ui);
+        self.atualizar_propostas(ui);
+    }
+
+    // Uma linha do log: o texto inteiro no status
+    pub fn lstAuditoria_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        value: String,
+    ) {
+        self.lblStatus.set_text(ui, value);
+    }
+    // #endregion
+
+    // #region QA
+    // A ferramenta qa_fluxos do MCP de QA: estado e operação do diagrama
+    pub fn qa_fluxos(
+        &mut self,
+        ui: &mut Ui,
+        a: &serde_json::Value,
+    ) -> Result<serde_json::Value, String> {
+        let lado = if a["lado"].as_str() == Some("depois") {
+            self.data.canvas_depois
+        } else {
+            self.data.canvas
+        };
+        let no = a["no"].as_str().unwrap_or("").to_string();
+        let existe = |form: &Self, ui: &mut Ui, no: &str| {
+            form.com_canvas(ui, lado, |c| c.cena().no(no).is_some())
+                .unwrap_or(false)
+        };
+        match a["acao"].as_str().unwrap_or("estado") {
+            "estado" => {}
+            "clicar" => {
+                if !existe(self, ui, &no) {
+                    return Err(format!(
+                        "no: \"{no}\" não está na visão (veja acao=estado)."
+                    ));
+                }
+                self.com_canvas(ui, lado, |c| c.selecionar(Some(no.clone()), false));
+                self.no_escolhido(ui, &no, lado == self.data.canvas);
+            }
+            "hover" => {
+                let campo = a["campo"].as_str().unwrap_or("").to_string();
+                let ok = self
+                    .com_canvas(ui, lado, |c| {
+                        c.cena().no(&no).is_some_and(|n| n.linha(&campo).is_some())
+                    })
+                    .unwrap_or(false);
+                if !ok {
+                    return Err(format!(
+                        "no/campo: \"{no}\".\"{campo}\" não existe na visão."
+                    ));
+                }
+                self.com_canvas(ui, lado, |c| c.definir_hover(Some((no, campo))));
+            }
+            "sair" => {
+                self.com_canvas(ui, lado, |c| c.definir_hover(None));
+            }
+            "arrastar" => {
+                let (Some(x), Some(y)) = (a["x"].as_f64(), a["y"].as_f64()) else {
+                    return Err("x e y: o ponto do diagrama.".into());
+                };
+                if !self
+                    .com_canvas(ui, lado, |c| c.mover(&no, x as f32, y as f32))
+                    .unwrap_or(false)
+                {
+                    return Err(format!("no: \"{no}\" não está na visão."));
+                }
+                if lado == self.data.canvas {
+                    self.gravar_layout(ui, false);
+                }
+            }
+            outra => {
+                return Err(format!(
+                    "acao desconhecida: {outra} (estado, clicar, hover, sair, arrastar)."
+                ));
+            }
+        }
+        let cena = self
+            .com_canvas(ui, lado, |c| (c.cena().clone(), c.estado_qa()))
+            .ok_or("o diagrama não existe.")?;
+        let (cena, estado) = cena;
+        let nos: Vec<serde_json::Value> = cena.nos.iter().map(|n| serde_json::json!({"no": n.chave, "titulo": n.titulo, "x": n.x, "y": n.y, "largura": n.largura, "altura": n.altura, "linhas": n.linhas.iter().map(|l| &l.texto).collect::<Vec<_>>()})).collect();
+        let ligacoes: Vec<serde_json::Value> = cena
+            .ligacoes
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                let tipo = match &l.tipo {
+                    visoes::TipoLigacao::Fk { campo, ref_campo } => format!("fk {campo} → {ref_campo}"),
+                    visoes::TipoLigacao::Operacao(o) => format!("operacao {}", o.iter().map(|x| x.sigla()).collect::<Vec<_>>().join("/")),
+                    visoes::TipoLigacao::Sequencia => "sequencia".into(),
+                };
+                serde_json::json!({"i": i, "de": l.de, "para": l.para, "tipo": tipo, "cor": visoes::PALETA[l.cor % visoes::PALETA.len()], "pontos": l.pontos})
+            })
+            .collect();
+        Ok(
+            serde_json::json!({"visao": self.visao_atual(ui).map(|v| v.chave()), "estado": estado, "nos": nos, "ligacoes": ligacoes}),
+        )
+    }
+    // #endregion
+
+    // #region Confirmação e erros
+    // Pergunta antes de uma ação que não se desfaz
+    fn confirmar(&mut self, ui: &mut Ui, texto: &str, acao: Confirmar) {
+        let dono = self.form.id;
+        message_dlg(
+            ui,
+            texto,
+            DlgKind::Confirmation,
+            &[ModalResult::Yes, ModalResult::No],
+            move |ui, r| {
+                if r == ModalResult::Yes {
+                    ui.with_form::<FrmFluxos>(dono, move |form, ui| form.executar(ui, acao));
+                }
+            },
+        );
+    }
+
+    // Faz o que foi confirmado
+    fn executar(&mut self, ui: &mut Ui, acao: Confirmar) {
+        let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id).or(
+            if matches!(acao, Confirmar::Exemplo) {
+                Some(0)
+            } else {
+                None
+            },
+        ) else {
+            return;
+        };
+        let r = self.db().and_then(|db| -> Result<String, String> {
+            Ok(match &acao {
+                Confirmar::ApagarProjeto(id) => {
+                    projetos::apagar(&db, *id)?;
+                    "Projeto apagado.".into()
+                }
+                Confirmar::ApagarTabela(nome) => {
+                    tabelas::apagar(&db, projeto, nome)?;
+                    format!("Tabela {nome} apagada.")
+                }
+                Confirmar::ApagarAcao(id) => {
+                    fluxos::apagar_acao(&db, projeto, *id)?;
+                    "Ação apagada.".into()
+                }
+                Confirmar::ApagarFluxo(id) => {
+                    fluxos::apagar_fluxo(&db, projeto, *id)?;
+                    "Fluxo apagado.".into()
+                }
+                Confirmar::Aceitar(id) => {
+                    propostas::aceitar(&db, *id)?;
+                    format!("Proposta #{id} aceita: o schema foi atualizado.")
+                }
+                Confirmar::Recusar(id) => {
+                    propostas::recusar(&db, *id)?;
+                    format!("Proposta #{id} recusada.")
+                }
+                Confirmar::Exemplo => {
+                    if let Some(p) = projetos::por_nome(&db, seed::NOME)? {
+                        projetos::apagar(&db, p.id)?;
+                    }
+                    let id = seed::gravar(&db, &seed::exemplo())?;
+                    self.data.projeto = None;
+                    self.carregar_projetos(ui, Some(id));
+                    return Ok("Exemplo recriado.".into());
+                }
+            })
+        });
+        match r {
+            Ok(msg) => {
+                match acao {
+                    Confirmar::ApagarProjeto(_) => {
+                        self.data.projeto = None;
+                        self.carregar_projetos(ui, None);
+                    }
+                    Confirmar::ApagarTabela(_) => {
+                        self.data.tabela = None;
+                        self.limpar_editores(ui);
+                        self.abrir_projeto(ui, projeto);
+                    }
+                    Confirmar::ApagarAcao(_) => {
+                        self.data.acao = None;
+                        self.limpar_passo(ui);
+                        self.abrir_projeto(ui, projeto);
+                    }
+                    Confirmar::ApagarFluxo(_) => {
+                        self.data.fluxo = None;
+                        self.limpar_passo(ui);
+                        self.abrir_projeto(ui, projeto);
+                    }
+                    Confirmar::Aceitar(_) | Confirmar::Recusar(_) => {
+                        self.cmbComparar.set_item_index(ui, 0);
+                        self.abrir_projeto(ui, projeto);
+                        self.mostrar_mcp(ui);
+                    }
+                    Confirmar::Exemplo => {}
+                }
+                self.lblStatus.set_text(ui, msg);
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Limpa os editores de tabela, ação e fluxo
+    fn limpar_editores(&mut self, ui: &mut Ui) {
+        self.lblDetalhe
+            .set_text(ui, "Clique numa tabela ou numa ação no diagrama.");
+        self.lblDetalheInfo.set_text(ui, "");
+        self.lstCampos.set_items(ui, &[] as &[String]);
+        self.lblEditarTabela.set_text(ui, "Editar tabela");
+        for e in [
+            self.edtNomeTabela.id,
+            self.edtDescTabela.id,
+            self.edtNomeAcao.id,
+            self.edtNomeFluxo.id,
+        ] {
+            let _ = ui.set_prop(e, "text", "");
+        }
+        self.memCampos.set_text(ui, "");
+        self.memIndices.set_text(ui, "");
+        self.memOperacoes.set_text(ui, "");
+        self.memPassos.set_text(ui, "");
+        self.btnApagarTabela.set_enabled(ui, false);
+    }
+
+    // Mostra um erro ao usuário
+    fn erro(&mut self, ui: &mut Ui, texto: &str) {
+        self.lblStatus.set_text(ui, texto);
+        message_dlg(ui, texto, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+    }
+    // #endregion
+}

@@ -89,14 +89,26 @@
             "destructive": false,
             "idempotent": false,
             "on_execute": "mcpQaAbrirNo_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaFluxos",
+            "tool_name": "qa_fluxos",
+            "title": "Diagrama do Fluxos",
+            "description": "O diagrama do Fluxos (que não é acessível por cliques comuns). acao: estado (nós com chave, posição e tamanho; ligações com pontos; seleção, hover e destaque), clicar (no), hover (no e campo: o mesmo que passar o mouse no campo), sair (tira o hover), arrastar (no, x, y: solta o card nesse ponto do diagrama). Com lado=depois, o diagrama da direita na comparação.",
+            "params": "acao: string, no?: string, campo?: string, x?: number, y?: number, lado?: string",
+            "read_only": false,
+            "destructive": false,
+            "idempotent": false,
+            "on_execute": "mcpQaFluxos_execute"
           }
         ]
       },
       {
         "class": "NavigationRail",
         "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco",
-        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema",
+        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco;Fluxos",
+        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema;material:route",
         "on_change": "navFerramentas_change",
         "fab_icon": "",
         "style": "sidebar"
@@ -159,7 +171,7 @@
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp;frmBanco",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp;frmBanco;frmFluxos",
         "tab_index": 0
       },
       {

@@ -57,6 +57,11 @@ resvg = "0.45"
 svg2pdf = "0.13.0"
 pdf-writer = "0.12"
 rust_xlsxwriter = "0.107.0"
+# Fluxos: o servidor MCP da ferramenta (stdio, desligado por padrão). Versão travada: conferida
+# no cache local (licença Apache-2.0, repositório oficial modelcontextprotocol/rust-sdk)
+rmcp = { version = "=3.17.1", default-features = false, features = ["server", "macros", "transport-io"] }
+tokio = { version = "1", features = ["rt", "io-std", "macros"] }
+schemars = "1"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

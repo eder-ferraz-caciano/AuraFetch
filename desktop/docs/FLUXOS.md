@@ -1,0 +1,67 @@
+# Fluxos — diagrama de banco focado em fluxo
+
+Ferramenta do AuraFetch desktop (trilho → **Fluxos**). Implementação própria; a UX se
+inspira no ChartDB, mas nenhum código dele foi usado (ChartDB é AGPL-3.0).
+
+## O que faz
+- **Projetos** (ex.: "Manejo Animal") com **tabelas** (campos com PK, FK, tipo, nulo, default,
+  descrição; índices), **ações** (ex.: "Cadastrar novo animal") com as **operações** por tabela
+  e campo (INSERT, UPDATE, SELECT, DELETE) e **fluxos** (ex.: "ATF") com os **passos** na ordem.
+- **Visões**: diagrama completo (ações + tabelas), tabelas, todos os fluxos e um fluxo só (com
+  apenas as tabelas que ele toca). Layout por visão gravado no SQLite (arrastar grava ao soltar).
+- **Interação**: hover num campo FK destaca a ligação e as tabelas ligadas e esmaece o resto;
+  clique na tabela abre os detalhes; clique numa ação mostra o que ela faz por tabela/campo com
+  cor e letra por operação (I verde, U âmbar, S azul, D vermelho); passo a passo (Anterior,
+  Próximo, Tocar; PageUp/PageDown) com animação; zoom (roda, + / -, 0 enquadra) e pan.
+- **Linhas**: roteamento ortogonal que nunca passa por dentro de um card (com folga de 14 px),
+  evita trechos já usados por outras linhas e tem uma cor por relação (paleta Okabe-Ito/Paul Tol;
+  passou de 10 relações, o traço muda).
+- **Propostas**: "como está × como vai ficar" lado a lado ou sobreposto; tabela nova em verde,
+  campo que sai riscado em vermelho, alterado em amarelo; Aceitar (aplica numa transação) ou
+  Recusar. Aceitar e recusar vão para a auditoria.
+- **Importar** tabelas reais de PostgreSQL ou MySQL pelo `catalogo::ler` do Banco de dados (sessão
+  só leitura); a senha não é gravada.
+- **Seed**: "Manejo Animal (exemplo)", dados fictícios, criado quando o banco está vazio.
+
+## Onde está
+| Caminho | O quê |
+|---|---|
+| `forms/fluxos/fluxos.json`, `rust/src/forms/fluxos/fluxos.rs` | a tela |
+| `rust/src/modulos/fluxos/dados/` | SQLite (`fluxos.db` na pasta de dados do app), um módulo por assunto, SQL com parâmetros |
+| `rust/src/modulos/fluxos/roteamento.rs` | roteador ortogonal (grafo de visibilidade + A*) e os testes com layouts aleatórios |
+| `rust/src/modulos/fluxos/visoes.rs` | visão → cena (nós, layout automático, ligações roteadas) |
+| `rust/src/modulos/fluxos/canvas.rs` | o componente `CanvasFluxos` |
+| `rust/src/modulos/fluxos/comparar.rs` | comparação de propostas |
+| `rust/src/modulos/fluxos/mcp.rs` | o MCP da ferramenta |
+
+## MCP
+- **Desligado por padrão** (`config.mcp_ligado` no SQLite; a aba MCP da tela liga).
+- **Transporte**: stdio, `aura_fetch --mcp-fluxos` (o executável sai com erro se estiver desligado).
+  Sem rede; o transporte 127.0.0.1 fica para o servidor geral do AuraFetch.
+- **Ferramentas**: `listar_projetos`, `ler_projeto`, `listar_visoes`, `ler_visao`, `listar_fluxos`,
+  `ler_fluxo`, `listar_acoes`, `ler_acao`, `listar_propostas`, `criar_rascunho`, `editar_rascunho`,
+  `propor_mudanca`. Nada é aplicado direto: só a tela aceita. Toda chamada (com o resultado ou o
+  erro) vai para a tabela `auditoria`.
+- **Ponto de integração com o servidor MCP geral do AuraFetch** (outra sessão vai criar): use
+  `modulos::fluxos::mcp::Nucleo` — `Nucleo::novo(Banco::abrir(&Banco::caminho_padrao()?)?)` e
+  `nucleo.chamar(nome, args_json) -> Result<Value, String>` para cada ferramenta de
+  `mcp::FERRAMENTAS` (nome, descrição). O `Nucleo` já confere o liga/desliga e grava a auditoria;
+  o servidor geral só registra as ferramentas e repassa. O `ServidorFluxos` (rmcp) continua
+  servindo o stdio sozinho.
+
+## Supply chain (rmcp)
+- `rmcp = "=3.17.1"` (versão travada), `default-features = false`, features `server`, `macros`,
+  `transport-io` (sem HTTP, sem auth, sem reqwest). Licença Apache-2.0, repositório oficial
+  `modelcontextprotocol/rust-sdk`.
+- Sem download: as crates já estavam no cache local do cargo; build com `--offline`. O SHA-256 dos
+  `.crate` de `rmcp` e `rmcp-macros` confere com o `Cargo.lock`.
+- Dependências novas no lock: `darling*`, `dyn-clone`, `futures`, `futures-executor`,
+  `ident_case`, `jiff*`, `pastey`, `ref-cast*`, `schemars` 1.2, `schemars_derive`,
+  `serde_derive_internals`, `strsim`, `tokio-macros`, `unicode-general-category` — todas de
+  autores conhecidos do ecossistema. `cargo audit`/`cargo deny` não estão instalados (pedem
+  download): rodar quando o Eder liberar.
+
+## QA
+O MCP de QA do app (`--features qa`, `AURAFETCH_QA_TOKEN`) ganhou `qa_fluxos`: estado do
+diagrama e as ações `clicar`, `hover` (no + campo), `sair` e `arrastar` (o canvas não é
+acessível pelos cliques comuns).
