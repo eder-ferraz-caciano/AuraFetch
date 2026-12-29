@@ -99,8 +99,10 @@ impl FrmHttp {
             self.memGraphqlVariaveis
                 .set_text(ui, r.graphql_variables.clone().unwrap_or_default());
         }
+        // No form-data o botão acrescenta uma linha "arquivo = @caminho" por arquivo escolhido
         self.edtArquivo.set_visible(ui, binario);
-        self.btnArquivo.set_visible(ui, binario);
+        self.btnArquivo
+            .set_visible(ui, binario || r.body_type == "form-data");
         self.edtArquivo.set_text(
             ui,
             r.binary_file
@@ -124,7 +126,7 @@ impl FrmHttp {
             "form-data" => (
                 pares::escrever_form(&r.form_data),
                 "",
-                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo. # desliga a linha.",
+                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo (o botão Arquivo… acrescenta). Repita a chave para vários arquivos. # desliga a linha.",
                 true,
             ),
             "text" => (
@@ -157,5 +159,34 @@ impl FrmHttp {
         let _ = ui.set_prop(self.memCorpo.id(), "placeholder", dica);
         let _ = ui.set_prop(self.memCorpo.id(), "read_only", !editavel);
         self.memCorpo.set_text(ui, texto);
+    }
+
+    // Form-data: cada arquivo escolhido vira um campo "arquivo" (ou "arquivo2"…) no fim
+    pub(super) fn anexar_arquivos(&mut self, ui: &mut Ui, caminhos: Vec<String>) {
+        if caminhos.is_empty() {
+            return;
+        }
+        let mut texto = self.memCorpo.text(ui);
+        for caminho in &caminhos {
+            if !texto.is_empty() && !texto.ends_with('\n') {
+                texto.push('\n');
+            }
+            texto.push_str(&format!("arquivo = @{caminho}"));
+        }
+        self.memCorpo.set_text(ui, texto.clone());
+        let campos = {
+            let atuais = self
+                .requisicao_atual()
+                .map(|r| r.form_data.clone())
+                .unwrap_or_default();
+            pares::ler_form(&texto, &atuais)
+        };
+        if self.alterar(|r| troca(&mut r.form_data, campos)) {
+            self.agendar_gravacao(ui);
+        }
+        self.log(
+            ui,
+            &format!("Anexado ao form-data: {} arquivo(s).", caminhos.len()),
+        );
     }
 }

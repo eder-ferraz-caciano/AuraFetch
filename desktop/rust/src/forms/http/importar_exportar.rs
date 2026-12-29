@@ -102,6 +102,8 @@ impl FrmHttp {
             Ok(p) => match self.cmbCodigo.item_index(ui) {
                 1 => (intercambio::para_fetch(&p), "javascript"),
                 2 => (intercambio::para_python(&p), "python"),
+                3 => (intercambio::para_axios(&p), "javascript"),
+                4 => (intercambio::para_go(&p), "go"),
                 _ => (intercambio::para_curl(&p), "shell"),
             },
             Err(erro) => (format!("# {erro}"), "shell"),

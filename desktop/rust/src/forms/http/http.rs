@@ -73,6 +73,8 @@ pub struct Data {
     confirmar: Option<Acao>,
     /// Os ids das requisições na lista do histórico, na ordem.
     historico_ids: Vec<String>,
+    /// O resultado dos últimos testes: requisição, título ("Testes: 2 de 3") e linhas.
+    testes: Option<(String, String, String)>,
     /// As linhas do console (as últimas 500).
     console: VecDeque<String>,
     /// A conexão WebSocket aberta e o id da requisição dela.
@@ -440,6 +442,12 @@ impl FrmHttp {
         _sender: crate::generated::OpenDialog,
         value: Vec<String>,
     ) {
+        if self
+            .requisicao_atual()
+            .is_some_and(|r| r.body_type == "form-data")
+        {
+            return self.anexar_arquivos(ui, value);
+        }
         let Some(caminho) = value.into_iter().next() else {
             return;
         };

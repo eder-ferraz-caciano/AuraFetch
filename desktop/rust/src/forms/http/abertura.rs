@@ -25,6 +25,13 @@ impl FrmHttp {
         };
         match armazenamento::carregar(&self.data.arquivo) {
             Ok(mut banco) => {
+                // Cookies de sessão e vencidos não sobrevivem a reabrir o app
+                let agora = crate::modulos::http::cookies::agora();
+                for w in &mut banco.collection {
+                    if let Some(p) = w.workspace_config.as_mut().and_then(|c| c.cookies.as_mut()) {
+                        p.limpar_sessao(agora);
+                    }
+                }
                 // As marcas do chaveiro voltam a ser as senhas e tokens
                 if let Some(aviso) = crate::modulos::http::segredos::ao_carregar(&mut banco) {
                     self.aviso(ui, &format!("⚠ {aviso}"));

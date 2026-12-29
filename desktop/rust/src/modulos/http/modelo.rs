@@ -264,6 +264,9 @@ pub struct ConfigWorkspace {
     /// Os scripts antigos das requisições daqui já viraram Runner.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scripts_convertidos: Option<bool>,
+    /// Os cookies recebidos (os de sessão saem ao abrir o app).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<super::cookies::Pote>,
 }
 
 /// Um nó da árvore: workspace, pasta ou requisição.
@@ -342,6 +345,7 @@ pub fn novo_workspace(nome: &str) -> No {
             history: Vec::new(),
             runner: None,
             scripts_convertidos: None,
+            cookies: None,
         }),
         expanded: Some(true),
         ..No::default()

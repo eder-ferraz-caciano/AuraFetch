@@ -67,6 +67,8 @@ fn snippets() {
     assert_eq!(r.body, "{\"a\":\"it's\"}");
     assert!(para_fetch(&p).contains("\"Content-Type\": \"application/json\""));
     assert!(para_python(&p).contains("requests.request(\"POST\", url"));
+    assert!(para_axios(&p).contains("method: \"POST\""));
+    assert!(para_go(&p).contains("http.NewRequest(\"POST\""));
 }
 
 #[test]
