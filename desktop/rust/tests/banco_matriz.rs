@@ -321,7 +321,20 @@ impl Drop for Limpeza {
         } else {
             ""
         };
-        let _ = admin.execute(&format!("DROP DATABASE IF EXISTS {}{extra}", self.1), &[]);
+        // O DROP DATABASE espera o checkpoint; com o disco ocupado pela carga ele pode passar do
+        // tempo do comando: tenta de novo (o banco descartável tem de sumir antes do próximo)
+        for tentativa in 1..=5 {
+            match admin.execute(&format!("DROP DATABASE IF EXISTS {}{extra}", self.1), &[]) {
+                Ok(_) => break,
+                Err(e) if e.to_string().contains("timeout") && tentativa < 5 => {
+                    eprintln!(
+                        "limpeza: DROP de {} passou do tempo, tentativa {tentativa}",
+                        self.1
+                    );
+                }
+                Err(_) => break,
+            }
+        }
     }
 }
 
@@ -1166,8 +1179,19 @@ fn linhas_diferentes(
                     .cloned()
                     .collect();
                 campos.push((c.nome.clone(), v.to_string()));
-                let x = inserir(fonte, tipo_fonte, ("", &t.nome), &campos).is_ok();
-                let y = inserir(alvo, tipo_alvo, na, &campos).is_ok();
+                let rx = inserir(fonte, tipo_fonte, ("", &t.nome), &campos);
+                let ry = inserir(alvo, tipo_alvo, na, &campos);
+                // Só a recusa por CHECK conta aqui (a de outra coisa, como o valor fora do
+                // intervalo de uma calculada que não foi recriada, já tem o aviso dela)
+                let por_check = |r: &Result<_, String>| {
+                    r.as_ref()
+                        .err()
+                        .is_none_or(|e| e.to_lowercase().contains("check constraint"))
+                };
+                if !por_check(&rx) || !por_check(&ry) {
+                    continue;
+                }
+                let (x, y) = (rx.is_ok(), ry.is_ok());
                 let avisada = t
                     .regras
                     .iter()
@@ -2747,6 +2771,26 @@ fn sortear_pg(s: &mut Sorte) -> String {
             escolhidos.join(", ")
         ));
     }
+    // QA r17: LIKE/ILIKE/ESCAPE/SIMILAR TO (o catálogo devolve ~~, !~~* e like_escape), o
+    // caminho JSON #>>, e a divisão de inteiros (corta as casas) no DEFAULT e na calculada
+    if s.chance(50) {
+        let checks = [
+            "CONSTRAINT ck_like CHECK (s LIKE 'a%' OR s = '')",
+            "CONSTRAINT ck_ilike CHECK (s NOT ILIKE '%zz%')",
+            "CONSTRAINT ck_esc CHECK (s NOT LIKE '%!%%' ESCAPE '!')",
+            "CONSTRAINT ck_sim CHECK (s NOT SIMILAR TO '%(qx|qy)%')",
+            "CONSTRAINT ck_div CHECK (n / 2 < 10)",
+        ];
+        let k = 1 + s.ate(3);
+        let escolhidos = s.varios(&checks, k);
+        let dv = *s.um(&["(7 / 2)", "(-7 / 2)", "(7 / 2.0)"]);
+        sql.push_str(&format!(
+            "CREATE TABLE public.expr2 (id integer PRIMARY KEY, n integer, s text DEFAULT '', j jsonb DEFAULT '{{\"a\": {{\"b\": \"x\"}}}}', \
+             dv numeric DEFAULT {dv}, di integer DEFAULT (9 / 4), c_j text GENERATED ALWAYS AS (j #>> '{{a,b}}') STORED, \
+             c_div integer GENERATED ALWAYS AS (n / 3) STORED, {});\n",
+            escolhidos.join(", ")
+        ));
+    }
     if s.chance(40) {
         sql.push_str(
             "CREATE TABLE public.\"key\" (\"group\" integer PRIMARY KEY, \"desc\" text DEFAULT 'x', \"order\" integer, \"interval\" integer DEFAULT 0 CHECK (\"interval\" >= 0), \"select\" boolean DEFAULT false);\n",
@@ -3040,6 +3084,26 @@ fn sortear_my(s: &mut Sorte) -> String {
             "CREATE TABLE `expr` (`id` INT NOT NULL, `nivel` INT DEFAULT 0, `status` VARCHAR(10) DEFAULT 'baixo', `estado` CHAR(1) DEFAULT 'A', \
              `preco` INT DEFAULT 0, `nome` VARCHAR(20) DEFAULT '', `dia` DATE DEFAULT {padrao_dia}, `expira` DATETIME DEFAULT {padrao_expira}, \
              `j` JSON DEFAULT (JSON_OBJECT('tipo', 'a')), `tipo` VARCHAR(10) AS (`j`->>'$.tipo') STORED, PRIMARY KEY (`id`), {});\n",
+            escolhidos.join(", ")
+        ));
+    }
+    // QA r17: o `/` do MySQL sempre dá decimal (DEFAULT e calculada), o DIV, o ^, o LIKE com
+    // ESCAPE e o texto da collation _ci (LIKE, =, <>, IN sem diferenciar caixa)
+    if s.chance(50) {
+        let checks = [
+            "CONSTRAINT `ck_nl` CHECK (`s` NOT LIKE 'zz%')",
+            "CONSTRAINT `ck_ne` CHECK (`s` <> 'abc')",
+            "CONSTRAINT `ck_esc` CHECK (`s` NOT LIKE '%!%%' ESCAPE '!')",
+            "CONSTRAINT `ck_in2` CHECK (`s` NOT IN ('qq', 'Rr'))",
+            "CONSTRAINT `ck_div2` CHECK (`n` IS NULL OR `n` DIV 2 * 2 = `n` OR `n` / 2 > 0)",
+        ];
+        let k = 1 + s.ate(3);
+        let escolhidos = s.varios(&checks, k);
+        let dv = *s.um(&["(5 / 2)", "(-7 / 2)", "(7 DIV 2)"]);
+        sql.push_str(&format!(
+            "CREATE TABLE `expr2` (`id` INT NOT NULL, `n` INT, `s` VARCHAR(20) DEFAULT '', `dv` DECIMAL(10,4) DEFAULT {dv}, \
+             `g_div` DECIMAL(20,6) AS (`n` / 3) STORED, `g_idiv` INT AS (`n` DIV 3) STORED, `g_xor` BIGINT AS (`n` ^ 1) STORED, \
+             PRIMARY KEY (`id`), {});\n",
             escolhidos.join(", ")
         ));
     }

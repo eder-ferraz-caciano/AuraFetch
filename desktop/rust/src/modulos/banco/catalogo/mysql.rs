@@ -199,8 +199,8 @@ fn sem_charset_no_cast(texto: &str) -> String {
 }
 
 /// O texto de expressão do catálogo do MySQL no jeito que o resto do app lê: sem o `\'` e o
-/// `_utf8mb4'...'` do information_schema, nomes sem crase (aspas duplas se precisam) e o
-/// `DIV` como `/` (o DDL volta a escrever DIV quando os dois lados são inteiros).
+/// `_utf8mb4'...'` do information_schema e nomes sem crase (aspas duplas se precisam). O `DIV`
+/// fica: no MySQL o `/` sempre dá decimal, e os dois não se confundem.
 pub fn normalizar(bruto: &str) -> String {
     use sqlparser::dialect::MySqlDialect;
     use sqlparser::tokenizer::{Token, Tokenizer};
@@ -268,9 +268,6 @@ pub fn normalizar(bruto: &str) -> String {
                     saida.push_str(&format!("\"{}\"", w.value.replace('"', "\"\"")));
                 }
             }
-            Token::Word(w) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case("div") => {
-                saida.push('/')
-            }
             Token::SingleQuotedString(t) => saida.push_str(&format!("'{}'", t.replace('\'', "''"))),
             outro => saida.push_str(&outro.to_string()),
         }
@@ -303,7 +300,7 @@ mod testes {
     #[test]
     fn texto_do_catalogo_do_mysql() {
         assert_eq!(normalizar("_utf8mb4\\'em aberto\\'"), "'em aberto'");
-        assert_eq!(normalizar("(`qtd` DIV 2)"), "(qtd / 2)");
+        assert_eq!(normalizar("(`qtd` DIV 2)"), "(qtd DIV 2)");
         assert_eq!(normalizar("(`Preço` * `qtd`)"), "(\"Preço\" * qtd)");
         assert_eq!(normalizar("(`qtd` >= 0)"), "(qtd >= 0)");
         assert_eq!(normalizar("_utf8mb4'it''s'"), "'it''s'");

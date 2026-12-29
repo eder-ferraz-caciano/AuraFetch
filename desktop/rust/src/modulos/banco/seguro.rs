@@ -167,6 +167,9 @@ const FUNCOES: &[&str] = &[
     "json_build_array",
     "to_jsonb",
     "regexp_like",
+    // O ESCAPE do LIKE e o SIMILAR TO como o catálogo do Postgres os devolve
+    "like_escape",
+    "similar_to_escape",
     // As IMMUTABLE padrão do Postgres que aparecem em colunas calculadas lidas do catálogo
     "initcap",
     "replace",
@@ -296,6 +299,14 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
             | Token::HexStringLiteral(_) => true,
             // O -> / ->> do JSON (a chave é texto, conferido como os outros)
             Token::Arrow | Token::LongArrow => true,
+            // O LIKE/ILIKE como o catálogo do Postgres o devolve (`~~`, `!~~*`) e o caminho
+            // JSON (`#>`, `#>>`)
+            Token::DoubleTilde
+            | Token::DoubleTildeAsterisk
+            | Token::ExclamationMarkDoubleTilde
+            | Token::ExclamationMarkDoubleTildeAsterisk
+            | Token::HashArrow
+            | Token::HashLongArrow => true,
             Token::StringConcat
             | Token::LParen
             | Token::RParen
@@ -307,7 +318,10 @@ fn fichas_com(texto: &str, d: Dialeto, barra: bool) -> Result<Vec<Token>, String
             _ => false,
         };
         if !ok {
-            return Err(format!("o símbolo {f} não vale aqui"));
+            return Err(format!(
+                "o símbolo {} não vale aqui",
+                forma_do_usuario(&f.to_string())
+            ));
         }
         // No MySQL a barra invertida escapa a aspa: o texto poderia continuar depois dela
         if d == Dialeto::Mysql
@@ -598,7 +612,10 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                 conferir(expr, d, uso)
             }
             UnaryOperator::Not if logica => conferir(expr, d, uso),
-            _ => Err(format!("o operador {op} não vale aqui")),
+            _ => Err(format!(
+                "o operador {} não vale aqui",
+                forma_do_usuario(&op.to_string())
+            )),
         },
         Expr::BinaryOp { left, op, right } => {
             let aritmetica = matches!(
@@ -618,6 +635,9 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                     | BinaryOperator::PGBitwiseShiftRight
                     | BinaryOperator::Arrow
                     | BinaryOperator::LongArrow
+                    | BinaryOperator::HashArrow
+                    | BinaryOperator::HashLongArrow
+                    | BinaryOperator::BitwiseXor
             );
             let comparacao = matches!(
                 op,
@@ -635,9 +655,16 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
                     | BinaryOperator::PGRegexIMatch
                     | BinaryOperator::PGRegexNotMatch
                     | BinaryOperator::PGRegexNotIMatch
+                    | BinaryOperator::PGLikeMatch
+                    | BinaryOperator::PGILikeMatch
+                    | BinaryOperator::PGNotLikeMatch
+                    | BinaryOperator::PGNotILikeMatch
             );
             if !(aritmetica || (logica && comparacao)) {
-                return Err(format!("o operador {op} não vale aqui"));
+                return Err(format!(
+                    "o operador {} não vale aqui",
+                    forma_do_usuario(&op.to_string())
+                ));
             }
             conferir(left, d, uso)?;
             conferir(right, d, uso)
@@ -750,18 +777,21 @@ fn conferir(e: &mut Expr, d: Dialeto, uso: Uso) -> Result<(), String> {
         Expr::Like {
             expr,
             pattern,
-            escape_char: None,
+            escape_char,
             any: false,
             ..
         }
         | Expr::ILike {
             expr,
             pattern,
-            escape_char: None,
+            escape_char,
             any: false,
             ..
         } if logica => {
             conferir(expr, d, uso)?;
+            if let Some(e) = escape_char {
+                conferir(e, d, uso)?;
+            }
             conferir(pattern, d, uso)
         }
         Expr::AnyOp {
@@ -2787,4 +2817,18 @@ mod testes_r13 {
         );
         assert!(com_papeis("GRANT SELECT ON TABLE t TO ", &["$aurafetch$".into()], "").is_err());
     }
+}
+
+// O operador interno do catálogo do Postgres na forma SQL que o usuário escreveu
+pub fn forma_do_usuario(op: &str) -> String {
+    match op {
+        "~~" => "LIKE",
+        "!~~" => "NOT LIKE",
+        "~~*" => "ILIKE",
+        "!~~*" => "NOT ILIKE",
+        "#>" => "#> (caminho JSON)",
+        "#>>" => "#>> (caminho JSON como texto)",
+        outro => outro,
+    }
+    .to_string()
 }

@@ -185,6 +185,10 @@ impl Tradutor<'_> {
                     | BinaryOperator::PGRegexIMatch
                     | BinaryOperator::PGRegexNotMatch
                     | BinaryOperator::PGRegexNotIMatch
+                    | BinaryOperator::PGLikeMatch
+                    | BinaryOperator::PGILikeMatch
+                    | BinaryOperator::PGNotLikeMatch
+                    | BinaryOperator::PGNotILikeMatch
             ),
             Expr::UnaryOp {
                 op: UnaryOperator::Not,
@@ -202,6 +206,7 @@ impl Tradutor<'_> {
             | Expr::Between { .. }
             | Expr::Like { .. }
             | Expr::ILike { .. }
+            | Expr::SimilarTo { .. }
             | Expr::RLike { .. }
             | Expr::AnyOp { .. }
             | Expr::AllOp { .. } => true,
@@ -246,7 +251,15 @@ impl Tradutor<'_> {
                 UnaryOperator::Not => format!("NOT {}", self.expr(expr)?),
                 UnaryOperator::Minus => format!("-{}", self.expr(expr)?),
                 UnaryOperator::Plus => format!("+{}", self.expr(expr)?),
-                outro => return Err(nao(&format!("o operador {outro}"), para)),
+                outro => {
+                    return Err(nao(
+                        &format!(
+                            "o operador {}",
+                            super::seguro::forma_do_usuario(&outro.to_string())
+                        ),
+                        para,
+                    ));
+                }
             },
             Expr::IsNull(x) => format!("{} IS NULL", self.expr(x)?),
             Expr::IsNotNull(x) => format!("{} IS NOT NULL", self.expr(x)?),
@@ -266,6 +279,28 @@ impl Tradutor<'_> {
                     format!("{} IS NOT DISTINCT FROM {}", self.expr(a)?, self.expr(b)?)
                 }
             },
+            // MySQL (collation _ci) → Postgres: o IN de texto sem diferenciar caixa
+            Expr::In {
+                expr,
+                target: InTarget::List(lista),
+                negated,
+                ..
+            } if self.de == Dialeto::Mysql
+                && para == Dialeto::Postgres
+                && self.texto_ci(expr)
+                && lista.iter().all(eh_texto) =>
+            {
+                format!(
+                    "lower({}) {}IN ({})",
+                    self.expr(expr)?,
+                    if *negated { "NOT " } else { "" },
+                    lista
+                        .iter()
+                        .map(|x| self.expr(x).map(|t| format!("lower({t})")))
+                        .collect::<Result<Vec<_>, _>>()?
+                        .join(", ")
+                )
+            }
             Expr::In {
                 expr,
                 target: InTarget::List(lista),
@@ -294,33 +329,28 @@ impl Tradutor<'_> {
                 any: false,
                 expr,
                 pattern,
-                escape_char: None,
-            } => format!(
-                "{} {}LIKE {}",
-                self.expr(expr)?,
-                if *negated { "NOT " } else { "" },
-                self.expr(pattern)?
-            ),
+                escape_char,
+            } => self.like(expr, pattern, escape_char.as_deref(), *negated, false)?,
             Expr::ILike {
                 negated,
                 any: false,
                 expr,
                 pattern,
+                escape_char,
+            } => self.like(expr, pattern, escape_char.as_deref(), *negated, true)?,
+            // SIMILAR TO: só no Postgres
+            Expr::SimilarTo {
+                negated,
+                expr,
+                pattern,
                 escape_char: None,
-            } => match para {
-                Dialeto::Postgres => format!(
-                    "{} {}ILIKE {}",
-                    self.expr(expr)?,
-                    if *negated { "NOT " } else { "" },
-                    self.expr(pattern)?
-                ),
-                Dialeto::Mysql => format!(
-                    "LOWER({}) {}LIKE LOWER({})",
-                    self.expr(expr)?,
-                    if *negated { "NOT " } else { "" },
-                    self.expr(pattern)?
-                ),
-            },
+            } if self.mesmo() && para == Dialeto::Postgres => format!(
+                "{} {}SIMILAR TO {}",
+                self.expr(expr)?,
+                if *negated { "NOT " } else { "" },
+                self.expr(pattern)?
+            ),
+            Expr::SimilarTo { .. } => return Err(nao("o SIMILAR TO", para)),
             // REGEXP do MySQL: sem caixa na collation _ci (a padrão), com caixa na _bin/_cs
             Expr::RLike {
                 negated,
@@ -444,6 +474,33 @@ impl Tradutor<'_> {
     fn binario(&self, l: &Expr, op: &BinaryOperator, r: &Expr) -> Result<String, String> {
         let para = self.para;
         use BinaryOperator as B;
+        // O LIKE/ILIKE como o catálogo do Postgres o devolve (`~~`, `!~~*`)
+        if matches!(
+            op,
+            B::PGLikeMatch | B::PGILikeMatch | B::PGNotLikeMatch | B::PGNotILikeMatch
+        ) {
+            return self.like(
+                l,
+                r,
+                None,
+                matches!(op, B::PGNotLikeMatch | B::PGNotILikeMatch),
+                matches!(op, B::PGILikeMatch | B::PGNotILikeMatch),
+            );
+        }
+        // MySQL (collation _ci) → Postgres: o = / <> de texto sem diferenciar caixa
+        if self.de == Dialeto::Mysql
+            && para == Dialeto::Postgres
+            && matches!(op, B::Eq | B::NotEq)
+            && (self.texto_ci(l) && (eh_texto(r) || self.texto_ci(r))
+                || self.texto_ci(r) && eh_texto(l))
+        {
+            return Ok(format!(
+                "lower({}) {} lower({})",
+                self.expr(l)?,
+                if *op == B::Eq { "=" } else { "<>" },
+                self.expr(r)?
+            ));
+        }
         // Booleano comparado com 0/1 (o MySQL guarda booleano como número): no Postgres, a
         // própria condição
         if para == Dialeto::Postgres
@@ -492,12 +549,11 @@ impl Tradutor<'_> {
         if !simples.is_empty() {
             return Ok(format!("{a} {simples} {b}"));
         }
-        // A divisão de dois inteiros corta as casas (o `/` do Postgres; o DIV do MySQL, que o
-        // catálogo lê como `/`); a de decimais não
+        // A divisão: no Postgres inteiro / inteiro corta as casas (o DIV do MySQL); no MySQL o
+        // `/` sempre dá decimal
         let inteira = matches!(op, B::Divide) && self.inteiro_tipado(l) && self.inteiro_tipado(r);
         Ok(match (op, self.de, para) {
-            (B::Divide, _, Dialeto::Mysql) if inteira => format!("{a} DIV {b}"),
-            (B::Divide, _, Dialeto::Postgres) if inteira => format!("{a} / {b}"),
+            (B::Divide, Dialeto::Postgres, Dialeto::Mysql) if inteira => format!("{a} DIV {b}"),
             (B::Divide, d, p) if d == p => format!("{a} / {b}"),
             (B::Divide, Dialeto::Mysql, Dialeto::Postgres) => {
                 format!("CAST({a} AS numeric) / {b}")
@@ -506,8 +562,14 @@ impl Tradutor<'_> {
                 return Err("tem divisão de decimais, que muda de escala (o MySQL arredonda pelo div_precision_increment); reescreva com cast".into());
             }
             (B::MyIntegerDivide, Dialeto::Mysql, Dialeto::Mysql) => format!("{a} DIV {b}"),
+            // O DIV: entre inteiros, o `/` do Postgres faz igual (corta para o zero)
+            (B::MyIntegerDivide, Dialeto::Mysql, Dialeto::Postgres)
+                if self.inteiro_tipado(l) && self.inteiro_tipado(r) =>
+            {
+                format!("{a} / {b}")
+            }
             (B::MyIntegerDivide, Dialeto::Mysql, Dialeto::Postgres) => {
-                format!("div({a}, {b})")
+                format!("trunc(CAST({a} AS numeric) / {b})")
             }
             (B::StringConcat, Dialeto::Postgres, Dialeto::Postgres) => format!("{a} || {b}"),
             (B::StringConcat, Dialeto::Postgres, Dialeto::Mysql) => format!("CONCAT({a}, {b})"),
@@ -532,8 +594,53 @@ impl Tradutor<'_> {
                 )
             }
             (B::Arrow | B::LongArrow, d, p) if d == p => format!("{a} {op} {b}"),
+            // O ou exclusivo bit a bit: no mesmo banco; entre os dois o resultado muda (o do
+            // MySQL é sem sinal), então fica de fora
+            (B::BitwiseXor, Dialeto::Mysql, Dialeto::Mysql) => format!("{a} ^ {b}"),
+            (B::PGBitwiseXor, Dialeto::Postgres, Dialeto::Postgres) => format!("{a} # {b}"),
+            (B::BitwiseXor | B::PGBitwiseXor, _, _) => {
+                return Err(nao(
+                    "o ou exclusivo bit a bit (^ no MySQL, # no Postgres)",
+                    para,
+                ));
+            }
+            // O caminho JSON (`#>`, `#>>`) do Postgres
+            (B::HashArrow | B::HashLongArrow, Dialeto::Postgres, Dialeto::Postgres) => {
+                format!("{a} {op} {b}")
+            }
+            (B::HashArrow | B::HashLongArrow, Dialeto::Postgres, Dialeto::Mysql) => {
+                let caminho = match r {
+                    Expr::Value(v) => match &v.value {
+                        Value::SingleQuotedString(t) => caminho_de_array(t),
+                        _ => None,
+                    },
+                    Expr::Cast { expr, .. } => match &**expr {
+                        Expr::Value(v) => match &v.value {
+                            Value::SingleQuotedString(t) => caminho_de_array(t),
+                            _ => None,
+                        },
+                        _ => None,
+                    },
+                    _ => None,
+                }
+                .ok_or_else(|| nao("o #> com caminho calculado", para))?;
+                let extrai = format!("JSON_EXTRACT({a}, {})", self.texto(&caminho)?);
+                if *op == B::HashLongArrow {
+                    format!("JSON_UNQUOTE({extrai})")
+                } else {
+                    extrai
+                }
+            }
             (B::Arrow | B::LongArrow, _, _) => self.json(l, op, r)?,
-            (outro, _, _) => return Err(nao(&format!("o operador {outro}"), para)),
+            (outro, _, _) => {
+                return Err(nao(
+                    &format!(
+                        "o operador {}",
+                        super::seguro::forma_do_usuario(&outro.to_string())
+                    ),
+                    para,
+                ));
+            }
         })
     }
 
@@ -651,6 +758,7 @@ impl Tradutor<'_> {
                 ) && self.inteiro_tipado(left)
                     && self.inteiro_tipado(right)
                     || matches!(op, BinaryOperator::Divide)
+                        && self.de == Dialeto::Postgres
                         && self.inteiro_tipado(left)
                         && self.inteiro_tipado(right)
             }
@@ -679,6 +787,59 @@ impl Tradutor<'_> {
                 .iter()
                 .any(|p| t.starts_with(p))
             })
+    }
+
+    // O campo de texto que, no MySQL, não diferencia caixa (a collation padrão, _ci)
+    fn texto_ci(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Nested(x) => self.texto_ci(x),
+            Expr::Identifier(i) => self.campo_texto(&i.value) && !self.collation_com_caixa(e),
+            _ => false,
+        }
+    }
+
+    // LIKE/ILIKE (com ou sem ESCAPE, e o like_escape() do catálogo do Postgres) em cada destino
+    fn like(
+        &self,
+        e: &Expr,
+        p: &Expr,
+        escape: Option<&Expr>,
+        negado: bool,
+        sem_caixa: bool,
+    ) -> Result<String, String> {
+        let (p, escape) = match (p, escape) {
+            (Expr::Function(f), None) if nome_funcao(f) == "like_escape" => {
+                match argumentos(f).as_deref() {
+                    Some([padrao, esc]) => (*padrao, Some(*esc)),
+                    _ => return Err(nao("o like_escape()", self.para)),
+                }
+            }
+            _ => (p, escape),
+        };
+        let a = self.expr(e)?;
+        let b = self.expr(p)?;
+        let esc = escape
+            .map(|x| self.expr(x).map(|t| format!(" ESCAPE {t}")))
+            .transpose()?
+            .unwrap_or_default();
+        let nao_txt = if negado { "NOT " } else { "" };
+        Ok(match self.para {
+            Dialeto::Postgres => {
+                // O LIKE do MySQL (collation _ci) não diferencia caixa: no Postgres é ILIKE
+                let sem_caixa =
+                    sem_caixa || self.de == Dialeto::Mysql && !self.collation_com_caixa(e);
+                format!(
+                    "{a} {nao_txt}{}LIKE {b}{esc}",
+                    if sem_caixa { "I" } else { "" }
+                )
+            }
+            Dialeto::Mysql if self.mesmo() => format!("{a} {nao_txt}LIKE {b}{esc}"),
+            Dialeto::Mysql if sem_caixa => format!("LOWER({a}) {nao_txt}LIKE LOWER({b}){esc}"),
+            // O LIKE do Postgres diferencia caixa; o do MySQL (_ci) não: compara os bytes
+            Dialeto::Mysql => {
+                format!("CAST({a} AS BINARY) {nao_txt}LIKE CAST({b} AS BINARY){esc}")
+            }
+        })
     }
 
     // O campo da expressão tem collation que diferencia caixa (_bin, _cs)
@@ -1095,6 +1256,49 @@ fn sem_cast_de_texto(e: &Expr, literal: bool) -> Expr {
         },
         _ => e.clone(),
     }
+}
+
+// Os argumentos simples de uma função
+fn argumentos(f: &Function) -> Option<Vec<&Expr>> {
+    let FunctionArguments::List(l) = &f.args else {
+        return None;
+    };
+    l.args
+        .iter()
+        .map(|a| match a {
+            FunctionArg::Unnamed(FunctionArgExpr::Expr(x)) => Some(x),
+            _ => None,
+        })
+        .collect()
+}
+
+// Um texto entre aspas (com ou sem cast para texto)
+fn eh_texto(e: &Expr) -> bool {
+    match e {
+        Expr::Nested(x) => eh_texto(x),
+        Expr::Cast { expr, .. } => eh_texto(expr),
+        Expr::Value(v) => matches!(v.value, Value::SingleQuotedString(_)),
+        _ => false,
+    }
+}
+
+// '{a,b,0}' (o caminho do #> do Postgres) → '$.a.b[0]'
+fn caminho_de_array(t: &str) -> Option<String> {
+    let dentro = t.trim().strip_prefix('{')?.strip_suffix('}')?;
+    let mut caminho = String::from("$");
+    for parte in dentro.split(',').map(str::trim) {
+        if parte.is_empty() {
+            return None;
+        }
+        if parte.chars().all(|c| c.is_ascii_digit()) {
+            caminho.push_str(&format!("[{parte}]"));
+        } else if simples(parte) {
+            caminho.push_str(&format!(".{parte}"));
+        } else {
+            return None;
+        }
+    }
+    Some(caminho)
 }
 
 fn eh_case(e: &Expr) -> bool {

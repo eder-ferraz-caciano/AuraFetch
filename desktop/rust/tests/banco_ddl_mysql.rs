@@ -324,7 +324,11 @@ fn ddl_roda_no_mysql_e_o_catalogo_le_de_volta() {
         animal.coluna("total")
     );
     assert!(
-        animal.coluna("metade").unwrap().gerada.contains("qtd / 2"),
+        animal
+            .coluna("metade")
+            .unwrap()
+            .gerada
+            .contains("qtd DIV 2"),
         "{:?}",
         animal.coluna("metade")
     );

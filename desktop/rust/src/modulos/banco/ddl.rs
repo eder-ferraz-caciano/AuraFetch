@@ -2264,51 +2264,50 @@ impl Contexto<'_> {
                         })
                     };
                     // Do próprio MySQL: vai como veio (conferida); do Postgres, só o que traduz
-                    // (o catálogo lê o DIV como `/`: o tradutor o devolve; o que ele não
-                    // traduz, do próprio MySQL, vai como veio)
-                    let traduzida =
-                        seguro::expressao(gerada, Dialeto::Postgres, seguro::Uso::Campos(&campos))
-                            .and_then(|_| {
-                                if tabela
-                                    .colunas
-                                    .iter()
-                                    .any(|k| auto(&k.nome) && usa_campo(gerada, &k.nome))
-                                {
-                                    return Err(
-                                        "usa o campo AUTO_INCREMENT; o MySQL recusa, erro 3109"
-                                            .to_string(),
-                                    );
-                                }
-                                // Do MySQL: relida e reescrita com os nomes entre crases
-                                if self.origem() == Some(Dialeto::Mysql) {
-                                    return traducao::traduzir(
-                                        gerada,
-                                        Dialeto::Mysql,
-                                        dialeto,
-                                        tabela,
-                                        traducao::Uso::Calculada,
-                                    )
-                                    .or_else(|_| gerada_mysql(gerada, tabela, &auto));
-                                }
-                                traducao::traduzir(
-                                    gerada,
-                                    Dialeto::Postgres,
-                                    dialeto,
-                                    tabela,
-                                    traducao::Uso::Calculada,
-                                )
-                                .or_else(|_| gerada_mysql(gerada, tabela, &auto))
-                            })
-                            .and_then(|e| {
-                                seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos))
-                            })
-                            .or_else(|e| {
-                                if self.origem() == Some(Dialeto::Mysql) {
-                                    seguro::expressao(gerada, dialeto, seguro::Uso::Campos(&campos))
-                                } else {
-                                    Err(e)
-                                }
-                            });
+                    // (o que o tradutor não traduz, do próprio MySQL, vai como veio)
+                    let traduzida = seguro::expressao(
+                        gerada,
+                        self.origem().unwrap_or(Dialeto::Postgres),
+                        seguro::Uso::Campos(&campos),
+                    )
+                    .and_then(|_| {
+                        if tabela
+                            .colunas
+                            .iter()
+                            .any(|k| auto(&k.nome) && usa_campo(gerada, &k.nome))
+                        {
+                            return Err(
+                                "usa o campo AUTO_INCREMENT; o MySQL recusa, erro 3109".to_string()
+                            );
+                        }
+                        // Do MySQL: relida e reescrita com os nomes entre crases
+                        if self.origem() == Some(Dialeto::Mysql) {
+                            return traducao::traduzir(
+                                gerada,
+                                Dialeto::Mysql,
+                                dialeto,
+                                tabela,
+                                traducao::Uso::Calculada,
+                            )
+                            .or_else(|_| gerada_mysql(gerada, tabela, &auto));
+                        }
+                        traducao::traduzir(
+                            gerada,
+                            Dialeto::Postgres,
+                            dialeto,
+                            tabela,
+                            traducao::Uso::Calculada,
+                        )
+                        .or_else(|_| gerada_mysql(gerada, tabela, &auto))
+                    })
+                    .and_then(|e| seguro::expressao(&e, dialeto, seguro::Uso::Campos(&campos)))
+                    .or_else(|e| {
+                        if self.origem() == Some(Dialeto::Mysql) {
+                            seguro::expressao(gerada, dialeto, seguro::Uso::Campos(&campos))
+                        } else {
+                            Err(e)
+                        }
+                    });
                     match traduzida {
                         Ok(expr) => {
                             // O numeric sem casas do Postgres vira DECIMAL(65,30): a calculada que
@@ -2469,10 +2468,11 @@ impl Contexto<'_> {
                             padrao_array_mysql(padrao, &c.tipo)
                         } else {
                             // Intervalo e data ± dias: só pela árvore (tirar o cast mudaria o valor)
-                            let com_intervalo = regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]")
-                                .is_ok_and(|r| r.is_match(padrao));
+                            // (e a divisão: no Postgres a de inteiros corta as casas, no MySQL não)
+                            let com_intervalo = regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]|/")
+                                .is_ok_and(|r| r.is_match(&fora_de_texto(padrao)));
                             if com_intervalo {
-                                traducao::traduzir(padrao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Padrao)
+                                traducao::traduzir(padrao, self.origem().unwrap_or(Dialeto::Postgres), dialeto, tabela, traducao::Uso::Padrao)
                                     .ok()
                                     .map(|e| format!("({e})"))
                             } else {
@@ -3834,6 +3834,20 @@ fn ao_atualizar_valido(texto: &str) -> Option<String> {
 
 // O default no Postgres: o que é do MySQL ganha o nome de lá (curdate, uuid, 0x…, o 1 do
 // boolean); None quando não tem equivalente
+// O texto sem o que está entre aspas simples (para procurar operadores)
+fn fora_de_texto(v: &str) -> String {
+    let mut saida = String::new();
+    let mut dentro = false;
+    for c in v.chars() {
+        if c == '\'' {
+            dentro = !dentro;
+        } else if !dentro {
+            saida.push(c);
+        }
+    }
+    saida
+}
+
 // Número, texto entre aspas simples, ou true/false/null: vai sem tradução
 fn literal_simples(v: &str) -> bool {
     let v = v.trim();
@@ -4166,7 +4180,12 @@ impl Tradutor<'_> {
                     let funcao = nome.to_lowercase();
                     if !FUNCOES_SEGURAS.contains(&funcao.as_str()) {
                         return Err(format!(
-                            "usa {nome}(), que não está entre as funções traduzidas (COALESCE, UPPER, LOWER)"
+                            "usa {nome}(), que não está entre as funções traduzidas ({})",
+                            FUNCOES_SEGURAS
+                                .iter()
+                                .map(|f| f.to_uppercase())
+                                .collect::<Vec<_>>()
+                                .join(", ")
                         ));
                     }
                     self.i += 1;

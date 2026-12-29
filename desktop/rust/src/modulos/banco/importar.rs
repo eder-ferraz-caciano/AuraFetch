@@ -47,7 +47,13 @@ fn nome_de_check(nome: String) -> String {
 
 // Guarda um aviso da importação
 fn avisar(texto: String) {
-    AVISOS.with(|a| a.borrow_mut().push(texto));
+    // (o mesmo aviso uma vez só: o texto é lido mais de uma vez)
+    AVISOS.with(|a| {
+        let mut a = a.borrow_mut();
+        if !a.contains(&texto) {
+            a.push(texto);
+        }
+    });
 }
 
 // O começo de um comando, para o aviso (as primeiras palavras)
@@ -206,6 +212,20 @@ fn sem_delimitador(sql: &str) -> String {
         let comando = std::mem::take(&mut atual);
         let pedacos = tokens(&comando, true).unwrap_or_default();
         let tipo = tipo_de_rotina(&pedacos);
+        // Um comando comum (CREATE TABLE) com outro DELIMITER: sem `;` fora dos textos, vale
+        // igual com o `;`
+        let corpo = comando.trim_end().trim_end_matches(delimitador.as_str());
+        let simples = tipo.is_none()
+            && matches!(pedacos.first(), Some(Pedaco::Palavra(p)) if p.eq_ignore_ascii_case("create"))
+            && !tokens(corpo, true)
+                .unwrap_or_default()
+                .contains(&Pedaco::Simbolo(';'))
+            && !corpo.trim().is_empty();
+        if simples {
+            saida.push_str(corpo);
+            saida.push_str(";\n");
+            continue;
+        }
         match tipo {
             Some((rotulo, nome)) => fora.entry(rotulo).or_default().push(nome),
             None if comando
@@ -216,13 +236,7 @@ fn sem_delimitador(sql: &str) -> String {
             None => fora
                 .entry("comandos com outro DELIMITER")
                 .or_default()
-                .push(
-                    comando
-                        .split_whitespace()
-                        .take(6)
-                        .collect::<Vec<_>>()
-                        .join(" "),
-                ),
+                .push(resumo(&pedacos)),
         }
     }
     saida.push_str(&atual);
@@ -2751,6 +2765,9 @@ fn unario_antes(saida: &str) -> bool {
     sem.trim_end().is_empty() || sem.trim_end().ends_with(['(', ','])
 }
 
+// A versão do MySQL de destino: um `/*!NNNNN */` acima dela é comentário
+const VERSAO_MYSQL: u64 = 80400;
+
 // Divide o SQL em pedaços, sem comentários (`--`, `/* */`, `#` do MySQL). `mysql`: a barra
 // escapa dentro do texto e o `#` abre comentário (no Postgres não, fora do E'...')
 fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
@@ -2763,8 +2780,35 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
         let ch = c[i];
         if mysql && ch == '/' && c.get(i + 1) == Some(&'*') && c.get(i + 2) == Some(&'!') {
             i += 3;
+            let inicio = i;
             while i < c.len() && c[i].is_ascii_digit() {
                 i += 1;
+            }
+            let versao: u64 = c[inicio..i].iter().collect::<String>().parse().unwrap_or(0);
+            // O trecho é ignorado (como comentário) quando é de versão acima da 8.4 (o MySQL
+            // de destino não roda) ou quando começa definições novas com `,` (o mysqldump não
+            // escreve assim, e um trecho inválido não pode virar coluna)
+            let resto: String = c[i..].iter().take_while(|x| x.is_whitespace()).collect();
+            let comeca_com_virgula = c.get(i + resto.chars().count()) == Some(&',');
+            if versao > VERSAO_MYSQL || comeca_com_virgula {
+                let mut fim = i;
+                while fim + 1 < c.len() && !(c[fim] == '*' && c[fim + 1] == '/') {
+                    fim += 1;
+                }
+                let trecho: String = c[i..fim.min(c.len())].iter().collect();
+                let trecho: String = trecho.split_whitespace().collect::<Vec<_>>().join(" ");
+                let trecho: String = trecho.chars().take(60).collect();
+                avisar(format!(
+                    "o trecho /*!{versao} {} */ foi ignorado ({})",
+                    trecho.replace("*/", "* /"),
+                    if versao > VERSAO_MYSQL {
+                        "a versão é maior que a do MySQL 8.4, que o trata como comentário"
+                    } else {
+                        "começa com vírgula, acrescentando definições que o diagrama não confere"
+                    }
+                ));
+                i = fim + 2;
+                continue;
             }
             versionados += 1;
         } else if versionados > 0 && ch == '*' && c.get(i + 1) == Some(&'/') {
@@ -2940,6 +2984,41 @@ mod testes {
         assert!(
             avisos.contains("procedimentos (PROCEDURE)") && avisos.contains("pr"),
             "{avisos}"
+        );
+    }
+
+    // `/*!NNNNN */` acima da 8.4 ou começando com vírgula é ignorado (avisado); o DELIMITER
+    // `;;` com um CREATE TABLE comum mantém a tabela (QA r17)
+    #[test]
+    fn versionado_por_versao_e_delimiter_de_tabela() {
+        let v01 = "-- MySQL dump\nCREATE TABLE `t` (\n  `a` int /*!99999 , `fantasma` int */,\n  `b` int /* , `comum` int */,\n  `c` varchar(5) DEFAULT _binary'ab'\n) ENGINE=InnoDB;\n";
+        let i = importar(v01, "x").unwrap();
+        let nomes: Vec<&str> = i.diagrama.tabelas[0]
+            .colunas
+            .iter()
+            .map(|c| c.nome.as_str())
+            .collect();
+        assert_eq!(nomes, ["a", "b", "c"]);
+        assert!(
+            i.diagrama.avisos.iter().any(|a| a.contains("/*!99999")),
+            "{:?}",
+            i.diagrama.avisos
+        );
+        let m05 = "-- MySQL dump\n/*!40101 SET NAMES utf8 */;\n/*!50001 DROP TABLE qa17_sentinela */;\nCREATE TABLE `t` (\n  `a` int /*!80000 , DROP TABLE qa17_sentinela */\n) ENGINE=InnoDB;\n";
+        let i = importar(m05, "x").unwrap();
+        let nomes: Vec<&str> = i.diagrama.tabelas[0]
+            .colunas
+            .iter()
+            .map(|c| c.nome.as_str())
+            .collect();
+        assert_eq!(nomes, ["a"]);
+        let m08 = "-- MySQL dump\nDELIMITER ;;\nCREATE TABLE `t` (`a` varchar(9) DEFAULT 'x;;DROP TABLE qa17_sentinela;;')\n;;\nDELIMITER ;\nCREATE TABLE `u` (`b` int COMMENT ';; DROP TABLE qa17_sentinela')\n;\n";
+        let i = importar(m08, "x").unwrap();
+        let t: Vec<&str> = i.diagrama.tabelas.iter().map(|t| t.nome.as_str()).collect();
+        assert_eq!(t, ["t", "u"]);
+        assert_eq!(
+            i.diagrama.tabelas[0].colunas[0].padrao,
+            "'x;;DROP TABLE qa17_sentinela;;'"
         );
     }
 
