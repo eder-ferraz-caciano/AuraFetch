@@ -1916,23 +1916,39 @@ impl FrmFluxos {
             lembrar_senha: false,
         };
         let senha = self.edtSenha.text(ui);
+        // O nome do projeto (a auditoria não fica com só um número)
+        let nome_projeto = self
+            .data
+            .projeto
+            .as_ref()
+            .map(|p| p.projeto.nome.clone())
+            .unwrap_or_default();
         self.btnImportar.set_enabled(ui, false);
         self.lblImportar
             .set_text(ui, "Lendo o catálogo (só leitura)…");
         let dono = self.form.id;
+        // A senha volta só para ser tirada de uma mensagem de erro antes da auditoria
+        let senha_log = senha.clone();
         ui.background(
             dono,
             move || importar::ler_do_banco(&conexao, &senha),
             move |ui, r| {
                 ui.with_form::<FrmFluxos>(dono, move |form, ui| {
-                    form.fim_importacao(ui, projeto, r)
+                    form.fim_importacao(ui, projeto, &nome_projeto, &senha_log, r)
                 });
             },
         );
     }
 
     // A leitura terminou: grava no projeto (se ele ainda é o aberto)
-    fn fim_importacao(&mut self, ui: &mut Ui, projeto: i64, r: Result<Vec<Tabela>, String>) {
+    fn fim_importacao(
+        &mut self,
+        ui: &mut Ui,
+        projeto: i64,
+        nome_projeto: &str,
+        senha: &str,
+        r: Result<Vec<Tabela>, String>,
+    ) {
         self.btnImportar.set_enabled(ui, true);
         let gravado = r.and_then(|t| {
             if t.is_empty() {
@@ -1948,13 +1964,7 @@ impl FrmFluxos {
                 );
                 // A importação pela tela também fica na auditoria
                 if let Ok(db) = self.db() {
-                    let _ = auditoria::registrar(
-                        &db,
-                        "ui",
-                        "importar_banco",
-                        &format!("projeto {projeto}"),
-                        &texto,
-                    );
+                    let _ = auditoria::registrar(&db, "ui", "importar_banco", nome_projeto, &texto);
                 }
                 self.lblImportar.set_text(ui, &texto);
                 self.avisar(ui, texto);
@@ -1970,6 +1980,21 @@ impl FrmFluxos {
             }
             Err(e) => {
                 let e = texto::erro_do_sistema(&e);
+                // A tentativa que falhou também fica na auditoria (sem a senha, se vier no erro)
+                if let Ok(db) = self.db() {
+                    let limpo = if senha.is_empty() {
+                        e.clone()
+                    } else {
+                        e.replace(senha, "••••••")
+                    };
+                    let _ = auditoria::registrar(
+                        &db,
+                        "ui",
+                        "importar_banco",
+                        nome_projeto,
+                        &format!("falhou: {limpo}"),
+                    );
+                }
                 self.lblImportar.set_text(ui, format!("Não importou: {e}"));
                 self.erro(ui, &e);
             }
