@@ -40,7 +40,57 @@
         "token_env": "AURAFETCH_QA_TOKEN",
         "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
         "on_error": "mcpQa_error",
-        "on_result": "mcpQa_result"
+        "on_result": "mcpQa_result",
+        "children": [
+          {
+            "class": "McpTool",
+            "name": "mcpQaCaptura",
+            "tool_name": "qa_captura",
+            "title": "Captura de tela",
+            "description": "Grava um PNG da janela como está agora (ou só de um componente) num caminho absoluto. Devolve o arquivo, a largura e a altura.",
+            "params": "caminho: string, alvo?: string, escala?: number",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaCaptura_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaAvisos",
+            "tool_name": "qa_avisos",
+            "title": "Avisos (toasts)",
+            "description": "Os últimos avisos (toasts) mostrados pelo app, do mais novo ao mais velho: título, texto, tipo e há quantos segundos.",
+            "params": "limite?: integer",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaAvisos_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaNos",
+            "tool_name": "qa_nos",
+            "title": "Nós do Diagram",
+            "description": "O lugar aberto no Diagram (geral, pasta:… ou arquivo:…), se dá para voltar e avançar, o nó selecionado e os nós à mostra (id, título, subtítulo), na ordem de leitura.",
+            "params": "",
+            "read_only": true,
+            "destructive": false,
+            "idempotent": true,
+            "on_execute": "mcpQaNos_execute"
+          },
+          {
+            "class": "McpTool",
+            "name": "mcpQaAbrirNo",
+            "tool_name": "qa_abrir_no",
+            "title": "Abrir um nó do Diagram",
+            "description": "Abre um nó do grafo à mostra pelo id (o mesmo que clicar nele) e devolve o lugar novo, como o qa_nos.",
+            "params": "id: string",
+            "read_only": false,
+            "destructive": false,
+            "idempotent": false,
+            "on_execute": "mcpQaAbrirNo_execute"
+          }
+        ]
       },
       {
         "class": "ScrollBox",
@@ -51,13 +101,13 @@
           {
             "class": "NavigationRail",
             "name": "navFerramentas",
-            "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP",
-            "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api",
+            "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco",
+            "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema",
             "on_change": "navFerramentas_change",
             "fab_icon": "",
             "style": "sidebar",
             "align": "top",
-            "height": 636
+            "height": 707
           }
         ]
       },
@@ -119,7 +169,7 @@
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp",
+        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp;frmBanco",
         "tab_index": 0
       },
       {

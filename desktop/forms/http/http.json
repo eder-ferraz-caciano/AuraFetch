@@ -286,7 +286,8 @@
                   0,
                   0
                 ],
-                "on_click": "btnConfirmaNao_click"
+                "on_click": "btnConfirmaNao_click",
+                "on_key_down": "btnConfirmaNao_keyDown"
               },
               {
                 "class": "Button",
@@ -300,7 +301,8 @@
                   0,
                   0
                 ],
-                "on_click": "btnConfirmaSim_click"
+                "on_click": "btnConfirmaSim_click",
+                "on_key_down": "btnConfirmaSim_keyDown"
               }
             ]
           },
@@ -373,7 +375,8 @@
                   0,
                   0
                 ],
-                "placeholder": "curl 'https://api.exemplo.com/users' -H 'Accept: application/json'"
+                "placeholder": "curl 'https://api.exemplo.com/users' -H 'Accept: application/json'",
+                "on_key_down": "memCurl_keyDown"
               }
             ]
           },
