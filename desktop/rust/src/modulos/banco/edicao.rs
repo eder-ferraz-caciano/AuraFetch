@@ -280,12 +280,12 @@ fn aplicar_em(
     // Primeiro o que nunca vale (`;`, comentário, `$$`): a mensagem é essa, e não outra regra
     for (c, n) in colunas.iter().zip(&linhas_dos_campos) {
         for (oque, texto) in [
-            ("o default", &c.padrao),
-            ("a expressão calculada", &c.gerada),
+            ("o default foi recusado", &c.padrao),
+            ("a expressão calculada foi recusada", &c.gerada),
         ] {
             if !texto.trim().is_empty() {
                 super::seguro::pedacos_validos(texto)
-                    .map_err(|e| format!("Linha {n} ({}): {oque} foi recusado: {e}.", c.nome))?;
+                    .map_err(|e| format!("Linha {n} ({}): {oque}: {e}.", c.nome))?;
             }
         }
     }
@@ -1875,6 +1875,20 @@ mod testes {
             texto.starts_with("situação tipo_animal"),
             "sem aspas: {texto}"
         );
+    }
+
+    // QA r18: "a expressão calculada foi recusada" (feminino)
+    #[test]
+    fn expressao_recusada_no_feminino() {
+        let mut d = Diagrama::default();
+        let e = aplicar(
+            &mut d,
+            None,
+            "t",
+            "id int\nu int generated (id /* x */ * 2)",
+        )
+        .unwrap_err();
+        assert!(e.contains("a expressão calculada foi recusada:"), "{e}");
     }
 
     #[test]

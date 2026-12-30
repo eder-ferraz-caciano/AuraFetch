@@ -256,7 +256,7 @@ impl FrmBanco {
 
     // Os rótulos no seletor
     fn mostrar_conexoes(&mut self, ui: &mut Ui) {
-        let rotulos: Vec<String> = self.data.conexoes.iter().map(Conexao::rotulo).collect();
+        let rotulos: Vec<String> = self.data.conexoes.iter().map(|c| crate::compartilhado::texto::item_de_lista(&c.rotulo())).collect();
         self.cmbSalvas.set_items(ui, &rotulos);
         self.cmbSalvas.set_placeholder(ui, if rotulos.is_empty() { "Nenhuma ainda" } else { "Escolha uma conexão" });
         self.btnEsquecer.set_enabled(ui, !rotulos.is_empty());

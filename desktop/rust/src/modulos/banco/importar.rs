@@ -32,6 +32,8 @@ thread_local! {
     static AVISOS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     // O script é do MySQL (o nome do CHECK sem nome sai marcado, para o MySQL numerar)
     static SCRIPT_MYSQL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    // A leitura do Postgres achou um comentário dentro de outro (só o Postgres aninha)
+    static ANINHADO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // O CHECK sem nome: no MySQL, marcado (vira `tabela_chk_N` no fim, na ordem); senão o nome do
@@ -306,6 +308,11 @@ fn dialeto_do_script(sql: &str) -> &'static str {
         ]
         .iter()
         .any(|s| m.contains(s))
+        // COMMENT ON e o bloco DO $$ também só o Postgres tem (fora de texto)
+        || {
+            let f = fora.to_uppercase();
+            f.contains("COMMENT ON ") || f.contains("DO $$")
+        }
     {
         "postgres"
     } else {
@@ -336,11 +343,27 @@ fn conferir_comandos(fichas: &[Pedaco], sql: &str, mysql: bool) -> Result<(), St
     let deles = t.iter().filter(|x| matches!(x, Token::SemiColon)).count();
     if nossos != deles {
         return Err(format!(
-            "o .sql foi recusado: a leitura dos textos entre aspas dá {nossos} comandos e a do {} dá {deles} (um texto com escape pode estar escondendo um comando)",
+            "o .sql foi recusado: a leitura do AuraFetch dá {nossos} comandos e a do leitor de SQL do {} dá {deles} (um texto com escape ou um comentário pode estar escondendo um comando)",
             if mysql { "MySQL" } else { "Postgres" }
         ));
     }
     Ok(())
+}
+
+// Por que o .sql sem banco declarado lê diferente no MySQL e no Postgres, dito pelo que ele tem
+fn motivo_ambiguo(sql: &str) -> String {
+    let causa = if sql.contains("\\'") {
+        "tem barra invertida antes de aspa dentro de um texto (no MySQL a barra escapa a aspa e no Postgres não)"
+    } else if sql.contains("/*!") {
+        "tem comentário versionado do MySQL (/*!...*/) que não fecha do mesmo jeito nos dois bancos"
+    } else if sql.contains("/*") {
+        "tem um comentário /* */ que os dois bancos fecham em lugares diferentes"
+    } else {
+        "é lido de um jeito no MySQL e de outro no Postgres"
+    };
+    format!(
+        "o .sql foi recusado: ele não diz de qual banco é e {causa}, e os comandos sairiam diferentes. Exporte com o mysqldump ou com o pg_dump (que se identificam) e importe de novo."
+    )
 }
 
 // Lê o DDL e monta o diagrama
@@ -383,14 +406,14 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     // Sem nada que diga o banco, a barra antes da aspa (`'a\'; ...`) muda onde o texto acaba:
     // no MySQL ela escapa, no Postgres não. Se as duas leituras não dão os mesmos comandos, o
     // script é recusado (nunca um texto vira comando)
+    // O comentário aninhado só existe no Postgres (no MySQL é erro de sintaxe): ele decide
+    ANINHADO.with(|a| a.set(false));
     if decidido.is_empty() {
-        let como_mysql = tokens(&sem_delimitador(&sem_meta), true);
         let como_pg = tokens(&sem_meta, false);
-        if como_mysql.as_ref().ok() != como_pg.as_ref().ok() {
-            return Err(
-                "o .sql tem barra invertida antes de aspa dentro de um texto e não diz de qual banco é: no MySQL a barra escapa a aspa e no Postgres não, e os comandos sairiam diferentes. Exporte com o mysqldump ou com o pg_dump (que se identificam) e importe de novo."
-                    .into(),
-            );
+        let aninhado = ANINHADO.with(|a| a.get());
+        let como_mysql = tokens(&sem_delimitador(&sem_meta), true);
+        if !aninhado && como_mysql.as_ref().ok() != como_pg.as_ref().ok() {
+            return Err(motivo_ambiguo(&sem_meta));
         }
     }
     let mut fichas = tokens(&sem_meta, mysql)?;
@@ -2650,7 +2673,12 @@ fn juntar(pedacos: &[Pedaco]) -> String {
             .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
             && w.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-        if mysql && simples && !crate::modulos::banco::ddl::RESERVADAS.contains(&w) {
+        if mysql
+            && simples
+            && !crate::modulos::banco::ddl::RESERVADAS.contains(&w)
+            && !crate::modulos::banco::reservadas::reservada(w, true)
+            && !crate::modulos::banco::reservadas::reservada(w, false)
+        {
             w.to_string()
         } else {
             format!("\"{}\"", w.replace('"', "\"\""))
@@ -2821,11 +2849,24 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
                 i += 1;
             }
         } else if ch == '/' && c.get(i + 1) == Some(&'*') {
+            // No Postgres o comentário aninha (`/* a /* b */ c */` é um só); no MySQL não
             i += 2;
-            while i + 1 < c.len() && !(c[i] == '*' && c[i + 1] == '/') {
-                i += 1;
+            let mut nivel = 1;
+            while i + 1 < c.len() && nivel > 0 {
+                if c[i] == '*' && c[i + 1] == '/' {
+                    nivel -= 1;
+                    i += 2;
+                } else if !mysql && c[i] == '/' && c[i + 1] == '*' {
+                    nivel += 1;
+                    ANINHADO.with(|a| a.set(true));
+                    i += 2;
+                } else {
+                    i += 1;
+                }
             }
-            i += 2;
+            if nivel > 0 {
+                i = c.len();
+            }
         } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
             let escape = ch == 'E' || mysql;
             if ch != '\'' {
@@ -2989,6 +3030,42 @@ mod testes {
 
     // `/*!NNNNN */` acima da 8.4 ou começando com vírgula é ignorado (avisado); o DELIMITER
     // `;;` com um CREATE TABLE comum mantém a tabela (QA r17)
+    // Gerador r18: COMMENT ON e DO $$ dizem que é Postgres (a barra no texto não é escape)
+    #[test]
+    fn comment_on_e_do_sao_postgres() {
+        let sql = "DO $$ BEGIN NULL; END $$;\nCREATE TABLE c (id int);\nCOMMENT ON COLUMN c.id IS 'campo \\ 0';\n";
+        let i = importar(sql, "g").expect("importa");
+        assert_eq!(i.diagrama.tabelas[0].colunas[0].comentario, "campo \\ 0");
+    }
+
+    // QA r18: o comentário aninhado do Postgres importa; a recusa diz a causa certa
+    #[test]
+    fn comentario_aninhado_e_motivo_da_recusa() {
+        let i =
+            importar("/* a /* b */ c; */\nCREATE TABLE z1 (id int);\n", "t1").expect("aninhado");
+        assert_eq!(i.diagrama.tabelas.len(), 1);
+        assert_eq!(i.diagrama.tabelas[0].nome, "z1");
+        let pg = importar(
+            "CREATE TABLE a (id serial);\n/* x /* y */ CREATE TABLE b (id int); */\nCREATE TABLE c (id int);\n",
+            "t2",
+        )
+        .expect("pg");
+        let nomes: Vec<_> = pg
+            .diagrama
+            .tabelas
+            .iter()
+            .map(|t| t.nome.as_str())
+            .collect();
+        assert_eq!(nomes, ["a", "c"]);
+        let e = importar(
+            "CREATE TABLE real1 (id int);\n/*!50001 CREATE TABLE c1 (id int /*!80000 , x int */) */;\n",
+            "c3",
+        )
+        .err()
+        .unwrap_or_default();
+        assert!(!e.contains("barra invertida"), "{e}");
+    }
+
     #[test]
     fn versionado_por_versao_e_delimiter_de_tabela() {
         let v01 = "-- MySQL dump\nCREATE TABLE `t` (\n  `a` int /*!99999 , `fantasma` int */,\n  `b` int /* , `comum` int */,\n  `c` varchar(5) DEFAULT _binary'ab'\n) ENGINE=InnoDB;\n";

@@ -261,7 +261,9 @@ pub fn normalizar(bruto: &str) -> String {
                     .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
                     && w.value
                         .chars()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                    && !crate::modulos::banco::reservadas::reservada(&w.value, true)
+                    && !crate::modulos::banco::reservadas::reservada(&w.value, false);
                 if simples {
                     saida.push_str(&w.value);
                 } else {
@@ -306,6 +308,8 @@ mod testes {
         assert_eq!(normalizar("_utf8mb4'it''s'"), "'it''s'");
         assert_eq!(normalizar("_utf8mb4\\'it\\\\\\'s\\'"), "'it''s'");
         assert_eq!(normalizar("uuid()"), "uuid()");
+        // A reservada continua nome (entre aspas), não vira o literal true (QA r18)
+        assert_eq!(normalizar("(`true` + `do`)"), "(\"true\" + \"do\")");
         assert_eq!(
             normalizar("cast(now() as char charset utf8mb4)"),
             "cast(now() as char)"

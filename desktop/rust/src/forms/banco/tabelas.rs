@@ -15,7 +15,9 @@ impl FrmBanco {
         if self.cmbSchema.item_index(ui) <= 0 {
             return String::new();
         }
-        self.cmbSchema.items(ui).get(self.cmbSchema.item_index(ui) as usize).cloned().unwrap_or_default()
+        // Pelo índice nos schemas do diagrama (o item da lista pode ter o `;` trocado)
+        let schemas: Vec<String> = self.diagrama(ui).map(|d| d.schemas()).unwrap_or_default().into_iter().filter(|s| !s.is_empty()).collect();
+        schemas.get(self.cmbSchema.item_index(ui) as usize - 1).cloned().unwrap_or_default()
     }
 
     // A tabela passa no filtro (schema e nome/prefixo)
@@ -29,7 +31,7 @@ impl FrmBanco {
     pub(super) fn atualizar_schemas(&mut self, ui: &mut Ui) {
         let schemas = self.diagrama(ui).map(|d| d.schemas()).unwrap_or_default();
         let mut itens = vec!["Todos os schemas".to_string()];
-        itens.extend(schemas.iter().filter(|s| !s.is_empty()).cloned());
+        itens.extend(schemas.iter().filter(|s| !s.is_empty()).map(|s| crate::compartilhado::texto::item_de_lista(s)));
         let varios = itens.len() > 2;
         self.cmbSchema.set_items(ui, &itens);
         self.cmbSchema.set_item_index(ui, 0);
@@ -54,14 +56,14 @@ impl FrmBanco {
         let mut ids = Vec::new();
         let mut rotulos = Vec::new();
         let mut ordenadas: Vec<&Tabela> = d.tabelas.iter().filter(|t| self.passa(ui, t)).collect();
-        ordenadas.sort_by_key(|a| a.id());
+        ordenadas.sort_by(|a, b| crate::compartilhado::texto::ordem_natural(&a.id(), &b.id()));
         for t in ordenadas {
             let marca = if t.oculta { "○" } else if t.compacta { "◐" } else { "●" };
             // O nome que se repete (em schemas diferentes) vai com o schema na frente
             let repetido = d.tabelas.iter().filter(|o| o.nome.eq_ignore_ascii_case(&t.nome)).count() > 1;
             let nome = if mostrar_schema || repetido { if t.schema.is_empty() { nome_sem_schema(&d, &t.nome) } else { t.id() } } else { t.nome.clone() };
             let tipo = if t.view { " · view" } else { "" };
-            rotulos.push(format!("{marca}  {nome}  ({}){tipo}", t.colunas.len()));
+            rotulos.push(crate::compartilhado::texto::item_de_lista(&format!("{marca}  {nome}  ({}){tipo}", t.colunas.len())));
             ids.push(t.id());
         }
         let visiveis = d.tabelas.iter().filter(|t| !t.oculta).count();

@@ -182,10 +182,13 @@ impl FrmPrincipal {
     ) {
         if cfg!(debug_assertions) {
             let erro = if value.is_error { " ERRO" } else { "" };
-            let resposta: String = value.result.chars().take(80).collect();
+            // O valor de um campo de senha não vai para o log
+            let (argumentos, resposta) =
+                crate::compartilhado::texto::mascarar_mcp(&value.arguments, &value.result);
+            let resposta: String = resposta.chars().take(80).collect();
             eprintln!(
-                "aurafetch[mcp] {} {} -> {}ms{erro}: {resposta}",
-                value.tool, value.arguments, value.elapsed_ms
+                "aurafetch[mcp] {} {argumentos} -> {}ms{erro}: {resposta}",
+                value.tool, value.elapsed_ms
             );
         }
     }

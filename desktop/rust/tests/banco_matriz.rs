@@ -153,6 +153,8 @@ CREATE FUNCTION tq_int(tq) RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT $1.v';
 CREATE CAST (tq AS int) WITH FUNCTION tq_int(tq);
 CREATE MATERIALIZED VIEW mv_tudo AS SELECT id FROM fazenda;
 CREATE STATISTICS st_tudo (ndistinct) ON id, big FROM cst;
+-- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
+CREATE TABLE "true" ("do" int PRIMARY KEY, "analyse" int, "window" int, "lateral" int, "system" int, "rank" int, "true" int);
 "#,
     include_str!("dados/injecao_pg.sql")
 );
@@ -229,6 +231,8 @@ CREATE TRIGGER tg_tudo BEFORE INSERT ON pai FOR EACH ROW SET NEW.nome = upper(NE
 CREATE PROCEDURE pr_tudo() SELECT 1;
 -- r11: o índice INVISIBLE e o default com emoji (o information_schema devolve `?`)
 CREATE TABLE inv (id int PRIMARY KEY, q int, e varchar(20) DEFAULT 'ok 🚀', KEY ix_inv (q) INVISIBLE);
+-- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
+CREATE TABLE `true` (`do` int PRIMARY KEY, `analyse` int, `window` int, `lateral` int, `system` int, `rank` int, `user` int);
 "#,
     include_str!("dados/injecao_my.sql")
 );
@@ -2481,6 +2485,8 @@ fn sortear_pg(s: &mut Sorte) -> String {
         "order",
         "traço-x",
         "Maiúscula",
+        "true",
+        "window",
     ];
     let campos = [
         "nome",
@@ -2491,6 +2497,9 @@ fn sortear_pg(s: &mut Sorte) -> String {
         "código",
         "quantidade",
         "order",
+        "do",
+        "lateral",
+        "system",
         "x y",
         "linha\nquebra",
         "a;b'c",
@@ -2880,6 +2889,8 @@ fn sortear_my(s: &mut Sorte) -> String {
         "order",
         "traço-x",
         "Maiúscula",
+        "true",
+        "window",
     ];
     let campos = [
         "nome",
@@ -2889,6 +2900,9 @@ fn sortear_my(s: &mut Sorte) -> String {
         "código",
         "quantidade",
         "order",
+        "do",
+        "lateral",
+        "system",
         "x y",
         "linha\nquebra",
         "a;b'c",

@@ -13,6 +13,7 @@ pub mod layout;
 pub mod modelo;
 pub mod planilha;
 pub mod rele;
+pub mod reservadas;
 pub mod seguro;
 pub mod traducao;
 pub mod visao;

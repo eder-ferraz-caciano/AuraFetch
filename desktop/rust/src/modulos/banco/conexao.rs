@@ -559,6 +559,8 @@ fn entre_aspas(texto: &str) -> Option<&str> {
 }
 
 fn traduzir_erro_cru(erro: &str) -> String {
+    // O nome do banco sai do erro original: a limpeza tira as crases (e `qa`loja` perderia a dele)
+    let original = erro;
     let erro = &limpar_erro(erro);
     let m = erro.to_lowercase();
     if m.contains("3d000")
@@ -566,7 +568,10 @@ fn traduzir_erro_cru(erro: &str) -> String {
         || m.contains("cannot open database")
         || (m.contains("database") && m.contains("does not exist"))
     {
-        return match entre_aspas(erro).or_else(|| erro.split('\'').nth(1)) {
+        let nome = entre_aspas(original)
+            .or_else(|| original.split('\'').nth(1))
+            .map(|n| n.chars().filter(|c| !c.is_control()).collect::<String>());
+        return match nome {
             Some(nome) => {
                 format!("o banco \"{nome}\" não existe nesse servidor (confira o nome do banco).")
             }
@@ -686,6 +691,11 @@ mod testes {
         assert!(traduzir_erro("An error occurred during the attempt of performing I/O: failed to fill whole buffer").starts_with("O servidor fechou a conexão antes de responder"));
         assert!(traduzir_erro("server disconnected").starts_with("O servidor fechou a conexão"));
         assert!(traduzir_erro("Unknown database 'xyz'").contains(r#""xyz" não existe"#));
+        // QA r18: a crase do nome fica
+        assert!(
+            traduzir_erro("ERROR 1049 (42000): Unknown database 'qa`loja'")
+                .contains(r#""qa`loja" não existe"#)
+        );
         for e in [
             "x (3D000)",
             "Name or service not known",

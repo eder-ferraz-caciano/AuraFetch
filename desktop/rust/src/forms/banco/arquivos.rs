@@ -62,8 +62,20 @@ impl FrmBanco {
     // #endregion
 
     // #region Exportar
+    // Com uma leitura do schema em andamento, exportar sairia do diagrama antigo: espera
+    fn lendo(&mut self, ui: &mut Ui) -> bool {
+        if self.data.leitura.is_none() {
+            return false;
+        }
+        self.lblStatus.set_text(ui, "⚠ O schema ainda está sendo lido: espere terminar (ou clique em Cancelar) para exportar.");
+        true
+    }
+
     // Abre o diálogo de salvar com o filtro e o nome do formato
     pub(super) fn pedir_destino(&mut self, ui: &mut Ui, formato: Formato) {
+        if self.lendo(ui) {
+            return;
+        }
         let Some(d) = self.diagrama(ui).filter(|d| !d.tabelas.is_empty()) else {
             self.lblStatus.set_text(ui, "Abra ou desenhe um diagrama antes de exportar.");
             return;
@@ -91,6 +103,9 @@ impl FrmBanco {
 
     // Gera e grava o arquivo (o realce da tabela escolhida não vai para a exportação)
     pub(super) fn exportar(&mut self, ui: &mut Ui, caminho: &str, formato: Formato) {
+        if self.lendo(ui) {
+            return;
+        }
         let Some(d) = self.diagrama(ui) else { return };
         // O desenho e a planilha saem em segundo plano: com centenas de tabelas, a tela
         // não congela; o status mostra o andamento
@@ -171,7 +186,7 @@ impl FrmBanco {
         match gravado {
             Ok(()) if extra.contains("aviso(s)") => {
                 self.lblStatus.set_text(ui, format!("⚠ Salvo em {caminho}{extra}"));
-                crate::compartilhado::avisos::erro(ui, "Exportado com avisos", &format!("{caminho}{extra}"));
+                crate::compartilhado::avisos::atencao(ui, "Exportado com avisos", &format!("{caminho}{extra}"));
             }
             Ok(()) => {
                 self.lblStatus.set_text(ui, format!("✓ Salvo em {caminho}{extra}"));
