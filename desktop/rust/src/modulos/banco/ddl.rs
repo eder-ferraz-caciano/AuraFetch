@@ -2499,7 +2499,8 @@ impl Contexto<'_> {
                             padrao_mysql(padrao, &tipo).or_else(|| {
                                 // NaN/infinito: o MySQL não tem (o texto não serve no lugar)
                                 let m = tirar_casts(padrao).to_lowercase();
-                                if ["nan", "infinity", "-infinity", "inf", "-inf"].contains(&m.trim().trim_matches('\'')) {
+                                // (e as datas especiais 'today', 'epoch'..., que o padrao_mysql já recusou)
+                                if ["nan", "infinity", "-infinity", "inf", "-inf", "today", "tomorrow", "yesterday", "epoch"].contains(&m.trim().trim_matches('\'')) {
                                     return None;
                                 }
                                 traducao::traduzir(padrao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Padrao)
@@ -2513,6 +2514,17 @@ impl Contexto<'_> {
                             .transpose()
                     }
                 });
+            // O 'now' do Postgres é fixado quando a tabela é criada; o CURRENT_TIMESTAMP do
+            // MySQL é a hora de cada gravação
+            if dialeto == Dialeto::Mysql
+                && tirar_casts(padrao).trim().eq_ignore_ascii_case("'now'")
+                && matches!(&convertido, Ok(Some(p)) if p.starts_with("CURRENT_TIMESTAMP"))
+            {
+                self.perdas.borrow_mut().insert(format!(
+                    "{}.{}: o DEFAULT 'now' (que o Postgres fixa na criação da tabela) vira CURRENT_TIMESTAMP, a hora de cada gravação",
+                    tabela.nome, c.nome
+                ));
+            }
             match convertido {
                 Ok(Some(p))
                     if dialeto == Dialeto::Mysql && padrao_nao_cabe(&tipo, &p).is_some() =>
@@ -3079,6 +3091,43 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
     if minusculo.starts_with("nextval(") {
         return None;
     }
+    let t = tipo_mysql.to_uppercase();
+    let de_hora = ["DATE", "TIME", "DATETIME", "TIMESTAMP"]
+        .iter()
+        .any(|p| t.starts_with(p));
+    let entre_aspas = v.len() >= 2 && v.starts_with('\'') && v.ends_with('\'');
+    let dentro = if entre_aspas {
+        minusculo[1..minusculo.len() - 1].trim().to_string()
+    } else {
+        String::new()
+    };
+    // O boolean do Postgres aceita 't', 'yes', 'on', '1'...; o TINYINT(1) do MySQL só o número
+    if entre_aspas && (t == "TINYINT(1)" || t.starts_with("BOOL")) {
+        match dentro.as_str() {
+            "t" | "true" | "y" | "yes" | "on" | "1" => return Some("1".into()),
+            "f" | "false" | "n" | "no" | "of" | "off" | "0" => return Some("0".into()),
+            _ => {}
+        }
+    }
+    // As datas especiais do Postgres: 'now' é a hora da gravação; 'epoch' é 1970-01-01 (o
+    // TIMESTAMP do MySQL começa um segundo depois); 'today', 'tomorrow' e 'yesterday' são o
+    // dia de quando a tabela foi criada, que o MySQL não guarda: ficam sem default
+    let v = if entre_aspas && de_hora && dentro == "now" {
+        "now()".to_string()
+    } else {
+        v
+    };
+    if entre_aspas && de_hora {
+        match dentro.as_str() {
+            "epoch" if t.starts_with("TIMESTAMP") => return None,
+            "epoch" if t.starts_with("DATETIME") => return Some("'1970-01-01 00:00:00'".into()),
+            "epoch" if t.starts_with("DATE") => return Some("'1970-01-01'".into()),
+            "epoch" => return Some("'00:00:00'".into()),
+            "today" | "tomorrow" | "yesterday" => return None,
+            _ => {}
+        }
+    }
+    let minusculo = v.to_lowercase();
     let tempo = [
         "now()",
         "current_timestamp",
@@ -3088,7 +3137,6 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         "statement_timestamp()",
         "clock_timestamp()",
     ];
-    let t = tipo_mysql.to_uppercase();
     if tempo.contains(&minusculo.as_str())
         || minusculo == "current_date"
         || minusculo == "current_time"
@@ -3370,7 +3418,8 @@ fn tirar_casts(texto: &str) -> String {
                         while i < chars.len() && chars[i] != ')' {
                             i += 1;
                         }
-                        i += 1;
+                        // (o parêntese sem fechar não passa do fim)
+                        i = (i + 1).min(chars.len());
                     }
                     while i + 1 < chars.len() && chars[i] == '[' && chars[i + 1] == ']' {
                         i += 2;
@@ -4838,6 +4887,62 @@ mod testes {
 
     // QA r18: a data zero do MySQL fica sem default no Postgres, com aviso; reservadas e nomes
     // acima de 64 caracteres
+    // QA r20: o boolean e as datas especiais do Postgres no MySQL
+    #[test]
+    fn boolean_e_datas_especiais_no_mysql() {
+        for v in ["'t'", "'TRUE'", "'yes'", "'on'", "'1'", "'y'"] {
+            assert_eq!(padrao_mysql(v, "TINYINT(1)").as_deref(), Some("1"), "{v}");
+        }
+        for v in ["'f'", "'no'", "'off'", "'0'", "'false'"] {
+            assert_eq!(padrao_mysql(v, "TINYINT(1)").as_deref(), Some("0"), "{v}");
+        }
+        assert_eq!(
+            padrao_mysql("'yes'", "VARCHAR(10)").as_deref(),
+            Some("'yes'")
+        );
+        assert_eq!(
+            padrao_mysql("'now'", "DATETIME").as_deref(),
+            Some("CURRENT_TIMESTAMP")
+        );
+        assert_eq!(
+            padrao_mysql("'now'::timestamp", "DATETIME(3)").as_deref(),
+            Some("CURRENT_TIMESTAMP(3)")
+        );
+        assert_eq!(padrao_mysql("'now'", "TEXT").as_deref(), Some("('now')"));
+        assert_eq!(
+            padrao_mysql("'epoch'", "DATE").as_deref(),
+            Some("'1970-01-01'")
+        );
+        assert_eq!(
+            padrao_mysql("'epoch'", "DATETIME").as_deref(),
+            Some("'1970-01-01 00:00:00'")
+        );
+        assert_eq!(padrao_mysql("'today'", "DATE"), None);
+        assert_eq!(tirar_casts("'x'::numeric(1"), "'x'");
+        assert_eq!(padrao_mysql("'epoch'", "TIMESTAMP"), None);
+        let mut d = exemplo();
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "hoje".into(),
+            tipo: "date".into(),
+            nulo: true,
+            padrao: "'today'::date".into(),
+            ..Default::default()
+        });
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "agora".into(),
+            tipo: "timestamp".into(),
+            nulo: true,
+            padrao: "'now'::timestamp without time zone".into(),
+            ..Default::default()
+        });
+        let my = gerar(&d, Dialeto::Mysql);
+        assert!(my.contains("hoje") && my.contains("sem default"), "{my}");
+        assert!(
+            my.contains("DEFAULT CURRENT_TIMESTAMP") && my.contains("a hora de cada gravação"),
+            "{my}"
+        );
+    }
+
     // QA r19: só o literal de hora com fuso é recusado; data, 'Luiz' e 'A1-20' ficam. A data
     // zero, inteira ou em parte, sai sem default nos dois destinos, avisada
     #[test]
