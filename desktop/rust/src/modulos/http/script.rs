@@ -946,15 +946,20 @@ const PRELUDIO: &str = r#"
     if (body != null && typeof body === 'object') {
       if (body.mode === 'raw') {
         const lang = body.options && body.options.raw && body.options.raw.language;
-        if (lang === 'json') tipo('application/json');
-        else if (lang === 'xml') tipo('application/xml');
-        else tipo('text/plain');
+        const tipos = { json: 'application/json', xml: 'application/xml', html: 'text/html', javascript: 'application/javascript' };
+        tipo(tipos[lang] || 'text/plain');
         body = body.raw;
       } else if (body.mode === 'urlencoded') {
         tipo('application/x-www-form-urlencoded');
         body = (body.urlencoded || []).filter((x) => !x.disabled).map((x) => encodeURIComponent(x.key) + '=' + encodeURIComponent(x.value)).join('&');
+      } else if (body.mode === 'graphql') {
+        tipo('application/json');
+        const g = body.graphql || {};
+        let vars = g.variables;
+        if (typeof vars === 'string') { try { vars = vars.trim() ? JSON.parse(vars) : undefined; } catch (_) {} }
+        body = JSON.stringify({ query: String(g.query || ''), variables: vars });
       } else if (body.mode === 'file' || body.mode === 'formdata') {
-        const e = new Error('o corpo ' + body.mode + ' (arquivos) não vai pelo pm.sendRequest: use raw ou urlencoded'); e.name = 'ErroDeEnvio'; throw e;
+        const e = new Error('o corpo ' + body.mode + ' não vai pelo pm.sendRequest (o script não lê arquivos): para campos de texto, use urlencoded'); e.name = 'ErroDeEnvio'; throw e;
       } else {
         tipo('application/json');
         body = JSON.stringify(body);

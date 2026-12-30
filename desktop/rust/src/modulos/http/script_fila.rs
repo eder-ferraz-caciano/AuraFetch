@@ -78,6 +78,10 @@ impl Ponte {
     // Atende um pm.sendRequest pelo envio do app (mesmo prazo, proxy, TLS e cookies)
     pub fn atender(&mut self, p: script::EnvioJs, prazo: std::time::Duration) -> Result<RespostaJs, String> {
         let url_vista = super::montagem::mascarar(&p.url, &self.segredos);
+        // Método inválido (com espaço, quebra de linha...) é recusado antes de qualquer pergunta
+        if p.method.is_empty() || !p.method.chars().all(|c| c.is_ascii_alphanumeric() || "-_!#$%&'*+.^`|~".contains(c)) {
+            return Err(format!("método inválido: {}", crate::compartilhado::texto::valor(&p.method.escape_debug().to_string())));
+        }
         if let Some(amb) = &self.producao
             && super::montagem::metodo_altera(&p.method)
             && !self.permitir_alterar
