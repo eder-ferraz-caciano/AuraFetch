@@ -326,7 +326,11 @@ impl Drop for Limpeza {
         for tentativa in 1..=5 {
             match admin.execute(&format!("DROP DATABASE IF EXISTS {}{extra}", self.1), &[]) {
                 Ok(_) => break,
-                Err(e) if e.to_string().contains("timeout") && tentativa < 5 => {
+                Err(e)
+                    if (e.to_string().contains("timeout")
+                        || e.to_string().contains("temporarily unavailable"))
+                        && tentativa < 5 =>
+                {
                     eprintln!(
                         "limpeza: DROP de {} passou do tempo, tentativa {tentativa}",
                         self.1
