@@ -54,6 +54,10 @@ pub fn ler(texto: &str) -> Result<Endereco, String> {
         return Err("Falta o host depois de rtsp:// (ex.: rtsp://192.168.1.10:554/stream).".into());
     }
     let host_convertido = crate::compartilhado::rede::host_ascii(host).map_err(|_| {
+        // Com ":" sobrando, o "host" pode ser usuário:senha sem o "@"
+        if host.contains(':') {
+            return "Host inválido: confira o endereço (com usuário e senha, falta o @ antes do host).".into();
+        }
         format!(
             "Host inválido: \"{}\"",
             crate::compartilhado::texto::valor(host)
@@ -109,7 +113,9 @@ impl Endereco {
         };
         crate::compartilhado::texto::valor(&format!(
             "rtsp://{credenciais}{}:{}{}",
-            self.host, self.porta, self.caminho
+            self.host,
+            self.porta,
+            esconder(&self.caminho)
         ))
     }
 
@@ -124,6 +130,63 @@ impl Endereco {
             (false, false) => format!("{}:***@", codificar(&self.usuario)),
         }
     }
+}
+// #endregion
+
+// #region Senha no caminho
+/// O que fica no lugar de uma senha escondida.
+pub const ESCONDIDA: &str = "***";
+
+/// Os nomes que levam senha no caminho ou na query de algumas câmeras.
+const NOMES_DE_SENHA: &[&str] = &[
+    "password", "passwd", "passw", "pass", "pwd", "psw", "senha", "token", "secret", "auth", "key",
+];
+
+// Troca por *** as senhas escritas no caminho ou na query (?password=…, /user=admin_password=…)
+pub fn esconder(caminho: &str) -> String {
+    let minusculo = caminho.to_ascii_lowercase();
+    let query = caminho.find('?').unwrap_or(caminho.len());
+    let mut fora = String::new();
+    let mut i = 0;
+    while let Some(igual) = minusculo[i..].find('=').map(|p| p + i) {
+        let nome = minusculo[i..igual]
+            .rsplit(|c: char| !c.is_ascii_alphanumeric())
+            .next()
+            .unwrap_or_default();
+        fora.push_str(&caminho[i..=igual]);
+        i = igual + 1;
+        if NOMES_DE_SENHA.iter().any(|n| nome.ends_with(n)) {
+            let fim = fim_do_valor(&minusculo[i..], i < query);
+            if fim > 0 {
+                fora.push_str(ESCONDIDA);
+            }
+            i += fim;
+        }
+    }
+    fora.push_str(&caminho[i..]);
+    fora
+}
+
+// O caminho ainda tem o *** de uma senha escondida (a câmera salva sem ela)
+pub fn falta_senha(caminho: &str) -> bool {
+    caminho.contains(&format!("={ESCONDIDA}"))
+}
+
+// Onde termina o valor de um parâmetro: em & ou ;, antes de "_nome=", ou (fora da query) em / e ?
+fn fim_do_valor(resto: &str, no_caminho: bool) -> usize {
+    resto
+        .char_indices()
+        .find(|&(p, c)| match c {
+            '&' | ';' | '#' => true,
+            '/' | '?' => no_caminho,
+            '_' => {
+                let depois = &resto[p + 1..];
+                let nome = depois.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+                nome.len() < depois.len() && nome.starts_with('=')
+            }
+            _ => false,
+        })
+        .map_or(resto.len(), |(p, _)| p)
 }
 // #endregion
 
@@ -143,10 +206,9 @@ fn separar_porta(servidor: &str) -> Result<(&str, u16), String> {
     };
     let porta = match porta {
         Some(p) => p.parse::<u16>().map_err(|_| {
-            format!(
-                "Porta inválida: \"{}\" (use de 1 a 65535).",
-                crate::compartilhado::texto::valor(p)
-            )
+            // Não repete o que veio: antes do "@" digitado, a "porta" é a senha
+            let _ = p;
+            String::from("Porta inválida: use um número de 1 a 65535 depois do host. Digitando usuário:senha, falta o @ e o host.")
         })?,
         None => PORTA_PADRAO,
     };
@@ -227,6 +289,42 @@ mod testes {
         assert!(ler("rtsp://host/a b").is_err());
         assert!(ler("http://host/").is_err());
         assert!(ler("rtsp://host:99999/").is_err());
+    }
+
+    // Senha no caminho ou na query: escondida; o resto fica como está
+    #[test]
+    fn senha_no_caminho_escondida() {
+        for (de, para) in [
+            (
+                "/?user=admin&password=S3g&x=1",
+                "/?user=admin&password=***&x=1",
+            ),
+            (
+                "/user=admin_password=S_3g_channel=1_stream=0.sdp",
+                "/user=admin_password=***_channel=1_stream=0.sdp",
+            ),
+            ("/a/PWD=ab/ch1?token=x/y", "/a/PWD=***/ch1?token=***"),
+            ("/onvif1", "/onvif1"),
+            ("/live?canal=1&senha=", "/live?canal=1&senha="),
+            ("/ç?password=çé&é=1", "/ç?password=***&é=1"),
+        ] {
+            assert_eq!(esconder(de), para);
+        }
+        let e = ler("rtsp://a:b@h/?pwd=S3g").unwrap();
+        assert!(!e.legivel().contains("S3g"));
+    }
+
+    // Digitando usuário:senha, sem o "@" ainda: o aviso não repete a senha
+    #[test]
+    fn aviso_da_porta_nao_repete_a_senha() {
+        for url in [
+            "rtsp://admin:QApw1",
+            "rtsp://admin:QApw1:x",
+            "rtsp://admin:QApw1:12",
+        ] {
+            let erro = ler(url).unwrap_err();
+            assert!(!erro.contains("QApw1"), "{erro}");
+        }
     }
 
     // Senha com barra crua: recusada sem mostrar pedaço nenhum dela

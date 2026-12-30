@@ -30,3 +30,8 @@ myopsee — https://github.com/e-rust/myopsee
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+aylis-media 0.26 — https://github.com/e-rust/aylis
+  O decodificador do vídeo RTSP (rust/src/modulos/rtsp/gstreamer.rs), adaptado de src/gst.rs.
+  O pacote publicado declara a licença MIT (o mesmo texto acima), sem arquivo de licença nem
+  linha de copyright próprios.

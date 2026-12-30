@@ -157,40 +157,40 @@
     "frmRegex.frmRegex_resize": 1,
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAbrirEventos_click": 1,
-    "frmRtsp.btnAoVivo_click": 4,
+    "frmRtsp.btnAoVivo_click": 5,
     "frmRtsp.btnApagarAlertas_click": 1,
     "frmRtsp.btnApagarZonas_click": 1,
     "frmRtsp.btnDescobrir_click": 1,
     "frmRtsp.btnFotoVideo_click": 1,
-    "frmRtsp.btnFoto_click": 1,
-    "frmRtsp.btnMjpeg_click": 1,
+    "frmRtsp.btnFoto_click": 2,
+    "frmRtsp.btnMjpeg_click": 2,
     "frmRtsp.btnPtzParar_click": 1,
     "frmRtsp.btnPtz_pointer_down": 1,
     "frmRtsp.btnPtz_pointer_up": 1,
     "frmRtsp.btnRemover_click": 1,
     "frmRtsp.btnSalvarFoto_click": 1,
     "frmRtsp.btnSalvar_click": 1,
-    "frmRtsp.btnTestar_click": 1,
+    "frmRtsp.btnTestar_click": 2,
     "frmRtsp.btnZona_click": 1,
     "frmRtsp.chkDetectar_change": 1,
     "frmRtsp.chkSom_change": 1,
     "frmRtsp.cmbQualidade_change": 1,
-    "frmRtsp.cmbSalvas_change": 1,
+    "frmRtsp.cmbSalvas_change": 2,
     "frmRtsp.dlgSalvarFoto_select": 1,
-    "frmRtsp.edtUrl_change": 1,
-    "frmRtsp.edtUrl_keyDown": 1,
+    "frmRtsp.edtUrl_change": 2,
+    "frmRtsp.edtUrl_keyDown": 2,
     "frmRtsp.filtroDeteccao_change": 1,
     "frmRtsp.frmRtsp_resize": 1,
-    "frmRtsp.frmRtsp_show": 1,
+    "frmRtsp.frmRtsp_show": 2,
     "frmRtsp.lstAlertas_change": 1,
     "frmRtsp.pnlVideo_resize": 1,
-    "frmRtsp.tmrAoVivo_timer": 2,
+    "frmRtsp.tmrAoVivo_timer": 3,
     "frmRtsp.tmrDeteccao_timer": 1,
-    "frmRtsp.tmrProgresso_timer": 1,
+    "frmRtsp.tmrProgresso_timer": 2,
     "frmRtsp.tmrVigia_timer": 2,
     "frmRtsp.trkConfianca_change": 1,
     "frmRtsp.trkZoom_change": 1,
-    "frmRtsp.vidCamera_error": 2,
+    "frmRtsp.vidCamera_error": 3,
     "frmRtsp.vidCamera_pointer_down": 1,
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 1,
@@ -1099,8 +1099,8 @@
           "seen": 1
         },
         "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:c37c7bafd8b7d023",
-          "seen": 4
+          "hash": "v2:faa96728ff4d4b37",
+          "seen": 5
         },
         "frmRtsp.btnApagarAlertas_click": {
           "hash": "v2:144885d664a9eb9e",
@@ -1119,12 +1119,12 @@
           "seen": 1
         },
         "frmRtsp.btnFoto_click": {
-          "hash": "v2:003a63fa0ccc8438",
-          "seen": 1
+          "hash": "v2:41489b6fad66a8e8",
+          "seen": 2
         },
         "frmRtsp.btnMjpeg_click": {
-          "hash": "v2:477b33975272b569",
-          "seen": 1
+          "hash": "v2:8b0444b1cc58b91c",
+          "seen": 2
         },
         "frmRtsp.btnPtzParar_click": {
           "hash": "v2:e8cc4752652f5cbf",
@@ -1151,8 +1151,8 @@
           "seen": 1
         },
         "frmRtsp.btnTestar_click": {
-          "hash": "v2:21d5e7a74858b0e0",
-          "seen": 1
+          "hash": "v2:dccd4e162483e077",
+          "seen": 2
         },
         "frmRtsp.btnZona_click": {
           "hash": "v2:793962baf5880323",
@@ -1171,20 +1171,20 @@
           "seen": 1
         },
         "frmRtsp.cmbSalvas_change": {
-          "hash": "v2:ad17f96b9d42f61e",
-          "seen": 1
+          "hash": "v2:620ccacb4f4dbd7b",
+          "seen": 2
         },
         "frmRtsp.dlgSalvarFoto_select": {
           "hash": "v2:00486c560290fe40",
           "seen": 1
         },
         "frmRtsp.edtUrl_change": {
-          "hash": "v2:67a9df2d877f3149",
-          "seen": 1
+          "hash": "v2:da4731f76c10c57d",
+          "seen": 2
         },
         "frmRtsp.edtUrl_keyDown": {
-          "hash": "v2:6d5705cd33401aea",
-          "seen": 1
+          "hash": "v2:6528b7ec5fd23c2c",
+          "seen": 2
         },
         "frmRtsp.filtroDeteccao_change": {
           "hash": "v2:76739d9a57c53164",
@@ -1195,8 +1195,8 @@
           "seen": 1
         },
         "frmRtsp.frmRtsp_show": {
-          "hash": "v2:82c6ab955e629a71",
-          "seen": 1
+          "hash": "v2:657da9284a6b5fad",
+          "seen": 2
         },
         "frmRtsp.lstAlertas_change": {
           "hash": "v2:ee6108e8a37e3f85",
@@ -1207,16 +1207,16 @@
           "seen": 1
         },
         "frmRtsp.tmrAoVivo_timer": {
-          "hash": "v2:1dd3c5d48d54a8fd",
-          "seen": 2
+          "hash": "v2:785237520dee9a9d",
+          "seen": 3
         },
         "frmRtsp.tmrDeteccao_timer": {
           "hash": "v2:946b1d02ebca18ab",
           "seen": 1
         },
         "frmRtsp.tmrProgresso_timer": {
-          "hash": "v2:adb6c007b5e147ac",
-          "seen": 1
+          "hash": "v2:0f5bb12961938ece",
+          "seen": 2
         },
         "frmRtsp.tmrVigia_timer": {
           "hash": "v2:ae2e4838a9d550fd",
@@ -1231,8 +1231,8 @@
           "seen": 1
         },
         "frmRtsp.vidCamera_error": {
-          "hash": "v2:bb4ea093e4e083d3",
-          "seen": 2
+          "hash": "v2:7b3cdf7c7375c3c0",
+          "seen": 3
         },
         "frmRtsp.vidCamera_pointer_down": {
           "hash": "v2:978e9fe47668d04c",
@@ -1555,6 +1555,7 @@
     "lblHttp",
     "lblImagem",
     "lblInfo",
+    "lblNoAr",
     "lblOrigem",
     "lblPan",
     "lblPasta",

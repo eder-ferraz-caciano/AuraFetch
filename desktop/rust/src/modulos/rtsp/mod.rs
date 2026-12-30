@@ -5,6 +5,7 @@ pub mod decodificador;
 pub mod emenda;
 pub mod emenda_rtp;
 pub mod endereco;
+pub mod gstreamer;
 pub mod h265;
 pub mod http;
 pub mod onvif;

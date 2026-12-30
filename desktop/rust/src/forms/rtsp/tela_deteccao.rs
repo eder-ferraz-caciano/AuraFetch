@@ -299,8 +299,13 @@ pub(super) fn status(r: &trabalhador::Resultado, cpu: f64, pulados_por_s: f64) -
 impl FrmRtsp {
     // A chave da câmera nas zonas: host, porta e caminho (sem usuário nem senha)
     pub(super) fn chave_camera(&self, ui: &Ui) -> Option<String> {
-        let e = self.endereco(ui).ok()?;
-        Some(format!("{}:{}{}", e.host, e.porta, e.caminho))
+        let e = self.camera_da_tela(ui).ok()?;
+        Some(format!(
+            "{}:{}{}",
+            e.host,
+            e.porta,
+            crate::modulos::rtsp::endereco::esconder(&e.caminho)
+        ))
     }
 
     // Carrega as zonas da câmera aberta

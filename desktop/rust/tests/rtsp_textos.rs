@@ -37,6 +37,11 @@ fn remover_confirma_e_ptz_sem_onvif() {
     h.settle();
     assert_eq!(texto(&h, f.btnRemover.id()), "Confirmar");
     assert!(texto(&h, f.memDiagnostico.id()).starts_with("Remover "));
+    // Um duplo clique não confirma
+    assert!(h.ui.click(f.btnRemover.id()));
+    h.settle();
+    assert_eq!(texto(&h, f.btnRemover.id()), "Confirmar");
+    std::thread::sleep(std::time::Duration::from_millis(600));
     // 2º clique: remove e diz que removeu
     assert!(h.ui.click(f.btnRemover.id()));
     h.settle();

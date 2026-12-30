@@ -128,7 +128,10 @@ pub fn onvif_da_camera(endereco: &super::endereco::Endereco) -> (bool, String, O
     match super::onvif::url_do_stream(&camera) {
         Ok(uri) => (
             true,
-            format!("porta {porta}, URL do vídeo: {uri} (o endereço está certo)"),
+            format!(
+                "porta {porta}, URL do vídeo: {} (o endereço está certo)",
+                super::endereco::ler(&uri).map_or("(ilegível)".into(), |e| e.legivel())
+            ),
             Some(uri),
         ),
         Err(erro) => (
@@ -180,25 +183,33 @@ pub fn veredito(diagnostico: &Diagnostico, onvif_respondeu: bool) -> (&'static s
 // #endregion
 
 // #region Rede
-// Manda um pedido de texto (RTSP ou HTTP) e lê a resposta inteira, com prazo
-pub fn requisitar(host: &str, porta: u16, pedido: &str) -> Result<Resposta, String> {
-    let host_sem_colchetes = host.trim_start_matches('[').trim_end_matches(']');
-    let destino = (host_sem_colchetes, porta)
-        .to_socket_addrs()
-        .map_err(|e| {
-            format!(
-                "Não achei {host}: {}",
-                crate::compartilhado::rede::erro_pt(&e.to_string())
-            )
-        })?
-        .next()
-        .ok_or_else(|| format!("Não achei {host}"))?;
-    let mut conexao = TcpStream::connect_timeout(&destino, PRAZO).map_err(|e| {
+// Conecta na câmera, com prazo, tentando cada endereço do nome (o IPv6 e o IPv4 do localhost)
+pub fn conectar(host: &str, porta: u16) -> Result<TcpStream, String> {
+    let sem_colchetes = host.trim_start_matches('[').trim_end_matches(']');
+    let destinos = (sem_colchetes, porta).to_socket_addrs().map_err(|e| {
         format!(
-            "Sem conexão com {host}:{porta}: {}",
+            "Não achei {host}: {}",
             crate::compartilhado::rede::erro_pt(&e.to_string())
         )
     })?;
+    let mut ultimo = format!("Não achei {host}");
+    for destino in destinos {
+        match TcpStream::connect_timeout(&destino, PRAZO) {
+            Ok(conexao) => return Ok(conexao),
+            Err(e) => {
+                ultimo = format!(
+                    "Sem conexão com {host}:{porta}: {}",
+                    crate::compartilhado::rede::erro_pt(&e.to_string())
+                )
+            }
+        }
+    }
+    Err(ultimo)
+}
+
+// Manda um pedido de texto (RTSP ou HTTP) e lê a resposta inteira, com prazo
+pub fn requisitar(host: &str, porta: u16, pedido: &str) -> Result<Resposta, String> {
+    let mut conexao = conectar(host, porta)?;
     conexao.set_read_timeout(Some(PRAZO)).ok();
     conexao.set_write_timeout(Some(PRAZO)).ok();
     conexao.write_all(pedido.as_bytes()).map_err(|e| {

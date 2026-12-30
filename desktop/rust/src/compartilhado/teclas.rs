@@ -16,3 +16,30 @@ pub fn enter_clica(ui: &mut Ui, tecla: &KeyEvent, botao: ComponentId) {
     }
 }
 // #endregion
+
+// #region Foco
+// Desliga o botão durante o trabalho. O foco dele iria para o próximo botão, e um segundo
+// Espaço acionaria outra coisa: fica em `abrigo` até `liberar`. Devolve se o foco era dele
+pub fn ocupar(ui: &mut Ui, form: ComponentId, botao: ComponentId, abrigo: ComponentId) -> bool {
+    let tinha = ui.focused(form) == Some(botao);
+    if tinha {
+        ui.set_focus(abrigo);
+    }
+    let _ = ui.set_prop(botao, "enabled", false);
+    tinha
+}
+
+// Religa o botão e devolve o foco, se ninguém o levou para outro lugar
+pub fn liberar(
+    ui: &mut Ui,
+    form: ComponentId,
+    botao: ComponentId,
+    abrigo: ComponentId,
+    tinha: bool,
+) {
+    let _ = ui.set_prop(botao, "enabled", true);
+    if tinha && ui.focused(form).is_none_or(|f| f == abrigo) {
+        ui.set_focus(botao);
+    }
+}
+// #endregion

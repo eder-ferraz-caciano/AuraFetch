@@ -9,7 +9,7 @@
 //! cinza. Por isso a câmera H.265 que aceita o DESCRIBE também vem por aqui (`padrao.rs`).
 
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -166,7 +166,7 @@ pub fn abrir_sem_describe(
     }
     if setup.codigo / 100 != 2 {
         return Err(format!(
-            "A câmera respondeu {} ao SETUP de {trilha}.",
+            "A câmera respondeu {} ao SETUP da track1.",
             setup.codigo
         ));
     }
@@ -179,16 +179,21 @@ pub fn abrir_sem_describe(
         .trim()
         .to_string();
     cseq += 1;
-    let (play, sobra) = trocar_com_sobra(
-        &mut conexao,
-        &pedido(
-            "PLAY",
-            &base,
-            cseq,
-            "",
-            &format!("Session: {sessao}\r\nRange: npt=0.000-\r\n"),
-        ),
-    )?;
+    let extras = format!("Session: {sessao}\r\nRange: npt=0.000-\r\n");
+    let (mut play, mut sobra) =
+        trocar_com_sobra(&mut conexao, &pedido("PLAY", &base, cseq, "", &extras))?;
+    // Como no SETUP: se pedir a senha, responde o desafio
+    if play.codigo == 401 && !endereco.usuario.is_empty() {
+        let desafio = play
+            .cabecalho("WWW-Authenticate")
+            .unwrap_or_default()
+            .to_string();
+        let autorizacao = autorizar_pedido(&desafio, endereco, "PLAY", &base)?;
+        (play, sobra) = trocar_com_sobra(
+            &mut conexao,
+            &pedido("PLAY", &base, cseq + 1, &autorizacao, &extras),
+        )?;
+    }
     if play.codigo / 100 != 2 {
         return Err(format!("A câmera respondeu {} ao PLAY.", play.codigo));
     }
@@ -781,14 +786,7 @@ pub(super) fn pedido(
 
 // Conecta na câmera com prazo
 pub(super) fn conectar(host: &str, porta: u16) -> Result<TcpStream, String> {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    let destino = (host, porta)
-        .to_socket_addrs()
-        .map_err(|e| format!("Endereço inválido: {e}."))?
-        .next()
-        .ok_or("Endereço sem IP.")?;
-    let conexao = TcpStream::connect_timeout(&destino, PRAZO)
-        .map_err(|e| format!("Não conectou em {host}:{porta}: {e}."))?;
+    let conexao = super::sonda::conectar(host, porta)?;
     let _ = conexao.set_read_timeout(Some(PRAZO));
     Ok(conexao)
 }

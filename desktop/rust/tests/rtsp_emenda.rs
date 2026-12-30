@@ -16,8 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
+use aura_fetch::modulos::rtsp::gstreamer::VideoRtsp;
 use aura_fetch::modulos::rtsp::{endereco, ponte::Ponte};
-use aylis::media::{MediaSource, VideoDecoderFactory};
+use aylis::media::{MediaSource, VideoDecoder, VideoDecoderFactory};
 
 const CENA: &[u8] = include_bytes!("dados/cena_h265.h265");
 
@@ -300,11 +301,11 @@ fn pacotes(nals: &[Vec<u8>]) -> Vec<Vec<u8>> {
 // #region O que o usuário vê
 // A cor média (0 = cinza) de cada quadro que o decodificador do app mostra; None sem GStreamer
 fn cores(url: &str) -> Option<Vec<u32>> {
-    let fonte = MediaSource::File(url.into());
+    let url = url.to_string();
     let (envio, chegada) = std::sync::mpsc::channel();
-    // Numa thread: o decodificador não avisa quando a conexão cai, só para de dar quadros
+    // Numa thread, com prazo: um vídeo preso falha o teste em vez de travar a suíte
     thread::spawn(move || {
-        let mut d = match aylis::media::gst::GStreamer.open(&fonte) {
+        let mut d = match VideoRtsp::abrir(&url, Box::new(|| false)) {
             Ok(d) => d,
             Err(e) => {
                 let _ = envio.send(Err(e));
@@ -324,9 +325,14 @@ fn cores(url: &str) -> Option<Vec<u32>> {
                 return;
             }
         }
+        // O motivo do decodificador, para a falha não ser só "nenhum quadro"
+        if let Some(e) = d.error() {
+            let _ = envio.send(Err(e));
+        }
     });
     let mut cores = Vec::new();
-    let mut prazo = Duration::from_secs(20);
+    // A primeira imagem espera o GStreamer carregar o decodificador do disco
+    let mut prazo = Duration::from_secs(90);
     while let Ok(quadro) = chegada.recv_timeout(prazo) {
         match quadro {
             Ok(cor) => cores.push(cor),
@@ -438,6 +444,46 @@ fn quadros_pela_metade() {
     );
 }
 
+// Fechar com a fila cheia (a tela parou de ler) não pode prender a thread do vídeo
+#[test]
+fn fechar_com_a_fila_cheia() {
+    let camera = Camera {
+        repete: true,
+        pausa: Duration::ZERO,
+        ..Default::default()
+    };
+    let porta = camera.ligar(0);
+    let (envio, chegada) = std::sync::mpsc::channel();
+    const VIDEOS: u64 = 6;
+    for i in 0..VIDEOS {
+        let (endereco, envio) = (url(porta), envio.clone());
+        thread::spawn(move || {
+            let mut d = match VideoRtsp::abrir(&endereco, Box::new(|| false)) {
+                Ok(d) => d,
+                Err(e) => return envio.send((i, Err(e))).unwrap(),
+            };
+            let imagem = d.next_frame().is_some();
+            envio
+                .send((i, Ok(if imagem { "imagem" } else { "sem imagem" })))
+                .unwrap();
+            // Ninguém lê: a saída, o decodificador e o RTSP enchem
+            thread::sleep(Duration::from_millis(4000 + 500 * i));
+            drop(d);
+            envio.send((i, Ok("fechou"))).unwrap();
+        });
+    }
+    let mut passos = Vec::new();
+    while passos.len() < VIDEOS as usize * 2 {
+        match chegada.recv_timeout(Duration::from_secs(90)) {
+            Ok((_, Err(e))) if e.contains("não instalado") => return eprintln!("PULADO: {e}"),
+            Ok((i, Err(e))) => panic!("o vídeo {i} não abriu: {e}"),
+            Ok((i, Ok(passo))) => passos.push((i, passo)),
+            Err(_) => panic!("vídeo preso; o que andou: {passos:?}"),
+        }
+    }
+    assert!(passos.iter().all(|p| p.1 != "sem imagem"), "{passos:?}");
+}
+
 // A sessão pelo caminho padrão avisa que está viva e termina com TEARDOWN
 #[test]
 fn sessao_viva_e_encerrada() {
@@ -449,8 +495,7 @@ fn sessao_viva_e_encerrada() {
     let porta = camera.ligar(0);
     let e = endereco::ler(&url(porta)).unwrap();
     let ponte = Ponte::iniciar_padrao(e).unwrap();
-    let fonte = MediaSource::File(ponte.url.clone().into());
-    let Ok(mut d) = aylis::media::gst::GStreamer.open(&fonte) else {
+    let Ok(mut d) = VideoRtsp::abrir(&ponte.url, Box::new(|| false)) else {
         eprintln!("PULADO: sem GStreamer");
         return;
     };
@@ -462,7 +507,10 @@ fn sessao_viva_e_encerrada() {
     assert_eq!(camera.encerradas.load(Ordering::SeqCst), 0);
     drop(d);
     drop(ponte);
-    thread::sleep(Duration::from_millis(800));
+    let limite = std::time::Instant::now() + Duration::from_secs(10);
+    while camera.encerradas.load(Ordering::SeqCst) == 0 && std::time::Instant::now() < limite {
+        thread::sleep(Duration::from_millis(50));
+    }
     assert_eq!(camera.encerradas.load(Ordering::SeqCst), 1);
 }
 

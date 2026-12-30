@@ -1,14 +1,16 @@
-//! Torneira de quadros: um decodificador registrado no Aylis que embrulha o do GStreamer e
+//! Torneira de quadros: um decodificador registrado no Aylis (o de `gstreamer.rs`) que
 //! guarda o último quadro decodificado do vídeo RTSP. A foto e a detecção de objetos leem
 //! daqui, sem abrir outra sessão na câmera (a Yoosee aceita uma só). Guardar é clonar um
 //! `Arc`: o player não espera ninguém, e quem lê sempre pega o quadro mais novo (os que
 //! ninguém leu a tempo ficam para trás, que é o descarte sob carga).
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use aylis::media::{Frame, MediaSource, VideoDecoder, VideoDecoderFactory, VideoInfo};
+
+use super::gstreamer::VideoRtsp;
 
 // #region Estado
 /// O último quadro e o número dele (cresce a cada quadro, para quem lê saber se é novo).
@@ -93,71 +95,84 @@ impl VideoDecoderFactory for Torneira {
         if !rtsp {
             return Err("não é RTSP".into());
         }
-        esperar_o_anterior();
+        let geracao = GERACAO.load(Ordering::SeqCst);
+        let cancelado = move || GERACAO.load(Ordering::SeqCst) != geracao;
+        // Espera o vídeo anterior terminar. O player do Aylis usa a mesma fila para os dois: o
+        // antigo, terminando depois, marcava "fim" no novo, que congelava no primeiro quadro
+        let limite = Instant::now() + Duration::from_secs(3);
+        while ABERTOS.load(Ordering::SeqCst) > 0 && Instant::now() < limite && !cancelado() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if cancelado() {
+            return Err("cancelado".into());
+        }
+        let aberto = Aberto::novo();
         esquecer();
-        let interno = aylis::media::gst::GStreamer.open(source)?;
-        Ok(Box::new(Embrulho::novo(interno)))
+        let interno = VideoRtsp::abrir(&endereco_da_fonte(source), Box::new(cancelado))?;
+        Ok(Box::new(Embrulho {
+            interno,
+            _aberto: aberto,
+        }))
     }
 }
 
-/// O decodificador do GStreamer, guardando cada quadro na saída.
-struct Embrulho {
-    interno: Box<dyn VideoDecoder>,
+// O endereço da fonte
+fn endereco_da_fonte(fonte: &MediaSource) -> String {
+    match fonte {
+        MediaSource::File(p) => p.to_string_lossy().into_owned(),
+        MediaSource::Bytes { .. } => String::new(),
+    }
 }
 
-/// Quantos decodificadores de RTSP ainda não foram soltos.
+/// Quantos vídeos RTSP ainda não foram soltos (abrindo ou tocando).
 static ABERTOS: AtomicUsize = AtomicUsize::new(0);
+/// Muda a cada Parar: quem abriu antes desiste.
+static GERACAO: AtomicU64 = AtomicU64::new(0);
 
-impl Embrulho {
-    // Conta o decodificador aberto
-    fn novo(interno: Box<dyn VideoDecoder>) -> Self {
+/// Conta um vídeo aberto enquanto existir.
+struct Aberto;
+
+impl Aberto {
+    // Mais um vídeo aberto
+    fn novo() -> Self {
         ABERTOS.fetch_add(1, Ordering::SeqCst);
-        Embrulho { interno }
+        Aberto
     }
 }
 
-impl Drop for Embrulho {
+impl Drop for Aberto {
     fn drop(&mut self) {
         ABERTOS.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
-// Espera o vídeo anterior terminar (até 3 s). O player do Aylis usa a mesma fila para os dois:
-// o antigo, terminando depois, marcava "fim" no vídeo novo, que congelava no primeiro quadro
-fn esperar_o_anterior() {
-    let limite = Instant::now() + Duration::from_secs(3);
-    while ABERTOS.load(Ordering::SeqCst) > 0 && Instant::now() < limite {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+// Cancela os vídeos abertos ou abrindo (o Parar)
+pub fn cancelar() {
+    GERACAO.fetch_add(1, Ordering::SeqCst);
+}
+
+// Quantos vídeos ainda não foram soltos (para os testes)
+pub fn abertos() -> usize {
+    ABERTOS.load(Ordering::SeqCst)
+}
+
+/// O decodificador do RTSP, guardando cada quadro na saída. O `interno` é solto antes da conta.
+struct Embrulho {
+    interno: VideoRtsp,
+    _aberto: Aberto,
 }
 
 impl VideoDecoder for Embrulho {
     fn info(&self) -> VideoInfo {
         self.interno.info()
     }
-    // Vídeo ao vivo não tem para onde ir: a busca só faria o GStreamer refazer a conexão (ou
-    // terminar o vídeo). O player ainda a usa para limpar a fila dele
-    fn seek(&mut self, _seconds: f64) {}
+    fn seek(&mut self, seconds: f64) {
+        self.interno.seek(seconds);
+    }
     fn next_frame(&mut self) -> Option<Frame> {
         let frame = self.interno.next_frame()?;
         guardar(&frame);
         Some(frame)
-    }
-    fn set_output_size(&mut self, width: u32, height: u32) {
-        self.interno.set_output_size(width, height);
-    }
-    fn seek_keyframe(&mut self, _seconds: f64) {}
-    fn skip_until(&mut self, seconds: f64) {
-        self.interno.skip_until(seconds);
-    }
-    fn set_decode(&mut self, decode: aylis::media::VideoDecode) {
-        self.interno.set_decode(decode);
-    }
-    fn max_queued(&self) -> Option<usize> {
-        self.interno.max_queued()
-    }
-    fn audio(&mut self) -> Option<aylis::media::AudioOpener> {
-        self.interno.audio()
     }
     fn error(&self) -> Option<String> {
         self.interno.error()
