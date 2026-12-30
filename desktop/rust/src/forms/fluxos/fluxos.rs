@@ -589,13 +589,28 @@ impl FrmFluxos {
             .iter()
             .filter(|n| matches!(n.tipo, visoes::TipoNo::Tabela(_)))
             .count();
-        let mut s = format!(
-            "{} · {} tabela(s) na visão de {} · {} ligação(ões). Passe o mouse num campo FK para ver as ligações; clique numa tabela ou ação.",
-            p.projeto.nome,
-            tabelas,
-            p.tabelas.len(),
-            cena.ligacoes.len()
-        );
+        // Sem tabelas (visão só de fluxos), o resumo fala dos passos
+        let mut s = if tabelas == 0 {
+            let passos = cena
+                .nos
+                .iter()
+                .filter(|n| matches!(n.tipo, visoes::TipoNo::Passo { .. }))
+                .count();
+            format!(
+                "{} · {} passo(s) de {} fluxo(s), um fluxo por linha. Clique num passo para ver a ação.",
+                p.projeto.nome,
+                passos,
+                p.fluxos.len()
+            )
+        } else {
+            format!(
+                "{} · {} tabela(s) na visão de {} · {} ligação(ões). Passe o mouse num campo FK para ver as ligações; clique numa tabela ou ação.",
+                p.projeto.nome,
+                tabelas,
+                p.tabelas.len(),
+                cena.ligacoes.len()
+            )
+        };
         if sem_rota > 0 {
             s.push_str(&format!(" {sem_rota} ligação(ões) sem caminho livre (cards encostados): afaste os cards ou clique em Organizar."));
         }
@@ -2140,6 +2155,14 @@ impl FrmFluxos {
         ) else {
             return;
         };
+        // A mãe da área que vai ser apagada (para encolher depois)
+        let mae_apagada = match &acao {
+            Confirmar::ApagarArea(id) => self.data.projeto.as_ref().and_then(|p| {
+                let a = p.areas.iter().find(|a| a.id == *id)?;
+                p.area(&a.pai).map(|m| format!("r:{}", m.id))
+            }),
+            _ => None,
+        };
         let r = self.db().and_then(|db| -> Result<String, String> {
             Ok(match &acao {
                 Confirmar::ApagarProjeto(id) => {
@@ -2206,6 +2229,11 @@ impl FrmFluxos {
                     Confirmar::ApagarArea(_) => {
                         self.data.area = None;
                         self.abrir_projeto(ui, projeto);
+                        // A mãe da área apagada volta ao tamanho do que sobrou nela
+                        if let Some(m) = mae_apagada.clone() {
+                            self.com_canvas(ui, self.data.canvas, |c| c.encolher_area(&m));
+                            self.gravar_layout(ui, false);
+                        }
                     }
                     Confirmar::Aceitar(_) | Confirmar::Recusar(_) => {
                         self.cmbComparar.set_item_index(ui, 0);

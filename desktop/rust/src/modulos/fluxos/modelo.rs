@@ -321,7 +321,7 @@ impl Mudanca {
     pub fn resumo(&self) -> String {
         match self {
             Mudanca::NovaTabela { tabela, campos, .. } => {
-                format!("nova tabela {tabela} ({} campos)", campos.len())
+                format!("nova tabela {tabela} ({} campo(s))", campos.len())
             }
             Mudanca::RemoverTabela { tabela } => format!("remove a tabela {tabela}"),
             Mudanca::NovoCampo { tabela, campo } => {

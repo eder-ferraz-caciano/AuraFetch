@@ -415,6 +415,34 @@ impl CanvasFluxos {
         self.colocar_dentro(chave, mae, &cards, &filhas)
     }
 
+    // A área volta ao tamanho do conteúdo (cards e filhas, com a margem e o título); vazia,
+    // fica no tamanho mínimo; o canto de cima fica onde está
+    pub fn encolher_area(&mut self, chave: &str) -> bool {
+        let Some(a) = self.cena.area(chave).cloned() else {
+            return false;
+        };
+        let (cards, filhas) = self.conteudo_da_area(chave);
+        let mut fim = (a.x + visoes::AREA_MIN.0, a.y + visoes::AREA_MIN.1);
+        for (c, _) in &cards {
+            if let Some(n) = self.cena.no(c) {
+                fim.0 = fim.0.max(n.x + n.largura + visoes::AREA_MARGEM);
+                fim.1 = fim.1.max(n.y + n.altura + visoes::AREA_MARGEM);
+            }
+        }
+        for (f, _) in &filhas {
+            if let Some(r) = self.cena.area(f) {
+                fim.0 = fim.0.max(r.x + r.largura + visoes::AREA_MARGEM);
+                fim.1 = fim.1.max(r.y + r.altura + visoes::AREA_MARGEM);
+            }
+        }
+        if let Some(r) = self.cena.areas.iter_mut().find(|r| r.chave == chave) {
+            r.largura = fim.0 - r.x;
+            r.altura = fim.1 - r.y;
+        }
+        visoes::rotear(&mut self.cena);
+        true
+    }
+
     // A filha cresceu: a mãe (e as de cima) crescem para contê-la e saem de cima do que cobrirem
     pub fn conter_filha(&mut self, chave: &str) {
         let mut atual = chave.to_string();
@@ -716,6 +744,21 @@ impl CanvasFluxos {
             .iter()
             .map(|n| n.y + n.altura)
             .fold(f32::MIN, f32::max);
+        // As áreas também entram (o título da mãe que cresceu não fica cortado)
+        let x0 = self.cena.areas.iter().map(|a| a.x).fold(x0, f32::min);
+        let y0 = self.cena.areas.iter().map(|a| a.y).fold(y0, f32::min);
+        let x1 = self
+            .cena
+            .areas
+            .iter()
+            .map(|a| a.x + a.largura)
+            .fold(x1, f32::max);
+        let y1 = self
+            .cena
+            .areas
+            .iter()
+            .map(|a| a.y + a.altura)
+            .fold(y1, f32::max);
         let (w, h) = ((x1 - x0).max(1.0) + 80.0, (y1 - y0).max(1.0) + 80.0);
         self.zoom = (b.width / w).min(b.height / h).clamp(Self::ZOOM_MIN, 1.2);
         self.desloc = (
@@ -2062,6 +2105,36 @@ mod testes {
             }
         }
         assert!(c.cena().ligacoes.iter().all(|l| l.pontos.len() >= 2));
+    }
+
+    #[test]
+    fn mae_encolhe_ao_tamanho_do_que_sobrou() {
+        let mut c = canvas();
+        let chave = |c: &CanvasFluxos, n: &str| {
+            c.cena()
+                .areas
+                .iter()
+                .find(|a| a.nome == n)
+                .unwrap()
+                .chave
+                .clone()
+        };
+        let (cad, aud) = (chave(&c, "Cadastros"), chave(&c, "Auditoria"));
+        let antes = c.cena().area(&cad).cloned().unwrap();
+        assert!(c.por_dentro(&aud, &cad));
+        let cresceu = c.cena().area(&cad).cloned().unwrap();
+        assert!(cresceu.altura > antes.altura);
+        // A filha sai (como se fosse apagada) e a mãe encolhe
+        assert!(c.mover_area(&aud, -5000.0, -5000.0));
+        assert!(c.encolher_area(&cad));
+        let depois = c.cena().area(&cad).cloned().unwrap();
+        assert!(
+            depois.altura < cresceu.altura,
+            "{} × {}",
+            depois.altura,
+            cresceu.altura
+        );
+        assert!(depois.altura <= antes.altura + 1.0 && depois.largura <= antes.largura + 1.0);
     }
 
     #[test]
