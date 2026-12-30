@@ -381,6 +381,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("frmFluxos", FrmFluxos::bind);
     ui.register_handler("frmFluxos.frmFluxos_show", aylis::prelude::instances::form_handler(FrmFluxos::frmFluxos_show));
     ui.register_handler("frmFluxos.frmFluxos_keyDown", aylis::prelude::instances::form_handler(FrmFluxos::frmFluxos_keyDown));
+    ui.register_handler("frmFluxos.dlgJson_select", aylis::prelude::instances::form_handler(FrmFluxos::dlgJson_select));
     ui.register_handler("frmFluxos.tmrPasso_timer", aylis::prelude::instances::form_handler(FrmFluxos::tmrPasso_timer));
     ui.register_handler("frmFluxos.tmrAnim_timer", aylis::prelude::instances::form_handler(FrmFluxos::tmrAnim_timer));
     ui.register_handler("frmFluxos.cmbProjeto_change", aylis::prelude::instances::form_handler(FrmFluxos::cmbProjeto_change));
@@ -423,6 +424,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmFluxos.cmbTipo_change", aylis::prelude::instances::form_handler(FrmFluxos::cmbTipo_change));
     ui.register_handler("frmFluxos.btnImportar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnImportar_click));
     ui.register_handler("frmFluxos.btnExemplo_click", aylis::prelude::instances::form_handler(FrmFluxos::btnExemplo_click));
+    ui.register_handler("frmFluxos.btnEscolherJson_click", aylis::prelude::instances::form_handler(FrmFluxos::btnEscolherJson_click));
+    ui.register_handler("frmFluxos.btnImportarJson_click", aylis::prelude::instances::form_handler(FrmFluxos::btnImportarJson_click));
     ui.register_handler("frmFluxos.chkMcp_change", aylis::prelude::instances::form_handler(FrmFluxos::chkMcp_change));
     ui.register_handler("frmFluxos.btnAtualizarLog_click", aylis::prelude::instances::form_handler(FrmFluxos::btnAtualizarLog_click));
     ui.register_handler("frmFluxos.lstAuditoria_change", aylis::prelude::instances::form_handler(FrmFluxos::lstAuditoria_change));

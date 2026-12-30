@@ -59,6 +59,29 @@ para o diagrama de tabelas completo.
   tabela que muda de área fica amarela; o detalhe da proposta diz "área de X: A → B".
 - **Seed:** Cadastros, Movimentação e Auditoria (com a tabela `auditoria_evento`).
 
+## Importar JSON (projeto descrito)
+`modulos/fluxos/importar_json.rs` lê `{"aurafetch_fluxos": 1, "projeto", "areas", "tabelas",
+"acoes", "fluxos"}` (formato em `rust/tests/dados/manejo-fluxos.json`). Feito para juntar com o
+schema real: primeiro o catálogo (aba Importar, banco de verdade) traz tabelas e campos; depois o
+JSON põe as áreas, as descrições, as ações com as operações por campo e os fluxos. A tabela que
+não existe no projeto só entra se o JSON trouxer os campos. Tudo é conferido antes (tabela,
+campo, área, ação de cada passo, nomes repetidos) e gravado numa transação: com um problema,
+nada muda e a mensagem lista até 20. Ação ou fluxo com o mesmo nome é trocado (reimportar
+atualiza).
+
+### Caso real: "Manejo Animal"
+O projeto do `manejo-animais`: as 45 migrações aplicadas num PostgreSQL descartável (tmpfs, sem
+fsync, só 127.0.0.1, senha aleatória, removido no fim), lido pelo catálogo — 41 tabelas — e o
+JSON com 4 áreas (Cadastros, Estoque, Financeiro, Manejo), 41 ações e 12 fluxos (Compra / ATF,
+Trato, Remédio, Estoque, Ordem de compra, Precificação, Rateio, Fechamento mensal, Venda de
+animais, Reprodução IATF, Leite, Rebanho). Teste: `rust/tests/fluxos_manejo.rs`.
+
+## Desempenho
+O roteador pré-calcula, uma vez por desenho, os pontos e trechos livres da grade (com as pontas
+de todas as portas) e o uso dos trechos; o A* consulta vetores, não os obstáculos. No arrasto só
+as linhas do que se move são refeitas; ao soltar, todas (com as pistas). Manejo, build release:
+visão mista (82 nós, 188 ligações) ~0,9 s; tabelas (41, 101) ~0,2 s; fluxos e um fluxo < 0,2 s.
+
 ## MCP
 - **Desligado por padrão** (`config.mcp_ligado` no SQLite; a aba MCP da tela liga).
 - **Transporte**: stdio, `aura_fetch --mcp-fluxos [--banco arquivo.db]` (a aba MCP mostra o

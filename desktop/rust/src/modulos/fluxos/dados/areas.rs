@@ -96,7 +96,11 @@ fn sem_ciclo(db: &Db, id: i64, pai: Option<i64>) -> Result<(), String> {
     let mut passos = 0;
     while let Some(a) = atual {
         if a == id {
-            return Err("Uma área não pode ficar dentro dela mesma.".into());
+            return Err(if pai == Some(id) {
+                "Uma área não pode ficar dentro dela mesma.".into()
+            } else {
+                "Essa mãe está dentro desta área (uma filha não pode ser a mãe).".into()
+            });
         }
         passos += 1;
         if passos > 1000 {

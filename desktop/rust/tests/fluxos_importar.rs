@@ -53,6 +53,7 @@ fn docker(args: &[&str]) -> Option<String> {
 }
 
 // Sobe o container numa porta livre de 127.0.0.1 com senha aleatória e carrega o esquema
+// (dados em tmpfs e sem fsync: nada vai para o disco)
 fn subir_pg() -> Option<(PgDescartavel, Conexao, String)> {
     let porta = std::net::TcpListener::bind("127.0.0.1:0")
         .ok()?
@@ -75,7 +76,15 @@ fn subir_pg() -> Option<(PgDescartavel, Conexao, String)> {
         &format!("POSTGRES_PASSWORD={senha}"),
         "-p",
         &format!("127.0.0.1:{porta}:5432"),
+        "--tmpfs",
+        "/var/lib/postgresql/data:size=1g",
         "postgres:17-alpine",
+        "-c",
+        "fsync=off",
+        "-c",
+        "synchronous_commit=off",
+        "-c",
+        "full_page_writes=off",
     ])?;
     let pg = PgDescartavel { nome };
     let pronto = (0..60).any(|_| {

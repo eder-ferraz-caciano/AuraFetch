@@ -4,6 +4,7 @@
 /// aberta tem a sua; os handlers são métodos dela.
 pub struct FrmFluxos {
     pub form: Form,
+    pub dlgJson: OpenDialog,
     pub tmrPasso: Timer,
     pub tmrAnim: Timer,
     pub pnlTopo: FlowLayout,
@@ -112,6 +113,13 @@ pub struct FrmFluxos {
     pub btnImportar: Button,
     pub btnExemplo: Button,
     pub lblImportar: Label,
+    pub lblTituloJson: Label,
+    pub lblAjudaJson: Label,
+    pub edtArquivoJson: Edit,
+    pub pnlBotoesJson: FlowLayout,
+    pub btnEscolherJson: Button,
+    pub btnImportarJson: Button,
+    pub lblImportarJson: Label,
     pub tabMcp: TabItem,
     pub scrMcp: ScrollBox,
     pub chkMcp: CheckBox,
@@ -133,6 +141,7 @@ pub struct FrmFluxos {
 #[derive(Clone, Copy, Debug)]
 pub struct FrmFluxosComponents {
     pub form: Form,
+    pub dlgJson: OpenDialog,
     pub tmrPasso: Timer,
     pub tmrAnim: Timer,
     pub pnlTopo: FlowLayout,
@@ -241,6 +250,13 @@ pub struct FrmFluxosComponents {
     pub btnImportar: Button,
     pub btnExemplo: Button,
     pub lblImportar: Label,
+    pub lblTituloJson: Label,
+    pub lblAjudaJson: Label,
+    pub edtArquivoJson: Edit,
+    pub pnlBotoesJson: FlowLayout,
+    pub btnEscolherJson: Button,
+    pub btnImportarJson: Button,
+    pub lblImportarJson: Label,
     pub tabMcp: TabItem,
     pub scrMcp: ScrollBox,
     pub chkMcp: CheckBox,
@@ -271,6 +287,7 @@ impl FrmFluxos {
         let mut problems: Vec<String> = Vec::new();
         let instance = Self {
             form: Form { id: root },
+            dlgJson: OpenDialog { id: handles::resolve(ui, root, "dlgJson", "OpenDialog", &mut problems) },
             tmrPasso: Timer { id: handles::resolve(ui, root, "tmrPasso", "Timer", &mut problems) },
             tmrAnim: Timer { id: handles::resolve(ui, root, "tmrAnim", "Timer", &mut problems) },
             pnlTopo: FlowLayout { id: handles::resolve(ui, root, "pnlTopo", "FlowLayout", &mut problems) },
@@ -379,6 +396,13 @@ impl FrmFluxos {
             btnImportar: Button { id: handles::resolve(ui, root, "btnImportar", "Button", &mut problems) },
             btnExemplo: Button { id: handles::resolve(ui, root, "btnExemplo", "Button", &mut problems) },
             lblImportar: Label { id: handles::resolve(ui, root, "lblImportar", "Label", &mut problems) },
+            lblTituloJson: Label { id: handles::resolve(ui, root, "lblTituloJson", "Label", &mut problems) },
+            lblAjudaJson: Label { id: handles::resolve(ui, root, "lblAjudaJson", "Label", &mut problems) },
+            edtArquivoJson: Edit { id: handles::resolve(ui, root, "edtArquivoJson", "Edit", &mut problems) },
+            pnlBotoesJson: FlowLayout { id: handles::resolve(ui, root, "pnlBotoesJson", "FlowLayout", &mut problems) },
+            btnEscolherJson: Button { id: handles::resolve(ui, root, "btnEscolherJson", "Button", &mut problems) },
+            btnImportarJson: Button { id: handles::resolve(ui, root, "btnImportarJson", "Button", &mut problems) },
+            lblImportarJson: Label { id: handles::resolve(ui, root, "lblImportarJson", "Label", &mut problems) },
             tabMcp: TabItem { id: handles::resolve(ui, root, "tabMcp", "TabItem", &mut problems) },
             scrMcp: ScrollBox { id: handles::resolve(ui, root, "scrMcp", "ScrollBox", &mut problems) },
             chkMcp: CheckBox { id: handles::resolve(ui, root, "chkMcp", "CheckBox", &mut problems) },
@@ -399,6 +423,7 @@ impl FrmFluxos {
         }
         ui.set_form_components(root, Box::new(FrmFluxosComponents {
             form: instance.form,
+            dlgJson: instance.dlgJson,
             tmrPasso: instance.tmrPasso,
             tmrAnim: instance.tmrAnim,
             pnlTopo: instance.pnlTopo,
@@ -507,6 +532,13 @@ impl FrmFluxos {
             btnImportar: instance.btnImportar,
             btnExemplo: instance.btnExemplo,
             lblImportar: instance.lblImportar,
+            lblTituloJson: instance.lblTituloJson,
+            lblAjudaJson: instance.lblAjudaJson,
+            edtArquivoJson: instance.edtArquivoJson,
+            pnlBotoesJson: instance.pnlBotoesJson,
+            btnEscolherJson: instance.btnEscolherJson,
+            btnImportarJson: instance.btnImportarJson,
+            lblImportarJson: instance.lblImportarJson,
             tabMcp: instance.tabMcp,
             scrMcp: instance.scrMcp,
             chkMcp: instance.chkMcp,
@@ -606,6 +638,8 @@ impl FrmFluxos {
             "btnCriarProposta" => Some(self.btnCriarProposta),
             "btnImportar" => Some(self.btnImportar),
             "btnExemplo" => Some(self.btnExemplo),
+            "btnEscolherJson" => Some(self.btnEscolherJson),
+            "btnImportarJson" => Some(self.btnImportarJson),
             "btnAtualizarLog" => Some(self.btnAtualizarLog),
             _ => None,
         }
@@ -684,6 +718,7 @@ impl FrmFluxos {
             "edtBanco" => Some(self.edtBanco),
             "edtUsuario" => Some(self.edtUsuario),
             "edtSenha" => Some(self.edtSenha),
+            "edtArquivoJson" => Some(self.edtArquivoJson),
             _ => None,
         }
     }
@@ -707,6 +742,7 @@ impl FrmFluxos {
             "pnlBotoesProposta" => Some(self.pnlBotoesProposta),
             "pnlBotoesNovaProposta" => Some(self.pnlBotoesNovaProposta),
             "pnlBotoesImportar" => Some(self.pnlBotoesImportar),
+            "pnlBotoesJson" => Some(self.pnlBotoesJson),
             "pnlBotoesAuditoria" => Some(self.pnlBotoesAuditoria),
             _ => None,
         }
@@ -744,6 +780,9 @@ impl FrmFluxos {
             "lblNovaProposta" => Some(self.lblNovaProposta),
             "lblAjudaImportar" => Some(self.lblAjudaImportar),
             "lblImportar" => Some(self.lblImportar),
+            "lblTituloJson" => Some(self.lblTituloJson),
+            "lblAjudaJson" => Some(self.lblAjudaJson),
+            "lblImportarJson" => Some(self.lblImportarJson),
             "lblMcp" => Some(self.lblMcp),
             "lblTituloAuditoria" => Some(self.lblTituloAuditoria),
             _ => None,
@@ -771,6 +810,19 @@ impl FrmFluxos {
     /// O ListBox que disparou o evento (`None` se o `sender` não é um ListBox deste form).
     pub fn sender_as_list_box(&self, ui: &Ui, sender: ComponentId) -> Option<ListBox> {
         self.find_list_box(ui.name(sender)?)
+    }
+
+    /// O OpenDialog deste form com o nome (`None` se não há um OpenDialog com ele).
+    pub fn find_open_dialog(&self, name: &str) -> Option<OpenDialog> {
+        match name {
+            "dlgJson" => Some(self.dlgJson),
+            _ => None,
+        }
+    }
+
+    /// O OpenDialog que disparou o evento (`None` se o `sender` não é um OpenDialog deste form).
+    pub fn sender_as_open_dialog(&self, ui: &Ui, sender: ComponentId) -> Option<OpenDialog> {
+        self.find_open_dialog(ui.name(sender)?)
     }
 
     /// O Panel deste form com o nome (`None` se não há um Panel com ele).

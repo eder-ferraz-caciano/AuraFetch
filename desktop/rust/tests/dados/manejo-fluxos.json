@@ -1,0 +1,2807 @@
+{
+ "aurafetch_fluxos": 1,
+ "projeto": {
+  "nome": "Manejo Animal",
+  "descricao": "Gestão de fazenda: rebanho, manejo, estoque PEPS, compras/vendas, financeiro e centros de custo"
+ },
+ "areas": [
+  {
+   "area": "Cadastros",
+   "cor": "#2563EB"
+  },
+  {
+   "area": "Estoque",
+   "cor": "#D97706"
+  },
+  {
+   "area": "Financeiro",
+   "cor": "#059669"
+  },
+  {
+   "area": "Manejo",
+   "cor": "#9333EA"
+  }
+ ],
+ "tabelas": [
+  {
+   "nome": "propriedades",
+   "area": "Cadastros",
+   "descricao": "Fazenda/propriedade rural"
+  },
+  {
+   "nome": "usuarios",
+   "area": "Cadastros",
+   "descricao": "Usuários do sistema"
+  },
+  {
+   "nome": "propriedade_usuarios",
+   "area": "Cadastros",
+   "descricao": "Vínculo e papel do usuário na propriedade"
+  },
+  {
+   "nome": "racas",
+   "area": "Cadastros",
+   "descricao": "Raças por espécie"
+  },
+  {
+   "nome": "piquetes",
+   "area": "Cadastros",
+   "descricao": "Piquetes/talhões com polígono no mapa"
+  },
+  {
+   "nome": "ocupacoes_piquete",
+   "area": "Cadastros",
+   "descricao": "Entrada e saída de lote no piquete"
+  },
+  {
+   "nome": "atividades",
+   "area": "Cadastros",
+   "descricao": "Tarefas da fazenda"
+  },
+  {
+   "nome": "maquinas",
+   "area": "Cadastros",
+   "descricao": "Máquinas e patrimônio depreciável"
+  },
+  {
+   "nome": "horas_maquina",
+   "area": "Cadastros",
+   "descricao": "Horas de máquina por centro de custo"
+  },
+  {
+   "nome": "safras",
+   "area": "Cadastros",
+   "descricao": "Safras agrícolas por centro"
+  },
+  {
+   "nome": "instalacao",
+   "area": "Cadastros",
+   "descricao": "Flag de instalação única/demonstração"
+  },
+  {
+   "nome": "produtos",
+   "area": "Estoque",
+   "descricao": "Insumos com saldo e custo médio"
+  },
+  {
+   "nome": "movimentacoes_estoque",
+   "area": "Estoque",
+   "descricao": "Entradas e saídas de estoque"
+  },
+  {
+   "nome": "camadas_estoque",
+   "area": "Estoque",
+   "descricao": "Camadas PEPS de custo por entrada"
+  },
+  {
+   "nome": "consumos_camada",
+   "area": "Estoque",
+   "descricao": "Quanto cada saída consumiu de cada camada"
+  },
+  {
+   "nome": "inventarios",
+   "area": "Estoque",
+   "descricao": "Contagens de inventário"
+  },
+  {
+   "nome": "inventario_itens",
+   "area": "Estoque",
+   "descricao": "Itens contados x saldo do sistema"
+  },
+  {
+   "nome": "ordens",
+   "area": "Estoque",
+   "descricao": "Ordens de compra e venda"
+  },
+  {
+   "nome": "ordem_itens",
+   "area": "Estoque",
+   "descricao": "Itens das ordens"
+  },
+  {
+   "nome": "contas",
+   "area": "Financeiro",
+   "descricao": "Plano de contas"
+  },
+  {
+   "nome": "lancamentos",
+   "area": "Financeiro",
+   "descricao": "Contas a pagar e a receber"
+  },
+  {
+   "nome": "centros_custo",
+   "area": "Financeiro",
+   "descricao": "Centros de custo/atividades"
+  },
+  {
+   "nome": "regras_rateio",
+   "area": "Financeiro",
+   "descricao": "Critério de rateio do centro de apoio"
+  },
+  {
+   "nome": "regras_rateio_destinos",
+   "area": "Financeiro",
+   "descricao": "Destinos e pesos do rateio"
+  },
+  {
+   "nome": "orcamentos",
+   "area": "Financeiro",
+   "descricao": "Orçamento mensal por centro"
+  },
+  {
+   "nome": "fechamentos",
+   "area": "Financeiro",
+   "descricao": "Fechamento mensal com apuração congelada"
+  },
+  {
+   "nome": "animais",
+   "area": "Manejo",
+   "descricao": "Animais do rebanho"
+  },
+  {
+   "nome": "lotes",
+   "area": "Manejo",
+   "descricao": "Lotes de animais"
+  },
+  {
+   "nome": "lotacoes",
+   "area": "Manejo",
+   "descricao": "Histórico do animal em lote/centro"
+  },
+  {
+   "nome": "pesagens",
+   "area": "Manejo",
+   "descricao": "Pesagens dos animais"
+  },
+  {
+   "nome": "manejos",
+   "area": "Manejo",
+   "descricao": "Manejos sanitários/remédios"
+  },
+  {
+   "nome": "manejo_animais",
+   "area": "Manejo",
+   "descricao": "Animais do manejo"
+  },
+  {
+   "nome": "manejo_produtos",
+   "area": "Manejo",
+   "descricao": "Produtos e dose por animal do manejo"
+  },
+  {
+   "nome": "dietas",
+   "area": "Manejo",
+   "descricao": "Dietas de trato"
+  },
+  {
+   "nome": "dietas_itens",
+   "area": "Manejo",
+   "descricao": "Produtos e quantidade por cabeça/dia"
+  },
+  {
+   "nome": "tratos",
+   "area": "Manejo",
+   "descricao": "Trato diário de um lote"
+  },
+  {
+   "nome": "iatf_protocolos",
+   "area": "Manejo",
+   "descricao": "Protocolos de IATF"
+  },
+  {
+   "nome": "iatf_femeas",
+   "area": "Manejo",
+   "descricao": "Fêmeas no protocolo e diagnósticos"
+  },
+  {
+   "nome": "lactacoes",
+   "area": "Manejo",
+   "descricao": "Lactações (parto e secagem)"
+  },
+  {
+   "nome": "producoes_leite",
+   "area": "Manejo",
+   "descricao": "Produção de leite"
+  },
+  {
+   "nome": "entregas_leite",
+   "area": "Manejo",
+   "descricao": "Entregas/venda de leite"
+  }
+ ],
+ "acoes": [
+  {
+   "nome": "Cadastrar propriedade",
+   "descricao": "Cria a fazenda e vincula o criador",
+   "operacoes": [
+    {
+     "tabela": "propriedades",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedades",
+     "campo": "cidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedades",
+     "campo": "uf",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedades",
+     "campo": "area_hectares",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "papel",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Convidar membro",
+   "descricao": "Cria usuário e dá papel na propriedade",
+   "operacoes": [
+    {
+     "tabela": "usuarios",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "usuarios",
+     "campo": "email",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "usuarios",
+     "campo": "senha_hash",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "propriedade_usuarios",
+     "campo": "papel",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar produto",
+   "descricao": "Insumo com estoque zerado",
+   "operacoes": [
+    {
+     "tabela": "produtos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "categoria",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "unidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_minimo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "carencia_dias",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "ativo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "codigo",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar centro de custo",
+   "descricao": "Atividade/centro de custo",
+   "operacoes": [
+    {
+     "tabela": "centros_custo",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "sistema",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "indireto",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "area_ha",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "ativo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "centros_custo",
+     "campo": "inicio",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar conta",
+   "descricao": "Conta do plano de contas",
+   "operacoes": [
+    {
+     "tabela": "contas",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "contas",
+     "campo": "codigo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "contas",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "contas",
+     "campo": "natureza",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "contas",
+     "campo": "ativo",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar lote",
+   "descricao": "Lote de animais com centro",
+   "operacoes": [
+    {
+     "tabela": "lotes",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotes",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotes",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotes",
+     "campo": "ativo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotes",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotes",
+     "campo": "peso_abate_kg",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar animal",
+   "descricao": "Animal no rebanho",
+   "operacoes": [
+    {
+     "tabela": "racas",
+     "campo": "id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "racas",
+     "campo": "nome",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "identificacao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "especie",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "sexo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "data_nascimento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "status",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "raca_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "pai_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "mae_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "origem",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "data_entrada",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "ordem_compra_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "inicio",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Mover animal de lote",
+   "descricao": "Troca de lote fecha a lotação",
+   "operacoes": [
+    {
+     "tabela": "animais",
+     "campo": "lote_id",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "fim",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Pesagem",
+   "descricao": "Registra peso do animal",
+   "operacoes": [
+    {
+     "tabela": "pesagens",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "pesagens",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "pesagens",
+     "campo": "peso_kg",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "pesagens",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "pesagens",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "peso_atual_kg",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "animais",
+     "campo": "data_ultima_pesagem",
+     "operacao": "SELECT"
+    }
+   ]
+  },
+  {
+   "nome": "Desmama",
+   "descricao": "Data e peso de desmama",
+   "operacoes": [
+    {
+     "tabela": "animais",
+     "campo": "data_desmama",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "peso_desmama_kg",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Saída do animal",
+   "descricao": "Morte/descarte",
+   "operacoes": [
+    {
+     "tabela": "animais",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "data_saida",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "causa_saida",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "fim",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Criar ordem de compra",
+   "descricao": "Ordem de compra com itens (produto, animal ou despesa)",
+   "operacoes": [
+    {
+     "tabela": "ordens",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "contraparte",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "valor_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "conta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "vida_util_meses",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Editar ordem",
+   "descricao": "Altera cabeçalho e substitui itens",
+   "operacoes": [
+    {
+     "tabela": "ordens",
+     "campo": "contraparte",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "data",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "observacoes",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "",
+     "operacao": "DELETE"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "valor_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "conta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "vida_util_meses",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Concluir ordem",
+   "descricao": "Muda status da ordem para concluída",
+   "operacoes": [
+    {
+     "tabela": "ordem_itens",
+     "campo": "produto_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "animal_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "quantidade",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "valor_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "conta_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordem_itens",
+     "campo": "centro_custo_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "concluida_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Receber ordem no estoque PEPS",
+   "descricao": "Entrada dos produtos da ordem: abre camada PEPS",
+   "operacoes": [
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_total",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "motivo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "inventario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "movimentacao_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Precificação / custo médio",
+   "descricao": "Recalcula saldo e custo médio das camadas abertas",
+   "operacoes": [
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_atual",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "custo_unitario",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Gerar lançamento da ordem",
+   "descricao": "Conta a pagar/receber por conta e centro (estoque 4.1, receita 1.1)",
+   "operacoes": [
+    {
+     "tabela": "contas",
+     "campo": "id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "contas",
+     "campo": "codigo",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "conta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "contraparte",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "documento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "valor",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "competencia",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "vencimento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Registrar patrimônio da compra",
+   "descricao": "Item de investimento vira máquina depreciável",
+   "operacoes": [
+    {
+     "tabela": "maquinas",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "data_aquisicao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "valor_aquisicao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "vida_util_meses",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "maquinas",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Vender animais",
+   "descricao": "Ordem de venda: animais saem do rebanho",
+   "operacoes": [
+    {
+     "tabela": "ordem_itens",
+     "campo": "lote_na_venda",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "lote_id",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "data_saida",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "fim",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Estornar ordem",
+   "descricao": "Reabre ordem e desfaz estoque/financeiro",
+   "operacoes": [
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "",
+     "operacao": "DELETE"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "",
+     "operacao": "DELETE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "causa_saida",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "animais",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "ordens",
+     "campo": "concluida_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Entrada manual de estoque",
+   "descricao": "Entrada avulsa abre camada",
+   "operacoes": [
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_total",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "motivo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "inventario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "movimentacao_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_atual",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "custo_unitario",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Baixa de estoque por consumo",
+   "descricao": "Saída PEPS consumindo camadas mais antigas",
+   "operacoes": [
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_total",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "motivo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "inventario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "data",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "consumos_camada",
+     "campo": "movimentacao_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "consumos_camada",
+     "campo": "camada_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "consumos_camada",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "consumos_camada",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "camadas_estoque",
+     "campo": "custo_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_atual",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "custo_unitario",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Inventário",
+   "descricao": "Contagem gera ajuste por diferença",
+   "operacoes": [
+    {
+     "tabela": "inventarios",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventarios",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventarios",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventarios",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_atual",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "quantidade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_unitario",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_total",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "motivo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "inventario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "lote_fabricante",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "validade",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventario_itens",
+     "campo": "inventario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventario_itens",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventario_itens",
+     "campo": "saldo_sistema",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventario_itens",
+     "campo": "contado",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "inventario_itens",
+     "campo": "movimentacao_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Cadastrar dieta",
+   "descricao": "Dieta com itens por cabeça/dia",
+   "operacoes": [
+    {
+     "tabela": "dietas",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas",
+     "campo": "ativo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas_itens",
+     "campo": "dieta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas_itens",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "dietas_itens",
+     "campo": "quantidade_cab_dia",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Registrar trato",
+   "descricao": "Trato do lote: baixa dos insumos da dieta e custo",
+   "operacoes": [
+    {
+     "tabela": "dietas_itens",
+     "campo": "produto_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "dietas_itens",
+     "campo": "quantidade_cab_dia",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "dieta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "dieta",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "cabecas",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "custo_total",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "trato_id",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "custo_total",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Excluir trato",
+   "descricao": "Desfaz trato e devolve saldo",
+   "operacoes": [
+    {
+     "tabela": "camadas_estoque",
+     "campo": "saldo",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "",
+     "operacao": "DELETE"
+    },
+    {
+     "tabela": "tratos",
+     "campo": "",
+     "operacao": "DELETE"
+    }
+   ]
+  },
+  {
+   "nome": "Agendar manejo",
+   "descricao": "Manejo sanitário com animais e produtos",
+   "operacoes": [
+    {
+     "tabela": "manejos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "titulo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "data_prevista",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejo_animais",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejo_animais",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejo_produtos",
+     "campo": "manejo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejo_produtos",
+     "campo": "produto_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "manejo_produtos",
+     "campo": "quantidade_por_animal",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Aplicar remédio/manejo com produto",
+   "descricao": "Executa manejo e baixa produtos por animal",
+   "operacoes": [
+    {
+     "tabela": "manejo_produtos",
+     "campo": "produto_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "manejo_produtos",
+     "campo": "quantidade_por_animal",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "estoque_atual",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "produtos",
+     "campo": "custo_unitario",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "data_execucao",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "manejos",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Lançamento financeiro",
+   "descricao": "Conta a pagar/receber avulsa",
+   "operacoes": [
+    {
+     "tabela": "lancamentos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "conta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "contraparte",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "documento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "valor",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "competencia",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "vencimento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Baixar lançamento",
+   "descricao": "Registra pagamento",
+   "operacoes": [
+    {
+     "tabela": "lancamentos",
+     "campo": "pago_em",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "valor_pago",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Rateio por centro de custo",
+   "descricao": "Define critério e destinos do centro de apoio",
+   "operacoes": [
+    {
+     "tabela": "regras_rateio",
+     "campo": "centro_origem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "regras_rateio",
+     "campo": "criterio",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "",
+     "operacao": "DELETE"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "centro_origem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "centro_destino_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "valor",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Apurar resultado por centro",
+   "descricao": "Custos/receitas por centro com rateio",
+   "operacoes": [
+    {
+     "tabela": "lancamentos",
+     "campo": "valor",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "conta_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "centro_custo_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "competencia",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "custo_total",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "centro_custo_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "movimentacoes_estoque",
+     "campo": "data",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "centro_custo_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "inicio",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "lotacoes",
+     "campo": "fim",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "centro_destino_id",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "regras_rateio_destinos",
+     "campo": "valor",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "horas",
+     "operacao": "SELECT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "centro_custo_id",
+     "operacao": "SELECT"
+    }
+   ]
+  },
+  {
+   "nome": "Orçamento",
+   "descricao": "Orçamento mensal por centro",
+   "operacoes": [
+    {
+     "tabela": "orcamentos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "orcamentos",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "orcamentos",
+     "campo": "ano",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "orcamentos",
+     "campo": "mes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "orcamentos",
+     "campo": "receita",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "orcamentos",
+     "campo": "custo",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Fechamento mensal",
+   "descricao": "Fecha o mês e congela a apuração",
+   "operacoes": [
+    {
+     "tabela": "fechamentos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "fechamentos",
+     "campo": "mes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "fechamentos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "fechamentos",
+     "campo": "apuracao",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Registrar horas de máquina",
+   "descricao": "Horas por centro (base de rateio)",
+   "operacoes": [
+    {
+     "tabela": "horas_maquina",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "maquina_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "horas",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "horas_maquina",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Criar protocolo IATF",
+   "descricao": "Protocolo com fêmeas e custo por fêmea",
+   "operacoes": [
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "nome",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "data_inicio",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "dia_inseminacao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "touro_semen",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "inseminador",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "custo_por_femea",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "protocolo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Diagnóstico IATF",
+   "descricao": "Diagnóstico de prenhez e repasse",
+   "operacoes": [
+    {
+     "tabela": "iatf_femeas",
+     "campo": "diagnostico",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "data_diagnostico",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "repasse_touro",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "repasse_inicio",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "repasse_diagnostico",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "repasse_data_diagnostico",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "status",
+     "operacao": "UPDATE"
+    },
+    {
+     "tabela": "iatf_protocolos",
+     "campo": "atualizado_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Registrar parto",
+   "descricao": "Parto abre lactação",
+   "operacoes": [
+    {
+     "tabela": "lactacoes",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lactacoes",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lactacoes",
+     "campo": "parto",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "iatf_femeas",
+     "campo": "parto_em",
+     "operacao": "UPDATE"
+    }
+   ]
+  },
+  {
+   "nome": "Produção de leite",
+   "descricao": "Litros por animal/lote",
+   "operacoes": [
+    {
+     "tabela": "producoes_leite",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "producoes_leite",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "producoes_leite",
+     "campo": "animal_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "producoes_leite",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "producoes_leite",
+     "campo": "litros",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "producoes_leite",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Entrega de leite",
+   "descricao": "Venda de leite gera receita",
+   "operacoes": [
+    {
+     "tabela": "lancamentos",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "tipo",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "descricao",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "conta_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "contraparte",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "documento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "valor",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "competencia",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "vencimento",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "observacoes",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "ordem_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "lancamentos",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "propriedade_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "data",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "litros",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "preco_litro",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "comprador",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "centro_custo_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "entregas_leite",
+     "campo": "lancamento_id",
+     "operacao": "INSERT"
+    }
+   ]
+  },
+  {
+   "nome": "Ocupar piquete",
+   "descricao": "Lote entra no piquete",
+   "operacoes": [
+    {
+     "tabela": "ocupacoes_piquete",
+     "campo": "piquete_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ocupacoes_piquete",
+     "campo": "lote_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ocupacoes_piquete",
+     "campo": "entrada",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "ocupacoes_piquete",
+     "campo": "usuario_id",
+     "operacao": "INSERT"
+    },
+    {
+     "tabela": "piquetes",
+     "campo": "situacao",
+     "operacao": "UPDATE"
+    }
+   ]
+  }
+ ],
+ "fluxos": [
+  {
+   "nome": "Compra / ATF",
+   "descricao": "Compra completa: ordem de compra, conclusão, entrada PEPS no estoque, custo médio, conta a pagar e patrimônio",
+   "passos": [
+    {
+     "nome": "Criar ordem de compra",
+     "acao": "Criar ordem de compra"
+    },
+    {
+     "nome": "Concluir ordem",
+     "acao": "Concluir ordem"
+    },
+    {
+     "nome": "Receber ordem no estoque PEPS",
+     "acao": "Receber ordem no estoque PEPS"
+    },
+    {
+     "nome": "Precificação / custo médio",
+     "acao": "Precificação / custo médio"
+    },
+    {
+     "nome": "Gerar lançamento da ordem",
+     "acao": "Gerar lançamento da ordem"
+    },
+    {
+     "nome": "Registrar patrimônio da compra",
+     "acao": "Registrar patrimônio da compra"
+    },
+    {
+     "nome": "Baixar lançamento",
+     "acao": "Baixar lançamento"
+    }
+   ]
+  },
+  {
+   "nome": "Trato",
+   "descricao": "Dieta, trato do lote e baixa PEPS dos insumos",
+   "passos": [
+    {
+     "nome": "Cadastrar dieta",
+     "acao": "Cadastrar dieta"
+    },
+    {
+     "nome": "Registrar trato",
+     "acao": "Registrar trato"
+    },
+    {
+     "nome": "Baixa de estoque por consumo",
+     "acao": "Baixa de estoque por consumo"
+    },
+    {
+     "nome": "Precificação / custo médio",
+     "acao": "Precificação / custo médio"
+    }
+   ]
+  },
+  {
+   "nome": "Remédio",
+   "descricao": "Manejo sanitário com produto e baixa do estoque",
+   "passos": [
+    {
+     "nome": "Agendar manejo",
+     "acao": "Agendar manejo"
+    },
+    {
+     "nome": "Aplicar remédio/manejo com produto",
+     "acao": "Aplicar remédio/manejo com produto"
+    },
+    {
+     "nome": "Baixa de estoque por consumo",
+     "acao": "Baixa de estoque por consumo"
+    }
+   ]
+  },
+  {
+   "nome": "Estoque",
+   "descricao": "Entradas, saídas PEPS e inventário",
+   "passos": [
+    {
+     "nome": "Cadastrar produto",
+     "acao": "Cadastrar produto"
+    },
+    {
+     "nome": "Entrada manual de estoque",
+     "acao": "Entrada manual de estoque"
+    },
+    {
+     "nome": "Baixa de estoque por consumo",
+     "acao": "Baixa de estoque por consumo"
+    },
+    {
+     "nome": "Inventário",
+     "acao": "Inventário"
+    },
+    {
+     "nome": "Precificação / custo médio",
+     "acao": "Precificação / custo médio"
+    }
+   ]
+  },
+  {
+   "nome": "Ordem de compra",
+   "descricao": "Ciclo da ordem: criar, editar, concluir ou estornar",
+   "passos": [
+    {
+     "nome": "Criar ordem de compra",
+     "acao": "Criar ordem de compra"
+    },
+    {
+     "nome": "Editar ordem",
+     "acao": "Editar ordem"
+    },
+    {
+     "nome": "Concluir ordem",
+     "acao": "Concluir ordem"
+    },
+    {
+     "nome": "Estornar ordem",
+     "acao": "Estornar ordem"
+    }
+   ]
+  },
+  {
+   "nome": "Precificação",
+   "descricao": "Custo médio a partir das camadas PEPS",
+   "passos": [
+    {
+     "nome": "Receber ordem no estoque PEPS",
+     "acao": "Receber ordem no estoque PEPS"
+    },
+    {
+     "nome": "Baixa de estoque por consumo",
+     "acao": "Baixa de estoque por consumo"
+    },
+    {
+     "nome": "Precificação / custo médio",
+     "acao": "Precificação / custo médio"
+    }
+   ]
+  },
+  {
+   "nome": "Rateio",
+   "descricao": "Rateio de centros de apoio e apuração",
+   "passos": [
+    {
+     "nome": "Cadastrar centro de custo",
+     "acao": "Cadastrar centro de custo"
+    },
+    {
+     "nome": "Registrar horas de máquina",
+     "acao": "Registrar horas de máquina"
+    },
+    {
+     "nome": "Rateio por centro de custo",
+     "acao": "Rateio por centro de custo"
+    },
+    {
+     "nome": "Apurar resultado por centro",
+     "acao": "Apurar resultado por centro"
+    }
+   ]
+  },
+  {
+   "nome": "Fechamento mensal",
+   "descricao": "Apuração e fechamento do mês",
+   "passos": [
+    {
+     "nome": "Apurar resultado por centro",
+     "acao": "Apurar resultado por centro"
+    },
+    {
+     "nome": "Fechamento mensal",
+     "acao": "Fechamento mensal"
+    }
+   ]
+  },
+  {
+   "nome": "Venda de animais",
+   "descricao": "Ordem de venda com receita",
+   "passos": [
+    {
+     "nome": "Criar ordem de compra",
+     "acao": "Criar ordem de compra"
+    },
+    {
+     "nome": "Vender animais",
+     "acao": "Vender animais"
+    },
+    {
+     "nome": "Gerar lançamento da ordem",
+     "acao": "Gerar lançamento da ordem"
+    }
+   ]
+  },
+  {
+   "nome": "Reprodução IATF",
+   "descricao": "Protocolo, diagnóstico e parto",
+   "passos": [
+    {
+     "nome": "Criar protocolo IATF",
+     "acao": "Criar protocolo IATF"
+    },
+    {
+     "nome": "Diagnóstico IATF",
+     "acao": "Diagnóstico IATF"
+    },
+    {
+     "nome": "Registrar parto",
+     "acao": "Registrar parto"
+    }
+   ]
+  },
+  {
+   "nome": "Leite",
+   "descricao": "Produção e entrega de leite",
+   "passos": [
+    {
+     "nome": "Registrar parto",
+     "acao": "Registrar parto"
+    },
+    {
+     "nome": "Produção de leite",
+     "acao": "Produção de leite"
+    },
+    {
+     "nome": "Entrega de leite",
+     "acao": "Entrega de leite"
+    }
+   ]
+  },
+  {
+   "nome": "Rebanho",
+   "descricao": "Entrada e vida do animal",
+   "passos": [
+    {
+     "nome": "Cadastrar lote",
+     "acao": "Cadastrar lote"
+    },
+    {
+     "nome": "Cadastrar animal",
+     "acao": "Cadastrar animal"
+    },
+    {
+     "nome": "Pesagem",
+     "acao": "Pesagem"
+    },
+    {
+     "nome": "Mover animal de lote",
+     "acao": "Mover animal de lote"
+    },
+    {
+     "nome": "Desmama",
+     "acao": "Desmama"
+    },
+    {
+     "nome": "Saída do animal",
+     "acao": "Saída do animal"
+    }
+   ]
+  }
+ ]
+}

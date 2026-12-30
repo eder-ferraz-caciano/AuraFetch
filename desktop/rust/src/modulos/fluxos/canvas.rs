@@ -232,12 +232,160 @@ impl CanvasFluxos {
             .map(|a| a.chave.clone())
     }
 
-    // A área aberta mais funda onde está o meio da área `chave` (a mãe dela ao ser solta)
+    // A área mais funda que contém a área `chave` inteira (a mãe dela ao ser solta); só
+    // encostar ou cobrir em parte não aninha
     pub fn mae_da_area(&self, chave: &str) -> Option<String> {
         let a = self.cena.area(chave)?;
+        let r = a.retangulo();
         self.cena
-            .area_em(a.x + a.largura / 2.0, a.y + AREA_TITULO / 2.0, Some(chave))
+            .areas
+            .iter()
+            .filter(|m| {
+                let q = m.retangulo();
+                m.chave != chave
+                    && !self.cena.dentro_de(&m.chave, chave)
+                    && r.x >= q.x
+                    && r.y >= q.y + AREA_TITULO
+                    && r.x + r.largura <= q.x + q.largura
+                    && r.y + r.altura <= q.y + q.altura
+            })
+            .max_by_key(|m| m.nivel)
             .map(|m| m.chave.clone())
+    }
+
+    // Depois de soltar uma área: se ela cobre em parte outra área (que não é mãe, filha nem a
+    // que passa a contê-la) ou um card de fora, vai com o conteúdo para o lugar livre mais perto
+    // (`cards` e `filhas`: o conteúdo de antes de mover, com a posição de origem)
+    pub fn acomodar_area(
+        &mut self,
+        chave: &str,
+        cards: &[(String, (f32, f32))],
+        filhas: &[(String, (f32, f32))],
+    ) {
+        let Some(a) = self.cena.area(chave).cloned() else {
+            return;
+        };
+        let mae = self.mae_da_area(chave);
+        // As posições de agora (o deslocamento parte delas)
+        let cards: Vec<(String, (f32, f32))> = cards
+            .iter()
+            .filter_map(|(c, _)| self.cena.no(c).map(|n| (c.clone(), (n.x, n.y))))
+            .collect();
+        let filhas: Vec<(String, (f32, f32))> = filhas
+            .iter()
+            .filter_map(|(c, _)| self.cena.area(c).map(|f| (c.clone(), (f.x, f.y))))
+            .collect();
+        let mut ancestrais: Vec<String> = Vec::new();
+        let mut atual = a.mae.clone();
+        while let Some(m) = atual {
+            if ancestrais.contains(&m) {
+                break;
+            }
+            atual = self.cena.area(&m).and_then(|x| x.mae.clone());
+            ancestrais.push(m);
+        }
+        const VAO: f32 = 2.0 * crate::modulos::fluxos::roteamento::FOLGA + 12.0;
+        let areas_fora: Vec<Retangulo> = self
+            .cena
+            .areas
+            .iter()
+            .filter(|o| {
+                o.chave != chave
+                    && Some(&o.chave) != mae.as_ref()
+                    && !ancestrais.contains(&o.chave)
+                    && !filhas.iter().any(|(f, _)| f == &o.chave)
+            })
+            .map(|o| o.retangulo().folgado(VAO))
+            .collect();
+        let cards_fora: Vec<Retangulo> = self
+            .cena
+            .nos
+            .iter()
+            .filter(|n| !cards.iter().any(|(c, _)| c == &n.chave))
+            .map(|n| n.retangulo().folgado(VAO))
+            .collect();
+        let cruza = |o: &Retangulo, x: f32, y: f32| {
+            x < o.x + o.largura && o.x < x + a.largura && y < o.y + o.altura && o.y < y + a.altura
+        };
+        // Uma área que contém a nossa inteira (vira a mãe) não é obstáculo; card de fora nunca
+        // pode ficar embaixo; área de fora coberta em parte ou "engolida" também não
+        let livre = |x: f32, y: f32| {
+            !cards_fora.iter().any(|o| cruza(o, x, y))
+                && !areas_fora.iter().any(|o| {
+                    let contem = o.x <= x
+                        && o.y <= y
+                        && x + a.largura <= o.x + o.largura
+                        && y + a.altura <= o.y + o.altura;
+                    !contem && cruza(o, x, y)
+                })
+        };
+        if livre(a.x, a.y) {
+            return;
+        }
+        for anel in 1..400 {
+            let d = anel as f32 * 16.0;
+            let mut candidatos = Vec::new();
+            for k in 0..=anel * 2 {
+                let t = -d + k as f32 * 16.0;
+                candidatos.extend([
+                    (a.x + t, a.y - d),
+                    (a.x + t, a.y + d),
+                    (a.x - d, a.y + t),
+                    (a.x + d, a.y + t),
+                ]);
+            }
+            candidatos.sort_by(|p, q| {
+                let dp = (p.0 - a.x).hypot(p.1 - a.y);
+                let dq = (q.0 - a.x).hypot(q.1 - a.y);
+                dp.partial_cmp(&dq).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            if let Some(c) = candidatos.into_iter().find(|c| livre(c.0, c.1)) {
+                self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, c.0 - a.x, c.1 - a.y);
+                return;
+            }
+        }
+    }
+
+    // Põe a área (com o conteúdo) dentro da `mae`, embaixo do que já está nela, crescendo a mãe
+    pub fn por_dentro(&mut self, chave: &str, mae: &str) -> bool {
+        let (Some(a), Some(m)) = (self.cena.area(chave).cloned(), self.cena.area(mae).cloned())
+        else {
+            return false;
+        };
+        if self.mae_da_area(chave).as_deref() == Some(mae) {
+            return false;
+        }
+        let (cards, filhas) = self.conteudo_da_area(chave);
+        let r = m.retangulo();
+        let fundo = self
+            .cena
+            .nos
+            .iter()
+            .filter(|o| {
+                !cards.iter().any(|(c, _)| c == &o.chave)
+                    && r.contem_dentro(o.x + o.largura / 2.0, o.y + o.altura / 2.0)
+            })
+            .map(|o| o.y + o.altura)
+            .chain(
+                self.cena
+                    .areas
+                    .iter()
+                    .filter(|f| {
+                        f.chave != chave
+                            && self.cena.dentro_de(&f.chave, mae)
+                            && !filhas.iter().any(|(c, _)| c == &f.chave)
+                    })
+                    .map(|f| f.y + f.altura),
+            )
+            .fold(m.y + AREA_TITULO, f32::max);
+        let (x, y) = (m.x + visoes::AREA_MARGEM, fundo + visoes::AREA_MARGEM);
+        self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, x - a.x, y - a.y);
+        if let Some(mm) = self.cena.areas.iter_mut().find(|z| z.chave == mae) {
+            mm.largura = mm.largura.max(a.largura + 2.0 * visoes::AREA_MARGEM);
+            mm.altura = mm.altura.max(y + a.altura + visoes::AREA_MARGEM - mm.y);
+        }
+        visoes::rotear(&mut self.cena);
+        true
     }
 
     // Move a área (com o que está dentro) para (x, y) — o mesmo que arrastar pelo título
@@ -249,6 +397,7 @@ impl CanvasFluxos {
         let dx = ((x - a.x) / 8.0).round() * 8.0;
         let dy = ((y - a.y) / 8.0).round() * 8.0;
         self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, dx, dy);
+        self.acomodar_area(chave, &cards, &filhas);
         visoes::rotear(&mut self.cena);
         true
     }
@@ -323,8 +472,8 @@ impl CanvasFluxos {
         let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) else {
             return false;
         };
-        a.largura = largura.max(visoes::AREA_MIN.0).min(20000.0);
-        a.altura = altura.max(visoes::AREA_MIN.1).min(20000.0);
+        a.largura = largura.max(visoes::AREA_MIN.0).min(8000.0);
+        a.altura = altura.max(visoes::AREA_MIN.1).min(8000.0);
         visoes::rotear(&mut self.cena);
         true
     }
@@ -1303,7 +1452,7 @@ impl Component for CanvasFluxos {
                 {
                     n.x = nx;
                     n.y = ny;
-                    visoes::rotear(&mut self.cena);
+                    visoes::rotear_so(&mut self.cena, std::slice::from_ref(&chave));
                     self.arrasto = Arrasto::Card {
                         chave,
                         origem,
@@ -1329,7 +1478,8 @@ impl Component for CanvasFluxos {
                 let dx = ((x - aperto.0) / 8.0).round() * 8.0;
                 let dy = ((y - aperto.1) / 8.0).round() * 8.0;
                 self.deslocar_area(&chave, origem, &cards, &filhas, dx, dy);
-                visoes::rotear(&mut self.cena);
+                let movidos: Vec<String> = cards.iter().map(|(c, _)| c.clone()).collect();
+                visoes::rotear_so(&mut self.cena, &movidos);
                 self.arrasto = Arrasto::Area {
                     chave,
                     origem,
@@ -1349,7 +1499,11 @@ impl Component for CanvasFluxos {
                 let (x, y) = self.no_diagrama(px, py);
                 let l = ((origem.0 + x - aperto.0) / 8.0).round() * 8.0;
                 let h = ((origem.1 + y - aperto.1) / 8.0).round() * 8.0;
-                self.redimensionar_area(&chave, l, h);
+                // As linhas são refeitas ao soltar (o tamanho não move card)
+                if let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) {
+                    a.largura = l.max(visoes::AREA_MIN.0).min(8000.0);
+                    a.altura = h.max(visoes::AREA_MIN.1).min(8000.0);
+                }
                 self.arrasto = Arrasto::Tamanho {
                     chave,
                     origem,
@@ -1392,13 +1546,24 @@ impl Component for CanvasFluxos {
                 ctx.fire("on_moved", EventArgs::Text(chave));
             }
             Arrasto::Area {
-                chave, moveu: true, ..
-            }
-            | Arrasto::Tamanho {
-                chave, moveu: true, ..
+                chave,
+                cards,
+                filhas,
+                moveu: true,
+                ..
             } => {
+                self.acomodar_area(&chave, &cards, &filhas);
+                visoes::rotear(&mut self.cena);
                 ctx.repaint();
                 ctx.fire("on_moved", EventArgs::Text(chave));
+            }
+            // Mudar o tamanho não muda quem está dentro de quem: só grava
+            Arrasto::Tamanho {
+                chave, moveu: true, ..
+            } => {
+                visoes::rotear(&mut self.cena);
+                ctx.repaint();
+                ctx.fire("on_moved", EventArgs::Text(format!("tamanho:{chave}")));
             }
             Arrasto::Vista { aperto, .. } => {
                 let parado =
@@ -1552,10 +1717,14 @@ mod testes {
             .map(|n| (n.chave.clone(), n.x, n.y))
             .collect();
         assert_eq!(antes.len(), 5);
-        assert!(c.mover_area(&area.chave, area.x + 400.0, area.y + 800.0));
+        assert!(c.mover_area(&area.chave, area.x - 6000.0, area.y + 800.0));
         for (chave, x, y) in antes {
             let n = c.cena().no(&chave).unwrap();
-            assert_eq!((n.x - x, n.y - y), (400.0, 800.0), "{chave} não foi junto");
+            assert_eq!(
+                (n.x - x, n.y - y),
+                (-6000.0, 800.0),
+                "{chave} não foi junto"
+            );
             assert_eq!(c.area_do_no(&chave).as_deref(), Some(area.chave.as_str()));
         }
         // As outras áreas ficaram onde estavam
@@ -1566,6 +1735,80 @@ mod testes {
             .find(|a| a.nome == "Auditoria")
             .unwrap();
         assert!(!area.retangulo().contem_dentro(outra.x + 1.0, outra.y + 1.0) || outra.x != area.x);
+    }
+
+    #[test]
+    fn area_solta_cobrindo_outra_em_parte_nao_aninha_e_sai_de_cima() {
+        let mut c = canvas();
+        let cad = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Cadastros")
+            .cloned()
+            .unwrap();
+        let mov = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Movimentação")
+            .cloned()
+            .unwrap();
+        // Metade em cima de Movimentação
+        assert!(c.mover_area(&cad.chave, mov.x + mov.largura / 2.0, mov.y + 40.0));
+        assert_eq!(
+            c.mae_da_area(&cad.chave),
+            None,
+            "cobrir em parte não aninha"
+        );
+        let (a, b) = (
+            c.cena().area(&cad.chave).unwrap().retangulo(),
+            c.cena().area(&mov.chave).unwrap().retangulo(),
+        );
+        let cobre = a.x < b.x + b.largura
+            && b.x < a.x + a.largura
+            && a.y < b.y + b.altura
+            && b.y < a.y + a.altura;
+        assert!(!cobre, "a área devia sair de cima da outra");
+        assert!(
+            c.cena().ligacoes.iter().all(|l| l.pontos.len() >= 2),
+            "linha sem rota"
+        );
+    }
+
+    #[test]
+    fn areas_soltas_em_qualquer_lugar_nao_deixam_card_sobre_card_nem_linha_sem_rota() {
+        let mut estado = 12345u64;
+        let mut proximo = move || {
+            estado = estado
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((estado >> 33) % 10000) as f32 / 10000.0
+        };
+        let mut c = canvas();
+        for rodada in 0..30 {
+            let chaves: Vec<String> = c.cena().areas.iter().map(|a| a.chave.clone()).collect();
+            let k = &chaves[(proximo() * chaves.len() as f32) as usize % chaves.len()];
+            let (x, y) = (proximo() * 1800.0 - 300.0, proximo() * 1500.0 - 300.0);
+            c.mover_area(k, x, y);
+            let nos = &c.cena().nos;
+            for (i, a) in nos.iter().enumerate() {
+                for b in nos.iter().skip(i + 1) {
+                    let cobre = a.x < b.x + b.largura
+                        && b.x < a.x + a.largura
+                        && a.y < b.y + b.altura
+                        && b.y < a.y + a.altura;
+                    assert!(!cobre, "rodada {rodada}: {} cobre {}", a.chave, b.chave);
+                }
+            }
+            let sem = c
+                .cena()
+                .ligacoes
+                .iter()
+                .filter(|l| l.pontos.len() < 2)
+                .count();
+            assert_eq!(sem, 0, "rodada {rodada}: {sem} linha(s) sem rota");
+        }
     }
 
     #[test]

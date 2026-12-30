@@ -5,6 +5,7 @@ pub mod canvas;
 pub mod comparar;
 pub mod dados;
 pub mod importar;
+pub mod importar_json;
 pub mod mcp;
 pub mod modelo;
 pub mod roteamento;

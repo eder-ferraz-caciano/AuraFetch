@@ -355,6 +355,19 @@ pub fn montar_com(
     {
         return Err(format!("A área \"{f}\" não existe."));
     }
+    // Filtrando por uma área, ela aparece aberta (recolhida, o filtro mostraria só um card)
+    let aberta;
+    let projeto = match filtro {
+        Some(f) if projeto.area(f).is_some_and(|a| a.recolhida) => {
+            let mut p = projeto.clone();
+            if let Some(a) = p.areas.iter_mut().find(|a| a.nome.eq_ignore_ascii_case(f)) {
+                a.recolhida = false;
+            }
+            aberta = p;
+            &aberta
+        }
+        _ => projeto,
+    };
     let mut cena = Cena::default();
     let mut fluxo_nos: Vec<String> = Vec::new();
     match visao {
@@ -888,22 +901,32 @@ fn organizar(cena: &mut Cena, projeto: &ProjetoCompleto, visao: Visao) {
     if linha_atual.is_some() {
         y_topo += altura_linha + ESPACO_Y * 2.0;
     }
-    // Ações numa coluna
+    // Ações em colunas (muitas ações numa coluna só deixariam o desenho comprido demais)
     let mut x_tabelas = 0.0f32;
-    let mut y = y_topo;
-    let mut largura_acoes = 0.0f32;
-    for n in cena
+    let acoes: Vec<usize> = cena
         .nos
-        .iter_mut()
-        .filter(|n| matches!(n.tipo, TipoNo::Acao(_)))
-    {
-        n.x = 0.0;
-        n.y = y;
-        y += n.altura + ESPACO_Y * 0.7;
-        largura_acoes = largura_acoes.max(n.largura);
-    }
-    if largura_acoes > 0.0 {
-        x_tabelas = largura_acoes + ESPACO_X * 1.6;
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| matches!(n.tipo, TipoNo::Acao(_)))
+        .map(|(i, _)| i)
+        .collect();
+    if !acoes.is_empty() {
+        let colunas = ((acoes.len() as f32 / 3.0).sqrt().ceil() as usize).max(1);
+        let por_coluna = acoes.len().div_ceil(colunas);
+        let mut x = 0.0f32;
+        for bloco in acoes.chunks(por_coluna) {
+            let mut y = y_topo;
+            let mut largura = 0.0f32;
+            for &i in bloco {
+                let n = &mut cena.nos[i];
+                n.x = x;
+                n.y = y;
+                y += n.altura + ESPACO_Y * 0.7;
+                largura = largura.max(n.largura);
+            }
+            x += largura + ESPACO_X * 0.8;
+        }
+        x_tabelas = x - ESPACO_X * 0.8 + ESPACO_X * 1.6;
     }
     // Tabelas (e áreas recolhidas) por grupo de área: cada grupo em camadas pelas FKs, os
     // grupos lado a lado (quebrando a linha), com espaço para a moldura e o título da área
@@ -935,7 +958,21 @@ fn organizar(cena: &mut Cena, projeto: &ProjetoCompleto, visao: Visao) {
             grupos.entry((fora, cad.len(), g)).or_default().push(i);
         }
     }
-    let limite_linha = x_tabelas + 2600.0;
+    // A linha de grupos tem a largura que deixa o desenho perto de 16:10: mede cada grupo
+    // numa primeira passada (cada grupo já sai perto de quadrado) e soma as áreas
+    let mut total = 0.0f32;
+    let mut mais_largo = 0.0f32;
+    for ((_, nivel, g), idx) in &grupos {
+        let n = if g.is_empty() { 0.0 } else { *nivel as f32 };
+        let (l, h) = camadas(cena, projeto, idx, 0.0, 0.0);
+        let (l, h) = (
+            l + 2.0 * AREA_MARGEM * n,
+            h + (2.0 * AREA_MARGEM + AREA_TITULO) * n,
+        );
+        total += (l + ESPACO_X) * (h + ESPACO_Y * 1.5);
+        mais_largo = mais_largo.max(l);
+    }
+    let limite_linha = x_tabelas + ((total * 1.6).sqrt() * 1.1).max(mais_largo).max(1600.0);
     let (mut gx, mut gy, mut altura_linha) = (x_tabelas, y_topo, 0.0f32);
     for ((_, nivel, g), idx) in grupos {
         let moldura = if g.is_empty() {
@@ -1016,7 +1053,22 @@ fn camadas(
         .map(|&i| camada_de(&cena.nos[i]))
         .max()
         .unwrap_or(0);
-    let limite_coluna = 1400.0f32;
+    // Colunas que deixam o grupo perto de quadrado (no mínimo uma tabela alta por coluna)
+    let alturas: f32 = idx.iter().map(|&i| cena.nos[i].altura + ESPACO_Y).sum();
+    let largura_media = idx
+        .iter()
+        .map(|&i| cena.nos[i].largura + ESPACO_X * 0.6)
+        .sum::<f32>()
+        / idx.len().max(1) as f32;
+    let colunas = (1.2 * alturas / largura_media.max(1.0))
+        .sqrt()
+        .ceil()
+        .max(1.0);
+    let maior = idx
+        .iter()
+        .map(|&i| cena.nos[i].altura)
+        .fold(0.0f32, f32::max);
+    let limite_coluna = (alturas / colunas * 1.15).max(maior + 1.0).min(2400.0);
     let mut x = x0;
     let mut fundo = y0;
     for c in 0..=max_camada {
@@ -1133,6 +1185,15 @@ fn portas(cena: &Cena, l: &Ligacao) -> Option<(Porta, Porta)> {
 
 // Roteia todas as ligações (as FKs primeiro, as mais curtas antes)
 pub fn rotear(cena: &mut Cena) {
+    rotear_filtro(cena, None);
+}
+
+// Roteia só as ligações que tocam estes nós (no arrasto: as outras ficam como estão até soltar)
+pub fn rotear_so(cena: &mut Cena, nos: &[String]) {
+    rotear_filtro(cena, Some(nos));
+}
+
+fn rotear_filtro(cena: &mut Cena, nos: Option<&[String]>) {
     let mut retangulos: Vec<Retangulo> = cena.nos.iter().map(No::retangulo).collect();
     // As faixas de título das áreas também são obstáculo (o título nunca fica coberto), menos
     // as que um card já cobre (senão o card ficaria sem saída)
@@ -1149,11 +1210,27 @@ pub fn rotear(cena: &mut Cena) {
             retangulos.push(t);
         }
     }
-    let mut roteador = Roteador::novo(&retangulos, &[]);
+    // As pontas dos tocos de todas as portas entram na grade de uma vez (o roteador pré-calcula
+    // o que está livre e não refaz a grade a cada linha)
+    let escolhida = |l: &Ligacao| nos.is_none_or(|n| n.contains(&l.de) || n.contains(&l.para));
+    let extras: Vec<(f32, f32)> = cena
+        .ligacoes
+        .iter()
+        .filter(|l| escolhida(l))
+        .filter_map(|l| portas(cena, l))
+        .flat_map(|(a, b)| {
+            [
+                crate::modulos::fluxos::roteamento::toco(&a),
+                crate::modulos::fluxos::roteamento::toco(&b),
+            ]
+        })
+        .collect();
+    let mut roteador = Roteador::novo(&retangulos, &extras);
     let mut ordem: Vec<(usize, f32)> = cena
         .ligacoes
         .iter()
         .enumerate()
+        .filter(|(_, l)| escolhida(l))
         .map(|(i, l)| {
             let d = portas(cena, l)
                 .map(|(a, b)| (a.ponto.0 - b.ponto.0).abs() + (a.ponto.1 - b.ponto.1).abs())
@@ -1167,6 +1244,10 @@ pub fn rotear(cena: &mut Cena) {
             .and_then(|(de, para)| roteador.rotear(&Pedido { de, para }))
             .unwrap_or_default();
         cena.ligacoes[i].pontos = pontos;
+    }
+    // No arrasto, as pistas ficam para quando soltar
+    if nos.is_some() {
+        return;
     }
     // As que ainda correm juntas ganham pistas próprias
     let mut rotas: Vec<Vec<(f32, f32)>> = cena.ligacoes.iter().map(|l| l.pontos.clone()).collect();

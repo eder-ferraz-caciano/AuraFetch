@@ -100,33 +100,42 @@
     "frmFluxos.btnAceitar_click": 2,
     "frmFluxos.btnAnterior_click": 1,
     "frmFluxos.btnApagarAcao_click": 2,
+    "frmFluxos.btnApagarArea_click": 1,
     "frmFluxos.btnApagarFluxo_click": 2,
     "frmFluxos.btnApagarProjeto_click": 2,
     "frmFluxos.btnApagarTabela_click": 2,
     "frmFluxos.btnAtualizarLog_click": 1,
     "frmFluxos.btnCriarProposta_click": 2,
     "frmFluxos.btnEnquadrar_click": 1,
+    "frmFluxos.btnEnviarArea_click": 1,
+    "frmFluxos.btnEscolherJson_click": 1,
     "frmFluxos.btnExemplo_click": 1,
+    "frmFluxos.btnImportarJson_click": 1,
     "frmFluxos.btnImportar_click": 2,
     "frmFluxos.btnLimparPasso_click": 1,
     "frmFluxos.btnNovaAcao_click": 1,
+    "frmFluxos.btnNovaArea_click": 1,
     "frmFluxos.btnNovaTabela_click": 1,
     "frmFluxos.btnNovoFluxo_click": 1,
     "frmFluxos.btnNovoProjeto_click": 2,
     "frmFluxos.btnOrganizar_click": 2,
     "frmFluxos.btnProximo_click": 1,
+    "frmFluxos.btnRecolherArea_click": 1,
     "frmFluxos.btnRecusar_click": 2,
     "frmFluxos.btnRenomearProjeto_click": 3,
     "frmFluxos.btnSalvarAcao_click": 2,
+    "frmFluxos.btnSalvarArea_click": 1,
     "frmFluxos.btnSalvarFluxo_click": 2,
     "frmFluxos.btnSalvarLayout_click": 1,
     "frmFluxos.btnSalvarTabela_click": 3,
     "frmFluxos.btnTocar_click": 1,
     "frmFluxos.chkMcp_change": 1,
+    "frmFluxos.cmbArea_change": 1,
     "frmFluxos.cmbComparar_change": 2,
     "frmFluxos.cmbProjeto_change": 1,
     "frmFluxos.cmbTipo_change": 1,
     "frmFluxos.cmbVisao_change": 2,
+    "frmFluxos.dlgJson_select": 1,
     "frmFluxos.edtBusca_change": 3,
     "frmFluxos.frmFluxos_keyDown": 1,
     "frmFluxos.frmFluxos_show": 2,
@@ -135,6 +144,7 @@
     "frmFluxos.lstCampos_change": 2,
     "frmFluxos.lstFluxos_change": 2,
     "frmFluxos.lstPropostas_change": 1,
+    "frmFluxos.lstTabelas_change": 1,
     "frmFluxos.tmrAnim_timer": 1,
     "frmFluxos.tmrPasso_timer": 1,
     "frmGeradores.abaSenha_show": 2,
@@ -437,8 +447,10 @@
         "frmFluxos/btnCriarProposta.on_click": "btnCriarProposta_click",
         "frmFluxos/btnEnquadrar.on_click": "btnEnquadrar_click",
         "frmFluxos/btnEnviarArea.on_click": "btnEnviarArea_click",
+        "frmFluxos/btnEscolherJson.on_click": "btnEscolherJson_click",
         "frmFluxos/btnExemplo.on_click": "btnExemplo_click",
         "frmFluxos/btnImportar.on_click": "btnImportar_click",
+        "frmFluxos/btnImportarJson.on_click": "btnImportarJson_click",
         "frmFluxos/btnLimparPasso.on_click": "btnLimparPasso_click",
         "frmFluxos/btnNovaAcao.on_click": "btnNovaAcao_click",
         "frmFluxos/btnNovaArea.on_click": "btnNovaArea_click",
@@ -462,6 +474,7 @@
         "frmFluxos/cmbProjeto.on_change": "cmbProjeto_change",
         "frmFluxos/cmbTipo.on_change": "cmbTipo_change",
         "frmFluxos/cmbVisao.on_change": "cmbVisao_change",
+        "frmFluxos/dlgJson.on_select": "dlgJson_select",
         "frmFluxos/edtBusca.on_change": "edtBusca_change",
         "frmFluxos/frmFluxos.on_key_down": "frmFluxos_keyDown",
         "frmFluxos/frmFluxos.on_show": "frmFluxos_show",
@@ -1078,8 +1091,8 @@
           "seen": 2
         },
         "frmFluxos.btnApagarArea_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:2df4d5e2d3ea0dd3",
+          "seen": 1
         },
         "frmFluxos.btnApagarFluxo_click": {
           "hash": "v2:649aa298e3a09c89",
@@ -1106,11 +1119,19 @@
           "seen": 1
         },
         "frmFluxos.btnEnviarArea_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:1c31eba371a3d496",
+          "seen": 1
+        },
+        "frmFluxos.btnEscolherJson_click": {
+          "hash": "v2:a0ebf6dd95a12147",
+          "seen": 1
         },
         "frmFluxos.btnExemplo_click": {
           "hash": "v2:95513818bcfdbf9a",
+          "seen": 1
+        },
+        "frmFluxos.btnImportarJson_click": {
+          "hash": "v2:113dfe5158b7f47a",
           "seen": 1
         },
         "frmFluxos.btnImportar_click": {
@@ -1126,8 +1147,8 @@
           "seen": 1
         },
         "frmFluxos.btnNovaArea_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:5109db7128461aaa",
+          "seen": 1
         },
         "frmFluxos.btnNovaTabela_click": {
           "hash": "v2:61a6be7894cf0e4e",
@@ -1150,8 +1171,8 @@
           "seen": 1
         },
         "frmFluxos.btnRecolherArea_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:e8eb8a9bf562e5e5",
+          "seen": 1
         },
         "frmFluxos.btnRecusar_click": {
           "hash": "v2:744ba8217755dbad",
@@ -1166,8 +1187,8 @@
           "seen": 2
         },
         "frmFluxos.btnSalvarArea_click": {
-          "hash": "v2:bb34aa548afcaeb1",
-          "seen": 0
+          "hash": "v2:360f77dd08b3af18",
+          "seen": 1
         },
         "frmFluxos.btnSalvarFluxo_click": {
           "hash": "v2:fe0af0b51216b481",
@@ -1190,8 +1211,8 @@
           "seen": 1
         },
         "frmFluxos.cmbArea_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:7fb66ebe2b33aedb",
+          "seen": 1
         },
         "frmFluxos.cmbComparar_change": {
           "hash": "v2:c24a6a1322c3306f",
@@ -1208,6 +1229,10 @@
         "frmFluxos.cmbVisao_change": {
           "hash": "v2:5700d36e0348fc75",
           "seen": 2
+        },
+        "frmFluxos.dlgJson_select": {
+          "hash": "v2:f0e156dd95f22695",
+          "seen": 1
         },
         "frmFluxos.edtBusca_change": {
           "hash": "v2:bb906e1fa9ab8513",
@@ -1242,8 +1267,8 @@
           "seen": 1
         },
         "frmFluxos.lstTabelas_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:82c4229e81e50096",
+          "seen": 1
         },
         "frmFluxos.tmrAnim_timer": {
           "hash": "v2:92dc07f6f3a269b2",
@@ -2001,6 +2026,7 @@
     "btnEnviar",
     "btnEnviarArea",
     "btnEscolher",
+    "btnEscolherJson",
     "btnEscolherSqlite",
     "btnEsquecer",
     "btnEsquerda",
@@ -2015,6 +2041,7 @@
     "btnGerarCnpj",
     "btnGerarCpf",
     "btnImportar",
+    "btnImportarJson",
     "btnImportarSql",
     "btnImprimir",
     "btnInverter",
@@ -2139,6 +2166,7 @@
     "dlgArquivo",
     "dlgExportar",
     "dlgImportar",
+    "dlgJson",
     "dlgPasta",
     "dlgRelatorio",
     "dlgSalvar",
@@ -2148,6 +2176,7 @@
     "dlgSalvarTexto",
     "dlgSqlite",
     "edtArquivo",
+    "edtArquivoJson",
     "edtAuth1",
     "edtAuth2",
     "edtAuthPasta1",
@@ -2230,6 +2259,7 @@
     "lblAjudaCampos",
     "lblAjudaImportar",
     "lblAjudaIndices",
+    "lblAjudaJson",
     "lblAjudaOps",
     "lblAjudaPassos",
     "lblAjudaPropostas",
@@ -2264,6 +2294,7 @@
     "lblHistorico",
     "lblHttp",
     "lblImportar",
+    "lblImportarJson",
     "lblInfo",
     "lblLegenda",
     "lblLegendaProposta",
@@ -2296,6 +2327,7 @@
     "lblTituloAuditoria",
     "lblTituloFerramenta",
     "lblTituloFluxos",
+    "lblTituloJson",
     "lblTituloPasso",
     "lblTotal",
     "lblUsuario",
@@ -2390,6 +2422,7 @@
     "pnlBotoesAuditoria",
     "pnlBotoesFluxo",
     "pnlBotoesImportar",
+    "pnlBotoesJson",
     "pnlBotoesNovaProposta",
     "pnlBotoesPrevia",
     "pnlBotoesProposta",

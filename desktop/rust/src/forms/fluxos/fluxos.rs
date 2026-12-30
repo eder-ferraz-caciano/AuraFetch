@@ -14,7 +14,7 @@ use crate::modulos::fluxos::dados::{
 use crate::modulos::fluxos::modelo::{
     Acao, Area, EstadoProposta, Fluxo, Mudanca, Projeto, ProjetoCompleto, Proposta, Tabela, Visao,
 };
-use crate::modulos::fluxos::{importar, seed, texto, visoes};
+use crate::modulos::fluxos::{importar, importar_json, seed, texto, visoes};
 
 // #region Estado
 /// O que o passo a passo está percorrendo.
@@ -87,6 +87,8 @@ pub struct Data {
     /// O filtro "mostrar só a área" (pelo nome) e os nomes na ordem do `cmbArea`.
     filtro: Option<String>,
     areas_filtro: Vec<String>,
+    // As mães possíveis no editor (sem a própria área e as filhas dela)
+    maes: Vec<String>,
 }
 // #endregion
 
@@ -321,7 +323,7 @@ impl FrmFluxos {
                 self.carregar_projetos(ui, Some(id));
                 self.avisar(ui,
                     format!(
-                        "Projeto \"{}\" criado. Crie tabelas em Detalhes → Nova, ou importe de um banco.",
+                        "Projeto \"{}\" criado. Crie tabelas na aba Tabelas, ou importe de um banco ou de um JSON.",
                         nome.trim()
                     ),
                 );
@@ -530,10 +532,8 @@ impl FrmFluxos {
                 }
             });
         }
-        let status = match self.data.aviso.take() {
-            Some(a) => format!("{a}  ·  {resumo}"),
-            None => resumo,
-        };
+        // O que acabou de acontecer fica sozinho no status (o resumo volta no próximo desenho)
+        let status = self.data.aviso.take().unwrap_or(resumo);
         self.lblStatus.set_text(ui, status);
         if enquadrar {
             let dono = self.form.id;
@@ -1988,7 +1988,12 @@ impl FrmFluxos {
                     return Err(format!("no: a área aberta \"{no}\" não está na visão."));
                 }
                 if lado == self.data.canvas {
-                    self.movido(ui, &no);
+                    let chave = if mover {
+                        no.clone()
+                    } else {
+                        format!("tamanho:{no}")
+                    };
+                    self.movido(ui, &chave);
                 }
             }
             "alternar" => self.pedido_de_area(ui, &format!("alternar:{no}")),
@@ -2028,6 +2033,16 @@ impl FrmFluxos {
     fn confirmar(&mut self, ui: &mut Ui, texto: &str, acao: Confirmar) {
         if self.texto_qa(ui).trim() == "sim" {
             self.executar(ui, acao);
+            return;
+        }
+        // No modo QA o diálogo abriria numa janela fora do alcance: recusa e explica
+        if self.edtQa.visible(ui) {
+            self.lblStatus.set_text(
+                ui,
+                format!(
+                    "{texto} (modo QA: escreva sim no campo de QA para confirmar; nada foi feito)"
+                ),
+            );
             return;
         }
         let dono = self.form.id;
@@ -2210,6 +2225,10 @@ impl FrmFluxos {
             let n = visoes::contagem(&p, &a.nome);
             textos.push(format!("{recuo}{seta} {}  ·  {n}", a.nome));
             linhas.push(LinhaTabelas::Area(a.nome.clone()));
+            // Recolhida, a lista também esconde as tabelas (como o desenho)
+            if a.recolhida {
+                continue;
+            }
             for t in p.tabelas.iter().filter(|t| t.area == a.nome) {
                 textos.push(format!("{recuo}      {}", t.nome));
                 linhas.push(LinhaTabelas::Tabela(t.nome.clone()));
@@ -2230,6 +2249,7 @@ impl FrmFluxos {
         }
         self.data.linhas_tabelas = linhas;
         self.lstTabelas.set_items(ui, &textos);
+        self.lstTabelas.set_item_index(ui, -1);
         // Os combos: filtro, destino e mãe
         let nomes: Vec<String> = ordem.iter().map(|(_, a)| a.nome.clone()).collect();
         if self
@@ -2257,9 +2277,9 @@ impl FrmFluxos {
         self.cmbAreaDestino.set_items(ui, &destino);
         self.cmbAreaDestino
             .set_item_index(ui, antes.clamp(0, destino.len() as i64 - 1));
-        let mut maes = vec!["(nenhuma)".to_string()];
-        maes.extend(nomes);
-        self.cmbAreaMae.set_items(ui, &maes);
+        self.data.maes = nomes;
+        self.cmbAreaMae
+            .set_items(ui, &maes_do_combo(&self.data.maes));
         match self
             .data
             .area
@@ -2284,9 +2304,34 @@ impl FrmFluxos {
         self.lblEditarArea.set_text(ui, format!("Área {}", a.nome));
         self.edtNomeArea.set_text(ui, &a.nome);
         self.edtCorArea.set_text(ui, &a.cor);
-        let i = self
+        // Mães possíveis: nem a própria, nem uma filha (em qualquer nível)
+        let projeto = self.data.projeto.clone();
+        self.data.maes = self
             .data
             .areas_filtro
+            .iter()
+            .filter(|n| {
+                **n != a.nome
+                    && !projeto.as_ref().is_some_and(|p| {
+                        let mut atual = p.area(n).map(|x| x.pai.clone());
+                        let mut passos = 0;
+                        while let Some(m) = atual.filter(|m| !m.is_empty()) {
+                            if m == a.nome || passos > p.areas.len() {
+                                return true;
+                            }
+                            passos += 1;
+                            atual = p.area(&m).map(|x| x.pai.clone());
+                        }
+                        false
+                    })
+            })
+            .cloned()
+            .collect();
+        self.cmbAreaMae
+            .set_items(ui, &maes_do_combo(&self.data.maes));
+        let i = self
+            .data
+            .maes
             .iter()
             .position(|n| *n == a.pai)
             .map_or(0, |i| i + 1);
@@ -2317,7 +2362,7 @@ impl FrmFluxos {
     fn mae_escolhida(&self, ui: &Ui) -> String {
         usize::try_from(self.cmbAreaMae.item_index(ui) - 1)
             .ok()
-            .and_then(|i| self.data.areas_filtro.get(i).cloned())
+            .and_then(|i| self.data.maes.get(i).cloned())
             .unwrap_or_default()
     }
 
@@ -2535,9 +2580,30 @@ impl FrmFluxos {
             pai: self.mae_escolhida(ui),
             ..atual
         };
+        let mudou_mae = nova.pai != atual.pai && !nova.pai.is_empty();
         match self.db().and_then(|db| areas::salvar(&db, projeto, &nova)) {
-            Ok(()) => self.depois_de_mudar(ui, format!("Área {} gravada.", nova.nome)),
-            Err(e) => self.erro(ui, &e),
+            Ok(()) => {
+                // Nova mãe: o retângulo vai para dentro dela no desenho
+                if mudou_mae {
+                    let mae = self
+                        .data
+                        .projeto
+                        .as_ref()
+                        .and_then(|p| p.area(&nova.pai))
+                        .map(|m| format!("r:{}", m.id));
+                    let chave = format!("r:{}", nova.id);
+                    if let Some(mae) = mae {
+                        self.com_canvas(ui, self.data.canvas, |c| c.por_dentro(&chave, &mae));
+                        self.gravar_layout(ui, false);
+                    }
+                }
+                self.depois_de_mudar(ui, format!("Área {} gravada.", nova.nome))
+            }
+            Err(e) => {
+                // O editor volta ao que está gravado
+                self.mostrar_area(ui, &atual);
+                self.erro(ui, &e)
+            }
         }
     }
 
@@ -2616,6 +2682,10 @@ impl FrmFluxos {
     // Soltou um card ou uma área: grava o layout e acerta quem está dentro de quem
     fn movido(&mut self, ui: &mut Ui, chave: &str) {
         self.gravar_layout(ui, false);
+        // Só o tamanho: quem está dentro de quem não muda
+        if chave.starts_with("tamanho:") {
+            return;
+        }
         let Some(p) = self.data.projeto.clone() else {
             return;
         };
@@ -2686,4 +2756,69 @@ impl FrmFluxos {
         }
     }
     // #endregion
+
+    // #region Importar JSON
+    // O arquivo escolhido vai para o campo (e já importa)
+    pub fn dlgJson_select(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::OpenDialog,
+        value: Vec<String>,
+    ) {
+        if let Some(caminho) = value.into_iter().next() {
+            self.edtArquivoJson.set_text(ui, &caminho);
+            self.importar_json(ui);
+        }
+    }
+
+    // Abre a escolha do arquivo
+    pub fn btnEscolherJson_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.dlgJson.execute(ui);
+    }
+
+    // Importa o arquivo do campo
+    pub fn btnImportarJson_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.importar_json(ui);
+    }
+
+    // Lê o JSON, importa no projeto com o nome dele (cria se não houver) e abre o projeto
+    fn importar_json(&mut self, ui: &mut Ui) {
+        self.lblImportarJson.set_text(ui, "");
+        let caminho = self.edtArquivoJson.text(ui).trim().to_string();
+        if caminho.is_empty() {
+            return self.erro(ui, "Escolha o arquivo .json do projeto.");
+        }
+        let r = std::fs::metadata(&caminho)
+            .map_err(|e| format!("Não deu para abrir {caminho}: {e}"))
+            .and_then(|m| {
+                if m.len() > 20 * 1024 * 1024 {
+                    Err("O arquivo passa de 20 MB.".to_string())
+                } else {
+                    std::fs::read_to_string(&caminho)
+                        .map_err(|e| format!("Não deu para ler {caminho}: {e}"))
+                }
+            })
+            .and_then(|texto| importar_json::ler(&texto))
+            .and_then(|d| self.db().and_then(|db| importar_json::importar(&db, &d)));
+        match r {
+            Ok(resumo) => {
+                self.carregar_projetos(ui, Some(resumo.projeto));
+                let texto = format!("Importado: {}", resumo.texto());
+                self.lblImportarJson.set_text(ui, &texto);
+                self.avisar(ui, texto);
+            }
+            Err(e) => {
+                self.lblImportarJson.set_text(ui, &e);
+                self.erro(ui, &e);
+            }
+        }
+    }
+    // #endregion
+}
+
+// Os itens do combo de mãe: "(nenhuma)" e as possíveis
+fn maes_do_combo(maes: &[String]) -> Vec<String> {
+    let mut v = vec!["(nenhuma)".to_string()];
+    v.extend(maes.iter().cloned());
+    v
 }

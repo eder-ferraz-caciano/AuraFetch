@@ -100,6 +100,20 @@ pub struct Roteador {
     /// Os trechos já usados por outras linhas: (vertical?, coordenada fixa em meio pixel) →
     /// intervalos. Uma linha nova paga pelo comprimento que divide com eles.
     uso: HashMap<(bool, i32), Vec<(f32, f32)>>,
+    /// Pré-calculado para a grade fixa: ponto livre (i*ny+j), trecho livre para a direita e
+    /// para baixo a partir do ponto (o A* não percorre os obstáculos a cada passo)
+    ponto_livre: Vec<bool>,
+    direita_livre: Vec<bool>,
+    baixo_livre: Vec<bool>,
+    /// Quantas linhas já usam o trecho da grade para a direita / para baixo do ponto
+    uso_direita: Vec<u16>,
+    uso_baixo: Vec<u16>,
+}
+
+// A ponta do toco que sai da porta (onde a linha entra na grade)
+pub fn toco(p: &Porta) -> (f32, f32) {
+    let (dx, dy) = p.lado.direcao();
+    (p.ponto.0 + dx * FOLGA, p.ponto.1 + dy * FOLGA)
 }
 
 impl Roteador {
@@ -149,11 +163,53 @@ impl Roteador {
         ys.extend(my);
         ordenar(&mut xs);
         ordenar(&mut ys);
-        Roteador {
+        let mut r = Roteador {
             obstaculos,
             xs,
             ys,
             uso: HashMap::new(),
+            ponto_livre: Vec::new(),
+            direita_livre: Vec::new(),
+            baixo_livre: Vec::new(),
+            uso_direita: Vec::new(),
+            uso_baixo: Vec::new(),
+        };
+        r.preparar();
+        r
+    }
+
+    // Marca, uma vez, os pontos e os trechos livres da grade (cada obstáculo só toca as
+    // células da caixa dele)
+    fn preparar(&mut self) {
+        let (nx, ny) = (self.xs.len(), self.ys.len());
+        self.ponto_livre = vec![true; nx * ny];
+        self.direita_livre = vec![true; nx * ny];
+        self.baixo_livre = vec![true; nx * ny];
+        self.uso_direita = vec![0; nx * ny];
+        self.uso_baixo = vec![0; nx * ny];
+        let faixa = |v: &[f32], lo: f32, hi: f32| {
+            let a = v.partition_point(|n| *n < lo - 1.0).saturating_sub(1);
+            let b = v.partition_point(|n| *n <= hi + 1.0).min(v.len());
+            (a, b)
+        };
+        for o in &self.obstaculos {
+            let (i0, i1) = faixa(&self.xs, o.x, o.x + o.largura);
+            let (j0, j1) = faixa(&self.ys, o.y, o.y + o.altura);
+            for i in i0..i1 {
+                for j in j0..j1 {
+                    let k = i * ny + j;
+                    let p = (self.xs[i], self.ys[j]);
+                    if o.contem_dentro(p.0, p.1) {
+                        self.ponto_livre[k] = false;
+                    }
+                    if i + 1 < nx && o.cruza(p, (self.xs[i + 1], p.1)) {
+                        self.direita_livre[k] = false;
+                    }
+                    if j + 1 < ny && o.cruza(p, (p.0, self.ys[j + 1])) {
+                        self.baixo_livre[k] = false;
+                    }
+                }
+            }
         }
     }
 
@@ -179,22 +235,38 @@ impl Roteador {
         if !self.livre(a) || !self.livre(b) {
             return None;
         }
-        // Os tocos entram na grade como retas próprias
-        let mut xs = self.xs.clone();
-        let mut ys = self.ys.clone();
-        for p in [a, b] {
-            if let Err(i) = xs.binary_search_by(|v| v.partial_cmp(&p.0).unwrap_or(Ordering::Equal))
-            {
-                xs.insert(i, p.0);
+        let achar = |v: f32, lista: &[f32]| {
+            lista
+                .binary_search_by(|n| n.partial_cmp(&v).unwrap_or(Ordering::Equal))
+                .ok()
+                .or_else(|| lista.iter().position(|n| (*n - v).abs() < 0.01))
+        };
+        // Com os tocos já na grade (vieram nos extras), usa o que foi pré-calculado; senão,
+        // entram como retas próprias e o A* confere os obstáculos a cada passo
+        let fixa = [a, b]
+            .iter()
+            .all(|p| achar(p.0, &self.xs).is_some() && achar(p.1, &self.ys).is_some());
+        let (xs, ys) = if fixa {
+            (self.xs.clone(), self.ys.clone())
+        } else {
+            let mut xs = self.xs.clone();
+            let mut ys = self.ys.clone();
+            for p in [a, b] {
+                if let Err(i) =
+                    xs.binary_search_by(|v| v.partial_cmp(&p.0).unwrap_or(Ordering::Equal))
+                {
+                    xs.insert(i, p.0);
+                }
+                if let Err(i) =
+                    ys.binary_search_by(|v| v.partial_cmp(&p.1).unwrap_or(Ordering::Equal))
+                {
+                    ys.insert(i, p.1);
+                }
             }
-            if let Err(i) = ys.binary_search_by(|v| v.partial_cmp(&p.1).unwrap_or(Ordering::Equal))
-            {
-                ys.insert(i, p.1);
-            }
-        }
-        let ix = |v: f32, lista: &[f32]| lista.iter().position(|n| (*n - v).abs() < 0.01);
-        let (ia, ja) = (ix(a.0, &xs)?, ix(a.1, &ys)?);
-        let (ib, jb) = (ix(b.0, &xs)?, ix(b.1, &ys)?);
+            (xs, ys)
+        };
+        let (ia, ja) = (achar(a.0, &xs)?, achar(a.1, &ys)?);
+        let (ib, jb) = (achar(b.0, &xs)?, achar(b.1, &ys)?);
         let caminho = self.a_estrela(
             &xs,
             &ys,
@@ -202,8 +274,22 @@ impl Roteador {
             (ib, jb),
             pedido.de.lado,
             pedido.para.lado,
+            fixa,
         )?;
         // Marca o uso dos trechos (as próximas linhas evitam)
+        if fixa {
+            let ny = ys.len();
+            for w in caminho.windows(2) {
+                let (c, n) = (w[0], w[1]);
+                let menor = (c.0.min(n.0), c.1.min(n.1));
+                let k = menor.0 * ny + menor.1;
+                if c.1 == n.1 && c.0.abs_diff(n.0) == 1 {
+                    self.uso_direita[k] = self.uso_direita[k].saturating_add(1);
+                } else if c.0 == n.0 && c.1.abs_diff(n.1) == 1 {
+                    self.uso_baixo[k] = self.uso_baixo[k].saturating_add(1);
+                }
+            }
+        }
         for w in caminho.windows(2) {
             let (pa, pb) = ((xs[w[0].0], ys[w[0].1]), (xs[w[1].0], ys[w[1].1]));
             let (k, lo, hi) = chave(pa, pb);
@@ -224,9 +310,10 @@ impl Roteador {
         fim: (usize, usize),
         lado_ini: Lado,
         lado_fim: Lado,
+        fixa: bool,
     ) -> Option<Vec<(usize, usize)>> {
         #[derive(PartialEq)]
-        struct Item(f32, (usize, usize), u8);
+        struct Item(f32, (usize, usize), u8, f32);
         impl Eq for Item {}
         impl PartialOrd for Item {
             fn partial_cmp(&self, o: &Self) -> Option<Ordering> {
@@ -247,28 +334,36 @@ impl Roteador {
         // 0 direita, 1 baixo, 2 esquerda, 3 cima
         let passos: [(i64, i64); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
         let h = |c: (usize, usize)| (xs[c.0] - xs[fim.0]).abs() + (ys[c.1] - ys[fim.1]).abs();
-        let mut custo: HashMap<((usize, usize), u8), f32> = HashMap::new();
-        let mut veio: HashMap<((usize, usize), u8), ((usize, usize), u8)> = HashMap::new();
+        let ny = ys.len();
+        let estado = |c: (usize, usize), d: u8| (c.0 * ny + c.1) * 4 + d as usize;
+        let total = xs.len() * ny * 4;
+        let mut custo: Vec<f32> = vec![f32::MAX; total];
+        let mut veio: Vec<u32> = vec![u32::MAX; total];
         let mut fila = BinaryHeap::new();
         let d0 = dir_de(lado_ini);
-        custo.insert((inicio, d0), 0.0);
-        fila.push(Item(h(inicio), inicio, d0));
+        custo[estado(inicio, d0)] = 0.0;
+        fila.push(Item(h(inicio), inicio, d0, 0.0));
         // A chegada deve entrar pelo lado contrário ao da saída da porta de destino
         let chegada = (dir_de(lado_fim) + 2) % 4;
         let limite = xs.len() * ys.len() * 4 + 16;
         let mut abertos = 0;
-        while let Some(Item(_, c, d)) = fila.pop() {
+        while let Some(Item(_, c, d, g_fila)) = fila.pop() {
             abertos += 1;
             if abertos > limite {
                 break;
             }
-            let g = custo.get(&(c, d)).copied().unwrap_or(f32::MAX);
+            let g = custo[estado(c, d)];
+            // Entrada velha (o estado já foi alcançado mais barato): não expande de novo
+            if g_fila > g {
+                continue;
+            }
             if c == fim {
                 let mut caminho = vec![c];
-                let mut atual = (c, d);
-                while let Some(&ant) = veio.get(&atual) {
-                    caminho.push(ant.0);
-                    atual = ant;
+                let mut atual = estado(c, d);
+                while veio[atual] != u32::MAX {
+                    atual = veio[atual] as usize;
+                    let celula = atual / 4;
+                    caminho.push((celula / ny, celula % ny));
                 }
                 caminho.reverse();
                 caminho.dedup();
@@ -288,7 +383,19 @@ impl Roteador {
                 let n = (ni as usize, nj as usize);
                 let pa = (xs[c.0], ys[c.1]);
                 let pb = (xs[n.0], ys[n.1]);
-                if !self.livre(pb) || !self.trecho_livre(pa, pb) {
+                let livre = if fixa {
+                    let (k, kn) = (c.0 * ny + c.1, n.0 * ny + n.1);
+                    self.ponto_livre[kn]
+                        && match nd {
+                            0 => self.direita_livre[k],
+                            1 => self.baixo_livre[k],
+                            2 => self.direita_livre[kn],
+                            _ => self.baixo_livre[kn],
+                        }
+                } else {
+                    self.livre(pb) && self.trecho_livre(pa, pb)
+                };
+                if !livre {
                     continue;
                 }
                 let mut passo = (pb.0 - pa.0).abs() + (pb.1 - pa.1).abs();
@@ -298,12 +405,24 @@ impl Roteador {
                 if n == fim && nd != chegada {
                     passo += CURVA * 2.0;
                 }
-                passo += SOBREPOSTA * self.sobreposicao(pa, pb) / 20.0;
+                let dividido = if fixa {
+                    let (k, kn) = (c.0 * ny + c.1, n.0 * ny + n.1);
+                    let usos = match nd {
+                        0 => self.uso_direita[k],
+                        1 => self.uso_baixo[k],
+                        2 => self.uso_direita[kn],
+                        _ => self.uso_baixo[kn],
+                    };
+                    usos as f32 * ((pb.0 - pa.0).abs() + (pb.1 - pa.1).abs())
+                } else {
+                    self.sobreposicao(pa, pb)
+                };
+                passo += SOBREPOSTA * dividido / 20.0;
                 let ng = g + passo;
-                if ng < custo.get(&(n, nd)).copied().unwrap_or(f32::MAX) {
-                    custo.insert((n, nd), ng);
-                    veio.insert((n, nd), (c, d));
-                    fila.push(Item(ng + h(n), n, nd));
+                if ng < custo[estado(n, nd)] {
+                    custo[estado(n, nd)] = ng;
+                    veio[estado(n, nd)] = estado(c, d) as u32;
+                    fila.push(Item(ng + h(n), n, nd, ng));
                 }
             }
         }

@@ -12,6 +12,13 @@
     "on_key_down": "frmFluxos_keyDown",
     "children": [
       {
+        "class": "OpenDialog",
+        "name": "dlgJson",
+        "title": "Escolha o JSON do projeto",
+        "filter": "Projeto do Fluxos|*.json",
+        "on_select": "dlgJson_select"
+      },
+      {
         "class": "Timer",
         "name": "tmrPasso",
         "interval": 900,
@@ -1315,6 +1322,98 @@
                       {
                         "class": "Label",
                         "name": "lblImportar",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "wrap": true,
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTituloJson",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          18,
+                          0,
+                          0
+                        ],
+                        "text": "Projeto descrito em JSON",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaJson",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          4,
+                          0,
+                          0
+                        ],
+                        "wrap": true,
+                        "auto_size": true,
+                        "text": "Áreas, descrições, ações com as operações por campo e fluxos (formato aurafetch_fluxos: 1). Importe antes as tabelas do banco real: o JSON completa o schema. Com qualquer problema, nada muda."
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtArquivoJson",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "Caminho do arquivo .json"
+                      },
+                      {
+                        "name": "pnlBotoesJson",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnEscolherJson",
+                            "text": "Escolher…",
+                            "height": 34,
+                            "width": 120,
+                            "style": "secondary",
+                            "on_click": "btnEscolherJson_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnImportarJson",
+                            "text": "Importar JSON",
+                            "height": 34,
+                            "width": 150,
+                            "style": "primary",
+                            "on_click": "btnImportarJson_click"
+                          }
+                        ],
+                        "class": "FlowLayout",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "v_align": "center"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblImportarJson",
                         "align": "top",
                         "margins": [
                           0,
