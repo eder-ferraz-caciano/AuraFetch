@@ -43,11 +43,7 @@ impl FrmHttp {
             .workspace_atual()
             .map(|w| (w.id.clone(), w.name.clone(), contar(w)));
         let id = workspace.as_ref().map(|w| w.0.clone());
-        let segredos = if com_segredos {
-            0
-        } else {
-            crate::modulos::http::segredos::contar(&self.data.banco)
-        };
+        let segredos = crate::modulos::http::segredos::contar(&self.data.banco);
         let resultado = intercambio::exportar(&self.data.banco, id.as_deref(), com_segredos)
             .and_then(|texto| {
             crate::compartilhado::arquivo::gravar_privado(&destino, texto.as_bytes())
@@ -63,17 +59,19 @@ impl FrmHttp {
                     ),
                     None => "a coleção inteira".to_string(),
                 };
+                let quantos =
+                    crate::compartilhado::texto::plural(segredos, "senha/token", "senhas/tokens");
                 let fora = match segredos {
-                    0 if com_segredos => " (com senhas e tokens)".to_string(),
                     0 => String::new(),
-                    n => format!(
-                        " ({} de fora)",
-                        crate::compartilhado::texto::plural(n, "senha/token", "senhas/tokens")
-                    ),
+                    _ if com_segredos => format!(" (com {quantos})"),
+                    _ => format!(" ({quantos} de fora)"),
                 };
                 self.aviso_colecao(ui, &format!("✔ Exportado {oque}{fora} em {destino}"));
                 crate::compartilhado::avisos::sucesso(ui, &format!("Exportado {oque}"), &destino);
-                if segredos > 0 {
+                if com_segredos {
+                    // N4: a barra some e a confirmação diz que saiu com os segredos
+                    self.fechar_confirmacao(ui);
+                } else if segredos > 0 {
                     self.confirmar(
                         ui,
                         Acao::ExportarComSegredos(destino.clone()),
@@ -116,4 +114,131 @@ impl FrmHttp {
         );
         self.memCodigoGerado.set_text(ui, texto);
     }
+
+    // #region Corpos dos eventos
+    // Cria a requisição do cURL colado (na pasta aberta)
+    pub(super) fn criar_do_curl(&mut self, ui: &mut Ui) {
+        let texto = self.memCurl.text(ui);
+        match intercambio::de_curl(&texto) {
+            Ok(r) => {
+                let mut no = modelo::nova_requisicao(&r.name);
+                let id = no.id.clone();
+                no.request = Some(Requisicao { id, ..r });
+                self.pnlCurl.set_visible(ui, false);
+                self.frmHttp_resize(ui, self.form);
+                self.log(ui, &format!("Requisição criada do cURL: {}", no.name));
+                self.incluir(ui, no);
+            }
+            Err(erro) => {
+                self.lblCurl.set_text(ui, format!("✖ {erro}"));
+            }
+        }
+    }
+
+    // Importa um arquivo de coleção; diz no console e num aviso o que entrou
+    pub fn importar_arquivo(&mut self, ui: &mut Ui, caminho: &str) {
+        use crate::compartilhado::arquivo;
+        let nome = arquivo::nome_para_mensagem("", caminho);
+        let lido = arquivo::conferir_arquivo(caminho)
+            .map_err(|e| format!("{nome}: {e}."))
+            .and_then(|m| {
+                if m.len() > 50 * 1024 * 1024 {
+                    Err(format!("{nome} passa de 50 MB."))
+                } else {
+                    std::fs::read_to_string(caminho)
+                        .map_err(|e| format!("{nome}: {}.", arquivo::erro(&e)))
+                }
+            })
+            .and_then(|texto| intercambio::importar(&texto));
+        match lido {
+            Ok(importado) => {
+                let origem = importado.origem;
+                let primeiro = importado
+                    .workspaces
+                    .first()
+                    .map(|w| w.name.clone())
+                    .unwrap_or_default();
+                let avisos = importado.avisos.clone();
+                let quantos = intercambio::juntar(&mut self.data.banco, importado);
+                let novo = self.data.banco.collection.last().map(|w| w.id.clone());
+                let texto = format!(
+                    "{} de {origem} ({primeiro}{}).",
+                    crate::compartilhado::texto::plural(
+                        quantos,
+                        "workspace importado",
+                        "workspaces importados"
+                    ),
+                    if quantos > 1 { "…" } else { "" }
+                );
+                for aviso in &avisos {
+                    self.log(ui, &format!("⚠ {aviso}"));
+                }
+                let resumo = if avisos.is_empty() {
+                    format!("✔ {texto}")
+                } else {
+                    format!(
+                        "⚠ {texto} {} (veja o Console).",
+                        crate::compartilhado::texto::plural(
+                            avisos.len(),
+                            "item ficou de fora ou mudou",
+                            "itens ficaram de fora ou mudaram"
+                        )
+                    )
+                };
+                self.depois_de_mudar(ui, novo);
+                self.aviso_colecao(ui, &resumo);
+                crate::compartilhado::avisos::sucesso(ui, "Coleção importada", &resumo);
+            }
+            Err(erro) => {
+                self.aviso_colecao(ui, &format!("✖ Não importou: {erro}"));
+                crate::compartilhado::avisos::erro(ui, "Não importou", &erro);
+            }
+        }
+    }
+
+    // Escolhe onde exportar (o workspace do nó aberto, ou tudo)
+    pub(super) fn escolher_exportacao(&mut self, ui: &mut Ui) {
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => {
+                return self.dlgExportar_select(ui, self.dlgExportar, vec![caminho]);
+            }
+            Some(None) => return,
+            None => {}
+        }
+        let nome = self
+            .workspace_atual()
+            .map_or("aurafetch_workspace".to_string(), |w| {
+                let base: String = w
+                    .name
+                    .chars()
+                    .map(|c| if c.is_alphanumeric() { c } else { '_' })
+                    .collect();
+                format!("aurafetch_{base}")
+            });
+        let _ = ui.set_prop(self.dlgExportar.id(), "file_name", format!("{nome}.json"));
+        self.dlgExportar.execute(ui);
+    }
+
+    // Grava o JSON exportado (mesmo formato do React)
+    pub(super) fn exportar_para(&mut self, ui: &mut Ui, value: Vec<String>) {
+        let Some(destino) = value.into_iter().next() else {
+            return;
+        };
+        // Já existe: pergunta antes de substituir (na própria tela); o aviso antigo sai
+        if std::path::Path::new(&destino).is_file() {
+            self.aviso_colecao(ui, "");
+            let pergunta = format!(
+                "Já existe {}. Substituir pelo export?",
+                crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
+            );
+            return self.confirmar(
+                ui,
+                Acao::SobrescreverExportacao(destino),
+                &pergunta,
+                "Substituir",
+            );
+        }
+        self.gravar_exportacao(ui, &destino);
+    }
+    // #endregion
 }

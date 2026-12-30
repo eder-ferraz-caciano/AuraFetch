@@ -377,6 +377,7 @@ fn react_ida_e_volta() {
             id: "g".into(),
             key: "k".into(),
             value: "1".into(),
+            secret: false,
         }],
     };
     let texto = exportar(&banco, None, true).unwrap();

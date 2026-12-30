@@ -179,4 +179,49 @@ impl FrmHttp {
             self.mostrar_ws(ui);
         }
     }
+
+    // #region Corpos dos eventos
+    // Lê os eventos da conexão (a cada 100 ms)
+    pub(super) fn ler_eventos_ws(&mut self, ui: &mut Ui) {
+        let mut eventos = Vec::new();
+        for c in [self.data.ws.as_ref(), self.data.ws_fechando.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            while let Ok(e) = c.eventos.try_recv() {
+                eventos.push(e);
+                if eventos.len() >= 200 {
+                    break;
+                }
+            }
+        }
+        for evento in eventos {
+            match evento {
+                websocket::Evento::Conectada(url) => {
+                    self.data.ws_conectada = true;
+                    if self.ws_aberto() {
+                        self.lblStatus.set_text(ui, "✔ Conectado");
+                        self.btnWsEnviar.set_enabled(ui, true);
+                    }
+                    self.log(ui, &format!("✔ WebSocket conectado: {url}"));
+                    self.anotar_ws(ui, "info", &format!("Conectado a {url}"));
+                }
+                websocket::Evento::Recebida(texto) => self.anotar_ws(ui, "received", &texto),
+                websocket::Evento::Erro(erro) => {
+                    self.log(ui, &format!("✖ WebSocket: {erro}"));
+                    self.anotar_ws(ui, "error", &erro);
+                    // Erro antes de conectar: a conexão já acabou
+                    if !self.data.ws_conectada {
+                        self.ws_terminou(ui, "✖ Não conectou");
+                    }
+                }
+                websocket::Evento::Fechada(motivo) => {
+                    self.log(ui, &format!("WebSocket: {motivo}"));
+                    self.anotar_ws(ui, "info", &motivo);
+                    self.ws_terminou(ui, "Desconectado");
+                }
+            }
+        }
+    }
+    // #endregion
 }

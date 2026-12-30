@@ -57,7 +57,10 @@ impl FrmIngest {
     // Abre a pasta digitada ou colada no campo
     pub fn btnAbrirCaminho_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         match crate::compartilhado::arquivos::ler_pasta(&self.edtCaminho.text(ui)) {
-            Ok(caminho) => self.abrir(ui, caminho.to_string_lossy().into_owned()),
+            Ok(caminho) => {
+                crate::generated::principal::lembrar(ui, "ingest.pasta", &caminho.to_string_lossy());
+                self.abrir(ui, caminho.to_string_lossy().into_owned())
+            }
             Err(erro) => {
                 // Caminho inválido: cancela a leitura em andamento e limpa tudo, como um erro de leitura
                 if let Some(anterior) = self.data.varredura.take() {
@@ -326,6 +329,11 @@ impl FrmIngest {
         self.tmrProgresso.set_enabled(ui, false);
         self.btnEscolher.set_enabled(ui, true);
         self.btnAbrirCaminho.set_enabled(ui, true);
+    }
+
+    // Ao aparecer: os campos vazios voltam com o último valor usado
+    pub fn frmIngest_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        ui.poster().post(crate::generated::principal::restaurar_campos);
     }
 }
 

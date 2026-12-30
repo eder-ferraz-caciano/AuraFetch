@@ -47,6 +47,8 @@ url = "2"
 base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
+# Envio da tela HTTP e dos testes: `Agent::shutdown` fecha o socket no Cancelar (M5)
+ureq3 = { package = "ureq", version = "3.6" }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 serde = { version = "1.0.230", features = ["derive"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }

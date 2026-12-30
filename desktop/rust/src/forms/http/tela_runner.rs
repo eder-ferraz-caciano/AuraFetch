@@ -207,4 +207,177 @@ impl FrmHttp {
             }
         }
     }
+
+    // #region Corpos dos eventos
+    // Guarda o texto do Runner na pasta ou no workspace aberto
+    pub(super) fn guardar_runner(&mut self, ui: &mut Ui, value: String) {
+        let novo = Some(value.clone()).filter(|t| !t.trim().is_empty());
+        let mudou = self.no_atual_mut().is_some_and(|n| match n.tipo.as_str() {
+            "folder" => troca(
+                &mut n
+                    .folder_config
+                    .get_or_insert_with(ConfigPasta::default)
+                    .runner,
+                novo,
+            ),
+            "workspace" => troca(
+                &mut n
+                    .workspace_config
+                    .get_or_insert_with(Default::default)
+                    .runner,
+                novo,
+            ),
+            _ => false,
+        });
+        if mudou {
+            self.agendar_gravacao(ui);
+        }
+        let rodando = self
+            .data
+            .execucao
+            .as_ref()
+            .is_some_and(|e| Some(&e.dono) == self.data.atual.as_ref());
+        if !rodando
+            && self
+                .data
+                .relatorio
+                .as_ref()
+                .is_none_or(|r| Some(&r.dono) != self.data.atual.as_ref())
+        {
+            self.validar_runner(ui, &value);
+        }
+    }
+
+    // Rodar (ou Parar, se este Runner está rodando)
+    pub(super) fn rodar_runner(&mut self, ui: &mut Ui) {
+        let Some(dono) = self.data.atual.clone() else {
+            return;
+        };
+        if let Some(e) = self.data.execucao.as_ref() {
+            if e.dono == dono {
+                // Clique duplo em Rodar: o segundo clique não para o que acabou de começar
+                if e.inicio.elapsed() < std::time::Duration::from_millis(500) {
+                    return;
+                }
+                e.parar.store(true, std::sync::atomic::Ordering::SeqCst);
+                self.lblRunner.set_text(ui, "Parando…");
+                return;
+            }
+            // Outro Runner rodando: diz qual, em vez de não fazer nada
+            let outro = modelo::achar(&self.data.banco.collection, &e.dono)
+                .map(|n| n.name.clone())
+                .unwrap_or_default();
+            let aviso = format!(
+                "Já há um Runner rodando em \"{}\": pare ou espere ele terminar.",
+                crate::compartilhado::texto::valor(&outro)
+            );
+            self.lblRunner.set_text(ui, aviso.clone());
+            crate::compartilhado::avisos::erro(ui, "Runner ocupado", &aviso);
+            return;
+        }
+        let texto = self.memRunner.text(ui);
+        let plano = match runner::analisar(&texto) {
+            Ok(p) => p,
+            Err(erros) => return self.runner_com_erros(ui, &erros),
+        };
+        let passos = match runner::preparar(&self.data.banco, &dono, &plano) {
+            Ok(p) => p,
+            Err(erros) => return self.runner_com_erros(ui, &erros),
+        };
+        let nome = modelo::achar(&self.data.banco.collection, &dono)
+            .map(|n| n.name.clone())
+            .unwrap_or_default();
+        self.log(
+            ui,
+            &format!("▶ Runner de \"{nome}\": {} passos", passos.len()),
+        );
+        let parar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let cabecalho = format!(
+            "Runner de \"{nome}\" — {}",
+            crate::compartilhado::datas::agora_iso()
+        );
+        self.data.execucao = Some(Execucao {
+            dono: dono.clone(),
+            parar: parar.clone(),
+            eventos: rx,
+            linhas: vec![cabecalho, String::new()],
+            repeticoes: plano.repetir,
+            total: passos.len() * plano.repetir as usize,
+            feitos: 0,
+            inicio: std::time::Instant::now(),
+        });
+        let banco = self.data.banco.clone();
+        std::thread::spawn(move || {
+            runner::executar(
+                banco,
+                dono,
+                nome,
+                plano,
+                passos,
+                parar,
+                tx,
+                envio::PRAZO_PADRAO,
+            );
+        });
+        self.tmrRunner.set_enabled(ui, true);
+        self.mostrar_estado_runner(ui);
+    }
+
+    // Lê o andamento do Runner (a cada 100 ms) e fecha quando termina
+    pub(super) fn ler_andamento_runner(&mut self, ui: &mut Ui) {
+        let Some(e) = self.data.execucao.as_mut() else {
+            self.tmrRunner.set_enabled(ui, false);
+            return;
+        };
+        let mut fim = None;
+        let mut novas = Vec::new();
+        while let Ok(evento) = e.eventos.try_recv() {
+            match evento {
+                runner::Evento::Passo(r) => {
+                    e.feitos += 1;
+                    novas.extend(runner::linhas_do_passo(&r, e.repeticoes));
+                }
+                runner::Evento::Definicoes(d) => novas.extend(runner::linhas_das_definicoes(&d)),
+                runner::Evento::Fim(relatorio, gravacoes) => {
+                    fim = Some((relatorio, gravacoes));
+                    break;
+                }
+            }
+        }
+        e.linhas.extend(novas.iter().cloned());
+        let dono = e.dono.clone();
+        for linha in &novas {
+            self.log(ui, linha);
+        }
+        match fim {
+            Some((relatorio, gravacoes)) => self.runner_terminou(ui, dono, relatorio, gravacoes),
+            None if !novas.is_empty() && self.data.atual.as_ref() == Some(&dono) => {
+                self.mostrar_estado_runner(ui)
+            }
+            None => {}
+        }
+    }
+
+    // Escolheu onde salvar o relatório: confirma se já existe
+    pub(super) fn salvar_relatorio_em(&mut self, ui: &mut Ui, value: Vec<String>) {
+        let Some(destino) = value.into_iter().next() else {
+            return;
+        };
+        if std::path::Path::new(&destino).is_file() {
+            let pergunta = format!(
+                "Já existe {}. Substituir pelo relatório?",
+                crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
+            );
+            self.aviso_colecao(ui, "");
+            return self.confirmar(
+                ui,
+                Acao::SobrescreverRelatorio(destino),
+                &pergunta,
+                "Substituir",
+            );
+        }
+        self.gravar_relatorio(ui, &destino);
+    }
+    // #endregion
 }

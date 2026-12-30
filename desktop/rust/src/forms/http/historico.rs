@@ -20,7 +20,9 @@ impl FrmHttp {
     // Escreve uma linha no console (com a hora)
     pub(super) fn log(&mut self, ui: &mut Ui, texto: &str) {
         let hora = chrono::Local::now().format("%H:%M:%S").to_string();
+        // Uma linha enorme (URL de 120 KB num erro) custava centenas de MB no desenho
         for linha in texto.lines() {
+            let linha = crate::compartilhado::texto::encurtar(linha, 2000);
             self.data.console.push_back(format!("{hora}  {linha}"));
         }
         while self.data.console.len() > CONSOLE_MAXIMO {

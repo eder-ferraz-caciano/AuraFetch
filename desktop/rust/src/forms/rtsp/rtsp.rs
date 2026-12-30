@@ -11,7 +11,12 @@ use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
 use crate::modulos::rtsp::onvif::{self, Camera};
 use crate::modulos::rtsp::ponte::Ponte;
-use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, yoosee, zoom};
+use crate::modulos::rtsp::ptz::{self, Capacidade};
+use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, zoom};
+
+/// Altura do painel de PTZ com as setas, e só com a frase e a porta (sem ONVIF).
+const ALTURA_PTZ: f64 = 338.0;
+const ALTURA_PTZ_SEM_SETAS: f64 = 170.0;
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -28,6 +33,10 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
+    /// O PTZ que a câmera mostrou (setas só com ONVIF).
+    ptz: Capacidade,
+    /// O host cujo PTZ já foi conferido (não confere de novo a cada Ver ao vivo).
+    ptz_host: Option<String>,
     /// O vídeo pela ponte já ganhou o segundo prazo para a primeira imagem.
     prazo_extra: bool,
     /// A ponte local do caminho sem DESCRIBE, enquanto o vídeo dela está aberto.
@@ -37,9 +46,44 @@ pub struct Data {
     geracao: u64,
     /// O vigia da posição do player (o "✔ Ao vivo" só aparece com o vídeo andando).
     vigia: vigia::Vigia,
+    /// A ação que vale no diagnóstico: o resultado de uma ação antiga não escreve por cima.
+    vez: Vez,
+    /// O Ver ao vivo está conectando (o botão já é Parar e cancela).
+    conectando: bool,
+    /// A seta que começou o movimento (só ela, ao soltar, manda parar).
+    seta_apertada: Option<ComponentId>,
+    /// A fase do Ver ao vivo à vista (conectando, abrindo): o tempo corre na tela.
+    fase: Option<Fase>,
+}
+
+/// Uma fase do Ver ao vivo com o relógio: o texto base, desde quando e o prazo (se houver).
+pub struct Fase {
+    base: String,
+    inicio: std::time::Instant,
+    prazo: Option<u64>,
+    vez: u64,
+}
+
+/// O contador das ações do usuário, compartilhado com as threads: cada ação pega um número
+/// novo, e o resultado em segundo plano só escreve se o número dele ainda é o atual.
+#[derive(Clone, Default)]
+pub struct Vez(std::sync::Arc<std::sync::atomic::AtomicU64>);
+
+impl Vez {
+    // Uma ação nova: as anteriores deixam de valer
+    pub fn nova(&self) -> u64 {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+    }
+
+    // A ação `numero` ainda é a última?
+    pub fn atual(&self, numero: u64) -> bool {
+        self.0.load(std::sync::atomic::Ordering::SeqCst) == numero
+    }
 }
 
 const CHAVE_SALVAS: &str = "salvas";
+/// O prazo (s) da primeira imagem; é o intervalo do tmrAoVivo.
+const PRAZO_PRIMEIRA_IMAGEM: u64 = 15;
 /// Quantas vezes o vigia reconecta um vídeo que parou antes de desistir.
 const RECONEXOES: u32 = 3;
 // #endregion
@@ -63,6 +107,12 @@ impl FrmRtsp {
 
     // Mostra o endereço separado em partes enquanto o usuário digita
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        // Outra câmera: o PTZ conferido era da anterior
+        let host = endereco::ler(&value).ok().map(|e| e.host);
+        if self.data.ptz_host.is_some() && host != self.data.ptz_host {
+            self.data.ptz_host = None;
+            self.aplicar_ptz(ui, Capacidade::Desconhecida);
+        }
         let aviso = match self.data.aviso.take() {
             Some((url, aviso)) if url == value => format!("{aviso}\n\n"),
             _ => String::new(),
@@ -108,6 +158,7 @@ impl FrmRtsp {
         self.btnTestar.set_enabled(ui, false);
         let memo = self.memDiagnostico;
         let botao = self.btnTestar;
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         let mascarado = endereco.legivel();
         ui.background(
             self.form.id(),
@@ -136,6 +187,10 @@ impl FrmRtsp {
             },
             move |ui, (resultado, onvif, curto)| {
                 botao.set_enabled(ui, true);
+                // Outra ação depois deste Testar: o resultado dele não escreve por cima
+                if !vez.atual(minha) {
+                    return;
+                }
                 let respondeu = onvif.as_ref().is_some_and(|(r, _)| *r);
                 let mut texto = match resultado {
                     Ok(diagnostico) => {
@@ -175,7 +230,7 @@ impl FrmRtsp {
 
     // Abre ou fecha o vídeo ao vivo
     pub fn btnAoVivo_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
-        if self.data.ao_vivo {
+        if self.data.ao_vivo || self.data.conectando {
             self.parar_video(ui);
             self.memDiagnostico.set_text(ui, "Vídeo parado.");
             return Ok(());
@@ -188,9 +243,10 @@ impl FrmRtsp {
         let url = endereco.completo();
         let dono = self.form.id();
         let endereco = endereco.clone();
-        self.memDiagnostico
-            .set_text(ui, format!("Conectando a {mascarado}…"));
-        self.btnAoVivo.set_enabled(ui, false);
+        // Conectando, o botão já é Parar: cancelar não espera a sonda
+        self.data.conectando = true;
+        self.btnAoVivo.set_text(ui, "Parar");
+        self.comecar_fase(ui, format!("Conectando a {mascarado}…"), None);
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         ui.background(
@@ -212,11 +268,11 @@ impl FrmRtsp {
             },
             move |ui, resultado| {
                 ui.with_form::<FrmRtsp>(dono, move |form, ui| {
-                    form.btnAoVivo.set_enabled(ui, true);
                     // Parado (ou outro Ver ao vivo) antes do resultado: este não abre nada
                     if form.data.geracao != geracao {
                         return;
                     }
+                    form.data.conectando = false;
                     match resultado {
                         Ok((url, ponte)) => {
                             let caminho = if ponte.is_some() {
@@ -224,12 +280,17 @@ impl FrmRtsp {
                             } else {
                                 ""
                             };
-                            form.memDiagnostico
-                                .set_text(ui, format!("Abrindo o vídeo de {mascarado}{caminho}…"));
+                            form.comecar_fase(
+                                ui,
+                                format!("Abrindo o vídeo de {mascarado}{caminho}…"),
+                                Some(PRAZO_PRIMEIRA_IMAGEM),
+                            );
                             form.data.ponte = ponte;
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
+                            form.encerrar_fase(ui);
+                            form.btnAoVivo.set_text(ui, "Ver ao vivo");
                             form.memDiagnostico
                                 .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
                             form.mostrar_video(ui, false);
@@ -241,6 +302,47 @@ impl FrmRtsp {
         Ok(())
     }
 
+    // A cada meio segundo: o tempo da fase (e a tentativa da ponte) no diagnóstico
+    pub fn tmrProgresso_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let Some(fase) = &self.data.fase else {
+            self.tmrProgresso.set_enabled(ui, false);
+            return;
+        };
+        // Outra ação escreveu no diagnóstico: o relógio para
+        if !self.data.vez.atual(fase.vez) {
+            self.data.fase = None;
+            self.tmrProgresso.set_enabled(ui, false);
+            return;
+        }
+        let tentativa = crate::modulos::rtsp::ponte::TENTATIVA
+            .load(std::sync::atomic::Ordering::SeqCst);
+        let texto = texto_da_fase(
+            &fase.base,
+            fase.inicio.elapsed().as_secs(),
+            fase.prazo,
+            tentativa,
+        );
+        self.memDiagnostico.set_text(ui, texto);
+    }
+
+    // Começa uma fase com relógio (o texto base já fica no diagnóstico)
+    fn comecar_fase(&mut self, ui: &mut Ui, base: String, prazo: Option<u64>) {
+        self.memDiagnostico.set_text(ui, base.clone());
+        self.data.fase = Some(Fase {
+            base,
+            inicio: std::time::Instant::now(),
+            prazo,
+            vez: self.data.vez.nova(),
+        });
+        self.tmrProgresso.set_enabled(ui, true);
+    }
+
+    // Para o relógio da fase
+    fn encerrar_fase(&mut self, ui: &mut Ui) {
+        self.data.fase = None;
+        self.tmrProgresso.set_enabled(ui, false);
+    }
+
     // O vídeo abriu
     pub fn vidCamera_ready(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer) {
         // Um "pronto" atrasado de um vídeo já parado não vale
@@ -248,6 +350,7 @@ impl FrmRtsp {
             return;
         }
         self.data.pronto = true;
+        self.encerrar_fase(ui);
         self.tmrAoVivo.set_enabled(ui, false);
         // O ✔ espera o vigia ver o vídeo andar
         let posicao = self.vidCamera.position(ui);
@@ -275,6 +378,7 @@ impl FrmRtsp {
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
         self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+        self.conferir_ptz(ui);
         if let Ok(e) = self.endereco(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
             let caminho = if self.data.ponte.is_some() {
@@ -322,9 +426,10 @@ impl FrmRtsp {
             if self.data.ponte.is_some() && !self.data.prazo_extra {
                 self.data.prazo_extra = true;
                 self.tmrAoVivo.set_enabled(ui, true);
-                self.memDiagnostico.set_text(
+                self.comecar_fase(
                     ui,
-                    "Conectado, esperando o quadro-chave da câmera (até mais 15 s)…",
+                    "Conectado, esperando o quadro-chave da câmera…".into(),
+                    Some(PRAZO_PRIMEIRA_IMAGEM),
                 );
                 return;
             }
@@ -515,11 +620,15 @@ impl FrmRtsp {
         let dono = self.form.id();
         memo.set_text(ui, "Procurando a foto pelo HTTP…");
         sender.set_enabled(ui, false);
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         ui.background(
             dono,
             move || http::capturar_foto(&endereco, porta),
             move |ui, (resultado, log)| {
                 sender.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match resultado {
                     Ok((caminho, bytes)) => {
                         imagem.set_image_bytes(ui, &bytes);
@@ -534,7 +643,7 @@ impl FrmRtsp {
                     }
                     Err(erro) => erro,
                 };
-                memo.set_text(ui, format!("Foto pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+                memo.set_text(ui, http::relatorio("Foto pelo HTTP", &log, &fim));
             },
         );
     }
@@ -549,11 +658,15 @@ impl FrmRtsp {
         let dono = self.form.id();
         memo.set_text(ui, "Procurando o MJPEG pelo HTTP…");
         sender.set_enabled(ui, false);
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         ui.background(
             dono,
             move || http::achar_mjpeg(&endereco, porta),
             move |ui, (resultado, log)| {
                 sender.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match resultado {
                     Ok(url) => {
                         ui.with_form::<FrmRtsp>(dono, move |form, ui| form.tocar(ui, &url));
@@ -561,7 +674,7 @@ impl FrmRtsp {
                     }
                     Err(erro) => erro,
                 };
-                memo.set_text(ui, format!("MJPEG pelo HTTP\n{}\n\n{fim}", log.join("\n")));
+                memo.set_text(ui, http::relatorio("MJPEG pelo HTTP", &log, &fim));
             },
         );
     }
@@ -636,28 +749,6 @@ impl FrmRtsp {
     // #endregion
 
     // #region PTZ
-    // ONVIF usa a porta do campo; Yoosee usa a do vídeo (o campo some)
-    pub fn cmbProtocoloPtz_change(
-        &mut self,
-        ui: &mut Ui,
-        _sender: crate::generated::ComboBox,
-        _value: String,
-    ) {
-        let onvif = !self.yoosee(ui);
-        self.pnlPortaOnvif.set_visible(ui, onvif);
-        self.trkVelocidade.set_visible(ui, onvif);
-        // O erro do outro protocolo ("Informe a porta ONVIF") não vale mais
-        let atual = self.memDiagnostico.text(ui);
-        if atual.starts_with('✖') && (atual.contains("ONVIF") || atual.contains("PTZ")) {
-            let dica = if onvif {
-                "PTZ por ONVIF: informe a porta (ou Descobrir) e segure uma seta."
-            } else {
-                "PTZ Yoosee: segure uma seta (usa o endereço RTSP, sem porta ONVIF)."
-            };
-            self.memDiagnostico.set_text(ui, dica);
-        }
-    }
-
     // Procura a porta do ONVIF nas portas comuns
     pub fn btnDescobrir_click(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let resultado = self.btnDescobrir_click_tentar(ui, _sender);
@@ -678,6 +769,8 @@ impl FrmRtsp {
         };
         self.btnDescobrir.set_enabled(ui, false);
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
+        let dono = self.form.id();
+        let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         memo.set_text(
             ui,
             format!(
@@ -690,6 +783,9 @@ impl FrmRtsp {
             move || onvif::descobrir_porta(&host),
             move |ui, (porta, log)| {
                 botao.set_enabled(ui, true);
+                if !vez.atual(minha) {
+                    return;
+                }
                 let fim = match porta {
                     Some(p) => {
                         edit.set_text(ui, p.to_string());
@@ -701,6 +797,8 @@ impl FrmRtsp {
                     ui,
                     format!("{aviso}Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
                 );
+                let capacidade = porta.map_or(Capacidade::SemOnvif, Capacidade::Onvif);
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
             },
         );
         Ok(())
@@ -725,35 +823,19 @@ impl FrmRtsp {
         sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
+        // Só a seta à vista, habilitada e com o botão esquerdo move a câmera
+        if _value.button != PointerButton::Primary
+            || !sender.enabled(ui)
+            || !self.grdPtz.visible(ui)
+            || !self.grdPtz.enabled(ui)
+        {
+            return Ok(());
+        }
         let Some((x, y)) = self.direcao(sender) else {
             return Ok(());
         };
-        if self.yoosee(ui) {
-            let endereco = self.endereco(ui)?;
-            let memo = self.memDiagnostico;
-            let seta = nome_da_direcao(x, y);
-            memo.set_text(ui, format!("PTZ Yoosee: enviando {seta}…"));
-            ui.background(
-                self.form.id(),
-                move || yoosee::mover(&endereco, x, y),
-                move |ui, resultado| match resultado {
-                    Ok(resposta) => {
-                        let resposta = resposta.trim();
-                        let detalhe = if resposta.is_empty() {
-                            String::new()
-                        } else {
-                            format!("\nResposta da câmera: {resposta}")
-                        };
-                        memo.set_text(
-                            ui,
-                            format!("✔ PTZ Yoosee: a câmera aceitou o comando {seta}.{detalhe}"),
-                        )
-                    }
-                    Err(erro) => memo.set_text(ui, format!("✖ PTZ Yoosee ({seta}): {erro}")),
-                },
-            );
-            return Ok(());
-        }
+        self.data.seta_apertada = Some(sender.id());
+        self.data.vez.nova();
         let velocidade = self.trkVelocidade.value(ui);
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || {
@@ -781,7 +863,8 @@ impl FrmRtsp {
         _sender: Button,
         _value: PointerEvent,
     ) -> Result<(), String> {
-        if self.yoosee(ui) {
+        // Soltar sem ter apertado uma seta (o ponteiro chegou já apertado): nada a parar
+        if self.data.seta_apertada.take() != Some(_sender.id()) {
             return Ok(());
         }
         let camera = self.camera_onvif(ui)?;
@@ -798,9 +881,10 @@ impl FrmRtsp {
 
     // O trabalho do btnPtzParar_click (o erro volta para o diagnóstico)
     fn btnPtzParar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
-        if self.yoosee(ui) {
+        if !self.grdPtz.visible(ui) || !self.grdPtz.enabled(ui) {
             return Ok(());
         }
+        self.data.seta_apertada = None;
         let camera = self.camera_onvif(ui)?;
         enviar_ptz(ui, self.form.id(), move || onvif::parar(&camera));
         Ok(())
@@ -831,12 +915,53 @@ impl FrmRtsp {
         }
     }
 
+    // Mostra o PTZ que a câmera tem: setas só com ONVIF; sem ele, a frase do porquê
+    fn aplicar_ptz(&mut self, ui: &mut Ui, capacidade: Capacidade) {
+        let ativo = matches!(capacidade, Capacidade::Onvif(_));
+        if let Capacidade::Onvif(porta) = capacidade {
+            self.edtPortaOnvif.set_text(ui, porta.to_string());
+        }
+        // Sem ONVIF as setas somem (não ficam botões mortos); sem saber ainda, ficam apagadas
+        let sem = capacidade == Capacidade::SemOnvif;
+        self.grdPtz.set_visible(ui, !sem);
+        self.trkVelocidade.set_visible(ui, !sem);
+        // O painel encolhe junto, e o diagnóstico ganha o espaço das setas
+        self.pnlPtz.set_height(ui, if sem { ALTURA_PTZ_SEM_SETAS } else { ALTURA_PTZ });
+        // A frase do "sem PTZ" tem quatro linhas; as outras, duas
+        self.lblPtzEstado.set_height(ui, if sem { 80.0 } else { 44.0 });
+        self.grdPtz.set_enabled(ui, ativo);
+        self.trkVelocidade.set_enabled(ui, ativo);
+        self.lblPtzEstado.set_text(ui, ptz::frase(&capacidade));
+        self.data.ptz = capacidade;
+    }
+
+    // Confere o PTZ da câmera (uma vez por host), sem segurar a tela
+    fn conferir_ptz(&mut self, ui: &mut Ui) {
+        let Ok(endereco) = self.endereco(ui) else {
+            return;
+        };
+        if self.data.ptz_host.as_deref() == Some(endereco.host.as_str()) {
+            return;
+        }
+        self.data.ptz_host = Some(endereco.host.clone());
+        self.lblPtzEstado
+            .set_text(ui, "Procurando o ONVIF desta câmera para o PTZ…");
+        let dono = self.form.id();
+        ui.background(
+            dono,
+            move || ptz::verificar(&endereco.host).0,
+            move |ui, capacidade| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
+            },
+        );
+    }
+
     // A câmera ONVIF: o host e as credenciais do endereço, e a porta do campo
     fn camera_onvif(&self, ui: &Ui) -> Result<Camera, String> {
         let e = self.endereco(ui)?;
         let texto = self.edtPortaOnvif.text(ui);
         if texto.trim().is_empty() {
-            return Err("Informe a porta ONVIF (ou use Descobrir).".into());
+            return Err("Informe a porta ONVIF (ou use Procurar).".into());
         }
         let porta = crate::modulos::rede::ping::ler_porta(&texto)
             .map_err(|erro| format!("ONVIF: {erro}"))?;
@@ -846,11 +971,6 @@ impl FrmRtsp {
             usuario: e.usuario,
             senha: e.senha,
         })
-    }
-
-    // O PTZ escolhido é o das Yoosee
-    fn yoosee(&self, ui: &Ui) -> bool {
-        self.cmbProtocoloPtz.item_index(ui) == 1
     }
 
     // A direção (x, y) de cada seta
@@ -897,6 +1017,9 @@ impl FrmRtsp {
         self.vidCamera.set_file(ui, "");
         self.data.ponte = None;
         self.data.ao_vivo = false;
+        self.data.conectando = false;
+        self.data.vez.nova();
+        self.encerrar_fase(ui);
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
         self.lblDiagnostico.set_text(ui, "Diagnóstico");
         self.mostrar_video(ui, false);
@@ -960,6 +1083,23 @@ fn enviar_ptz(
     });
 }
 
+// O texto da fase: "Abrindo…\n\n⏱ 7 s de 15 s · tentativa 2 de 6 da ponte"
+fn texto_da_fase(base: &str, passados: u64, prazo: Option<u64>, tentativa: u32) -> String {
+    let tempo = match prazo {
+        Some(p) => format!("⏱ {passados} s de {p} s"),
+        None => format!("⏱ {passados} s"),
+    };
+    let ponte = if tentativa > 1 {
+        format!(
+            " · tentativa {tentativa} de {} (a câmera ainda solta a sessão anterior)",
+            crate::modulos::rtsp::ponte::TENTATIVAS
+        )
+    } else {
+        String::new()
+    };
+    format!("{base}\n\n{tempo}{ponte}")
+}
+
 // "(nenhum)" para um texto vazio
 fn vazio(texto: &str) -> &str {
     if texto.is_empty() { "(nenhum)" } else { texto }
@@ -977,31 +1117,6 @@ fn aviso_gst_debug(url: &str, gst_debug: bool) -> Option<&'static str> {
     )
 }
 
-// O nome da seta para o diagnóstico do PTZ
-fn nome_da_direcao(x: f64, y: f64) -> &'static str {
-    // Sinal com o zero (o f64::signum(0.0) dá 1)
-    let sinal = |v: f64| {
-        if v > 0.0 {
-            1
-        } else if v < 0.0 {
-            -1
-        } else {
-            0
-        }
-    };
-    match (sinal(x), sinal(y)) {
-        (0, 1) => "para cima",
-        (0, -1) => "para baixo",
-        (-1, 0) => "para a esquerda",
-        (1, 0) => "para a direita",
-        (-1, 1) => "para cima e à esquerda",
-        (1, 1) => "para cima e à direita",
-        (-1, -1) => "para baixo e à esquerda",
-        (1, -1) => "para baixo e à direita",
-        _ => "de parar",
-    }
-}
-
 // Largura do painel lateral e dos botões Salvar/Remover para a largura da tela
 fn medidas_estreitas(largura: f64) -> (f64, f64) {
     if largura < 900.0 {
@@ -1013,6 +1128,19 @@ fn medidas_estreitas(largura: f64) -> (f64, f64) {
 
 #[cfg(test)]
 mod testes {
+    // O relógio da fase: tempo, prazo e a tentativa da ponte só da segunda em diante
+    #[test]
+    fn texto_da_fase_com_relogio() {
+        assert_eq!(
+            super::texto_da_fase("Abrindo…", 7, Some(15), 1),
+            "Abrindo…\n\n⏱ 7 s de 15 s"
+        );
+        assert_eq!(
+            super::texto_da_fase("Conectando…", 3, None, 2),
+            "Conectando…\n\n⏱ 3 s · tentativa 2 de 6 (a câmera ainda solta a sessão anterior)"
+        );
+    }
+
     // Só avisa com GST_DEBUG ligado e senha na URL (a ponte não tem senha)
     #[test]
     fn aviso_de_senha_no_gst_debug() {
@@ -1021,11 +1149,4 @@ mod testes {
         assert!(super::aviso_gst_debug("rtsp://127.0.0.1:5000/af-1/onvif1", true).is_none());
     }
 
-    // Cada seta tem o nome certo (o zero não conta como positivo)
-    #[test]
-    fn nomes_das_setas() {
-        assert_eq!(super::nome_da_direcao(0.0, 1.0), "para cima");
-        assert_eq!(super::nome_da_direcao(-1.0, 0.0), "para a esquerda");
-        assert_eq!(super::nome_da_direcao(1.0, -1.0), "para baixo e à direita");
-    }
 }

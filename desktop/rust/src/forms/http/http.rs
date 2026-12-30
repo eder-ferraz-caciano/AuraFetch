@@ -21,6 +21,7 @@ use crate::modulos::http::{armazenamento, intercambio, montagem, pares, runner, 
 
 // #region Assuntos
 // Os auxiliares de cada assunto da tela, num arquivo cada (os handlers ficam aqui)
+mod abertura;
 mod arvore;
 mod editor;
 mod pasta_workspace;
@@ -33,6 +34,8 @@ mod importar_exportar;
 mod tela_websocket;
 mod tela_runner;
 mod confirmacao;
+mod funcoes;
+use funcoes::*;
 // #endregion
 
 // #region Estado
@@ -161,85 +164,13 @@ impl FrmHttp {
     // #region Abertura
     // Na primeira vez, lê a coleção do disco e abre a primeira requisição
     pub fn frmHttp_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
-        if self.data.carregado {
-            return;
-        }
-        self.data.carregado = true;
-        self.data.arquivo = match armazenamento::arquivo_padrao() {
-            Ok(arquivo) => arquivo,
-            Err(erro) => {
-                // Sem pasta de dados: a tela abre, mas avisa que nada será gravado
-                self.aviso(ui, &format!("✖ {erro} A coleção não será gravada."));
-                self.log(ui, &format!("✖ {erro}"));
-                self.data.arquivo = PathBuf::new();
-                self.redesenhar_arvore(ui);
-                return;
-            }
-        };
-        match armazenamento::carregar(&self.data.arquivo) {
-            Ok(mut banco) => {
-                // As marcas do chaveiro voltam a ser as senhas e tokens
-                if let Some(aviso) = crate::modulos::http::segredos::ao_carregar(&mut banco) {
-                    self.aviso(ui, &format!("⚠ {aviso}"));
-                    self.log(ui, &format!("⚠ {aviso}"));
-                }
-                self.data.banco = banco;
-            }
-            Err(erro) => {
-                // O arquivo ruim fica intacto: a tela começa vazia e não grava por cima
-                self.data.arquivo = PathBuf::new();
-                self.aviso(
-                    ui,
-                    &format!("✖ {erro} A coleção não será gravada até o arquivo ser corrigido."),
-                );
-                self.log(ui, &format!("✖ {erro}"));
-            }
-        }
-        self.redesenhar_arvore(ui);
-        let primeira = primeira_requisicao(&self.data.banco.collection);
-        self.abrir(ui, primeira);
+        self.carregar_colecao(ui);
     }
 
     // Colunas proporcionais à largura (a coleção encolhe até 170 px para a URL ter ≥ 250 px
     // em 760×640) e editor da requisição proporcional à altura
     pub fn frmHttp_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
-        let Some(r) = ui.absolute_rect(self.form.id()) else {
-            return;
-        };
-        let (largura, altura) = (f64::from(r.width), f64::from(r.height));
-        if largura > 0.0 {
-            let colecao = (largura * 0.27).clamp(170.0, 340.0).round();
-            self.pnlColecao.set_width(ui, colecao);
-            // GraphQL: as variáveis ao lado da query (embaixo, a query ficava com 0–17 px)
-            let editor = largura - colecao - 120.0;
-            self.pnlGraphqlVars
-                .set_width(ui, (editor * 0.4).clamp(150.0, 420.0).round());
-            // Binário em janela estreita: combo menor e "Escolher…" só com o ícone, para o
-            // caminho do arquivo continuar legível (QA r16: 97 px em 760×640)
-            let estreito = editor < 600.0;
-            self.cmbCorpo
-                .set_width(ui, if estreito { 130.0 } else { 200.0 });
-            self.btnArquivo
-                .set_width(ui, if estreito { 40.0 } else { 110.0 });
-            self.btnArquivo
-                .set_text(ui, if estreito { "" } else { "Escolher…" });
-        }
-        if altura > 0.0 {
-            // Com o painel de cURL aberto, ele e as abas da requisição encolhem para a resposta
-            // continuar com altura útil (QA r12: 0 px em 760×640)
-            let aberto = self.pnlCurl.visible(ui);
-            let curl = (altura * 0.22).clamp(120.0, 176.0).round();
-            if aberto {
-                self.pnlCurl.set_height(ui, curl);
-            }
-            let (resto, fator, minimo) = if aberto {
-                (altura - curl, 0.24, 96.0)
-            } else {
-                (altura, 0.38, 240.0)
-            };
-            self.tabRequisicao
-                .set_height(ui, (resto * fator).clamp(minimo, 320.0).round());
-        }
+        self.ajustar_layout(ui);
     }
     // #endregion
 
@@ -627,29 +558,7 @@ impl FrmHttp {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        let indice = self.cmbAmbiente.item_index(ui);
-        let novo = usize::try_from(indice - 1)
-            .ok()
-            .and_then(|i| self.data.ambientes_ids.get(i))
-            .cloned();
-        let Some(config) = self
-            .workspace_atual_mut()
-            .and_then(|w| w.workspace_config.as_mut())
-        else {
-            return;
-        };
-        if troca(&mut config.active_environment_id, novo.clone()) {
-            let nome = config
-                .environments
-                .iter()
-                .find(|a| Some(&a.id) == novo.as_ref())
-                .map_or("nenhum".to_string(), nome_ambiente);
-            self.log(ui, &format!("Ambiente ativo: {nome}"));
-            self.agendar_gravacao(ui);
-            if let Some(r) = self.requisicao_atual().cloned() {
-                self.mostrar_auth(ui, &r);
-            }
-        }
+        self.trocar_ambiente_ativo(ui);
     }
 
     // Escolheu outro ambiente para editar
@@ -701,27 +610,7 @@ impl FrmHttp {
 
     // Cria um ambiente (o primeiro vira o ativo)
     pub fn btnNovoAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let numero = self.ambientes().len() + 1;
-        let novo = Ambiente {
-            id: modelo::novo_id(),
-            name: format!("Ambiente {numero}"),
-            variables: Vec::new(),
-        };
-        let id = novo.id.clone();
-        let Some(config) = self.workspace_atual_mut().and_then(|w| {
-            w.workspace_config
-                .get_or_insert_with(Default::default)
-                .into()
-        }) else {
-            return;
-        };
-        config.environments.push(novo);
-        if config.active_environment_id.is_none() {
-            config.active_environment_id = Some(id.clone());
-        }
-        self.gravar_agora(ui);
-        self.mostrar_ambiente_editado(ui, Some(id));
-        self.mostrar_ambientes_do_workspace(ui);
+        self.criar_ambiente(ui);
     }
 
     // Exclui o ambiente editado, depois de confirmar
@@ -801,112 +690,7 @@ impl FrmHttp {
 
     // Monta e envia a requisição aberta em segundo plano
     pub fn btnEnviar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
-        else {
-            return;
-        };
-        if self.data.em_voo.as_ref() == Some(&id) {
-            return self.cancelar_envio(ui);
-        }
-        if let Some(outra) = self.data.em_voo.clone() {
-            let nome = modelo::achar(&self.data.banco.collection, &outra)
-                .map_or(String::new(), |n| n.name.clone());
-            return self.aviso(
-                ui,
-                &format!(
-                    "⚠ \"{nome}\" ainda está sendo enviada: espere a resposta ou cancele nela."
-                ),
-            );
-        }
-        if r.method == "WS" || (self.data.ws.is_some() && self.ws_aberto()) {
-            return self.alternar_ws(ui, id, r);
-        }
-        let pedido = match montagem::montar(&self.data.banco, &id, &r) {
-            Ok(p) => p,
-            Err(erro) => return self.falha_antes_do_envio(ui, &erro),
-        };
-        if let Some(ambiente) = self.ambiente_do_atual() {
-            self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
-        }
-        // JSON inválido e header sem ":" não impedem o envio, mas avisam
-        let avisos = montagem::avisos(&r, &pedido);
-        for aviso in &avisos {
-            self.log(ui, &format!("⚠ {aviso}"));
-        }
-        if pedido.sem_valor.is_empty() {
-            match avisos.first() {
-                Some(a) => self.aviso(ui, &format!("⚠ {a}")),
-                None => self.aviso(ui, ""),
-            }
-        } else {
-            let nomes: Vec<String> = pedido
-                .sem_valor
-                .iter()
-                .map(|n| format!("{{{{{n}}}}}"))
-                .collect();
-            let aviso = format!(
-                "⚠ Sem valor: {}. Elas vão como texto; defina-as no ambiente, na pasta ou nas globais.",
-                nomes.join(", ")
-            );
-            self.log(ui, &aviso);
-            self.aviso(ui, &aviso);
-        }
-        self.log(
-            ui,
-            &format!(
-                "▶ {} {}",
-                pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
-            ),
-        );
-        self.data.geracao += 1;
-        let geracao = self.data.geracao;
-        self.enviando(ui, Some(id.clone()));
-        self.lblStatus.set_text(
-            ui,
-            format!(
-                "Enviando {} {}…",
-                pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
-            ),
-        );
-        let dono = self.form.id();
-        let (metodo, url) = (pedido.metodo.clone(), pedido.url.clone());
-        // O Cancelar liga este sinal: o download do corpo para no pedaço seguinte
-        let cancelar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        self.data.cancelar_envio = Some(cancelar.clone());
-        ui.background(
-            dono,
-            move || envio::enviar_cancelavel(&pedido, envio::PRAZO_PADRAO, &cancelar),
-            move |ui, resultado| {
-                ui.with_form::<FrmHttp>(dono, move |form, ui| {
-                    if form.data.geracao != geracao {
-                        return;
-                    }
-                    form.enviando(ui, None);
-                    let status = resultado.as_ref().map_or(0, |r| i64::from(r.status));
-                    form.registrar_historico(&id, &metodo, &url, status);
-                    match &resultado {
-                        Ok(resposta) => form.log(ui, &format!("◀ {}", exibicao::status(resposta))),
-                        Err(erro) => form.log(ui, &format!("✖ {erro}")),
-                    }
-                    form.guardar_resposta(&id, resultado);
-                    if form.data.atual.as_deref() == Some(id.as_str()) {
-                        form.restaurar_resposta(ui);
-                    } else {
-                        let nome = modelo::achar(&form.data.banco.collection, &id)
-                            .map_or(String::new(), |n| n.name.clone());
-                        crate::compartilhado::avisos::sucesso(
-                            ui,
-                            "Resposta recebida",
-                            &format!("{nome}: abra a requisição para ver."),
-                        );
-                    }
-                    form.mostrar_historico(ui);
-                    form.agendar_gravacao(ui);
-                });
-            },
-        );
+        self.enviar_requisicao(ui);
     }
 
     /// Quantas respostas ficam guardadas por requisição (as mais recentes).
@@ -1016,21 +800,7 @@ impl FrmHttp {
 
     // Cria a requisição do cURL colado (na pasta aberta)
     pub fn btnCurlCriar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let texto = self.memCurl.text(ui);
-        match intercambio::de_curl(&texto) {
-            Ok(r) => {
-                let mut no = modelo::nova_requisicao(&r.name);
-                let id = no.id.clone();
-                no.request = Some(Requisicao { id, ..r });
-                self.pnlCurl.set_visible(ui, false);
-                self.frmHttp_resize(ui, self.form);
-                self.log(ui, &format!("Requisição criada do cURL: {}", no.name));
-                self.incluir(ui, no);
-            }
-            Err(erro) => {
-                self.lblCurl.set_text(ui, format!("✖ {erro}"));
-            }
-        }
+        self.criar_do_curl(ui);
     }
 
     // Escolhe o arquivo para importar
@@ -1056,88 +826,10 @@ impl FrmHttp {
         self.importar_arquivo(ui, &caminho);
     }
 
-    // Importa um arquivo de coleção; diz no console e num aviso o que entrou
-    pub fn importar_arquivo(&mut self, ui: &mut Ui, caminho: &str) {
-        use crate::compartilhado::arquivo;
-        let nome = arquivo::nome_para_mensagem("", caminho);
-        let lido = arquivo::conferir_arquivo(caminho)
-            .map_err(|e| format!("{nome}: {e}."))
-            .and_then(|m| {
-                if m.len() > 50 * 1024 * 1024 {
-                    Err(format!("{nome} passa de 50 MB."))
-                } else {
-                    std::fs::read_to_string(caminho)
-                        .map_err(|e| format!("{nome}: {}.", arquivo::erro(&e)))
-                }
-            })
-            .and_then(|texto| intercambio::importar(&texto));
-        match lido {
-            Ok(importado) => {
-                let origem = importado.origem;
-                let primeiro = importado
-                    .workspaces
-                    .first()
-                    .map(|w| w.name.clone())
-                    .unwrap_or_default();
-                let avisos = importado.avisos.clone();
-                let quantos = intercambio::juntar(&mut self.data.banco, importado);
-                let novo = self.data.banco.collection.last().map(|w| w.id.clone());
-                let texto = format!(
-                    "{} de {origem} ({primeiro}{}).",
-                    crate::compartilhado::texto::plural(
-                        quantos,
-                        "workspace importado",
-                        "workspaces importados"
-                    ),
-                    if quantos > 1 { "…" } else { "" }
-                );
-                for aviso in &avisos {
-                    self.log(ui, &format!("⚠ {aviso}"));
-                }
-                let resumo = if avisos.is_empty() {
-                    format!("✔ {texto}")
-                } else {
-                    format!(
-                        "⚠ {texto} {} (veja o Console).",
-                        crate::compartilhado::texto::plural(
-                            avisos.len(),
-                            "item ficou de fora ou mudou",
-                            "itens ficaram de fora ou mudaram"
-                        )
-                    )
-                };
-                self.depois_de_mudar(ui, novo);
-                self.aviso_colecao(ui, &resumo);
-                crate::compartilhado::avisos::sucesso(ui, "Coleção importada", &resumo);
-            }
-            Err(erro) => {
-                self.aviso_colecao(ui, &format!("✖ Não importou: {erro}"));
-                crate::compartilhado::avisos::erro(ui, "Não importou", &erro);
-            }
-        }
-    }
 
     // Escolhe onde exportar (o workspace do nó aberto, ou tudo)
     pub fn btnExportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        match self.caminho_qa(ui) {
-            Some(Some(caminho)) => {
-                return self.dlgExportar_select(ui, self.dlgExportar, vec![caminho]);
-            }
-            Some(None) => return,
-            None => {}
-        }
-        let nome = self
-            .workspace_atual()
-            .map_or("aurafetch_workspace".to_string(), |w| {
-                let base: String = w
-                    .name
-                    .chars()
-                    .map(|c| if c.is_alphanumeric() { c } else { '_' })
-                    .collect();
-                format!("aurafetch_{base}")
-            });
-        let _ = ui.set_prop(self.dlgExportar.id(), "file_name", format!("{nome}.json"));
-        self.dlgExportar.execute(ui);
+        self.escolher_exportacao(ui);
     }
 
     // Grava o JSON exportado (mesmo formato do React)
@@ -1147,24 +839,7 @@ impl FrmHttp {
         _sender: crate::generated::SaveDialog,
         value: Vec<String>,
     ) {
-        let Some(destino) = value.into_iter().next() else {
-            return;
-        };
-        // Já existe: pergunta antes de substituir (na própria tela); o aviso antigo sai
-        if std::path::Path::new(&destino).is_file() {
-            self.aviso_colecao(ui, "");
-            let pergunta = format!(
-                "Já existe {}. Substituir pelo export?",
-                crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
-            );
-            return self.confirmar(
-                ui,
-                Acao::SobrescreverExportacao(destino),
-                &pergunta,
-                "Substituir",
-            );
-        }
-        self.gravar_exportacao(ui, &destino);
+        self.exportar_para(ui, value);
     }
 
     // #endregion
@@ -1211,45 +886,7 @@ impl FrmHttp {
 
     // Lê os eventos da conexão (a cada 100 ms)
     pub fn tmrWs_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
-        let mut eventos = Vec::new();
-        for c in [self.data.ws.as_ref(), self.data.ws_fechando.as_ref()]
-            .into_iter()
-            .flatten()
-        {
-            while let Ok(e) = c.eventos.try_recv() {
-                eventos.push(e);
-                if eventos.len() >= 200 {
-                    break;
-                }
-            }
-        }
-        for evento in eventos {
-            match evento {
-                websocket::Evento::Conectada(url) => {
-                    self.data.ws_conectada = true;
-                    if self.ws_aberto() {
-                        self.lblStatus.set_text(ui, "✔ Conectado");
-                        self.btnWsEnviar.set_enabled(ui, true);
-                    }
-                    self.log(ui, &format!("✔ WebSocket conectado: {url}"));
-                    self.anotar_ws(ui, "info", &format!("Conectado a {url}"));
-                }
-                websocket::Evento::Recebida(texto) => self.anotar_ws(ui, "received", &texto),
-                websocket::Evento::Erro(erro) => {
-                    self.log(ui, &format!("✖ WebSocket: {erro}"));
-                    self.anotar_ws(ui, "error", &erro);
-                    // Erro antes de conectar: a conexão já acabou
-                    if !self.data.ws_conectada {
-                        self.ws_terminou(ui, "✖ Não conectou");
-                    }
-                }
-                websocket::Evento::Fechada(motivo) => {
-                    self.log(ui, &format!("WebSocket: {motivo}"));
-                    self.anotar_ws(ui, "info", &motivo);
-                    self.ws_terminou(ui, "Desconectado");
-                }
-            }
-        }
+        self.ler_eventos_ws(ui);
     }
 
     // Enter na mensagem envia
@@ -1315,41 +952,7 @@ impl FrmHttp {
         _sender: crate::generated::CodeEditor,
         value: String,
     ) {
-        let novo = Some(value.clone()).filter(|t| !t.trim().is_empty());
-        let mudou = self.no_atual_mut().is_some_and(|n| match n.tipo.as_str() {
-            "folder" => troca(
-                &mut n
-                    .folder_config
-                    .get_or_insert_with(ConfigPasta::default)
-                    .runner,
-                novo,
-            ),
-            "workspace" => troca(
-                &mut n
-                    .workspace_config
-                    .get_or_insert_with(Default::default)
-                    .runner,
-                novo,
-            ),
-            _ => false,
-        });
-        if mudou {
-            self.agendar_gravacao(ui);
-        }
-        let rodando = self
-            .data
-            .execucao
-            .as_ref()
-            .is_some_and(|e| Some(&e.dono) == self.data.atual.as_ref());
-        if !rodando
-            && self
-                .data
-                .relatorio
-                .as_ref()
-                .is_none_or(|r| Some(&r.dono) != self.data.atual.as_ref())
-        {
-            self.validar_runner(ui, &value);
-        }
+        self.guardar_runner(ui, value);
     }
 
     // Escolheu uma requisição no combo: vira um passo no fim do texto
@@ -1378,113 +981,12 @@ impl FrmHttp {
 
     // Rodar (ou Parar, se este Runner está rodando)
     pub fn btnRodarRunner_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let Some(dono) = self.data.atual.clone() else {
-            return;
-        };
-        if let Some(e) = self.data.execucao.as_ref() {
-            if e.dono == dono {
-                // Clique duplo em Rodar: o segundo clique não para o que acabou de começar
-                if e.inicio.elapsed() < std::time::Duration::from_millis(500) {
-                    return;
-                }
-                e.parar.store(true, std::sync::atomic::Ordering::SeqCst);
-                self.lblRunner.set_text(ui, "Parando…");
-                return;
-            }
-            // Outro Runner rodando: diz qual, em vez de não fazer nada
-            let outro = modelo::achar(&self.data.banco.collection, &e.dono)
-                .map(|n| n.name.clone())
-                .unwrap_or_default();
-            let aviso = format!(
-                "Já há um Runner rodando em \"{}\": pare ou espere ele terminar.",
-                crate::compartilhado::texto::valor(&outro)
-            );
-            self.lblRunner.set_text(ui, aviso.clone());
-            crate::compartilhado::avisos::erro(ui, "Runner ocupado", &aviso);
-            return;
-        }
-        let texto = self.memRunner.text(ui);
-        let plano = match runner::analisar(&texto) {
-            Ok(p) => p,
-            Err(erros) => return self.runner_com_erros(ui, &erros),
-        };
-        let passos = match runner::preparar(&self.data.banco, &dono, &plano) {
-            Ok(p) => p,
-            Err(erros) => return self.runner_com_erros(ui, &erros),
-        };
-        let nome = modelo::achar(&self.data.banco.collection, &dono)
-            .map(|n| n.name.clone())
-            .unwrap_or_default();
-        self.log(
-            ui,
-            &format!("▶ Runner de \"{nome}\": {} passos", passos.len()),
-        );
-        let parar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let (tx, rx) = std::sync::mpsc::channel();
-        let cabecalho = format!(
-            "Runner de \"{nome}\" — {}",
-            crate::compartilhado::datas::agora_iso()
-        );
-        self.data.execucao = Some(Execucao {
-            dono: dono.clone(),
-            parar: parar.clone(),
-            eventos: rx,
-            linhas: vec![cabecalho, String::new()],
-            repeticoes: plano.repetir,
-            total: passos.len() * plano.repetir as usize,
-            feitos: 0,
-            inicio: std::time::Instant::now(),
-        });
-        let banco = self.data.banco.clone();
-        std::thread::spawn(move || {
-            runner::executar(
-                banco,
-                dono,
-                nome,
-                plano,
-                passos,
-                parar,
-                tx,
-                envio::PRAZO_PADRAO,
-            );
-        });
-        self.tmrRunner.set_enabled(ui, true);
-        self.mostrar_estado_runner(ui);
+        self.rodar_runner(ui);
     }
 
     // Lê o andamento do Runner (a cada 100 ms) e fecha quando termina
     pub fn tmrRunner_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
-        let Some(e) = self.data.execucao.as_mut() else {
-            self.tmrRunner.set_enabled(ui, false);
-            return;
-        };
-        let mut fim = None;
-        let mut novas = Vec::new();
-        while let Ok(evento) = e.eventos.try_recv() {
-            match evento {
-                runner::Evento::Passo(r) => {
-                    e.feitos += 1;
-                    novas.extend(runner::linhas_do_passo(&r, e.repeticoes));
-                }
-                runner::Evento::Definicoes(d) => novas.extend(runner::linhas_das_definicoes(&d)),
-                runner::Evento::Fim(relatorio, gravacoes) => {
-                    fim = Some((relatorio, gravacoes));
-                    break;
-                }
-            }
-        }
-        e.linhas.extend(novas.iter().cloned());
-        let dono = e.dono.clone();
-        for linha in &novas {
-            self.log(ui, linha);
-        }
-        match fim {
-            Some((relatorio, gravacoes)) => self.runner_terminou(ui, dono, relatorio, gravacoes),
-            None if !novas.is_empty() && self.data.atual.as_ref() == Some(&dono) => {
-                self.mostrar_estado_runner(ui)
-            }
-            None => {}
-        }
+        self.ler_andamento_runner(ui);
     }
 
     // Exportar o último relatório (JSON); no modo QA, pelo campo de caminho
@@ -1506,23 +1008,7 @@ impl FrmHttp {
         _sender: crate::generated::SaveDialog,
         value: Vec<String>,
     ) {
-        let Some(destino) = value.into_iter().next() else {
-            return;
-        };
-        if std::path::Path::new(&destino).is_file() {
-            let pergunta = format!(
-                "Já existe {}. Substituir pelo relatório?",
-                crate::compartilhado::arquivo::nome_para_mensagem("", &destino)
-            );
-            self.aviso_colecao(ui, "");
-            return self.confirmar(
-                ui,
-                Acao::SobrescreverRelatorio(destino),
-                &pergunta,
-                "Substituir",
-            );
-        }
-        self.gravar_relatorio(ui, &destino);
+        self.salvar_relatorio_em(ui, value);
     }
 
     // #endregion
@@ -1552,51 +1038,7 @@ impl FrmHttp {
 
     // Confirmou: faz o que estava pedido
     pub fn btnConfirmaSim_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        let Some(acao) = self.data.confirmar.take() else {
-            return self.fechar_confirmacao(ui);
-        };
-        self.fechar_confirmacao(ui);
-        match acao {
-            Acao::ExcluirNo(id) => {
-                let nome = modelo::achar(&self.data.banco.collection, &id)
-                    .map(|n| n.name.clone())
-                    .unwrap_or_default();
-                let pai = self.pai_de(&id);
-                modelo::remover(&mut self.data.banco.collection, &id);
-                self.log(ui, &format!("Excluído: {nome}"));
-                crate::compartilhado::avisos::sucesso(ui, "Excluído", &nome);
-                self.depois_de_mudar(ui, pai);
-            }
-            Acao::ExcluirAmbiente(id) => {
-                if let Some(config) = self
-                    .workspace_atual_mut()
-                    .and_then(|w| w.workspace_config.as_mut())
-                {
-                    config.environments.retain(|a| a.id != id);
-                    if config.active_environment_id.as_deref() == Some(id.as_str()) {
-                        config.active_environment_id =
-                            config.environments.first().map(|a| a.id.clone());
-                    }
-                }
-                self.gravar_agora(ui);
-                let primeiro = self.ambientes().first().map(|a| a.id.clone());
-                self.mostrar_ambiente_editado(ui, primeiro);
-                self.mostrar_ambientes_do_workspace(ui);
-            }
-            Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
-            Acao::ExportarComSegredos(destino) => self.exportar_em(ui, &destino, true),
-            Acao::SobrescreverRelatorio(destino) => self.gravar_relatorio(ui, &destino),
-            Acao::LimparHistorico => {
-                if let Some(config) = self
-                    .workspace_atual_mut()
-                    .and_then(|w| w.workspace_config.as_mut())
-                {
-                    config.history.clear();
-                }
-                self.mostrar_historico(ui);
-                self.gravar_agora(ui);
-            }
-        }
+        self.executar_confirmado(ui);
     }
 
     // #endregion
@@ -1631,187 +1073,3 @@ impl FrmHttp {
         }
     }
 }
-
-// #region Auxiliares sem tela
-// O app foi aberto para QA automatizado (o mesmo token que liga o MCP)
-fn modo_qa() -> bool {
-    cfg!(feature = "qa") && std::env::var("AURAFETCH_QA_TOKEN").is_ok_and(|t| !t.trim().is_empty())
-}
-
-// Mostra os campos e rótulos do tipo de auth nos controles dados
-fn mostrar_auth_em(ui: &mut Ui, c: ControlesAuth, a: &Auth, dica: &str) {
-    let texto = |o: &Option<String>| o.clone().unwrap_or_default();
-    let (um, dois, valor1, valor2) = match a.tipo.as_str() {
-        "bearer" => (Some("Token"), None, texto(&a.token), String::new()),
-        "basic" => (
-            Some("Usuário"),
-            Some("Senha"),
-            texto(&a.username),
-            texto(&a.password),
-        ),
-        "apikey" => (
-            Some("Nome da chave"),
-            Some("Valor"),
-            texto(&a.api_key_key),
-            texto(&a.api_key_value),
-        ),
-        "oauth2" => (
-            Some("Access token"),
-            None,
-            a.oauth2_config
-                .as_ref()
-                .map(|o| o.access_token.clone())
-                .unwrap_or_default(),
-            String::new(),
-        ),
-        _ => (None, None, String::new(), String::new()),
-    };
-    let _ = c.tipo;
-    c.painel1.set_visible(ui, um.is_some());
-    c.painel2.set_visible(ui, dois.is_some());
-    c.rotulo1.set_text(ui, um.unwrap_or(""));
-    c.rotulo2.set_text(ui, dois.unwrap_or(""));
-    c.campo1.set_text(ui, valor1);
-    c.campo2.set_text(ui, valor2);
-    c.onde.set_visible(ui, a.tipo == "apikey");
-    c.onde.set_item_index(
-        ui,
-        if a.api_key_in.as_deref() == Some("query") {
-            1
-        } else {
-            0
-        },
-    );
-    c.dica.set_text(ui, dica);
-}
-
-// Grava o campo 1 ou 2 da auth no lugar certo do tipo; diz se mudou
-fn campo_auth(auth: &mut Auth, campo: u8, valor: &str) -> bool {
-    let novo = Some(valor.to_string());
-    match (auth.tipo.as_str(), campo) {
-        ("bearer", 1) => troca(&mut auth.token, novo),
-        ("basic", 1) => troca(&mut auth.username, novo),
-        ("basic", 2) => troca(&mut auth.password, novo),
-        ("apikey", 1) => troca(&mut auth.api_key_key, novo),
-        ("apikey", 2) => troca(&mut auth.api_key_value, novo),
-        ("oauth2", 1) => {
-            let config = auth.oauth2_config.get_or_insert_with(OAuth2::default);
-            troca(&mut config.access_token, valor.to_string())
-        }
-        _ => false,
-    }
-}
-
-// O tipo de auth do índice do combo
-fn tipo_auth(indice: i64) -> &'static str {
-    usize::try_from(indice)
-        .ok()
-        .and_then(|i| AUTH.get(i))
-        .copied()
-        .unwrap_or("inherit")
-}
-
-// Troca o valor se for diferente; diz se trocou
-fn troca<T: PartialEq>(campo: &mut T, novo: T) -> bool {
-    if *campo == novo {
-        return false;
-    }
-    *campo = novo;
-    true
-}
-
-// A primeira requisição da coleção (em profundidade)
-fn primeira_requisicao(nos: &[No]) -> Option<String> {
-    nos.iter().find_map(|n| {
-        if n.tipo == "request" {
-            Some(n.id.clone())
-        } else {
-            n.children.as_deref().and_then(primeira_requisicao)
-        }
-    })
-}
-
-// Quantas requisições há dentro do nó
-fn contar_requisicoes(no: &No) -> usize {
-    usize::from(no.tipo == "request")
-        + no.children
-            .iter()
-            .flatten()
-            .map(contar_requisicoes)
-            .sum::<usize>()
-}
-
-// O nome do ambiente (vazio aparece como "(sem nome)")
-fn nome_ambiente(a: &Ambiente) -> String {
-    if a.name.trim().is_empty() {
-        "(sem nome)".into()
-    } else {
-        a.name.clone()
-    }
-}
-
-// Uma linha da conversa do WebSocket: "→ 10:09:24  texto"
-// Quantas requisições há dentro do nó (pastas incluídas)
-fn contar(no: &No) -> usize {
-    usize::from(no.tipo == "request")
-        + no.children
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(contar)
-            .sum::<usize>()
-}
-
-fn linha_ws(m: &modelo::MensagemWs) -> String {
-    let hora = chrono::DateTime::from_timestamp_millis(m.timestamp)
-        .map(|d| {
-            d.with_timezone(&chrono::Local)
-                .format("%H:%M:%S")
-                .to_string()
-        })
-        .unwrap_or_default();
-    let seta = match m.tipo.as_str() {
-        "sent" => "→",
-        "received" => "←",
-        "error" => "✖",
-        _ => "•",
-    };
-    format!("{seta} {hora}  {}", m.text)
-}
-
-// Uma linha do histórico: "201  POST  Criar — 18/12 10:09"
-fn linha_historico(h: &Historico) -> String {
-    let quando = chrono::DateTime::parse_from_rfc3339(&h.timestamp)
-        .map(|d| {
-            d.with_timezone(&chrono::Local)
-                .format("%d/%m %H:%M")
-                .to_string()
-        })
-        .unwrap_or_default();
-    let status = if h.status == 0 {
-        "erro".to_string()
-    } else {
-        h.status.to_string()
-    };
-    format!(
-        "{status}  {}  {} — {quando}",
-        h.method,
-        if h.request_name.is_empty() {
-            &h.url
-        } else {
-            &h.request_name
-        }
-    )
-}
-
-// O nome do tipo de auth para mostrar
-fn nome_auth(tipo: &str) -> &'static str {
-    match tipo {
-        "bearer" => "Bearer token",
-        "basic" => "Basic",
-        "apikey" => "API Key",
-        "oauth2" => "OAuth 2",
-        _ => "nenhuma",
-    }
-}
-// #endregion

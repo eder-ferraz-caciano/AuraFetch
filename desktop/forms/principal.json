@@ -93,13 +93,23 @@
         ]
       },
       {
-        "class": "NavigationRail",
-        "name": "navFerramentas",
-        "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco",
-        "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema",
-        "on_change": "navFerramentas_change",
-        "fab_icon": "",
-        "style": "sidebar"
+        "class": "ScrollBox",
+        "name": "scrNavegacao",
+        "align": "left",
+        "width": 94,
+        "children": [
+          {
+            "class": "NavigationRail",
+            "name": "navFerramentas",
+            "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco",
+            "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema",
+            "on_change": "navFerramentas_change",
+            "fab_icon": "",
+            "style": "sidebar",
+            "align": "top",
+            "height": 707
+          }
+        ]
       },
       {
         "class": "Panel",
@@ -191,10 +201,52 @@
             "on_select": "cmdPaleta_select"
           }
         ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlAjuda",
+        "style": "card",
+        "visible": false,
+        "width": 560,
+        "height": 470,
+        "padding": 16,
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlAjudaTopo",
+            "align": "top",
+            "height": 36,
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnFecharAjuda",
+                "align": "right",
+                "width": 120,
+                "text": "Fechar (Esc)",
+                "on_click": "btnFecharAjuda_click"
+              },
+              {
+                "class": "Label",
+                "name": "lblAjudaTitulo",
+                "align": "client",
+                "text": "Atalhos do teclado",
+                "font_size": 18,
+                "font_weight": "semibold"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblAtalhos",
+            "align": "client",
+            "text": ""
+          }
+        ]
       }
     ],
     "on_show": "frmPrincipal_show",
     "key_preview": true,
-    "on_key_down": "frmPrincipal_keyDown"
+    "on_key_down": "frmPrincipal_keyDown",
+    "on_close": "frmPrincipal_close"
   }
 }

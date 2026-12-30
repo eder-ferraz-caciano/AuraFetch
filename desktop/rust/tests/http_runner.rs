@@ -59,7 +59,10 @@ fn servidor() -> u16 {
                         "200 OK",
                         r#"{"token": "t-9", "data": {"items": [{"id": 7}]}}"#.to_string(),
                     )
-                } else if pedido.contains("Authorization: Bearer t-9") {
+                } else if pedido
+                    .to_ascii_lowercase()
+                    .contains("authorization: bearer t-9")
+                {
                     ("200 OK", r#"{"nome": "Ana Maria"}"#.to_string())
                 } else {
                     ("401 Unauthorized", r#"{"erro": "sem token"}"#.to_string())

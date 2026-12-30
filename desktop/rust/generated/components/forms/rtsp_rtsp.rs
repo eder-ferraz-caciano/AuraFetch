@@ -17,7 +17,7 @@ pub struct FrmRtsp {
     pub memDiagnostico: Memo,
     pub pnlPtz: Panel,
     pub lblPtz: Label,
-    pub cmbProtocoloPtz: ComboBox,
+    pub lblPtzEstado: Label,
     pub pnlPortaOnvif: Panel,
     pub edtPortaOnvif: Edit,
     pub btnDescobrir: Button,
@@ -56,6 +56,7 @@ pub struct FrmRtsp {
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrProgresso: Timer,
     pub data: super::rtsp_rtsp::Data,
 }
 
@@ -77,7 +78,7 @@ pub struct FrmRtspComponents {
     pub memDiagnostico: Memo,
     pub pnlPtz: Panel,
     pub lblPtz: Label,
-    pub cmbProtocoloPtz: ComboBox,
+    pub lblPtzEstado: Label,
     pub pnlPortaOnvif: Panel,
     pub edtPortaOnvif: Edit,
     pub btnDescobrir: Button,
@@ -116,6 +117,7 @@ pub struct FrmRtspComponents {
     pub pnlVideo: Panel,
     pub vidCamera: VideoPlayer,
     pub imgFoto: Image,
+    pub tmrProgresso: Timer,
 }
 
 impl std::ops::Deref for FrmRtsp {
@@ -146,7 +148,7 @@ impl FrmRtsp {
             memDiagnostico: Memo { id: handles::resolve(ui, root, "memDiagnostico", "Memo", &mut problems) },
             pnlPtz: Panel { id: handles::resolve(ui, root, "pnlPtz", "Panel", &mut problems) },
             lblPtz: Label { id: handles::resolve(ui, root, "lblPtz", "Label", &mut problems) },
-            cmbProtocoloPtz: ComboBox { id: handles::resolve(ui, root, "cmbProtocoloPtz", "ComboBox", &mut problems) },
+            lblPtzEstado: Label { id: handles::resolve(ui, root, "lblPtzEstado", "Label", &mut problems) },
             pnlPortaOnvif: Panel { id: handles::resolve(ui, root, "pnlPortaOnvif", "Panel", &mut problems) },
             edtPortaOnvif: Edit { id: handles::resolve(ui, root, "edtPortaOnvif", "Edit", &mut problems) },
             btnDescobrir: Button { id: handles::resolve(ui, root, "btnDescobrir", "Button", &mut problems) },
@@ -185,6 +187,7 @@ impl FrmRtsp {
             pnlVideo: Panel { id: handles::resolve(ui, root, "pnlVideo", "Panel", &mut problems) },
             vidCamera: VideoPlayer { id: handles::resolve(ui, root, "vidCamera", "VideoPlayer", &mut problems) },
             imgFoto: Image { id: handles::resolve(ui, root, "imgFoto", "Image", &mut problems) },
+            tmrProgresso: Timer { id: handles::resolve(ui, root, "tmrProgresso", "Timer", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -205,7 +208,7 @@ impl FrmRtsp {
             memDiagnostico: instance.memDiagnostico,
             pnlPtz: instance.pnlPtz,
             lblPtz: instance.lblPtz,
-            cmbProtocoloPtz: instance.cmbProtocoloPtz,
+            lblPtzEstado: instance.lblPtzEstado,
             pnlPortaOnvif: instance.pnlPortaOnvif,
             edtPortaOnvif: instance.edtPortaOnvif,
             btnDescobrir: instance.btnDescobrir,
@@ -244,6 +247,7 @@ impl FrmRtsp {
             pnlVideo: instance.pnlVideo,
             vidCamera: instance.vidCamera,
             imgFoto: instance.imgFoto,
+            tmrProgresso: instance.tmrProgresso,
         }));
         Ok(Box::new(instance))
     }
@@ -344,7 +348,6 @@ impl FrmRtsp {
     /// O ComboBox deste form com o nome (`None` se não há um ComboBox com ele).
     pub fn find_combo_box(&self, name: &str) -> Option<ComboBox> {
         match name {
-            "cmbProtocoloPtz" => Some(self.cmbProtocoloPtz),
             "cmbSalvas" => Some(self.cmbSalvas),
             _ => None,
         }
@@ -427,6 +430,7 @@ impl FrmRtsp {
         match name {
             "lblDiagnostico" => Some(self.lblDiagnostico),
             "lblPtz" => Some(self.lblPtz),
+            "lblPtzEstado" => Some(self.lblPtzEstado),
             "lblHttp" => Some(self.lblHttp),
             "lblZoom" => Some(self.lblZoom),
             "lblPan" => Some(self.lblPan),
@@ -516,6 +520,7 @@ impl FrmRtsp {
         match name {
             "tmrVigia" => Some(self.tmrVigia),
             "tmrAoVivo" => Some(self.tmrAoVivo),
+            "tmrProgresso" => Some(self.tmrProgresso),
             _ => None,
         }
     }

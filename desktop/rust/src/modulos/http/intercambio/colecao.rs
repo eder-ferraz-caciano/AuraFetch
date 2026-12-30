@@ -357,6 +357,8 @@ pub(super) fn variaveis_postman(v: &Value) -> Vec<Variavel> {
                 id: modelo::novo_id(),
                 key: chave.into(),
                 value: texto_de(x.get("value")),
+                // O Postman marca a variável secreta com "type": "secret"
+                secret: x.get("type").and_then(|t| t.as_str()) == Some("secret"),
             })
         })
         .collect()

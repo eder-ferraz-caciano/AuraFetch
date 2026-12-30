@@ -663,6 +663,7 @@ mod testes {
                 id: "p".into(),
                 key: "rota".into(),
                 value: "echo".into(),
+                secret: false,
             }]],
             ambiente: Some(Ambiente {
                 id: "a".into(),
@@ -671,6 +672,7 @@ mod testes {
                     id: "e".into(),
                     key: "rota".into(),
                     value: "env".into(),
+                    secret: false,
                 }],
             }),
             globais: vec![],
@@ -781,11 +783,13 @@ mod testes {
                 id: "1".into(),
                 key: "base_url".into(),
                 value: "http://h:1".into(),
+                secret: false,
             },
             Variavel {
                 id: "2".into(),
                 key: "token".into(),
                 value: "{{segredo}}".into(),
+                secret: false,
             },
         ];
         let mut pasta = nova_pasta("P");
@@ -799,6 +803,7 @@ mod testes {
             id: "3".into(),
             key: "id".into(),
             value: "7".into(),
+            secret: false,
         }]);
         c.headers = Some(vec![par("X-Pasta", "sim")]);
         let mut req = nova_requisicao("R");
@@ -815,6 +820,7 @@ mod testes {
                 id: "g".into(),
                 key: "segredo".into(),
                 value: "xyz".into(),
+                secret: false,
             }],
         }
     }

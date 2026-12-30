@@ -1193,7 +1193,7 @@
                         "class": "CodeEditor",
                         "name": "memVariaveisPasta",
                         "align": "client",
-                        "placeholder": "Variáveis da pasta (valem antes das do ambiente): chave = valor",
+                        "placeholder": "Variáveis da pasta (valem antes das do ambiente): chave = valor · !chave = valor guarda no chaveiro do sistema",
                         "line_numbers": true,
                         "minimap": false,
                         "on_change": "memVariaveisPasta_change"
@@ -1410,7 +1410,7 @@
                         "class": "CodeEditor",
                         "name": "memVariaveisAmbiente",
                         "align": "client",
-                        "placeholder": "Variáveis do ambiente: chave = valor (use {{chave}} na URL, headers, auth e corpo)",
+                        "placeholder": "Variáveis do ambiente: chave = valor (use {{chave}} na URL, headers, auth e corpo) · !senha = valor é secreta: fica no chaveiro do sistema, fora do arquivo e do export",
                         "line_numbers": true,
                         "minimap": false,
                         "margins": [
@@ -1432,7 +1432,7 @@
                         "class": "CodeEditor",
                         "name": "memGlobais",
                         "align": "client",
-                        "placeholder": "Variáveis globais (valem em todos os workspaces, depois da pasta e do ambiente): chave = valor",
+                        "placeholder": "Variáveis globais (valem em todos os workspaces, depois da pasta e do ambiente): chave = valor · !chave = valor é secreta (chaveiro do sistema)",
                         "line_numbers": true,
                         "minimap": false,
                         "on_change": "memGlobais_change"

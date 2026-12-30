@@ -243,6 +243,7 @@ impl FrmZplDpl {
             self.nbxPorta.value(ui) as u16,
             self.memCodigo.text(ui),
         );
+        crate::generated::principal::lembrar(ui, "etiquetas.impressora", &host);
         let rotulo: Label = self.lblSituacao;
         rotulo.set_text(ui, "Enviando…");
         sender.set_enabled(ui, false);
@@ -428,4 +429,9 @@ impl FrmZplDpl {
         (l, a)
     }
     // #endregion
+
+    // Ao aparecer: os campos vazios voltam com o último valor usado
+    pub fn frmZplDpl_show(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        ui.poster().post(crate::generated::principal::restaurar_campos);
+    }
 }
