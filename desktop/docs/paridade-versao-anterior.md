@@ -278,3 +278,118 @@ Os imports estão em `tests/http_importar_outros.rs`.
 - **Form-data**: o Escolher… aceita vários arquivos de uma vez.
 
 Teste de tela: `rust/tests/http_opcoes_tela.rs`. Fotos em `docs/design/desktop/paridade-http/`.
+
+## 6. Inventário linha a linha (código da v1.4.0 e da `refactor/web`)
+
+Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legenda: ✅ tem · 🟡 parcial ou trocado por decisão · ❌ falta · ➖ não se aplica.
+
+| Área | Recurso | Onde estava | Na versão nova | Status |
+|---|---|---|---|---|
+| Layout | Troca de modo HTTP Client / Dev Tools | SidebarModeSwitch.tsx; App.tsx:191 `mode` (main) | Trilho com HTTP e as 8 ferramentas | ✅ |
+| Layout | Logo "AuraFetch" clicável | CollectionTree.tsx:236 (main) | — | ➖ não necessário |
+| Layout | Divisor arrastável entre requisição e resposta | App.tsx:239-263, 1961 `.resizer` (main) | `splResposta` (e o da coleção `splColecao`) | ✅ |
+| Layout | Overlay "carregando" | App.tsx:2116; useRequest.ts:279 (main) | Estado "Carregando" na resposta e Enviar vira Cancelar | ✅ |
+| Boas-vindas | Tela sem nó selecionado | App.tsx:974-990 (main) | `estVazio`; o template fica no botão ✨ da coleção | ✅ |
+| Boas-vindas | Template CRUD | useRequest.ts:83 `generateCrudExample` (main) | `btnTemplateCrud` (✨): workspace DEV/PROD, Login que guarda o token, pasta Bearer com o CRUD | ✅ |
+| Árvore | Busca/filtro | CollectionTree.tsx:243-250, 343-363 (main) | `edtBusca`: nome ou URL, mantém os pais abertos | ✅ |
+| Árvore | Abas Coleções / Histórico com contadores | CollectionTree.tsx:255-288 (main) | Histórico na tela do workspace | 🟡 sem contadores |
+| Árvore | Novo Workspace | CollectionTree.tsx:295, 303-318; useCollection.ts:134 (main) | Cria ao incluir sem workspace; importar cria outro | 🟡 sem botão próprio |
+| Árvore | Exportar / Importar | CollectionTree.tsx:296-300 (main) | `btnExportar`/`btnImportar` (+ cURL) | ✅ |
+| Árvore | Ícones e etiquetas | CollectionTree.tsx:133-152 (main) | Ícones na árvore e método na linha | ✅ |
+| Árvore | Expandir/recolher | CollectionTree.tsx:122-131; useCollection.ts:162 `toggleFolder` (main) | `on_expand`/`on_collapse` guardam `expanded` | ✅ |
+| Árvore | Selecionar nó | CollectionTree.tsx:117; App.tsx:204 `switchActiveNode` (main) | A resposta fica guardada por requisição | ✅ melhor |
+| Árvore | Renomear inline | CollectionTree.tsx:154-175; useCollection.ts:388-422 (main) | Campo de nome `edtNome` acima do editor | 🟡 sem duplo clique na árvore |
+| Árvore | Menu de ações "⋯" (não é botão direito) | CollectionTree.tsx:178-220 (main) | Botões no topo da coleção (Requisição, Pasta, Duplicar, Excluir) | 🟡 sem menu por item |
+| Árvore | Nova Requisição | useCollection.ts:200 `addRequestToFolder` (main) | `btnNovaRequisicao` | ✅ |
+| Árvore | Nova Conexão WS | useCollection.ts:220 (main) | Método WS no combo | ✅ |
+| Árvore | Nova Pasta | useCollection.ts:175 (main) | `btnNovaPasta` | ✅ |
+| Árvore | Duplicar | useCollection.ts:248 `cloneRequest` (main) | `btnDuplicar` | ✅ |
+| Árvore | Duplicar com ids novos | colecao/arvore.ts:116 `copiarRequisicao` (refactor/web) | `btnDuplicar` (ids novos) | ✅ |
+| Árvore | Excluir com confirmação | CollectionTree.tsx:418-433; useCollection.ts:364 (main) | Barra de confirmação `pnlConfirma` | ✅ |
+| Árvore | Arrastar e soltar: início | CollectionTree.tsx:67-75 (main) | Eventos de ponteiro na árvore (`arvore.rs`) | ✅ |
+| Árvore | Arrastar e soltar: zonas | CollectionTree.tsx:83-97 (main) | Pasta: quarto de cima/meio/de baixo; requisição: metade | ✅ |
+| Árvore | Arrastar e soltar: solta | CollectionTree.tsx:106-116; useCollection.ts:284 `handleDrop` (main) | `modelo::mover`; dentro do workspace também vale | ✅ (sem o bug) |
+| Árvore | Soltar na área vazia = raiz | CollectionTree.tsx:322-341 (main) | Ignorado (pasta/requisição não vão para fora de workspace) | ✅ de propósito |
+| Árvore | Proteção contra ciclo | useCollection.ts:313-325 (main) | `modelo::mover` recusa com aviso | ✅ |
+| Árvore | Arrastar e soltar (reescrito) | colecao/ArvoreNo.tsx `posicaoNoItem`; arvore.ts:85 `moverNo` (refactor/web) | Mesmas regras | ✅ |
+| Árvore | Esc fecha o menu "⋯" | ColecaoSidebar.tsx:51 (refactor/web) | — | ➖ sem menu |
+| Workspace | Tela do workspace | App.tsx:991-1215 (main) | `pnlWorkspace`: Ambientes, Globais, Histórico, Cookies, Runner | ✅ |
+| Workspace | Ambientes: lista e editor | App.tsx:1042-1150 (main) | Combo de ambientes, nome, Novo/Excluir, variáveis | ✅ |
+| Workspace | Resumo | App.tsx:1171-1213 (main) | — | ❌ falta (cartões de contagem) |
+| Opções | Timeout de requisições | App.tsx:221, 1202 (main) | Por requisição na aba Opções (salvo) | ✅ melhor |
+| Opções | Runner (botão Executar) | WorkspaceTela.tsx:57; PastaTela.tsx:82 (refactor/web) | Aba Runner da pasta e do workspace | ✅ |
+| Pasta | Tela da pasta | App.tsx:1216-1420 (main) | `pnlPasta`: Auth, Headers, Variáveis, Runner | ✅ |
+| Pasta | Auth da pasta | App.tsx:1278-1307 (main) | `cmbAuthPasta` | ✅ |
+| Pasta | Headers da pasta | App.tsx:1310 (main) | `memHeadersPasta` | ✅ |
+| Pasta | Variáveis da pasta | App.tsx:1320 (main) | `memVariaveisPasta` (`!chave` = secreta) | ✅ |
+| Pasta | Script (setup) | App.tsx:1330-1418; useRequest.ts:621 `runFolderScript` (main) | Substituído pelo Runner declarativo (decisão do Eder); o script antigo é guardado | 🟡 por decisão |
+| Variáveis | Sintaxe `{{chave}}` | useEnvironment.ts:49 `applyVariables` (main) | `Escopo::aplicar`, 5 voltas | ✅ |
+| Variáveis | Precedência | useEnvironment.ts:76-95 (main); ambiente/variaveis.ts:22 `criarBuscaDeVariavel` (refactor/web) | `Escopo::valor`: pastas > ambiente > globais | ✅ (corrigido nesta branch) |
+| Variáveis | Variável indefinida | useEnvironment.ts:97 (main) | Aviso "Sem valor: {{x}}" na tela e no console | ✅ melhor |
+| Variáveis | Pendentes | ambiente/variaveis.ts:55 `variaveisPendentes` (refactor/web) | `Pedido::sem_valor` | ✅ |
+| Variáveis | `enabled` nas variáveis | variaveis.ts:19 (refactor/web) | `#` desliga a linha | ✅ |
+| Variáveis | Globais | RequestContext.tsx:170; App.tsx:1154 (main) | Aba Globais | ✅ |
+| Variáveis | Secretas | — | `!chave` vai para o chaveiro do sistema | ✅ novo |
+| Requisição | Barra de URL | App.tsx:1424-1503 (main) | Método (com HEAD/OPTIONS/WS), URL, Enviar/Cancelar | ✅ |
+| Requisição | Loop automático | App.tsx:234, 266-285, 1484-1500 (main) | Opções → "Repetir o envio a cada (ms)", Iniciar/Parar; para ao trocar de item | ✅ |
+| Requisição | Cancelar | useRequest.ts:75 `cancelReq` (main) | Cancelar fecha o socket | ✅ |
+| Requisição | Sincronização URL ↔ Query | App.tsx:74-114, 363-367 (main) | A query digitada na URL vai como está; Params soma as linhas ativas | 🟡 sem espelhar nos dois sentidos |
+| Requisição | Path params automáticos | App.tsx:116 `syncUrlToPathParams` (main) | `:id` e `{id}` digitados na URL aparecem em Params (valores mantidos) | ✅ |
+| Requisição | Abas | App.tsx:1563-1567 (main) | Params, Headers, Auth, Body, Testes, Opções | ✅ |
+| Requisição | Headers | App.tsx:1617-1688 (main) | Editor de linhas `Nome: valor` | 🟡 sem lista de sugestões |
+| Auth | Tipos da requisição | App.tsx:1596-1601 (main) | `cmbAuth` | ✅ |
+| Auth | Bearer | App.tsx:585; useRequest.ts:343 (main) | ✅ | ✅ |
+| Auth | Basic | App.tsx:600; useRequest.ts:349 (main) | Senha mascarada | ✅ melhor |
+| Auth | API Key | App.tsx:625; useRequest.ts:355 (main) | Header (padrão) ou query | ✅ |
+| Auth | OAuth 2.0 | App.tsx:49 `renderOAuth2Fields` (main) | Token colado e client credentials (Obter token) | ✅ melhor |
+| Auth | Herança | useRequest.ts:222 `resolveAuth` (main); montarRequisicao.ts:39 (refactor/web) | `auth_herdada` | ✅ |
+| Headers | Herança | useRequest.ts:246 `resolveHeaders` (main) | `headers_herdados`: pastas da raiz ao nó, a requisição sobrescreve | ✅ |
+| Body | Tipos | App.tsx:1694-1704 (main) | Nenhum, JSON, urlencoded, form-data, binário, GraphQL, texto, XML | ✅ |
+| Body | JSON | App.tsx:1709; useRequest.ts:374 (main) | ✅ | ✅ |
+| Body | GraphQL | App.tsx:1721-1750 (main) | Query + variáveis | ✅ |
+| Body | Form-data | App.tsx:1754-1860 (main) | Linhas `chave = valor` / `arquivo = @caminho`, Escolher… com vários | ✅ |
+| Body | urlencoded | App.tsx:1863-1919 (main) | ✅ | ✅ |
+| Body | Binary | App.tsx:1921-1944, 536 (main) | Tipo pela extensão | ✅ melhor |
+| Body | Limite de arquivo | safeFetch.ts:5 (main) | 50 MB | ✅ |
+| Body | Só envia corpo em | useRequest.ts:373 (main) | Qualquer método com corpo | ✅ |
+| Envio | Transporte | safeFetch.ts:8 (main) | ureq 3 (rustls) | ✅ |
+| Envio | Validação de URL | useRequest.ts:447 (main) | Mensagens específicas | ✅ |
+| Scripts | API aurafetch (pasta) | useRequest.ts:632-688 (main) | Substituída por `definir`/`-> ambiente` no Runner e nos Testes | 🟡 por decisão |
+| Scripts | fetch/tauriFetch no script | useRequest.ts:690 (main) | — | 🟡 por decisão (sem JS) |
+| Scripts | API ampliada | script/script.api.ts:167 `rodarCodigo` (refactor/web) | Asserções declarativas | 🟡 por decisão |
+| Testes | Script de testes por requisição | RequestModel.testScript; TestesEditor.tsx; useExecucao.ts:92 (refactor/web) | Aba Testes | ✅ |
+| Runner | Executar pasta/workspace | runner/*.ts, RunnerModal.tsx (refactor/web) | Runner com relatório | ✅ |
+| Resposta | Abas | App.tsx:1974-1987 (main) | Corpo, Headers, Console, Código; placar dos testes na aba Testes da requisição | ✅ |
+| Resposta | Barra de status | App.tsx:2003-2018 (main) | Status, tempo, tamanho; Copiar, Salvar…, Baixar…, Abrir | ✅ |
+| Resposta | Tamanho | RespostaPainel.tsx:22, 153 (refactor/web) | ✅ | ✅ |
+| Resposta | Prévia JSON/texto | App.tsx:2045 (main) | CodeEditor com realce | ✅ |
+| Resposta | Prévia imagem | App.tsx:2022 (main) | `imgResposta` com zoom | ✅ |
+| Resposta | Prévia PDF | App.tsx:2026 (main) | Hex + Abrir no app do sistema | 🟡 |
+| Resposta | Prévia HTML | App.tsx:2030 (main) | Código HTML com realce | 🟡 sem renderizar |
+| Resposta | Binário | App.tsx:2032-2043 (main) | Hex + Salvar/Abrir | ✅ |
+| Resposta | Classificação | useRequest.ts:476-525 (main) | + áudio/vídeo e assinatura | ✅ melhor |
+| Resposta | Salvar/baixar | useRequest.ts:765 `downloadResponse` (main) | Tabela MIME | ✅ |
+| Resposta | Headers | App.tsx:2073 (main) | `memHeadersResposta` | ✅ |
+| Resposta | Persistência | App.tsx:342 `handleActiveReqChange` (main) | Últimas respostas por requisição | ✅ melhor |
+| Console | Logs | App.tsx:667 `renderConsole` (main) | Console com Limpar e Copiar | ✅ |
+| Histórico | Por workspace | useCollection.ts:116; CollectionTree.tsx:367-414 (main) | 100 entradas, Limpar | ✅ melhor |
+| Snippet | Modal "Code Snippet Generator" | App.tsx:784-823, 424 (main) | Aba Código: cURL, fetch, Python, axios, Go, Rust | ✅ melhor |
+| Atalhos | Ctrl/Cmd+Enter | App.tsx:288-300 (main); RequisicaoTela.tsx:109 (refactor/web) | Ctrl+Enter global | ✅ |
+| Atalhos | Enter na URL | App.tsx:1454 (main) | ✅ | ✅ |
+| Atalhos | Enter/Esc no renomear e no novo workspace | CollectionTree.tsx:161, 311 (main) | — | ➖ sem renomear inline |
+| Atalhos | Enter no WS | App.tsx:1545 (main) | ✅ | ✅ |
+| Atalhos | Esc fecha modal | componentes/Modal.tsx:17 (refactor/web) | Esc global fecha o que está aberto | ✅ |
+| WebSocket | Conexão WS | useWebSocket.ts (main) | ws/wss, mensagens guardadas | ✅ |
+| Import | Formatos aceitos | useCollection.ts:450 (main) | AuraFetch, React, Postman, Insomnia, OpenAPI, cURL | ✅ melhor |
+| Import | Postman v2.0/2.1 | colecao/importarPostman.ts (refactor/web) | Herança, variáveis de coleção, pastas aninhadas, src múltiplo | ✅ |
+| Import | Confirmação e validação | useColecao.ts:232 (refactor/web) | Importar acrescenta workspace; erros em português | ✅ |
+| Export | Arquivo | useCollection.ts:424 (main) | Export do workspace aberto, sem segredos | ✅ |
+| Formato | CollectionNode | types/index.ts:82 (main) | Mesmo formato (lido e gravado) | ✅ |
+| Formato | workspaceConfig | types:94 | + cookies | ✅ |
+| Formato | folderConfig | types:88 | Mesmo formato | ✅ |
+| Formato | RequestModel | types:53 | + options, testScript | ✅ |
+| Formato | Não salvos | persistencia.ts:123 (refactor/web) | Caminho do arquivo salvo, nunca bytes | ✅ |
+| localStorage | Chaves | RequestContext.tsx:68-196 (main) | `workspace.json` 0600 na pasta de dados; segredos no chaveiro | ✅ |
+| localStorage | Gravação com atraso | http.estado.tsx:43-93 (refactor/web) | `tmrGravar` 800 ms | ✅ |
+| Coleção inicial | Primeira execução | RequestContext.tsx:28 (main) | Workspace de exemplo com `base_url` | ✅ |
+| Fora do escopo | DevTools | src/components/devtools/* (main) | As 14 ferramentas portadas (fora do HTTP) | ➖ |

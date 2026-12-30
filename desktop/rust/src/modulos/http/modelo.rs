@@ -559,6 +559,67 @@ pub fn mover(nos: &mut Vec<No>, id: &str, alvo: &str, posicao: Posicao) -> Resul
     colocado.map_err(|_| "Não achou o destino.".to_string())
 }
 
+/// O workspace de exemplo (como o "Gerar Template CRUD + Login" da versão anterior): ambientes
+/// DEV e PROD, uma pasta com Bearer {{token_acesso}}, o login que guarda o token e o CRUD.
+pub fn workspace_crud() -> No {
+    let var = |k: &str, v: &str| Variavel {
+        id: novo_id(),
+        key: k.into(),
+        value: v.into(),
+        secret: false,
+    };
+    let ambiente = |nome: &str, base: &str| Ambiente {
+        id: novo_id(),
+        name: nome.into(),
+        variables: vec![var("base_url", base), var("token_acesso", "")],
+    };
+    let rota = |nome: &str, metodo: &str, caminho: &str, corpo: &str| {
+        let mut no = nova_requisicao(nome);
+        if let Some(r) = no.request.as_mut() {
+            r.method = metodo.into();
+            r.url = format!("{{{{base_url}}}}{caminho}");
+            r.auth.tipo = "inherit".into();
+            if caminho.contains(":id") {
+                r.params = vec![Par { id: novo_id(), key: "id".into(), value: "1".into(), enabled: true }];
+            }
+            if corpo.is_empty() {
+                r.body_type = "none".into();
+            } else {
+                r.body_type = "json".into();
+                r.body = corpo.into();
+            }
+        }
+        no
+    };
+    let mut login = rota("Login", "POST", "/login", "{\n  \"usuario\": \"admin\",\n  \"senha\": \"{{senha}}\"\n}");
+    if let Some(r) = login.request.as_mut() {
+        r.auth.tipo = "none".into();
+        r.test_script = Some("espera status = 200\ntoken_acesso = json token -> ambiente".into());
+    }
+    let mut pasta = nova_pasta("API (CRUD)");
+    if let Some(c) = pasta.folder_config.as_mut() {
+        c.auth.tipo = "bearer".into();
+        c.auth.token = Some("{{token_acesso}}".into());
+    }
+    pasta.children = Some(vec![
+        rota("Listar", "GET", "/items", ""),
+        rota("Buscar por id", "GET", "/items/:id", ""),
+        rota("Criar", "POST", "/items", "{\n  \"nome\": \"Item de exemplo\"\n}"),
+        rota("Atualizar", "PUT", "/items/:id", "{\n  \"nome\": \"Item alterado\"\n}"),
+        rota("Excluir", "DELETE", "/items/:id", ""),
+    ]);
+    pasta.expanded = Some(true);
+    let mut w = novo_workspace("Workspace de Exemplo (CRUD)");
+    let dev = ambiente("DEV", "http://localhost:3000");
+    if let Some(c) = w.workspace_config.as_mut() {
+        c.active_environment_id = Some(dev.id.clone());
+        c.environments = vec![dev, ambiente("PROD", "https://api.exemplo.com")];
+    }
+    w.children = Some(vec![login, pasta]);
+    w.expanded = Some(true);
+    w
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;

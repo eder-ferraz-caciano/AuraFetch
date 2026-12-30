@@ -67,6 +67,13 @@ impl FrmHttp {
             self.agendar_gravacao(ui);
         }
     }
+
+    // Para a repetição (botão volta a Iniciar)
+    pub(super) fn parar_repeticao(&mut self, ui: &mut Ui) {
+        self.tmrRepetir.set_enabled(ui, false);
+        self.btnRepetir.set_text(ui, "Iniciar");
+        self.log(ui, "↻ Repetição parada.");
+    }
     // #endregion
 
     // #region Testes

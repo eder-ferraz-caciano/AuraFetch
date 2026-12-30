@@ -17,6 +17,38 @@ pub fn arvore(nos: &[No]) -> (Vec<TreeNode>, Caminhos) {
     (arvore, caminhos)
 }
 
+// A árvore só com o que casa com a busca (nome ou URL, sem diferenciar maiúsculas): os pais
+// de quem casa ficam, abertos; busca vazia devolve a árvore toda
+pub fn arvore_filtrada(nos: &[No], busca: &str) -> (Vec<TreeNode>, Caminhos) {
+    let busca = busca.trim().to_lowercase();
+    if busca.is_empty() {
+        return arvore(nos);
+    }
+    arvore(&filtrar(nos, &busca))
+}
+
+// Os nós que casam (ou têm descendente que casa), com os ramos abertos
+fn filtrar(nos: &[No], busca: &str) -> Vec<No> {
+    nos.iter()
+        .filter_map(|no| {
+            let casa = no.name.to_lowercase().contains(busca)
+                || no.request.as_ref().is_some_and(|r| r.url.to_lowercase().contains(busca));
+            let filhos = no.children.as_deref().map(|f| filtrar(f, busca)).unwrap_or_default();
+            if !casa && filhos.is_empty() {
+                return None;
+            }
+            let mut copia = no.clone();
+            if !filhos.is_empty() {
+                copia.children = Some(filhos);
+                copia.expanded = Some(true);
+            } else if !casa {
+                copia.children = Some(Vec::new());
+            }
+            Some(copia)
+        })
+        .collect()
+}
+
 // Monta um nível da árvore
 fn ramos(nos: &[No], prefixo: &mut Vec<usize>, caminhos: &mut Caminhos) -> Vec<TreeNode> {
     nos.iter()

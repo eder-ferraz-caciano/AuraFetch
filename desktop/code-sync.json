@@ -47,7 +47,7 @@
     "frmHash.memTexto_change": 1,
     "frmHttp.btnAbrirResposta_click": 1,
     "frmHttp.btnArquivo_click": 2,
-    "frmHttp.btnBaixar_click": 1,
+    "frmHttp.btnBaixar_click": 2,
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
     "frmHttp.btnConfirmaSim_click": 5,
@@ -70,7 +70,7 @@
     "frmHttp.btnObterToken_click": 1,
     "frmHttp.btnRelatorio_click": 3,
     "frmHttp.btnRodarRunner_click": 5,
-    "frmHttp.btnSalvarResposta_click": 4,
+    "frmHttp.btnSalvarResposta_click": 5,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
     "frmHttp.chkCookies_change": 1,
@@ -96,6 +96,7 @@
     "frmHttp.edtAuth2_change": 2,
     "frmHttp.edtAuthPasta1_change": 1,
     "frmHttp.edtAuthPasta2_change": 1,
+    "frmHttp.edtBusca_change": 1,
     "frmHttp.edtNomeAmbiente_change": 1,
     "frmHttp.edtNome_change": 4,
     "frmHttp.edtOAuthEscopo_change": 1,
@@ -103,7 +104,7 @@
     "frmHttp.edtOAuthSegredo_change": 1,
     "frmHttp.edtOAuthUrl_change": 1,
     "frmHttp.edtProxy_change": 1,
-    "frmHttp.edtUrl_change": 1,
+    "frmHttp.edtUrl_change": 2,
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
@@ -131,6 +132,9 @@
     "frmHttp.trvColecao_collapse": 1,
     "frmHttp.trvColecao_expand": 1,
     "frmHttp.trvColecao_keyDown": 1,
+    "frmHttp.trvColecao_pointerDown": 1,
+    "frmHttp.trvColecao_pointerMove": 1,
+    "frmHttp.trvColecao_pointerUp": 1,
     "frmIngest.btnAbrirCaminho_click": 3,
     "frmIngest.btnCancelar_click": 1,
     "frmIngest.btnCopiar_click": 2,
@@ -284,6 +288,7 @@
         "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
         "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
         "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
+        "frmHttp/btnCopiarConsole.on_click": "btnCopiarConsole_click",
         "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
         "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
         "frmHttp/btnCurlFechar.on_click": "btnCurlFechar_click",
@@ -301,8 +306,10 @@
         "frmHttp/btnNovoAmbiente.on_click": "btnNovoAmbiente_click",
         "frmHttp/btnObterToken.on_click": "btnObterToken_click",
         "frmHttp/btnRelatorio.on_click": "btnRelatorio_click",
+        "frmHttp/btnRepetir.on_click": "btnRepetir_click",
         "frmHttp/btnRodarRunner.on_click": "btnRodarRunner_click",
         "frmHttp/btnSalvarResposta.on_click": "btnSalvarResposta_click",
+        "frmHttp/btnTemplateCrud.on_click": "btnTemplateCrud_click",
         "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
         "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
         "frmHttp/chkCookies.on_change": "chkCookies_change",
@@ -328,6 +335,7 @@
         "frmHttp/edtAuth2.on_change": "edtAuth2_change",
         "frmHttp/edtAuthPasta1.on_change": "edtAuthPasta1_change",
         "frmHttp/edtAuthPasta2.on_change": "edtAuthPasta2_change",
+        "frmHttp/edtBusca.on_change": "edtBusca_change",
         "frmHttp/edtNome.on_change": "edtNome_change",
         "frmHttp/edtNomeAmbiente.on_change": "edtNomeAmbiente_change",
         "frmHttp/edtOAuthEscopo.on_change": "edtOAuthEscopo_change",
@@ -357,6 +365,7 @@
         "frmHttp/tabResposta.on_change": "tabResposta_change",
         "frmHttp/tmrBaixar.on_timer": "tmrBaixar_timer",
         "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
+        "frmHttp/tmrRepetir.on_timer": "tmrRepetir_timer",
         "frmHttp/tmrRunner.on_timer": "tmrRunner_timer",
         "frmHttp/tmrWs.on_timer": "tmrWs_timer",
         "frmHttp/trvColecao.on_change": "trvColecao_change",
@@ -679,8 +688,8 @@
           "seen": 2
         },
         "frmHttp.btnBaixar_click": {
-          "hash": "v2:75c1e78ab805a858",
-          "seen": 1
+          "hash": "v2:a382f532073e3567",
+          "seen": 2
         },
         "frmHttp.btnColarCurl_click": {
           "hash": "v2:de8c86fef3e96559",
@@ -697,6 +706,10 @@
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
           "seen": 1
+        },
+        "frmHttp.btnCopiarConsole_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
         },
         "frmHttp.btnCopiarResposta_click": {
           "hash": "v2:70d7b924c02dfeeb",
@@ -766,13 +779,21 @@
           "hash": "v2:3925286e7344e598",
           "seen": 3
         },
+        "frmHttp.btnRepetir_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmHttp.btnRodarRunner_click": {
           "hash": "v2:8896220c19219dcc",
           "seen": 5
         },
         "frmHttp.btnSalvarResposta_click": {
-          "hash": "v2:57c533e12f4195a0",
-          "seen": 4
+          "hash": "v2:6fac1af94aa2f47f",
+          "seen": 5
+        },
+        "frmHttp.btnTemplateCrud_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
         },
         "frmHttp.btnWsEnviar_click": {
           "hash": "v2:8876ecd8ac82b8b2",
@@ -874,6 +895,10 @@
           "hash": "v2:1d3bf3f7f49a0a72",
           "seen": 1
         },
+        "frmHttp.edtBusca_change": {
+          "hash": "v2:efaad9b09c408d16",
+          "seen": 1
+        },
         "frmHttp.edtNomeAmbiente_change": {
           "hash": "v2:e9c953f7079691eb",
           "seen": 1
@@ -903,8 +928,8 @@
           "seen": 1
         },
         "frmHttp.edtUrl_change": {
-          "hash": "v2:8a7e8a857b945c47",
-          "seen": 1
+          "hash": "v2:8acb47d8c03e857c",
+          "seen": 2
         },
         "frmHttp.edtUrl_keyDown": {
           "hash": "v2:ad21e8df616784ca",
@@ -990,6 +1015,10 @@
           "hash": "v2:b004da631dc80695",
           "seen": 1
         },
+        "frmHttp.tmrRepetir_timer": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmHttp.tmrRunner_timer": {
           "hash": "v2:493b33d5ef86f1f7",
           "seen": 5
@@ -1015,16 +1044,16 @@
           "seen": 1
         },
         "frmHttp.trvColecao_pointerDown": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:a5e84fe8e06118a7",
+          "seen": 1
         },
         "frmHttp.trvColecao_pointerMove": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:5fcf673b8de37071",
+          "seen": 1
         },
         "frmHttp.trvColecao_pointerUp": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:a3f293be7a735bc0",
+          "seen": 1
         },
         "frmIngest.btnAbrirCaminho_click": {
           "hash": "v2:6e66fbd42582e739",
@@ -1429,6 +1458,7 @@
     "btnConfirmaSim",
     "btnCopiar",
     "btnCopiarCodigo",
+    "btnCopiarConsole",
     "btnCopiarResposta",
     "btnCurlCriar",
     "btnCurlFechar",
@@ -1474,6 +1504,7 @@
     "btnPtzSudoEste",
     "btnRelatorio",
     "btnRemover",
+    "btnRepetir",
     "btnRodarRunner",
     "btnRodarScript",
     "btnSalvar",
@@ -1483,6 +1514,7 @@
     "btnSalvarResumo",
     "btnSalvarTexto",
     "btnTema",
+    "btnTemplateCrud",
     "btnTestar",
     "btnVisaoGeral",
     "btnWsEnviar",
@@ -1543,6 +1575,7 @@
     "edtAuth2",
     "edtAuthPasta1",
     "edtAuthPasta2",
+    "edtBusca",
     "edtCaminho",
     "edtDado",
     "edtExpressao",
@@ -1643,6 +1676,7 @@
     "lblPtz",
     "lblPtzEstado",
     "lblQuantidade",
+    "lblRepetir",
     "lblResumo",
     "lblRunner",
     "lblRunnerAviso",
@@ -1704,6 +1738,7 @@
     "memVariaveisAmbiente",
     "memVariaveisPasta",
     "navFerramentas",
+    "nbxIntervalo",
     "nbxMaxRedir",
     "nbxPasso",
     "nbxPorta",
@@ -1768,6 +1803,7 @@
     "pnlProxy",
     "pnlPtz",
     "pnlRedirecionar",
+    "pnlRepetir",
     "pnlRequisicao",
     "pnlResposta",
     "pnlResultados",
@@ -1842,6 +1878,7 @@
     "tmrGravar",
     "tmrJanela",
     "tmrProgresso",
+    "tmrRepetir",
     "tmrRunner",
     "tmrVigia",
     "tmrWs",

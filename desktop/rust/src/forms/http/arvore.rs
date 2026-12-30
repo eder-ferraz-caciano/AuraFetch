@@ -20,7 +20,8 @@ impl FrmHttp {
 
     // Refaz a árvore a partir da coleção e mantém o nó aberto escolhido
     pub(super) fn redesenhar_arvore(&mut self, ui: &mut Ui) {
-        let (nos, caminhos) = exibicao::arvore(&self.data.banco.collection);
+        let busca = self.edtBusca.text(ui);
+        let (nos, caminhos) = exibicao::arvore_filtrada(&self.data.banco.collection, &busca);
         let escolhido = self
             .data
             .atual

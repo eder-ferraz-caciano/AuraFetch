@@ -193,6 +193,50 @@ fn linha(chave: &str, valor: &str, separador: &str, ligada: bool, prefixo: &str)
 // #endregion
 
 // #region Testes
+// #region Path params da URL
+// Os nomes de path param na URL (:id ou {id}, não {{var}}), só no caminho (a porta não conta)
+pub fn path_params_da_url(url: &str) -> Vec<String> {
+    let depois_do_host = match url.find("://") {
+        Some(i) => url[i + 3..].find('/').map_or("", |j| &url[i + 3 + j..]),
+        None => url,
+    };
+    let caminho = depois_do_host.split(['?', '#']).next().unwrap_or("");
+    let mut nomes: Vec<String> = Vec::new();
+    for trecho in caminho.split('/') {
+        let nome = if let Some(n) = trecho.strip_prefix(':') {
+            n
+        } else if trecho.starts_with('{') && !trecho.starts_with("{{") && trecho.ends_with('}') {
+            &trecho[1..trecho.len() - 1]
+        } else {
+            continue;
+        };
+        let valido = nome.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
+            && nome.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-');
+        if valido && !nomes.iter().any(|n| n == nome) {
+            nomes.push(nome.to_string());
+        }
+    }
+    nomes
+}
+
+// Acrescenta os path params novos da URL (vazios), sem mexer nos que já existem; diz se mudou
+pub fn incluir_path_params(url: &str, params: &mut Vec<Par>) -> bool {
+    let mut mudou = false;
+    for nome in path_params_da_url(url) {
+        if !params.iter().any(|p| p.key == nome) {
+            params.push(Par {
+                id: super::modelo::novo_id(),
+                key: nome,
+                value: String::new(),
+                enabled: true,
+            });
+            mudou = true;
+        }
+    }
+    mudou
+}
+// #endregion
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -238,3 +282,24 @@ mod testes {
     }
 }
 // #endregion
+
+#[cfg(test)]
+mod testes_path {
+    use super::*;
+
+    // :id e {id} no caminho viram params; porta, {{var}} e query não
+    #[test]
+    fn path_params_detectados() {
+        assert_eq!(
+            path_params_da_url("http://h:8080/users/:id/posts/{post_id}?x=:nao#:nem"),
+            ["id", "post_id"]
+        );
+        assert!(path_params_da_url("{{base_url}}/a/{{x}}").is_empty());
+        let mut p = vec![];
+        assert!(incluir_path_params("{{base}}/u/:id", &mut p));
+        p[0].value = "7".into();
+        assert!(!incluir_path_params("{{base}}/u/:id", &mut p));
+        assert_eq!(p[0].value, "7");
+    }
+}
+

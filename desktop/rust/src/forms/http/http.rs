@@ -78,6 +78,8 @@ pub struct Data {
     testes: Option<(String, String, String)>,
     /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
     arrastando: Option<(String, (f32, f32), bool)>,
+    /// A requisição sendo reenviada pelo Repetir.
+    repetindo: Option<String>,
     /// O download para arquivo em andamento (Baixar…).
     download: Option<opcoes::Download>,
     /// As linhas do console (as últimas 500).
@@ -296,6 +298,16 @@ impl FrmHttp {
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
         if self.alterar(|r| troca(&mut r.url, value.clone())) {
             self.agendar_gravacao(ui);
+        }
+        // :id ou {id} novo na URL aparece em Params, para preencher
+        let mut novos = false;
+        self.alterar(|r| {
+            novos = pares::incluir_path_params(&r.url, &mut r.params);
+            novos
+        });
+        if novos && let Some(r) = self.requisicao_atual().cloned() {
+            self.memParams
+                .set_text(ui, pares::escrever_params(&r.query_params, &r.params));
         }
     }
 
@@ -1210,6 +1222,75 @@ impl FrmHttp {
     pub fn trvColecao_pointerUp(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
         let (x, y) = self.mouse_na_arvore(ui).unwrap_or((value.position.x, value.position.y));
         self.terminar_arrasto(ui, x, y);
+    }
+    // #endregion
+
+    // Buscar na coleção: a árvore mostra só o que casa (e os pais)
+    pub fn edtBusca_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, _value: String) {
+        self.redesenhar_arvore(ui);
+    }
+
+    // #region Template, console e repetição
+    // Cria o workspace de exemplo (CRUD + login) e o abre
+    pub fn btnTemplateCrud_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let w = modelo::workspace_crud();
+        let id = w.id.clone();
+        self.data.banco.collection.push(w);
+        self.agendar_gravacao(ui);
+        self.abrir(ui, Some(id));
+        self.aviso_colecao(
+            ui,
+            "✔ Workspace de exemplo criado: ajuste base_url no ambiente DEV e rode o Login.",
+        );
+    }
+
+    // Liga ou para o envio repetido da requisição aberta
+    pub fn btnRepetir_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.repetindo.take().is_some() {
+            return self.parar_repeticao(ui);
+        }
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        self.confirmar_numeros(ui);
+        let intervalo = ui
+            .get::<aylis::prelude::NumberBox>(self.nbxIntervalo.id())
+            .and_then(|n| n.edit.text.trim().replace(',', ".").parse::<f64>().ok())
+            .unwrap_or_else(|| self.nbxIntervalo.value(ui))
+            .clamp(100.0, 3_600_000.0);
+        self.nbxIntervalo.set_value(ui, intervalo);
+        self.data.repetindo = Some(id);
+        self.tmrRepetir.set_interval(ui, intervalo);
+        self.tmrRepetir.set_enabled(ui, true);
+        self.btnRepetir.set_text(ui, "Parar");
+        self.log(ui, &format!("↻ Repetindo a cada {intervalo:.0} ms (Parar interrompe)."));
+        self.enviar_requisicao(ui);
+    }
+
+    // Copia as linhas do console
+    pub fn btnCopiarConsole_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let texto = self.memConsole.text(ui);
+        if texto.trim().is_empty() {
+            return crate::compartilhado::avisos::erro(ui, "Nada para copiar", "O console está vazio.");
+        }
+        match self.clpArea.copy_text(ui, &texto) {
+            Ok(_) => crate::compartilhado::avisos::copiado(ui, &texto),
+            Err(e) => crate::compartilhado::avisos::erro(ui, "Não copiou", &e.to_string()),
+        }
+    }
+
+    // Mais um envio da repetição (pula se o anterior ainda não voltou; para se trocou de item)
+    pub fn tmrRepetir_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let Some(id) = self.data.repetindo.clone() else {
+            return self.parar_repeticao(ui);
+        };
+        if self.data.atual.as_deref() != Some(id.as_str()) {
+            self.data.repetindo = None;
+            return self.parar_repeticao(ui);
+        }
+        if self.data.em_voo.is_none() {
+            self.enviar_requisicao(ui);
+        }
     }
     // #endregion
 }
