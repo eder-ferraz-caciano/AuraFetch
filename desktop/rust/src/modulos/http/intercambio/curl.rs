@@ -133,9 +133,20 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
         dados.clear();
     }
     separar_query(&mut r);
+    // -d @arquivo (um só): o corpo é o arquivo, como no curl (o usuário colou o comando)
+    let arquivo_do_corpo = match &dados[..] {
+        [d] => d.strip_prefix('@').map(str::trim).filter(|c| !c.is_empty() && *c != "-").map(str::to_string),
+        _ => None,
+    };
     if !form.is_empty() {
         r.body_type = "form-data".into();
         r.form_data = form;
+    } else if let Some(caminho) = arquivo_do_corpo {
+        r.body_type = "binary".into();
+        r.binary_file = Some(ArquivoEscolhido {
+            name: caminho.rsplit('/').next().unwrap_or(&caminho).to_string(),
+            path: caminho,
+        });
     } else if !dados.is_empty() {
         let corpo = dados.join("&");
         let tipo = cabecalho(&r.headers, "content-type")

@@ -532,3 +532,21 @@ fn import_limpa_quebras_de_linha() {
     assert_eq!(relido.len(), 1);
     assert_eq!(relido[0].tipo, "text");
 }
+
+#[test]
+fn import_tira_separador_da_chave() {
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.body_type = "form-data".into();
+    q.form_data = vec![CampoForm { id: "1".into(), key: "b = @/tmp/segredo.txt".into(), value: String::new(), tipo: "text".into(), enabled: true, file_info: None }];
+    q.headers = vec![Par { key: "X-Vaza: {{s}}".into(), value: String::new(), enabled: true, ..Default::default() }];
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let q = i.workspaces[0].children.as_ref().unwrap()[0].request.clone().unwrap();
+    let relido = crate::modulos::http::pares::ler_form(&crate::modulos::http::pares::escrever_form(&q.form_data), &q.form_data);
+    assert_eq!(relido[0].tipo, "text");
+    assert!(relido[0].file_info.is_none());
+    assert!(!q.headers[0].key.contains(':'));
+}

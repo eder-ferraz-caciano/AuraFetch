@@ -30,6 +30,11 @@ pub fn vigiar(poster: aylis::prelude::Poster) {
             libc::sigwait(&conjunto, &mut sinal);
             sinal
         };
+        // Se a tela não responder (ou o disco travar), sai assim mesmo depois do prazo
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(15));
+            std::process::exit(128 + sinal);
+        });
         let (tx, rx) = std::sync::mpsc::channel();
         poster.post(move |ui| {
             if let Some(c) = crate::generated::FrmHttp::components(ui) {

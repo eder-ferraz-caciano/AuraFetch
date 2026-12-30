@@ -33,7 +33,7 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     }
     let (oauth, tirados): (Vec<String>, Vec<String>) = tirados.into_iter().partition(|t| t.starts_with("aviso:"));
     for a in oauth {
-        i.avisos.push(format!("⚠ {}", &a["aviso:".len()..]));
+        i.avisos.push(a["aviso:".len()..].to_string());
     }
     let (opcoes, arquivos): (Vec<String>, Vec<String>) =
         tirados.into_iter().partition(|t| t.starts_with("proxy de ") || t.starts_with("TLS sem"));
@@ -77,22 +77,31 @@ fn tirar_caminhos(no: &mut No, nomes: &mut Vec<String>) {
             *t = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
         }
     };
-    let limpar_pares = |ps: &mut Vec<Par>| {
+    // Na chave, o separador do editor (= nos campos, : nos headers) também sai: senão a chave
+    // "b = @/arquivo" vira um campo de arquivo ao reler
+    let sem_separador = |t: &mut String, sep: char| {
+        if t.contains(sep) {
+            *t = t.replace(sep, "_");
+        }
+    };
+    let limpar_pares = |ps: &mut Vec<Par>, sep: char| {
         for p in ps {
             limpar(&mut p.key);
             limpar(&mut p.value);
+            sem_separador(&mut p.key, sep);
         }
     };
     if let Some(h) = no.folder_config.as_mut().and_then(|c| c.headers.as_mut()) {
-        limpar_pares(h);
+        limpar_pares(h, ':');
     }
     if let Some(r) = no.request.as_mut() {
-        limpar_pares(&mut r.headers);
-        limpar_pares(&mut r.query_params);
-        limpar_pares(&mut r.params);
+        limpar_pares(&mut r.headers, ':');
+        limpar_pares(&mut r.query_params, '=');
+        limpar_pares(&mut r.params, '=');
         for c in &mut r.form_data {
             limpar(&mut c.key);
             limpar(&mut c.value);
+            sem_separador(&mut c.key, '=');
         }
         // OAuth2: o client secret iria para a URL de token do arquivo
         if let Some(o) = r.auth.oauth2_config.as_ref().filter(|o| !o.access_token_url.trim().is_empty()) {
