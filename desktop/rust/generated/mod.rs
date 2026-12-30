@@ -388,10 +388,17 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmFluxos.btnRenomearProjeto_click", aylis::prelude::instances::form_handler(FrmFluxos::btnRenomearProjeto_click));
     ui.register_handler("frmFluxos.btnApagarProjeto_click", aylis::prelude::instances::form_handler(FrmFluxos::btnApagarProjeto_click));
     ui.register_handler("frmFluxos.cmbVisao_change", aylis::prelude::instances::form_handler(FrmFluxos::cmbVisao_change));
+    ui.register_handler("frmFluxos.cmbArea_change", aylis::prelude::instances::form_handler(FrmFluxos::cmbArea_change));
     ui.register_handler("frmFluxos.btnOrganizar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnOrganizar_click));
     ui.register_handler("frmFluxos.btnSalvarLayout_click", aylis::prelude::instances::form_handler(FrmFluxos::btnSalvarLayout_click));
     ui.register_handler("frmFluxos.btnEnquadrar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnEnquadrar_click));
     ui.register_handler("frmFluxos.edtBusca_change", aylis::prelude::instances::form_handler(FrmFluxos::edtBusca_change));
+    ui.register_handler("frmFluxos.lstTabelas_change", aylis::prelude::instances::form_handler(FrmFluxos::lstTabelas_change));
+    ui.register_handler("frmFluxos.btnEnviarArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnEnviarArea_click));
+    ui.register_handler("frmFluxos.btnNovaArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnNovaArea_click));
+    ui.register_handler("frmFluxos.btnSalvarArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnSalvarArea_click));
+    ui.register_handler("frmFluxos.btnRecolherArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnRecolherArea_click));
+    ui.register_handler("frmFluxos.btnApagarArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnApagarArea_click));
     ui.register_handler("frmFluxos.lstCampos_change", aylis::prelude::instances::form_handler(FrmFluxos::lstCampos_change));
     ui.register_handler("frmFluxos.btnNovaTabela_click", aylis::prelude::instances::form_handler(FrmFluxos::btnNovaTabela_click));
     ui.register_handler("frmFluxos.btnSalvarTabela_click", aylis::prelude::instances::form_handler(FrmFluxos::btnSalvarTabela_click));

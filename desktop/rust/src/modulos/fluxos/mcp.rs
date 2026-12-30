@@ -20,7 +20,7 @@ use crate::modulos::fluxos::modelo::{Mudanca, ProjetoCompleto, Visao};
 use crate::modulos::fluxos::visoes;
 
 /// As ferramentas, na ordem da lista (nome, descrição).
-pub const FERRAMENTAS: [(&str, &str); 12] = [
+pub const FERRAMENTAS: [(&str, &str); 14] = [
     (
         "listar_projetos",
         "Lista os projetos do Fluxos (id, nome, descrição).",
@@ -63,6 +63,14 @@ pub const FERRAMENTAS: [(&str, &str); 12] = [
         "Troca título, justificativa ou mudanças de um rascunho.",
     ),
     (
+        "listar_areas",
+        "As áreas de um projeto (grupos de tabelas no desenho): nome, cor, área-mãe, se está recolhida e as tabelas de cada uma.",
+    ),
+    (
+        "propor_areas",
+        "Propõe criar áreas e/ou levar tabelas de uma área para outra (vira proposta pendente; nada é aplicado direto).",
+    ),
+    (
         "propor_mudanca",
         "Envia uma proposta para o Eder aceitar ou recusar na tela: um rascunho existente (proposta) ou mudanças novas. Nada é aplicado direto.",
     ),
@@ -82,6 +90,43 @@ pub struct ArgVisao {
     pub projeto: Value,
     /// misto, tabelas, fluxos ou fluxo:<id>.
     pub visao: String,
+    /// Mostrar só esta área (e as filhas), pelo nome.
+    #[serde(default)]
+    pub area: Option<String>,
+}
+
+/// Uma área nova numa proposta.
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AreaNova {
+    pub area: String,
+    /// #RRGGBB (vazio: a da paleta).
+    #[serde(default)]
+    pub cor: Option<String>,
+    /// A área-mãe, pelo nome.
+    #[serde(default)]
+    pub pai: Option<String>,
+}
+
+/// Uma tabela levada para uma área (vazio: sem área).
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TabelaParaArea {
+    pub tabela: String,
+    pub area: String,
+}
+
+/// A proposta de áreas: as novas e as tabelas que mudam de área.
+#[derive(Clone, Debug, Deserialize, schemars::JsonSchema)]
+pub struct ArgAreas {
+    pub projeto: Value,
+    pub titulo: Option<String>,
+    #[serde(default)]
+    pub justificativa: String,
+    #[serde(default)]
+    pub novas: Vec<AreaNova>,
+    #[serde(default)]
+    pub mover: Vec<TabelaParaArea>,
 }
 
 /// Um item (fluxo ou ação) de um projeto, pelo id ou pelo nome.
@@ -99,7 +144,8 @@ pub struct ArgRascunho {
     pub titulo: String,
     #[serde(default)]
     pub justificativa: String,
-    /// As mudanças: nova_tabela, remover_tabela, novo_campo, remover_campo, alterar_campo.
+    /// As mudanças: nova_tabela, remover_tabela, novo_campo, remover_campo, alterar_campo,
+    /// nova_area, mover_tabela.
     pub mudancas: Vec<Mudanca>,
 }
 
@@ -188,7 +234,7 @@ impl Nucleo {
                     )
                 })?;
                 let pos = layout::ler(&db, p.projeto.id, &visao.chave())?;
-                let cena = visoes::montar(&p, visao, &pos)?;
+                let cena = visoes::montar_com(&p, visao, &pos, a.area.as_deref())?;
                 let nos: Vec<Value> = cena.nos.iter().map(|n| json!({"no": n.chave, "titulo": n.titulo, "x": n.x, "y": n.y, "largura": n.largura, "altura": n.altura, "linhas": n.linhas.iter().map(|l| &l.texto).collect::<Vec<_>>()})).collect();
                 let ligacoes: Vec<Value> = cena
                     .ligacoes
@@ -204,7 +250,10 @@ impl Nucleo {
                         json!({"de": l.de, "para": l.para, "tipo": tipo})
                     })
                     .collect();
-                ler(json!({"visao": visao.chave(), "nos": nos, "ligacoes": ligacoes}))
+                let areas: Vec<Value> = cena.areas.iter().map(|r| json!({"area": r.nome, "no": r.chave, "x": r.x, "y": r.y, "largura": r.largura, "altura": r.altura, "tabelas": r.tabelas, "mae": r.mae})).collect();
+                ler(
+                    json!({"visao": visao.chave(), "nos": nos, "ligacoes": ligacoes, "areas": areas}),
+                )
             }
             "listar_fluxos" => {
                 let a: ArgProjeto = argumentos(args)?;
@@ -260,6 +309,53 @@ impl Nucleo {
                     a.mudancas.as_deref(),
                 )?;
                 ler(json!({"proposta": a.proposta, "estado": "rascunho"}))
+            }
+            "listar_areas" => {
+                let a: ArgProjeto = argumentos(args)?;
+                let p = self.projeto(&a.projeto)?;
+                let v: Vec<Value> = p
+                    .areas
+                    .iter()
+                    .map(|r| {
+                        let tabelas: Vec<&str> = p
+                            .tabelas
+                            .iter()
+                            .filter(|t| t.area == r.nome)
+                            .map(|t| t.nome.as_str())
+                            .collect();
+                        json!({"area": r.nome, "cor": visoes::cor_area(r), "pai": r.pai, "recolhida": r.recolhida, "tabelas": tabelas})
+                    })
+                    .collect();
+                let soltas: Vec<&str> = p
+                    .tabelas
+                    .iter()
+                    .filter(|t| p.area(&t.area).is_none())
+                    .map(|t| t.nome.as_str())
+                    .collect();
+                ler(json!({"areas": v, "sem_area": soltas}))
+            }
+            "propor_areas" => {
+                let a: ArgAreas = argumentos(args)?;
+                let p = self.projeto(&a.projeto)?;
+                let mut mudancas: Vec<Mudanca> = a
+                    .novas
+                    .into_iter()
+                    .map(|n| Mudanca::NovaArea {
+                        area: n.area,
+                        cor: n.cor,
+                        pai: n.pai,
+                    })
+                    .collect();
+                mudancas.extend(a.mover.into_iter().map(|m| Mudanca::MoverTabela {
+                    tabela: m.tabela,
+                    area: m.area,
+                }));
+                let titulo = a.titulo.unwrap_or_else(|| "Áreas (proposta da IA)".into());
+                let id = propostas::criar(&db, &p, &titulo, &a.justificativa, "mcp", &mudancas)?;
+                propostas::enviar(&db, id)?;
+                ler(
+                    json!({"proposta": id, "estado": "pendente", "aviso": "Enviada: o Eder aceita ou recusa na tela do Fluxos. Nada foi aplicado."}),
+                )
             }
             "propor_mudanca" => {
                 let a: ArgProposta = argumentos(args)?;
@@ -388,10 +484,46 @@ impl ServidorFluxos {
         &self,
         Parameters(a): Parameters<ArgVisao>,
     ) -> Result<CallToolResult, ErrorData> {
+        resposta(self.nucleo.chamar(
+            "ler_visao",
+            json!({"projeto": a.projeto, "visao": a.visao, "area": a.area}),
+        ))
+    }
+
+    #[tool(
+        description = "As áreas de um projeto (grupos de tabelas no desenho): nome, cor, área-mãe, se está recolhida e as tabelas de cada uma."
+    )]
+    async fn listar_areas(
+        &self,
+        Parameters(a): Parameters<ArgProjeto>,
+    ) -> Result<CallToolResult, ErrorData> {
         resposta(
             self.nucleo
-                .chamar("ler_visao", json!({"projeto": a.projeto, "visao": a.visao})),
+                .chamar("listar_areas", json!({"projeto": a.projeto})),
         )
+    }
+
+    #[tool(
+        description = "Propõe criar áreas (novas) e/ou levar tabelas para outra área (mover; area vazia tira de área). Vira proposta pendente: nada é aplicado direto."
+    )]
+    async fn propor_areas(
+        &self,
+        Parameters(a): Parameters<ArgAreas>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let novas: Vec<Value> = a
+            .novas
+            .iter()
+            .map(|n| json!({"area": n.area, "cor": n.cor, "pai": n.pai}))
+            .collect();
+        let mover: Vec<Value> = a
+            .mover
+            .iter()
+            .map(|m| json!({"tabela": m.tabela, "area": m.area}))
+            .collect();
+        resposta(self.nucleo.chamar(
+            "propor_areas",
+            json!({"projeto": a.projeto, "titulo": a.titulo, "justificativa": a.justificativa, "novas": novas, "mover": mover}),
+        ))
     }
 
     #[tool(description = "Os fluxos de um projeto, com os passos.")]
@@ -456,7 +588,7 @@ impl ServidorFluxos {
     }
 
     #[tool(
-        description = "Cria um rascunho de proposta (nada muda no schema). Mudanças: nova_tabela, remover_tabela, novo_campo, remover_campo, alterar_campo."
+        description = "Cria um rascunho de proposta (nada muda no schema). Mudanças: nova_tabela, remover_tabela, novo_campo, remover_campo, alterar_campo, nova_area, mover_tabela."
     )]
     async fn criar_rascunho(
         &self,
@@ -585,6 +717,49 @@ mod testes {
                 .is_some()
         );
         let _ = Campo::default();
+    }
+
+    #[test]
+    fn propor_areas_fica_pendente_e_aceitar_cria_e_move() {
+        let (n, banco) = nucleo();
+        let db = banco.db().unwrap();
+        config::gravar(&db, config::MCP_LIGADO, "1").unwrap();
+        let l = n
+            .chamar("listar_areas", json!({"projeto": seed::NOME}))
+            .unwrap();
+        assert_eq!(l["areas"].as_array().unwrap().len(), 3);
+        // Área-mãe que não existe é recusada antes de virar proposta
+        let e = n
+            .chamar(
+                "propor_areas",
+                json!({"projeto": seed::NOME, "novas": [{"area": "Sanidade", "pai": "Nada"}]}),
+            )
+            .unwrap_err();
+        assert!(e.contains("não existe"), "{e}");
+        let r = n
+            .chamar("propor_areas", json!({"projeto": seed::NOME, "novas": [{"area": "Sanidade", "cor": "#DC2626", "pai": "Movimentação"}], "mover": [{"tabela": "vacina", "area": "Sanidade"}, {"tabela": "usuario", "area": ""}]}))
+            .unwrap();
+        let id = r["proposta"].as_i64().unwrap();
+        let antes = projetos::carregar(&db, 1).unwrap();
+        assert!(
+            antes.area("Sanidade").is_none(),
+            "nada é aplicado sem aceitar"
+        );
+        // O diff mostra a área nova e as tabelas que mudam de área
+        let pr = propostas::ler(&db, id).unwrap();
+        let depois = propostas::aplicar(&antes, &pr.mudancas).unwrap();
+        let cmp = crate::modulos::fluxos::comparar::comparar(&antes, &depois, &pr.mudancas);
+        assert_eq!(
+            crate::modulos::fluxos::comparar::areas_novas(&antes, &depois),
+            vec!["Sanidade"]
+        );
+        let vacina = cmp.iter().find(|t| t.nome == "vacina").unwrap();
+        assert!(vacina.mudou_de_area() && vacina.area_depois == "Sanidade");
+        propostas::aceitar(&db, id).unwrap();
+        let p = projetos::carregar(&db, 1).unwrap();
+        assert_eq!(p.area("Sanidade").unwrap().pai, "Movimentação");
+        assert_eq!(p.tabela("vacina").unwrap().area, "Sanidade");
+        assert_eq!(p.tabela("usuario").unwrap().area, "");
     }
 
     #[test]

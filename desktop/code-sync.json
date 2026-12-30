@@ -116,18 +116,18 @@
     "frmFluxos.btnOrganizar_click": 2,
     "frmFluxos.btnProximo_click": 1,
     "frmFluxos.btnRecusar_click": 2,
-    "frmFluxos.btnRenomearProjeto_click": 2,
+    "frmFluxos.btnRenomearProjeto_click": 3,
     "frmFluxos.btnSalvarAcao_click": 2,
     "frmFluxos.btnSalvarFluxo_click": 2,
     "frmFluxos.btnSalvarLayout_click": 1,
-    "frmFluxos.btnSalvarTabela_click": 2,
+    "frmFluxos.btnSalvarTabela_click": 3,
     "frmFluxos.btnTocar_click": 1,
     "frmFluxos.chkMcp_change": 1,
     "frmFluxos.cmbComparar_change": 2,
     "frmFluxos.cmbProjeto_change": 1,
     "frmFluxos.cmbTipo_change": 1,
     "frmFluxos.cmbVisao_change": 2,
-    "frmFluxos.edtBusca_change": 2,
+    "frmFluxos.edtBusca_change": 3,
     "frmFluxos.frmFluxos_keyDown": 1,
     "frmFluxos.frmFluxos_show": 2,
     "frmFluxos.lstAcoes_change": 2,
@@ -429,29 +429,35 @@
         "frmFluxos/btnAceitar.on_click": "btnAceitar_click",
         "frmFluxos/btnAnterior.on_click": "btnAnterior_click",
         "frmFluxos/btnApagarAcao.on_click": "btnApagarAcao_click",
+        "frmFluxos/btnApagarArea.on_click": "btnApagarArea_click",
         "frmFluxos/btnApagarFluxo.on_click": "btnApagarFluxo_click",
         "frmFluxos/btnApagarProjeto.on_click": "btnApagarProjeto_click",
         "frmFluxos/btnApagarTabela.on_click": "btnApagarTabela_click",
         "frmFluxos/btnAtualizarLog.on_click": "btnAtualizarLog_click",
         "frmFluxos/btnCriarProposta.on_click": "btnCriarProposta_click",
         "frmFluxos/btnEnquadrar.on_click": "btnEnquadrar_click",
+        "frmFluxos/btnEnviarArea.on_click": "btnEnviarArea_click",
         "frmFluxos/btnExemplo.on_click": "btnExemplo_click",
         "frmFluxos/btnImportar.on_click": "btnImportar_click",
         "frmFluxos/btnLimparPasso.on_click": "btnLimparPasso_click",
         "frmFluxos/btnNovaAcao.on_click": "btnNovaAcao_click",
+        "frmFluxos/btnNovaArea.on_click": "btnNovaArea_click",
         "frmFluxos/btnNovaTabela.on_click": "btnNovaTabela_click",
         "frmFluxos/btnNovoFluxo.on_click": "btnNovoFluxo_click",
         "frmFluxos/btnNovoProjeto.on_click": "btnNovoProjeto_click",
         "frmFluxos/btnOrganizar.on_click": "btnOrganizar_click",
         "frmFluxos/btnProximo.on_click": "btnProximo_click",
+        "frmFluxos/btnRecolherArea.on_click": "btnRecolherArea_click",
         "frmFluxos/btnRecusar.on_click": "btnRecusar_click",
         "frmFluxos/btnRenomearProjeto.on_click": "btnRenomearProjeto_click",
         "frmFluxos/btnSalvarAcao.on_click": "btnSalvarAcao_click",
+        "frmFluxos/btnSalvarArea.on_click": "btnSalvarArea_click",
         "frmFluxos/btnSalvarFluxo.on_click": "btnSalvarFluxo_click",
         "frmFluxos/btnSalvarLayout.on_click": "btnSalvarLayout_click",
         "frmFluxos/btnSalvarTabela.on_click": "btnSalvarTabela_click",
         "frmFluxos/btnTocar.on_click": "btnTocar_click",
         "frmFluxos/chkMcp.on_change": "chkMcp_change",
+        "frmFluxos/cmbArea.on_change": "cmbArea_change",
         "frmFluxos/cmbComparar.on_change": "cmbComparar_change",
         "frmFluxos/cmbProjeto.on_change": "cmbProjeto_change",
         "frmFluxos/cmbTipo.on_change": "cmbTipo_change",
@@ -464,6 +470,7 @@
         "frmFluxos/lstCampos.on_change": "lstCampos_change",
         "frmFluxos/lstFluxos.on_change": "lstFluxos_change",
         "frmFluxos/lstPropostas.on_change": "lstPropostas_change",
+        "frmFluxos/lstTabelas.on_change": "lstTabelas_change",
         "frmFluxos/tmrAnim.on_timer": "tmrAnim_timer",
         "frmFluxos/tmrPasso.on_timer": "tmrPasso_timer",
         "frmGeradores/frmGeradores.on_show": "frmGeradores_show",
@@ -1070,6 +1077,10 @@
           "hash": "v2:63a89952979daeea",
           "seen": 2
         },
+        "frmFluxos.btnApagarArea_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmFluxos.btnApagarFluxo_click": {
           "hash": "v2:649aa298e3a09c89",
           "seen": 2
@@ -1094,6 +1105,10 @@
           "hash": "v2:c3e125c719ce5428",
           "seen": 1
         },
+        "frmFluxos.btnEnviarArea_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmFluxos.btnExemplo_click": {
           "hash": "v2:95513818bcfdbf9a",
           "seen": 1
@@ -1109,6 +1124,10 @@
         "frmFluxos.btnNovaAcao_click": {
           "hash": "v2:e00575968b1e73d8",
           "seen": 1
+        },
+        "frmFluxos.btnNovaArea_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
         },
         "frmFluxos.btnNovaTabela_click": {
           "hash": "v2:61a6be7894cf0e4e",
@@ -1130,17 +1149,25 @@
           "hash": "v2:9e1c7a9f598962d5",
           "seen": 1
         },
+        "frmFluxos.btnRecolherArea_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
+        },
         "frmFluxos.btnRecusar_click": {
           "hash": "v2:744ba8217755dbad",
           "seen": 2
         },
         "frmFluxos.btnRenomearProjeto_click": {
-          "hash": "v2:0eacb67c4c4a1703",
-          "seen": 2
+          "hash": "v2:318b4873ad407a61",
+          "seen": 3
         },
         "frmFluxos.btnSalvarAcao_click": {
           "hash": "v2:65c34adf05b8eeec",
           "seen": 2
+        },
+        "frmFluxos.btnSalvarArea_click": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
         },
         "frmFluxos.btnSalvarFluxo_click": {
           "hash": "v2:fe0af0b51216b481",
@@ -1151,8 +1178,8 @@
           "seen": 1
         },
         "frmFluxos.btnSalvarTabela_click": {
-          "hash": "v2:4fb533887451a1a8",
-          "seen": 2
+          "hash": "v2:6b2111356fa52643",
+          "seen": 3
         },
         "frmFluxos.btnTocar_click": {
           "hash": "v2:fd956db985fa0af5",
@@ -1161,6 +1188,10 @@
         "frmFluxos.chkMcp_change": {
           "hash": "v2:2f0e3665cee03915",
           "seen": 1
+        },
+        "frmFluxos.cmbArea_change": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmFluxos.cmbComparar_change": {
           "hash": "v2:c24a6a1322c3306f",
@@ -1179,8 +1210,8 @@
           "seen": 2
         },
         "frmFluxos.edtBusca_change": {
-          "hash": "v2:845007de6ab12411",
-          "seen": 2
+          "hash": "v2:bb906e1fa9ab8513",
+          "seen": 3
         },
         "frmFluxos.frmFluxos_keyDown": {
           "hash": "v2:42b2c22f9bd3b66f",
@@ -1209,6 +1240,10 @@
         "frmFluxos.lstPropostas_change": {
           "hash": "v2:089ec1e60074a6fd",
           "seen": 1
+        },
+        "frmFluxos.lstTabelas_change": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmFluxos.tmrAnim_timer": {
           "hash": "v2:92dc07f6f3a269b2",
@@ -1933,6 +1968,7 @@
     "btnAnterior",
     "btnAoVivo",
     "btnApagarAcao",
+    "btnApagarArea",
     "btnApagarFluxo",
     "btnApagarProjeto",
     "btnApagarTabela",
@@ -1963,6 +1999,7 @@
     "btnDuplicar",
     "btnEnquadrar",
     "btnEnviar",
+    "btnEnviarArea",
     "btnEscolher",
     "btnEscolherSqlite",
     "btnEsquecer",
@@ -1992,6 +2029,7 @@
     "btnMjpeg",
     "btnModelo",
     "btnNovaAcao",
+    "btnNovaArea",
     "btnNovaPasta",
     "btnNovaRequisicao",
     "btnNovaTabela",
@@ -2015,6 +2053,7 @@
     "btnPtzParar",
     "btnPtzSudEste",
     "btnPtzSudoEste",
+    "btnRecolherArea",
     "btnRecusar",
     "btnRefazer",
     "btnRelatorio",
@@ -2024,6 +2063,7 @@
     "btnRodarScript",
     "btnSalvar",
     "btnSalvarAcao",
+    "btnSalvarArea",
     "btnSalvarFluxo",
     "btnSalvarFoto",
     "btnSalvarLayout",
@@ -2068,6 +2108,9 @@
     "cmbAmbienteEditar",
     "cmbApiKeyOnde",
     "cmbApiKeyOndePasta",
+    "cmbArea",
+    "cmbAreaDestino",
+    "cmbAreaMae",
     "cmbAtalhos",
     "cmbAuth",
     "cmbAuthPasta",
@@ -2112,6 +2155,7 @@
     "edtBanco",
     "edtBusca",
     "edtCaminho",
+    "edtCorArea",
     "edtDado",
     "edtDescTabela",
     "edtExpressao",
@@ -2121,6 +2165,7 @@
     "edtNome",
     "edtNomeAcao",
     "edtNomeAmbiente",
+    "edtNomeArea",
     "edtNomeFluxo",
     "edtNomeTabela",
     "edtPadrao",
@@ -2181,6 +2226,7 @@
     "imgLabelary",
     "imgResposta",
     "lblAjuda",
+    "lblAjudaAreas",
     "lblAjudaCampos",
     "lblAjudaImportar",
     "lblAjudaIndices",
@@ -2211,6 +2257,7 @@
     "lblDica",
     "lblDns",
     "lblEditarAcao",
+    "lblEditarArea",
     "lblEditarTabela",
     "lblForca",
     "lblGraphqlVars",
@@ -2245,6 +2292,7 @@
     "lblTipo",
     "lblTitulo",
     "lblTituloAcoes",
+    "lblTituloAreas",
     "lblTituloAuditoria",
     "lblTituloFerramenta",
     "lblTituloFluxos",
@@ -2329,6 +2377,7 @@
     "pnlAmbiente",
     "pnlAmbientesTopo",
     "pnlAntes",
+    "pnlAreaCampos",
     "pnlAuth",
     "pnlAuth1",
     "pnlAuth2",
@@ -2337,6 +2386,7 @@
     "pnlAuthPastaTipo",
     "pnlBanco",
     "pnlBotoesAcao",
+    "pnlBotoesArea",
     "pnlBotoesAuditoria",
     "pnlBotoesFluxo",
     "pnlBotoesImportar",
@@ -2367,6 +2417,7 @@
     "pnlEditor",
     "pnlElementos",
     "pnlEndereco",
+    "pnlEnviarArea",
     "pnlExpressao",
     "pnlFlags",
     "pnlGrafos",

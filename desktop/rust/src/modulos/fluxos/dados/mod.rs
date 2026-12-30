@@ -2,6 +2,7 @@
 //! assunto (projetos, tabelas, fluxos, propostas, layout, auditoria). Sem ORM: só SQL com
 //! parâmetros nomeados.
 
+pub mod areas;
 pub mod auditoria;
 pub mod config;
 pub mod fluxos;
@@ -18,7 +19,7 @@ use aylis::db::{Db, DbPool, DbPoolSettings, DbSettings};
 
 // #region Esquema
 /// A versão do esquema (o `user_version` do SQLite).
-const VERSAO: i64 = 1;
+const VERSAO: i64 = 2;
 
 /// O esquema inteiro: um projeto tem tabelas, fluxos e ações; apagar o projeto leva tudo.
 const ESQUEMA: &str = "
@@ -34,6 +35,16 @@ create table if not exists tabela (
     schema_nome text not null default '',
     nome text not null check (length(trim(nome)) between 1 and 120),
     descricao text not null default '',
+    area_id integer references area(id) on delete set null,
+    unique (projeto_id, nome)
+);
+create table if not exists area (
+    id integer primary key,
+    projeto_id integer not null references projeto(id) on delete cascade,
+    nome text not null check (length(trim(nome)) between 1 and 80),
+    cor text not null default '',
+    pai_id integer references area(id) on delete set null,
+    recolhida integer not null default 0,
     unique (projeto_id, nome)
 );
 create table if not exists campo (
@@ -195,6 +206,14 @@ impl Banco {
             ));
         }
         db.transaction(|db| -> Result<(), String> {
+            // v1 → v2: as áreas (a tabela `area` vem do esquema; a coluna, daqui)
+            if atual == 1 {
+                db.execute(
+                    "alter table tabela add column area_id integer references area(id) on delete set null",
+                    &[],
+                )
+                .map_err(erro)?;
+            }
             for comando in ESQUEMA.split(';').map(str::trim).filter(|c| !c.is_empty()) {
                 db.execute(comando, &[]).map_err(erro)?;
             }

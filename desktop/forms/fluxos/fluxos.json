@@ -85,6 +85,14 @@
             "hint": "Visão"
           },
           {
+            "class": "ComboBox",
+            "name": "cmbArea",
+            "width": 200,
+            "height": 34,
+            "on_change": "cmbArea_change",
+            "hint": "Área"
+          },
+          {
             "class": "Button",
             "name": "btnOrganizar",
             "text": "Organizar",
@@ -181,7 +189,7 @@
               {
                 "class": "TabItem",
                 "name": "tabDetalhes",
-                "caption": "Detalhes",
+                "caption": "Tabelas",
                 "children": [
                   {
                     "class": "ScrollBox",
@@ -195,6 +203,195 @@
                       0
                     ],
                     "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTituloAreas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "text": "Tabelas por área",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaAreas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          4,
+                          0,
+                          0
+                        ],
+                        "text": "Ctrl+clique escolhe várias. Arraste uma tabela para dentro ou para fora de uma área no diagrama, ou envie as escolhidas daqui.",
+                        "wrap": true,
+                        "auto_size": true
+                      },
+                      {
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "class": "ListBox",
+                        "name": "lstTabelas",
+                        "height": 200,
+                        "multi_select": true,
+                        "on_change": "lstTabelas_change"
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlEnviarArea",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAreaDestino",
+                            "width": 180,
+                            "height": 34,
+                            "hint": "Área de destino"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnEnviarArea",
+                            "text": "Enviar escolhidas",
+                            "height": 34,
+                            "width": 150,
+                            "style": "secondary",
+                            "on_click": "btnEnviarArea_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblEditarArea",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Área",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "class": "Edit",
+                        "name": "edtNomeArea",
+                        "placeholder": "Nome da área (ex.: Cadastros)",
+                        "height": 34
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAreaCampos",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Edit",
+                            "name": "edtCorArea",
+                            "placeholder": "#2563EB (vazio: automática)",
+                            "width": 170,
+                            "height": 34
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAreaMae",
+                            "width": 160,
+                            "height": 34,
+                            "hint": "Dentro de"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesArea",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaArea",
+                            "text": "Nova",
+                            "height": 34,
+                            "width": 72,
+                            "style": "secondary",
+                            "on_click": "btnNovaArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarArea",
+                            "text": "Salvar área",
+                            "height": 34,
+                            "width": 110,
+                            "on_click": "btnSalvarArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnRecolherArea",
+                            "text": "Recolher",
+                            "height": 34,
+                            "width": 96,
+                            "style": "secondary",
+                            "on_click": "btnRecolherArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarArea",
+                            "text": "Apagar",
+                            "height": 34,
+                            "width": 80,
+                            "style": "danger",
+                            "on_click": "btnApagarArea_click"
+                          }
+                        ]
+                      },
                       {
                         "class": "Label",
                         "name": "lblDetalhe",

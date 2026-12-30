@@ -9,7 +9,12 @@ use crate::modulos::fluxos::modelo::{Campo, Indice, Tabela};
 // As tabelas do projeto, pelo nome, com campos (na ordem) e índices
 pub fn listar(db: &Db, projeto: i64) -> Result<Vec<Tabela>, String> {
     let linhas = db
-        .query("select id, schema_nome, nome, descricao from tabela where projeto_id = :p order by nome collate nocase", &[("p", &projeto)])
+        .query(
+            "select t.id, t.schema_nome, t.nome, t.descricao, coalesce(a.nome, '') as area
+             from tabela t left join area a on a.id = t.area_id
+             where t.projeto_id = :p order by t.nome collate nocase",
+            &[("p", &projeto)],
+        )
         .map_err(erro)?;
     let campos = db
         .query(
@@ -29,6 +34,7 @@ pub fn listar(db: &Db, projeto: i64) -> Result<Vec<Tabela>, String> {
             schema: l.get("schema_nome").map_err(erro)?,
             nome: l.get("nome").map_err(erro)?,
             descricao: l.get("descricao").map_err(erro)?,
+            area: l.get("area").map_err(erro)?,
             ..Default::default()
         };
         for c in campos
@@ -118,6 +124,9 @@ pub fn criar(db: &Db, projeto: i64, tabela: &Tabela) -> Result<i64, String> {
             .map_err(erro)?;
         gravar_campos(db, id, &tabela.campos)?;
         gravar_indices(db, id, &tabela.indices)?;
+        if !tabela.area.trim().is_empty() {
+            super::areas::mover_tabelas(db, projeto, &[tabela.nome.trim().to_string()], &tabela.area)?;
+        }
         Ok(id)
     })
 }

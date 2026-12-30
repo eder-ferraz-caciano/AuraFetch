@@ -48,6 +48,7 @@ pub fn carregar(db: &Db, id: i64) -> Result<ProjetoCompleto, String> {
         tabelas: super::tabelas::listar(db, id)?,
         fluxos: super::fluxos::listar_fluxos(db, id)?,
         acoes: super::fluxos::listar_acoes(db, id)?,
+        areas: super::areas::listar(db, id)?,
     })
 }
 // #endregion

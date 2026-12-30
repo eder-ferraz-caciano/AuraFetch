@@ -114,6 +114,22 @@ pub struct Tabela {
     pub descricao: String,
     pub campos: Vec<Campo>,
     pub indices: Vec<Indice>,
+    /// A área (pelo nome; vazio: fora de área).
+    #[serde(default)]
+    pub area: String,
+}
+
+/// Uma área: agrupa tabelas no desenho (como as layers do Workbench). É do projeto (o nome, a
+/// cor, a área-mãe, se está recolhida e quem pertence); o retângulo é de cada visão (layout).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Area {
+    pub id: i64,
+    pub nome: String,
+    /// A cor (#RRGGBB; vazio: a da paleta).
+    pub cor: String,
+    /// A área-mãe (pelo nome; vazio: nenhuma).
+    pub pai: String,
+    pub recolhida: bool,
 }
 
 impl Tabela {
@@ -191,12 +207,35 @@ pub struct ProjetoCompleto {
     pub tabelas: Vec<Tabela>,
     pub fluxos: Vec<Fluxo>,
     pub acoes: Vec<Acao>,
+    #[serde(default)]
+    pub areas: Vec<Area>,
 }
 
 impl ProjetoCompleto {
     // A tabela pelo nome
     pub fn tabela(&self, nome: &str) -> Option<&Tabela> {
         self.tabelas.iter().find(|t| t.nome == nome)
+    }
+
+    // A área pelo nome
+    pub fn area(&self, nome: &str) -> Option<&Area> {
+        self.areas.iter().find(|a| a.nome == nome)
+    }
+
+    // A área e as que estão dentro dela (a própria primeiro)
+    pub fn area_e_filhas(&self, nome: &str) -> Vec<String> {
+        let mut v = vec![nome.to_string()];
+        let mut i = 0;
+        while i < v.len() && v.len() <= self.areas.len() + 1 {
+            let atual = v[i].clone();
+            for a in self.areas.iter().filter(|a| a.pai == atual) {
+                if !v.contains(&a.nome) {
+                    v.push(a.nome.clone());
+                }
+            }
+            i += 1;
+        }
+        v
     }
 
     // A ação pelo id
@@ -231,11 +270,13 @@ impl ProjetoCompleto {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "tipo", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Mudanca {
-    /// Uma tabela nova, com os campos.
+    /// Uma tabela nova, com os campos (e, se quiser, já numa área).
     NovaTabela {
         tabela: String,
         descricao: Option<String>,
         campos: Vec<Campo>,
+        #[serde(default)]
+        area: Option<String>,
     },
     /// Tira a tabela.
     RemoverTabela { tabela: String },
@@ -249,6 +290,16 @@ pub enum Mudanca {
         campo: String,
         novo: Campo,
     },
+    /// Uma área nova (a cor #RRGGBB e a área-mãe são opcionais).
+    NovaArea {
+        area: String,
+        #[serde(default)]
+        cor: Option<String>,
+        #[serde(default)]
+        pai: Option<String>,
+    },
+    /// Leva a tabela para a área (vazio: tira de área).
+    MoverTabela { tabela: String, area: String },
 }
 
 impl Mudanca {
@@ -259,7 +310,9 @@ impl Mudanca {
             | Mudanca::RemoverTabela { tabela }
             | Mudanca::NovoCampo { tabela, .. }
             | Mudanca::RemoverCampo { tabela, .. }
-            | Mudanca::AlterarCampo { tabela, .. } => tabela,
+            | Mudanca::AlterarCampo { tabela, .. }
+            | Mudanca::MoverTabela { tabela, .. } => tabela,
+            Mudanca::NovaArea { .. } => "",
         }
     }
 
@@ -279,6 +332,14 @@ impl Mudanca {
                 campo,
                 novo,
             } => format!("altera {tabela}.{campo} → {} {}", novo.nome, novo.tipo),
+            Mudanca::NovaArea { area, pai, .. } => match pai.as_deref().filter(|p| !p.is_empty()) {
+                Some(p) => format!("nova área {area} (dentro de {p})"),
+                None => format!("nova área {area}"),
+            },
+            Mudanca::MoverTabela { tabela, area } if area.is_empty() => {
+                format!("tira {tabela} de área")
+            }
+            Mudanca::MoverTabela { tabela, area } => format!("leva {tabela} para a área {area}"),
         }
     }
 }

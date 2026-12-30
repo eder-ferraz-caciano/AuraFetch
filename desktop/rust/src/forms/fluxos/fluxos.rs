@@ -9,10 +9,10 @@ use crate::generated::FrmFluxos;
 use crate::modulos::fluxos::canvas::{CanvasFluxos, Destaque};
 use crate::modulos::fluxos::comparar;
 use crate::modulos::fluxos::dados::{
-    Banco, auditoria, config, fluxos, layout, projetos, propostas, tabelas,
+    Banco, areas, auditoria, config, fluxos, layout, projetos, propostas, tabelas,
 };
 use crate::modulos::fluxos::modelo::{
-    Acao, EstadoProposta, Fluxo, Mudanca, Projeto, ProjetoCompleto, Proposta, Tabela, Visao,
+    Acao, Area, EstadoProposta, Fluxo, Mudanca, Projeto, ProjetoCompleto, Proposta, Tabela, Visao,
 };
 use crate::modulos::fluxos::{importar, seed, texto, visoes};
 
@@ -42,6 +42,15 @@ enum Confirmar {
     Aceitar(i64),
     Recusar(i64),
     Exemplo,
+    ApagarArea(i64),
+}
+
+/// Uma linha da lista de tabelas por área.
+#[derive(Clone, Debug, PartialEq)]
+enum LinhaTabelas {
+    /// O cabeçalho de uma área (pelo nome; vazio: "Sem área").
+    Area(String),
+    Tabela(String),
 }
 
 /// O estado do form.
@@ -71,6 +80,13 @@ pub struct Data {
     passos: Vec<Passo>,
     /// O passo mostrado (`None`: a ação inteira, antes do primeiro passo).
     passo: Option<usize>,
+    /// A área no editor.
+    area: Option<i64>,
+    /// As linhas do `lstTabelas`, na ordem.
+    linhas_tabelas: Vec<LinhaTabelas>,
+    /// O filtro "mostrar só a área" (pelo nome) e os nomes na ordem do `cmbArea`.
+    filtro: Option<String>,
+    areas_filtro: Vec<String>,
 }
 // #endregion
 
@@ -151,9 +167,16 @@ impl FrmFluxos {
                 form.no_escolhido(ui, &chave, principal)
             });
         });
-        ui.on(id, "on_moved", move |ui, _, _| {
+        ui.on(id, "on_moved", move |ui, _, args| {
+            let chave = args.text().unwrap_or_default().to_string();
             if principal {
-                ui.with_form::<FrmFluxos>(dono, |form, ui| form.gravar_layout(ui, false));
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| form.movido(ui, &chave));
+            }
+        });
+        ui.on(id, "on_area", move |ui, _, args| {
+            let pedido = args.text().unwrap_or_default().to_string();
+            if principal {
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| form.pedido_de_area(ui, &pedido));
             }
         });
         ui.on(id, "on_zoom", move |ui, _, _| {
@@ -460,7 +483,8 @@ impl FrmFluxos {
             (Some((cmp, _)), _) => (p.clone(), comparar::marcas(cmp, Some(false))),
             _ => (p.clone(), Default::default()),
         };
-        let cena = match visoes::montar(&base, visao, &posicoes) {
+        let filtro = self.data.filtro.clone();
+        let cena = match visoes::montar_com(&base, visao, &posicoes, filtro.as_deref()) {
             Ok(c) => c,
             Err(e) => return self.erro(ui, &e),
         };
@@ -473,9 +497,14 @@ impl FrmFluxos {
         } else {
             ""
         };
+        let novas_antes = match (&comparacao, modo) {
+            (Some((_, depois)), 2) => comparar::areas_novas(&p, depois),
+            _ => Vec::new(),
+        };
         self.com_canvas(ui, self.data.canvas, |c| {
             c.definir(cena);
             c.marcar(marcas_antes);
+            c.marcar_areas(novas_antes);
             c.rotulo = rotulo.to_string();
         });
         // O outro lado da comparação
@@ -486,12 +515,15 @@ impl FrmFluxos {
                 .map(|b| b.width / 2.0)
                 .unwrap_or(400.0);
             self.pnlDepois.set_width(ui, largura as f64);
-            let cena_depois = visoes::montar(depois, visao, &posicoes).unwrap_or_default();
+            let cena_depois =
+                visoes::montar_com(depois, visao, &posicoes, filtro.as_deref()).unwrap_or_default();
+            let novas = comparar::areas_novas(&p, depois);
             let marcas = comparar::marcas(cmp, Some(true));
             let vista = self.com_canvas(ui, self.data.canvas, |c| c.vista());
             self.com_canvas(ui, self.data.canvas_depois, |c| {
                 c.definir(cena_depois);
                 c.marcar(marcas);
+                c.marcar_areas(novas);
                 c.rotulo = "Como vai ficar".into();
                 if let Some(v) = vista {
                     c.definir_vista(v);
@@ -651,7 +683,9 @@ impl FrmFluxos {
         if !principal {
             return;
         }
-        if let Some(t) = chave.strip_prefix("t:") {
+        if let Some(id) = chave.strip_prefix("r:").and_then(|s| s.parse::<i64>().ok()) {
+            self.escolher_area(ui, id);
+        } else if let Some(t) = chave.strip_prefix("t:") {
             let nome = t.to_string();
             self.mostrar_tabela(ui, &nome);
             self.tabLateral.set_tab_index(ui, 0);
@@ -869,6 +903,7 @@ impl FrmFluxos {
                 descricao: self.edtDescTabela.text(ui),
                 campos,
                 indices,
+                area: String::new(),
             };
             let db = self.db()?;
             match self.data.tabela {
@@ -954,6 +989,7 @@ impl FrmFluxos {
             self.lstFluxos.set_item_index(ui, i as i64);
         }
         self.atualizar_propostas(ui);
+        self.atualizar_areas(ui);
     }
 
     // Escolheu uma ação na lista
@@ -1563,7 +1599,31 @@ impl FrmFluxos {
                     p.origem, p.criada_em
                 ));
                 for (i, m) in p.mudancas.iter().enumerate() {
-                    s.push_str(&format!("{}. {}\n", i + 1, m.resumo()));
+                    // Mudar de área diz de onde sai (o diff no desenho marca a tabela de amarelo)
+                    let linha = match m {
+                        Mudanca::MoverTabela { tabela, area } => {
+                            let de = self
+                                .data
+                                .projeto
+                                .as_ref()
+                                .and_then(|x| x.tabela(tabela))
+                                .map(|t| t.area.clone())
+                                .unwrap_or_default();
+                            let de = if de.is_empty() {
+                                "(sem área)".to_string()
+                            } else {
+                                de
+                            };
+                            let para = if area.is_empty() {
+                                "(sem área)".to_string()
+                            } else {
+                                area.clone()
+                            };
+                            format!("área de {tabela}: {de} → {para}")
+                        }
+                        outra => outra.resumo(),
+                    };
+                    s.push_str(&format!("{}. {linha}\n", i + 1));
                 }
                 self.memProposta.set_text(ui, s);
                 let pendente = p.estado == EstadoProposta::Pendente;
@@ -1907,12 +1967,34 @@ impl FrmFluxos {
                     return Err(format!("no: \"{no}\" não está na visão."));
                 }
                 if lado == self.data.canvas {
-                    self.gravar_layout(ui, false);
+                    self.movido(ui, &no);
                 }
             }
+            "mover_area" | "tamanho_area" => {
+                let (Some(x), Some(y)) = (a["x"].as_f64(), a["y"].as_f64()) else {
+                    return Err("x e y: o canto de cima (mover_area) ou a largura e a altura (tamanho_area).".into());
+                };
+                let mover = a["acao"] == "mover_area";
+                let ok = self
+                    .com_canvas(ui, lado, |c| {
+                        if mover {
+                            c.mover_area(&no, x as f32, y as f32)
+                        } else {
+                            c.redimensionar_area(&no, x as f32, y as f32)
+                        }
+                    })
+                    .unwrap_or(false);
+                if !ok {
+                    return Err(format!("no: a área aberta \"{no}\" não está na visão."));
+                }
+                if lado == self.data.canvas {
+                    self.movido(ui, &no);
+                }
+            }
+            "alternar" => self.pedido_de_area(ui, &format!("alternar:{no}")),
             outra => {
                 return Err(format!(
-                    "acao desconhecida: {outra} (estado, clicar, hover, sair, arrastar)."
+                    "acao desconhecida: {outra} (estado, clicar, hover, sair, arrastar, mover_area, tamanho_area, alternar)."
                 ));
             }
         }
@@ -1987,6 +2069,10 @@ impl FrmFluxos {
                     fluxos::apagar_acao(&db, projeto, *id)?;
                     "Ação apagada.".into()
                 }
+                Confirmar::ApagarArea(id) => {
+                    areas::apagar(&db, projeto, *id)?;
+                    "Área apagada (as tabelas dela ficaram sem área).".into()
+                }
                 Confirmar::ApagarFluxo(id) => {
                     fluxos::apagar_fluxo(&db, projeto, *id)?;
                     "Fluxo apagado.".into()
@@ -2030,6 +2116,10 @@ impl FrmFluxos {
                     Confirmar::ApagarFluxo(_) => {
                         self.data.fluxo = None;
                         self.limpar_passo(ui);
+                        self.abrir_projeto(ui, projeto);
+                    }
+                    Confirmar::ApagarArea(_) => {
+                        self.data.area = None;
                         self.abrir_projeto(ui, projeto);
                     }
                     Confirmar::Aceitar(_) | Confirmar::Recusar(_) => {
@@ -2078,6 +2168,522 @@ impl FrmFluxos {
     fn erro(&mut self, ui: &mut Ui, texto: &str) {
         self.lblStatus.set_text(ui, texto);
         message_dlg(ui, texto, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+    }
+    // #endregion
+
+    // #region Áreas
+    // A lista de tabelas por área (as filhas recuadas), os combos de área e o filtro
+    fn atualizar_areas(&mut self, ui: &mut Ui) {
+        let Some(p) = self.data.projeto.clone() else {
+            self.data.linhas_tabelas.clear();
+            self.lstTabelas.set_items(ui, &[] as &[String]);
+            return;
+        };
+        // As áreas em árvore: mães e, embaixo, as filhas
+        let mut ordem: Vec<(usize, &Area)> = Vec::new();
+        fn descer<'a>(
+            p: &'a ProjetoCompleto,
+            pai: &str,
+            nivel: usize,
+            ordem: &mut Vec<(usize, &'a Area)>,
+        ) {
+            for a in p.areas.iter().filter(|a| a.pai == pai) {
+                if ordem.iter().any(|(_, x)| x.id == a.id) || nivel > p.areas.len() {
+                    continue;
+                }
+                ordem.push((nivel, a));
+                descer(p, &a.nome, nivel + 1, ordem);
+            }
+        }
+        descer(&p, "", 0, &mut ordem);
+        // As que têm mãe que não existe mais entram na raiz
+        for a in &p.areas {
+            if !ordem.iter().any(|(_, x)| x.id == a.id) {
+                ordem.push((0, a));
+            }
+        }
+        let mut linhas = Vec::new();
+        let mut textos = Vec::new();
+        for (nivel, a) in &ordem {
+            let recuo = "    ".repeat(*nivel);
+            let seta = if a.recolhida { "▸" } else { "▾" };
+            let n = visoes::contagem(&p, &a.nome);
+            textos.push(format!("{recuo}{seta} {}  ·  {n}", a.nome));
+            linhas.push(LinhaTabelas::Area(a.nome.clone()));
+            for t in p.tabelas.iter().filter(|t| t.area == a.nome) {
+                textos.push(format!("{recuo}      {}", t.nome));
+                linhas.push(LinhaTabelas::Tabela(t.nome.clone()));
+            }
+        }
+        let soltas: Vec<&Tabela> = p
+            .tabelas
+            .iter()
+            .filter(|t| p.area(&t.area).is_none())
+            .collect();
+        if !soltas.is_empty() {
+            textos.push(format!("Sem área  ·  {}", soltas.len()));
+            linhas.push(LinhaTabelas::Area(String::new()));
+            for t in soltas {
+                textos.push(format!("      {}", t.nome));
+                linhas.push(LinhaTabelas::Tabela(t.nome.clone()));
+            }
+        }
+        self.data.linhas_tabelas = linhas;
+        self.lstTabelas.set_items(ui, &textos);
+        // Os combos: filtro, destino e mãe
+        let nomes: Vec<String> = ordem.iter().map(|(_, a)| a.nome.clone()).collect();
+        if self
+            .data
+            .filtro
+            .as_ref()
+            .is_some_and(|f| !nomes.contains(f))
+        {
+            self.data.filtro = None;
+        }
+        let mut itens = vec!["Todas as áreas".to_string()];
+        itens.extend(nomes.iter().map(|n| format!("Só: {n}")));
+        self.cmbArea.set_items(ui, &itens);
+        let i = self
+            .data
+            .filtro
+            .as_ref()
+            .and_then(|f| nomes.iter().position(|n| n == f))
+            .map_or(0, |i| i + 1);
+        self.cmbArea.set_item_index(ui, i as i64);
+        self.data.areas_filtro = nomes.clone();
+        let mut destino = vec!["(sem área)".to_string()];
+        destino.extend(nomes.iter().cloned());
+        let antes = self.cmbAreaDestino.item_index(ui);
+        self.cmbAreaDestino.set_items(ui, &destino);
+        self.cmbAreaDestino
+            .set_item_index(ui, antes.clamp(0, destino.len() as i64 - 1));
+        let mut maes = vec!["(nenhuma)".to_string()];
+        maes.extend(nomes);
+        self.cmbAreaMae.set_items(ui, &maes);
+        match self
+            .data
+            .area
+            .and_then(|id| p.areas.iter().find(|a| a.id == id))
+            .cloned()
+        {
+            Some(a) => self.mostrar_area(ui, &a),
+            None => {
+                self.data.area = None;
+                self.cmbAreaMae.set_item_index(ui, 0);
+                self.lblEditarArea.set_text(ui, "Nova área");
+                self.btnSalvarArea.set_enabled(ui, false);
+                self.btnRecolherArea.set_enabled(ui, false);
+                self.btnApagarArea.set_enabled(ui, false);
+            }
+        }
+    }
+
+    // Põe a área no editor
+    fn mostrar_area(&mut self, ui: &mut Ui, a: &Area) {
+        self.data.area = Some(a.id);
+        self.lblEditarArea.set_text(ui, format!("Área {}", a.nome));
+        self.edtNomeArea.set_text(ui, &a.nome);
+        self.edtCorArea.set_text(ui, &a.cor);
+        let i = self
+            .data
+            .areas_filtro
+            .iter()
+            .position(|n| *n == a.pai)
+            .map_or(0, |i| i + 1);
+        self.cmbAreaMae.set_item_index(ui, i as i64);
+        self.btnRecolherArea
+            .set_text(ui, if a.recolhida { "Abrir" } else { "Recolher" });
+        self.btnSalvarArea.set_enabled(ui, true);
+        self.btnRecolherArea.set_enabled(ui, true);
+        self.btnApagarArea.set_enabled(ui, true);
+    }
+
+    // Escolheu uma área (no diagrama ou na lista)
+    fn escolher_area(&mut self, ui: &mut Ui, id: i64) {
+        let Some(a) = self
+            .data
+            .projeto
+            .as_ref()
+            .and_then(|p| p.areas.iter().find(|a| a.id == id))
+            .cloned()
+        else {
+            return;
+        };
+        self.mostrar_area(ui, &a);
+        self.tabLateral.set_tab_index(ui, 0);
+    }
+
+    // O nome da área escolhida no combo de mãe (vazio: nenhuma)
+    fn mae_escolhida(&self, ui: &Ui) -> String {
+        usize::try_from(self.cmbAreaMae.item_index(ui) - 1)
+            .ok()
+            .and_then(|i| self.data.areas_filtro.get(i).cloned())
+            .unwrap_or_default()
+    }
+
+    // As tabelas escolhidas na lista (Ctrl+clique para várias)
+    fn tabelas_escolhidas(&self, ui: &Ui) -> Vec<String> {
+        let indices: Vec<usize> = ui
+            .get::<aylis::controls::ListBox>(self.lstTabelas.id)
+            .map(|l| l.selected_indices())
+            .unwrap_or_default();
+        indices
+            .into_iter()
+            .filter_map(|i| match self.data.linhas_tabelas.get(i) {
+                Some(LinhaTabelas::Tabela(t)) => Some(t.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    // Recarrega o projeto mostrando o aviso
+    fn depois_de_mudar(&mut self, ui: &mut Ui, aviso: String) {
+        if let Some(id) = self.data.projeto.as_ref().map(|p| p.projeto.id) {
+            self.abrir_projeto(ui, id);
+        }
+        self.avisar(ui, aviso);
+        let status = self.data.aviso.clone().unwrap_or_default();
+        self.lblStatus.set_text(ui, status);
+    }
+
+    // O filtro "mostrar só a área"
+    pub fn cmbArea_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let filtro = usize::try_from(self.cmbArea.item_index(ui) - 1)
+            .ok()
+            .and_then(|i| self.data.areas_filtro.get(i).cloned());
+        if filtro == self.data.filtro {
+            return;
+        }
+        self.data.filtro = filtro;
+        self.limpar_passo(ui);
+        self.mostrar_visao(ui, true);
+    }
+
+    // Clicou numa linha da lista: a tabela abre no editor; o cabeçalho, a área
+    pub fn lstTabelas_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ListBox,
+        _value: String,
+    ) {
+        let i = self.lstTabelas.item_index(ui);
+        match usize::try_from(i)
+            .ok()
+            .and_then(|i| self.data.linhas_tabelas.get(i))
+            .cloned()
+        {
+            Some(LinhaTabelas::Tabela(t)) => {
+                self.mostrar_tabela(ui, &t);
+                let chave = format!("t:{t}");
+                self.com_canvas(ui, self.data.canvas, |c| {
+                    if c.cena().no(&chave).is_some() {
+                        c.selecionar(Some(chave), true);
+                    }
+                });
+                self.zoom_mudou(ui, true);
+            }
+            Some(LinhaTabelas::Area(nome)) if !nome.is_empty() => {
+                if let Some(id) = self
+                    .data
+                    .projeto
+                    .as_ref()
+                    .and_then(|p| p.area(&nome))
+                    .map(|a| a.id)
+                {
+                    self.escolher_area(ui, id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Leva as tabelas escolhidas para a área do combo (e, no desenho, para dentro dela)
+    pub fn btnEnviarArea_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id) else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let escolhidas = self.tabelas_escolhidas(ui);
+        if escolhidas.is_empty() {
+            return self.erro(
+                ui,
+                "Escolha uma ou mais tabelas na lista (Ctrl+clique para várias).",
+            );
+        }
+        let destino = usize::try_from(self.cmbAreaDestino.item_index(ui) - 1)
+            .ok()
+            .and_then(|i| self.data.areas_filtro.get(i).cloned())
+            .unwrap_or_default();
+        let r = self
+            .db()
+            .and_then(|db| areas::mover_tabelas(&db, projeto, &escolhidas, &destino));
+        match r {
+            Ok(n) => {
+                self.levar_cards(ui, &escolhidas, &destino);
+                let aviso = if destino.is_empty() {
+                    format!("{n} tabela(s) saíram de área.")
+                } else {
+                    format!("{n} tabela(s) foram para a área {destino}.")
+                };
+                self.depois_de_mudar(ui, aviso);
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // No desenho, leva os cards para dentro da área (ou para fora da que estavam) e grava
+    fn levar_cards(&mut self, ui: &mut Ui, tabelas: &[String], destino: &str) {
+        let Some(p) = self.data.projeto.clone() else {
+            return;
+        };
+        let chave_destino = p.area(destino).map(|a| format!("r:{}", a.id));
+        let chaves: Vec<String> = tabelas.iter().map(|t| format!("t:{t}")).collect();
+        let movidos = self
+            .com_canvas(ui, self.data.canvas, |c| {
+                c.levar_para_area(&chaves, chave_destino.as_deref())
+            })
+            .unwrap_or(false);
+        if movidos {
+            self.gravar_layout(ui, false);
+        }
+    }
+
+    // Cria uma área com o nome do campo (as tabelas escolhidas na lista já entram nela)
+    pub fn btnNovaArea_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id) else {
+            return self.erro(ui, "Crie ou escolha um projeto antes.");
+        };
+        let qa = self.texto_qa(ui);
+        let mut nome = self.edtNomeArea.text(ui);
+        if !qa.is_empty() {
+            nome = qa;
+        }
+        let atual = self.data.area.and_then(|id| {
+            self.data
+                .projeto
+                .as_ref()?
+                .areas
+                .iter()
+                .find(|a| a.id == id)
+                .cloned()
+        });
+        if nome.trim().is_empty() || atual.as_ref().is_some_and(|a| a.nome == nome.trim()) {
+            self.data.area = None;
+            self.edtNomeArea.set_text(ui, "");
+            self.edtCorArea.set_text(ui, "");
+            self.cmbAreaMae.set_item_index(ui, 0);
+            self.lblEditarArea.set_text(ui, "Nova área");
+            return self.avisar(ui, "Escreva o nome da nova área e clique em Nova de novo.");
+        }
+        let cor = self.edtCorArea.text(ui);
+        let mae = self.mae_escolhida(ui);
+        let escolhidas = self.tabelas_escolhidas(ui);
+        let r = self.db().and_then(|db| {
+            let id = areas::criar(&db, projeto, &nome, &cor, &mae)?;
+            if !escolhidas.is_empty() {
+                areas::mover_tabelas(&db, projeto, &escolhidas, nome.trim())?;
+            }
+            Ok(id)
+        });
+        match r {
+            Ok(id) => {
+                self.data.area = Some(id);
+                if let Some(pid) = self.data.projeto.as_ref().map(|p| p.projeto.id) {
+                    self.abrir_projeto(ui, pid);
+                }
+                if !escolhidas.is_empty() {
+                    self.levar_cards(ui, &escolhidas, nome.trim());
+                }
+                let aviso = format!(
+                    "Área {} criada{}.",
+                    nome.trim(),
+                    if escolhidas.is_empty() {
+                        String::from(": arraste tabelas para dentro dela")
+                    } else {
+                        format!(" com {} tabela(s)", escolhidas.len())
+                    }
+                );
+                self.depois_de_mudar(ui, aviso);
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Grava nome, cor e mãe da área do editor
+    pub fn btnSalvarArea_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id) else {
+            return;
+        };
+        let Some(atual) = self.data.area.and_then(|id| {
+            self.data
+                .projeto
+                .as_ref()?
+                .areas
+                .iter()
+                .find(|a| a.id == id)
+                .cloned()
+        }) else {
+            return self.erro(ui, "Escolha uma área (no diagrama ou na lista) antes.");
+        };
+        let nova = Area {
+            nome: self.edtNomeArea.text(ui).trim().to_string(),
+            cor: self.edtCorArea.text(ui).trim().to_string(),
+            pai: self.mae_escolhida(ui),
+            ..atual
+        };
+        match self.db().and_then(|db| areas::salvar(&db, projeto, &nova)) {
+            Ok(()) => self.depois_de_mudar(ui, format!("Área {} gravada.", nova.nome)),
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Recolhe ou abre a área do editor
+    pub fn btnRecolherArea_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(id) = self.data.area {
+            self.alternar_area(ui, id);
+        }
+    }
+
+    // Apaga a área do editor (confirma)
+    pub fn btnApagarArea_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let Some(a) = self.data.area.and_then(|id| {
+            self.data
+                .projeto
+                .as_ref()?
+                .areas
+                .iter()
+                .find(|a| a.id == id)
+                .cloned()
+        }) else {
+            return;
+        };
+        let n = self
+            .data
+            .projeto
+            .as_ref()
+            .map(|p| p.tabelas.iter().filter(|t| t.area == a.nome).count())
+            .unwrap_or(0);
+        self.confirmar(
+            ui,
+            &format!("Apagar a área \"{}\"? As {n} tabela(s) dela ficam sem área (nenhuma tabela é apagada).", a.nome),
+            Confirmar::ApagarArea(a.id),
+        );
+    }
+
+    // Recolhe ou abre a área (os cards guardam o lugar antes)
+    fn alternar_area(&mut self, ui: &mut Ui, id: i64) {
+        let Some((projeto, a)) = self.data.projeto.as_ref().and_then(|p| {
+            p.areas
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| (p.projeto.id, a.clone()))
+        }) else {
+            return;
+        };
+        self.gravar_layout(ui, false);
+        let nova = Area {
+            recolhida: !a.recolhida,
+            ..a
+        };
+        match self.db().and_then(|db| areas::salvar(&db, projeto, &nova)) {
+            Ok(()) => {
+                self.data.area = Some(id);
+                let aviso = if nova.recolhida {
+                    format!("Área {} recolhida.", nova.nome)
+                } else {
+                    format!("Área {} aberta.", nova.nome)
+                };
+                self.depois_de_mudar(ui, aviso);
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // O diagrama pediu algo da área ("alternar:r:<id>")
+    fn pedido_de_area(&mut self, ui: &mut Ui, pedido: &str) {
+        if let Some(id) = pedido
+            .strip_prefix("alternar:r:")
+            .and_then(|n| n.parse::<i64>().ok())
+        {
+            self.alternar_area(ui, id);
+        }
+    }
+
+    // Soltou um card ou uma área: grava o layout e acerta quem está dentro de quem
+    fn movido(&mut self, ui: &mut Ui, chave: &str) {
+        self.gravar_layout(ui, false);
+        let Some(p) = self.data.projeto.clone() else {
+            return;
+        };
+        // Na comparação, a cena não é o projeto de agora
+        if self.cmbComparar.item_index(ui) > 0 {
+            return;
+        }
+        let Some((cena, dentro)) = self.com_canvas(ui, self.data.canvas, |c| {
+            let dentro = if c.cena().area(chave).is_some() {
+                c.mae_da_area(chave)
+            } else {
+                c.area_do_no(chave)
+            };
+            (c.cena().clone(), dentro)
+        }) else {
+            return;
+        };
+        let nome_de = |r: &Option<String>| -> String {
+            r.as_ref()
+                .and_then(|r| cena.area(r))
+                .map(|a| a.nome.clone())
+                .unwrap_or_default()
+        };
+        let novo = nome_de(&dentro);
+        // A área de agora só sai se está à vista (senão, soltar fora dela não diz nada)
+        let visivel = |nome: &str| nome.is_empty() || cena.areas.iter().any(|a| a.nome == nome);
+        let r = self.db().and_then(|db| -> Result<Option<String>, String> {
+            if let Some(t) = chave.strip_prefix("t:") {
+                let atual = p.tabela(t).map(|t| t.area.clone()).unwrap_or_default();
+                if atual == novo || (!visivel(&atual) && novo.is_empty()) {
+                    return Ok(None);
+                }
+                areas::mover_tabelas(&db, p.projeto.id, &[t.to_string()], &novo)?;
+                Ok(Some(if novo.is_empty() {
+                    format!("{t} saiu da área {atual}.")
+                } else {
+                    format!("{t} entrou na área {novo}.")
+                }))
+            } else if let Some(id) = chave.strip_prefix("r:").and_then(|n| n.parse::<i64>().ok()) {
+                let Some(a) = p.areas.iter().find(|a| a.id == id).cloned() else {
+                    return Ok(None);
+                };
+                if a.pai == novo || (!visivel(&a.pai) && novo.is_empty()) {
+                    return Ok(None);
+                }
+                let nome = a.nome.clone();
+                areas::salvar(
+                    &db,
+                    p.projeto.id,
+                    &Area {
+                        pai: novo.clone(),
+                        ..a
+                    },
+                )?;
+                Ok(Some(if novo.is_empty() {
+                    format!("A área {nome} saiu de dentro de outra.")
+                } else {
+                    format!("A área {nome} agora fica dentro de {novo}.")
+                }))
+            } else {
+                Ok(None)
+            }
+        });
+        match r {
+            Ok(Some(aviso)) => self.depois_de_mudar(ui, aviso),
+            Ok(None) => {}
+            Err(e) => self.erro(ui, &e),
+        }
     }
     // #endregion
 }

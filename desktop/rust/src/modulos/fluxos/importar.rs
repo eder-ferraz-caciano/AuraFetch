@@ -73,6 +73,7 @@ pub fn converter(d: &Diagrama) -> Vec<Tabela> {
                 descricao: t.comentario.clone(),
                 campos,
                 indices,
+                area: String::new(),
             }
         })
         .collect()

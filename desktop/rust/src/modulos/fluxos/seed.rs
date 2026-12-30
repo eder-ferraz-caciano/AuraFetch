@@ -3,9 +3,10 @@
 
 use aylis::db::Db;
 
-use crate::modulos::fluxos::dados::{fluxos, projetos, tabelas};
+use crate::modulos::fluxos::dados::{areas, fluxos, projetos, tabelas};
 use crate::modulos::fluxos::modelo::{
-    Acao, Campo, Fluxo, Indice, Operacao, OperacaoAcao, Passo, Projeto, ProjetoCompleto, Tabela,
+    Acao, Area, Campo, Fluxo, Indice, Operacao, OperacaoAcao, Passo, Projeto, ProjetoCompleto,
+    Tabela,
 };
 
 /// O nome do projeto de exemplo.
@@ -52,6 +53,7 @@ pub fn exemplo() -> ProjetoCompleto {
             descricao: descricao.into(),
             campos,
             indices,
+            area: area_de(nome).into(),
         };
     let tabelas = vec![
         t(
@@ -225,6 +227,27 @@ pub fn exemplo() -> ProjetoCompleto {
             ],
             vec![],
         ),
+        t(
+            10,
+            "auditoria_evento",
+            "Quem mexeu em quê (trilha de auditoria)",
+            vec![
+                c("id", "bigserial", true, false, "", ""),
+                c("usuario_id", "integer", false, false, "usuario", "Quem fez"),
+                c(
+                    "tabela",
+                    "varchar(60)",
+                    false,
+                    false,
+                    "",
+                    "A tabela alterada",
+                ),
+                c("operacao", "char(1)", false, false, "", "I, U ou D"),
+                c("quando", "timestamp", false, false, "", ""),
+                c("dados", "jsonb", false, true, "", "O registro antes/depois"),
+            ],
+            vec![],
+        ),
     ];
     let acoes = vec![
         Acao {
@@ -291,6 +314,7 @@ pub fn exemplo() -> ProjetoCompleto {
                 op("animal", "lote_id", Update),
                 op("movimentacao", "tipo", Insert),
                 op("aplicacao_vacina", "data", Select),
+                op("auditoria_evento", "operacao", Insert),
             ],
         },
         Acao {
@@ -334,6 +358,32 @@ pub fn exemplo() -> ProjetoCompleto {
         tabelas,
         fluxos,
         acoes,
+        areas: vec![
+            area(1, "Cadastros", "#2563EB"),
+            area(2, "Movimentação", "#059669"),
+            area(3, "Auditoria", "#9333EA"),
+        ],
+    }
+}
+
+// A área de cada tabela do exemplo
+fn area_de(tabela: &str) -> &'static str {
+    match tabela {
+        "propriedade" | "lote" | "raca" | "vacina" | "usuario" => "Cadastros",
+        "animal" | "pesagem" | "aplicacao_vacina" | "movimentacao" => "Movimentação",
+        "auditoria_evento" => "Auditoria",
+        _ => "",
+    }
+}
+
+// Uma área do exemplo
+fn area(id: i64, nome: &str, cor: &str) -> Area {
+    Area {
+        id,
+        nome: nome.into(),
+        cor: cor.into(),
+        pai: String::new(),
+        recolhida: false,
     }
 }
 // #endregion
@@ -351,6 +401,9 @@ pub fn semear_se_vazio(db: &Db) -> Result<Option<i64>, String> {
 pub fn gravar(db: &Db, p: &ProjetoCompleto) -> Result<i64, String> {
     db.transaction(|db| -> Result<i64, String> {
         let id = projetos::criar(db, &p.projeto.nome, &p.projeto.descricao)?;
+        for a in &p.areas {
+            areas::criar(db, id, &a.nome, &a.cor, &a.pai)?;
+        }
         for t in &p.tabelas {
             tabelas::criar(db, id, t)?;
         }

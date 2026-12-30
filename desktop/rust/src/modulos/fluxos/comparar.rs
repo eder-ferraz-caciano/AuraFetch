@@ -30,6 +30,18 @@ pub struct TabelaComparada {
     pub nome: String,
     pub estado: Estado,
     pub campos: Vec<CampoComparado>,
+    /// A área antes e depois (iguais: não mudou de área).
+    pub area_antes: String,
+    pub area_depois: String,
+}
+
+impl TabelaComparada {
+    // Mudou de área
+    pub fn mudou_de_area(&self) -> bool {
+        self.estado != Estado::Novo
+            && self.estado != Estado::Removido
+            && self.area_antes != self.area_depois
+    }
 }
 // #endregion
 
@@ -56,6 +68,8 @@ pub fn comparar(
     for d in &depois.tabelas {
         let Some(a) = antes.tabela(&d.nome) else {
             v.push(TabelaComparada {
+                area_antes: String::new(),
+                area_depois: d.area.clone(),
                 nome: d.nome.clone(),
                 estado: Estado::Novo,
                 campos: d
@@ -109,16 +123,20 @@ pub fn comparar(
                 estado: Estado::Removido,
             });
         }
-        let estado =
-            if campos.iter().all(|c| c.estado == Estado::Igual) && a.descricao == d.descricao {
-                Estado::Igual
-            } else {
-                Estado::Alterado
-            };
+        let estado = if campos.iter().all(|c| c.estado == Estado::Igual)
+            && a.descricao == d.descricao
+            && a.area == d.area
+        {
+            Estado::Igual
+        } else {
+            Estado::Alterado
+        };
         v.push(TabelaComparada {
             nome: d.nome.clone(),
             estado,
             campos,
+            area_antes: a.area.clone(),
+            area_depois: d.area.clone(),
         });
     }
     for a in antes
@@ -127,6 +145,8 @@ pub fn comparar(
         .filter(|a| depois.tabela(&a.nome).is_none())
     {
         v.push(TabelaComparada {
+            area_antes: a.area.clone(),
+            area_depois: a.area.clone(),
             nome: a.nome.clone(),
             estado: Estado::Removido,
             campos: a
@@ -141,6 +161,16 @@ pub fn comparar(
         });
     }
     v
+}
+
+// As áreas que a proposta cria (o desenho as marca de verde)
+pub fn areas_novas(antes: &ProjetoCompleto, depois: &ProjetoCompleto) -> Vec<String> {
+    depois
+        .areas
+        .iter()
+        .filter(|a| antes.area(&a.nome).is_none())
+        .map(|a| a.nome.clone())
+        .collect()
 }
 
 // O projeto sobreposto: o de depois, com as tabelas e os campos que saem ainda dentro
@@ -224,6 +254,7 @@ mod testes {
                     pk: true,
                     ..Default::default()
                 }],
+                area: None,
             },
             Mudanca::RemoverCampo {
                 tabela: "animal".into(),

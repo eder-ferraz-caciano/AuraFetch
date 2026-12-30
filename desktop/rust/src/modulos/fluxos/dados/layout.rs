@@ -30,16 +30,16 @@ pub fn ler(db: &Db, projeto: i64, visao: &str) -> Result<Posicoes, String> {
     Ok(mapa)
 }
 
-// Grava as posições da visão inteira (troca as antigas)
+// Grava as posições dadas (troca as desses nós e mantém as outras: com área recolhida ou
+// filtro, os cards escondidos guardam o lugar deles)
 pub fn gravar(db: &Db, projeto: i64, visao: &str, posicoes: &Posicoes) -> Result<(), String> {
     db.transaction(|db| -> Result<(), String> {
-        db.execute("delete from layout where projeto_id = :p and visao = :v", &[("p", &projeto), ("v", &visao)]).map_err(erro)?;
         for (no, (x, y, estilo)) in posicoes {
             if !x.is_finite() || !y.is_finite() {
                 continue;
             }
             db.execute(
-                "insert into layout (projeto_id, visao, no, x, y, estilo) values (:p, :v, :n, :x, :y, :e)",
+                "insert or replace into layout (projeto_id, visao, no, x, y, estilo) values (:p, :v, :n, :x, :y, :e)",
                 &[("p", &projeto), ("v", &visao), ("n", no), ("x", &(*x as f64)), ("y", &(*y as f64)), ("e", estilo)],
             )
             .map_err(erro)?;

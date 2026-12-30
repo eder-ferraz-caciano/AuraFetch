@@ -166,6 +166,12 @@ pub fn aceitar(db: &Db, id: i64) -> Result<(), String> {
                 .map_err(erro)?;
             }
         }
+        // Áreas novas (na ordem: a mãe vem antes da filha)
+        for a in &depois.areas {
+            if projeto.area(&a.nome).is_none() {
+                super::areas::criar(db, projeto.projeto.id, &a.nome, &a.cor, &a.pai)?;
+            }
+        }
         // Tabelas que saíram, que entraram e que mudaram
         for t in &projeto.tabelas {
             if depois.tabela(&t.nome).is_none() {
@@ -177,7 +183,12 @@ pub fn aceitar(db: &Db, id: i64) -> Result<(), String> {
                 None => {
                     tabelas::criar(db, projeto.projeto.id, t)?;
                 }
-                Some(antes) if antes != t => tabelas::salvar(db, projeto.projeto.id, antes.id, t)?,
+                Some(antes) if antes != t => {
+                    tabelas::salvar(db, projeto.projeto.id, antes.id, t)?;
+                    if antes.area != t.area {
+                        super::areas::mover_tabelas(db, projeto.projeto.id, std::slice::from_ref(&t.nome), &t.area)?;
+                    }
+                }
                 _ => {}
             }
         }
@@ -234,7 +245,12 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                 tabela,
                 descricao,
                 campos,
+                area,
             } => {
+                let area = area.clone().unwrap_or_default();
+                if !area.is_empty() && p.area(&area).is_none() {
+                    return Err(erro(format!("a área {area} não existe.")));
+                }
                 tabelas::validar_nome(tabela, "tabela").map_err(erro)?;
                 if p.tabelas
                     .iter()
@@ -269,6 +285,7 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                     descricao: descricao.clone().unwrap_or_default(),
                     campos: campos.clone(),
                     indices: Vec::new(),
+                    area,
                 });
             }
             Mudanca::RemoverTabela { tabela } => {
@@ -347,6 +364,42 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                         }
                     }
                 }
+            }
+            Mudanca::NovaArea { area, cor, pai } => {
+                super::areas::validar_nome(area).map_err(erro)?;
+                let cor = cor.clone().unwrap_or_default();
+                super::areas::validar_cor(&cor).map_err(erro)?;
+                if p.areas
+                    .iter()
+                    .any(|a| a.nome.eq_ignore_ascii_case(area.trim()))
+                {
+                    return Err(erro(format!("a área {area} já existe.")));
+                }
+                let pai = pai.clone().unwrap_or_default();
+                if !pai.is_empty() && p.area(&pai).is_none() {
+                    return Err(erro(format!("a área-mãe {pai} não existe.")));
+                }
+                p.areas.push(crate::modulos::fluxos::modelo::Area {
+                    id: 0,
+                    nome: area.trim().into(),
+                    cor,
+                    pai,
+                    recolhida: false,
+                });
+            }
+            Mudanca::MoverTabela { tabela, area } => {
+                if !area.is_empty() && p.area(area).is_none() {
+                    return Err(erro(format!("a área {area} não existe.")));
+                }
+                let t = p
+                    .tabelas
+                    .iter_mut()
+                    .find(|t| &t.nome == tabela)
+                    .ok_or_else(|| erro(format!("a tabela {tabela} não existe.")))?;
+                if &t.area == area {
+                    return Err(erro(format!("a tabela {tabela} já está nessa área.")));
+                }
+                t.area = area.clone();
             }
         }
     }

@@ -34,13 +34,40 @@ inspira no ChartDB, mas nenhum código dele foi usado (ChartDB é AGPL-3.0).
 | `rust/src/modulos/fluxos/comparar.rs` | comparação de propostas |
 | `rust/src/modulos/fluxos/mcp.rs` | o MCP da ferramenta |
 
+## Áreas
+Retângulos nomeados que agrupam tabelas (como as layers do MySQL Workbench), pensados sobretudo
+para o diagrama de tabelas completo.
+- **Persistência (decisão):** a área é **do projeto** — nome, cor, área-mãe, se está recolhida e
+  quem pertence (`area` + `tabela.area_id`, esquema v2) — porque pertencer a uma área é um fato
+  do modelo, igual em todas as visões, e é o que propostas e MCP mudam. O **retângulo é de cada
+  visão**: fica no `layout` como o nó `r:<id>` com o estilo `largura,altura` (o mesmo lugar das
+  posições dos cards). Sem retângulo gravado, a área abraça os cards dela.
+- **Pertencer:** soltar o card dentro de uma área põe nela (a mais funda que contém o meio do
+  card); soltar fora tira. Na aba Tabelas, a lista mostra as tabelas por área (Ctrl+clique escolhe
+  várias) e "Enviar escolhidas" leva para a área do combo (o card vai para dentro dela no desenho).
+  Área solta dentro de outra vira filha (aninhada); a mãe não pode ser a própria nem uma filha.
+- **Desenho:** fundo translúcido, borda e a faixa do título com o nome e a contagem. Arrasta pelo
+  título (leva junto os cards e as áreas de dentro), o canto de baixo à direita muda o tamanho, a
+  seta recolhe. Recolhida, a área vira um card com o nome e a contagem, e as ligações das tabelas
+  dela passam a apontar para esse card (uma só por par).
+- **Linhas:** continuam sem passar por baixo das tabelas; podem atravessar áreas, mas a faixa do
+  título é obstáculo (nunca fica coberta).
+- **Filtro:** o combo "Todas as áreas / Só: X" mostra só a área X e as filhas (na visão mista,
+  só as ações que tocam essas tabelas).
+- **Propostas:** `nova_area` (`area`, `cor`, `pai`), `mover_tabela` (`tabela`, `area`; vazio tira
+  de área) e `nova_tabela` com `area`. No diff, a área nova tem contorno verde e "(nova)", e a
+  tabela que muda de área fica amarela; o detalhe da proposta diz "área de X: A → B".
+- **Seed:** Cadastros, Movimentação e Auditoria (com a tabela `auditoria_evento`).
+
 ## MCP
 - **Desligado por padrão** (`config.mcp_ligado` no SQLite; a aba MCP da tela liga).
-- **Transporte**: stdio, `aura_fetch --mcp-fluxos` (o executável sai com erro se estiver desligado).
+- **Transporte**: stdio, `aura_fetch --mcp-fluxos [--banco arquivo.db]` (a aba MCP mostra o
+  comando com o arquivo que ela liga; o executável sai com erro se estiver desligado).
   Sem rede; o transporte 127.0.0.1 fica para o servidor geral do AuraFetch.
 - **Ferramentas**: `listar_projetos`, `ler_projeto`, `listar_visoes`, `ler_visao`, `listar_fluxos`,
   `ler_fluxo`, `listar_acoes`, `ler_acao`, `listar_propostas`, `criar_rascunho`, `editar_rascunho`,
-  `propor_mudanca`. Nada é aplicado direto: só a tela aceita. Toda chamada (com o resultado ou o
+  `listar_areas`, `propor_areas` (áreas novas e tabelas que mudam de área, como proposta) e
+  `propor_mudanca`. `ler_visao` aceita `area` (o filtro) e devolve as áreas da visão. Nada é aplicado direto: só a tela aceita. Toda chamada (com o resultado ou o
   erro) vai para a tabela `auditoria`.
 - **Ponto de integração com o servidor MCP geral do AuraFetch** (outra sessão vai criar): use
   `modulos::fluxos::mcp::Nucleo` — `Nucleo::novo(Banco::abrir(&Banco::caminho_padrao()?)?)` e
@@ -63,5 +90,7 @@ inspira no ChartDB, mas nenhum código dele foi usado (ChartDB é AGPL-3.0).
 
 ## QA
 O MCP de QA do app (`--features qa`, `AURAFETCH_QA_TOKEN`) ganhou `qa_fluxos`: estado do
-diagrama e as ações `clicar`, `hover` (no + campo), `sair` e `arrastar` (o canvas não é
-acessível pelos cliques comuns).
+diagrama e as ações `clicar`, `hover` (no + campo), `sair`, `arrastar`, `mover_area`,
+`tamanho_area` e `alternar` (o canvas não é acessível pelos cliques comuns). Com `AURAFETCH_QA`, o
+campo de QA responde os diálogos (o nome num pedido de nome; `sim` confirma), que abrem em janela
+própria fora do alcance do QA.

@@ -12,7 +12,9 @@ use aylis::prelude::*;
 use crate::modulos::fluxos::comparar::Estado;
 use crate::modulos::fluxos::modelo::Operacao;
 use crate::modulos::fluxos::roteamento::Retangulo;
-use crate::modulos::fluxos::visoes::{self, Cena, LINHA, No, TITULO, TipoLigacao, TipoNo};
+use crate::modulos::fluxos::visoes::{
+    self, AREA_TITULO, Cena, LINHA, No, TITULO, TipoLigacao, TipoNo,
+};
 
 // #region Tipos
 /// O que o arrasto em andamento move.
@@ -30,6 +32,30 @@ enum Arrasto {
         aperto: (f32, f32),
         desloc: (f32, f32),
     },
+    /// A área pelo título: leva junto os cards e as áreas de dentro.
+    Area {
+        chave: String,
+        origem: (f32, f32),
+        aperto: (f32, f32),
+        cards: Vec<(String, (f32, f32))>,
+        filhas: Vec<(String, (f32, f32))>,
+        moveu: bool,
+    },
+    /// O canto de baixo à direita da área: muda o tamanho.
+    Tamanho {
+        chave: String,
+        origem: (f32, f32),
+        aperto: (f32, f32),
+        moveu: bool,
+    },
+}
+
+/// A parte da área sob o ponteiro.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ParteArea {
+    Titulo,
+    Alternar,
+    Canto,
 }
 
 /// O que o passo atual destaca: tabela → (campo → operações); campo "" vale a linha toda.
@@ -54,6 +80,8 @@ pub struct CanvasFluxos {
     /// Quando o passo começou (a animação dura ~0,6 s).
     inicio_passo: Option<Instant>,
     marcas: Marcas,
+    /// As áreas que a proposta cria (pelo nome): contorno verde.
+    marcas_areas: Vec<String>,
     /// Um rótulo no canto (Como está / Como vai ficar).
     pub rotulo: String,
     arrasto: Arrasto,
@@ -77,6 +105,7 @@ impl Default for CanvasFluxos {
             no_passo: None,
             inicio_passo: None,
             marcas: Marcas::new(),
+            marcas_areas: Vec::new(),
             rotulo: String::new(),
             arrasto: Arrasto::Nenhum,
         }
@@ -187,6 +216,199 @@ impl CanvasFluxos {
     pub fn animando(&self) -> bool {
         self.inicio_passo
             .is_some_and(|t| t.elapsed().as_secs_f32() < Self::ANIMACAO)
+    }
+
+    // As áreas novas da comparação
+    pub fn marcar_areas(&mut self, nomes: Vec<String>) {
+        self.marcas_areas = nomes;
+    }
+
+    // A área aberta mais funda onde está o meio do card (a que ele pertence ao ser solto)
+    pub fn area_do_no(&self, chave: &str) -> Option<String> {
+        let n = self.cena.no(chave)?;
+        let fora = chave.starts_with("r:").then_some(chave);
+        self.cena
+            .area_em(n.x + n.largura / 2.0, n.y + n.altura / 2.0, fora)
+            .map(|a| a.chave.clone())
+    }
+
+    // A área aberta mais funda onde está o meio da área `chave` (a mãe dela ao ser solta)
+    pub fn mae_da_area(&self, chave: &str) -> Option<String> {
+        let a = self.cena.area(chave)?;
+        self.cena
+            .area_em(a.x + a.largura / 2.0, a.y + AREA_TITULO / 2.0, Some(chave))
+            .map(|m| m.chave.clone())
+    }
+
+    // Move a área (com o que está dentro) para (x, y) — o mesmo que arrastar pelo título
+    pub fn mover_area(&mut self, chave: &str, x: f32, y: f32) -> bool {
+        let Some(a) = self.cena.area(chave).cloned() else {
+            return false;
+        };
+        let (cards, filhas) = self.conteudo_da_area(chave);
+        let dx = ((x - a.x) / 8.0).round() * 8.0;
+        let dy = ((y - a.y) / 8.0).round() * 8.0;
+        self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, dx, dy);
+        visoes::rotear(&mut self.cena);
+        true
+    }
+
+    // Leva os cards para dentro da área `destino` (embaixo do que já está nela, crescendo a
+    // área) ou, sem destino, para fora da área onde estão; devolve se mexeu em algo
+    pub fn levar_para_area(&mut self, chaves: &[String], destino: Option<&str>) -> bool {
+        let mut mexeu = false;
+        for chave in chaves {
+            let Some(n) = self.cena.no(chave).cloned() else {
+                continue;
+            };
+            let (cx, cy) = (n.x + n.largura / 2.0, n.y + n.altura / 2.0);
+            match destino.and_then(|d| self.cena.area(d).cloned()) {
+                Some(a) => {
+                    if self.cena.area_em(cx, cy, None).map(|x| x.chave.as_str())
+                        == Some(a.chave.as_str())
+                    {
+                        continue;
+                    }
+                    let r = a.retangulo();
+                    let fundo = self
+                        .cena
+                        .nos
+                        .iter()
+                        .filter(|o| {
+                            o.chave != *chave
+                                && r.contem_dentro(o.x + o.largura / 2.0, o.y + o.altura / 2.0)
+                        })
+                        .map(|o| o.y + o.altura)
+                        .fold(a.y + AREA_TITULO, f32::max);
+                    let (x, y) = (a.x + visoes::AREA_MARGEM, fundo + visoes::AREA_MARGEM);
+                    if let Some(m) = self.cena.no_mut(chave) {
+                        m.x = x;
+                        m.y = y;
+                    }
+                    if let Some(ar) = self.cena.areas.iter_mut().find(|x| x.chave == a.chave) {
+                        ar.altura = ar.altura.max(y + n.altura + visoes::AREA_MARGEM - ar.y);
+                        ar.largura = ar.largura.max(n.largura + 2.0 * visoes::AREA_MARGEM);
+                    }
+                    mexeu = true;
+                }
+                None if destino.is_none() => {
+                    // A área de fora que contém o card: o card vai para a direita dela
+                    let fora = self
+                        .cena
+                        .areas
+                        .iter()
+                        .filter(|a| a.retangulo().contem_dentro(cx, cy))
+                        .min_by_key(|a| a.nivel)
+                        .cloned();
+                    if let Some(a) = fora {
+                        if let Some(m) = self.cena.no_mut(chave) {
+                            m.x = a.x + a.largura + 40.0;
+                            m.y = a.y;
+                        }
+                        self.acomodar(chave);
+                        mexeu = true;
+                    }
+                }
+                None => {}
+            }
+        }
+        if mexeu {
+            visoes::rotear(&mut self.cena);
+        }
+        mexeu
+    }
+
+    // Muda o tamanho da área (com o mínimo)
+    pub fn redimensionar_area(&mut self, chave: &str, largura: f32, altura: f32) -> bool {
+        let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) else {
+            return false;
+        };
+        a.largura = largura.max(visoes::AREA_MIN.0).min(20000.0);
+        a.altura = altura.max(visoes::AREA_MIN.1).min(20000.0);
+        visoes::rotear(&mut self.cena);
+        true
+    }
+
+    // Os cards (pelo meio) e as áreas filhas que estão dentro da área, com a posição atual
+    fn conteudo_da_area(
+        &self,
+        chave: &str,
+    ) -> (Vec<(String, (f32, f32))>, Vec<(String, (f32, f32))>) {
+        let Some(a) = self.cena.area(chave) else {
+            return (Vec::new(), Vec::new());
+        };
+        let r = a.retangulo();
+        let cards = self
+            .cena
+            .nos
+            .iter()
+            .filter(|n| r.contem_dentro(n.x + n.largura / 2.0, n.y + n.altura / 2.0))
+            .map(|n| (n.chave.clone(), (n.x, n.y)))
+            .collect();
+        let filhas = self
+            .cena
+            .areas
+            .iter()
+            .filter(|f| self.cena.dentro_de(&f.chave, chave))
+            .map(|f| (f.chave.clone(), (f.x, f.y)))
+            .collect();
+        (cards, filhas)
+    }
+
+    // Desloca a área e o conteúdo a partir das posições de origem
+    fn deslocar_area(
+        &mut self,
+        chave: &str,
+        origem: (f32, f32),
+        cards: &[(String, (f32, f32))],
+        filhas: &[(String, (f32, f32))],
+        dx: f32,
+        dy: f32,
+    ) {
+        const LIMITE: f32 = 20000.0;
+        let dx = (origem.0 + dx).clamp(-LIMITE, LIMITE) - origem.0;
+        let dy = (origem.1 + dy).clamp(-LIMITE, LIMITE) - origem.1;
+        if let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) {
+            a.x = origem.0 + dx;
+            a.y = origem.1 + dy;
+        }
+        for (c, (x, y)) in cards {
+            if let Some(n) = self.cena.no_mut(c) {
+                n.x = x + dx;
+                n.y = y + dy;
+            }
+        }
+        for (c, (x, y)) in filhas {
+            if let Some(f) = self.cena.areas.iter_mut().find(|a| &a.chave == c) {
+                f.x = x + dx;
+                f.y = y + dy;
+            }
+        }
+    }
+
+    // A área (a de cima, a mais funda) e a parte dela sob o ponto
+    fn area_alvo(&self, x: f32, y: f32) -> Option<(String, ParteArea)> {
+        let mut areas: Vec<&visoes::AreaCena> = self.cena.areas.iter().collect();
+        areas.sort_by_key(|a| std::cmp::Reverse(a.nivel));
+        for a in areas {
+            let canto = 16.0 / self.zoom.max(0.4);
+            if x >= a.x + a.largura - canto
+                && x <= a.x + a.largura + 2.0
+                && y >= a.y + a.altura - canto
+                && y <= a.y + a.altura + 2.0
+            {
+                return Some((a.chave.clone(), ParteArea::Canto));
+            }
+            if a.titulo().contem_dentro(x, y) {
+                let parte = if x >= a.x + a.largura - 30.0 {
+                    ParteArea::Alternar
+                } else {
+                    ParteArea::Titulo
+                };
+                return Some((a.chave.clone(), parte));
+            }
+        }
+        None
     }
 
     // As marcas da comparação
@@ -335,6 +557,8 @@ impl CanvasFluxos {
             "nos_em_foco": nos_foco,
             "no_do_passo": self.no_passo,
             "destaque": self.destaque.iter().map(|(t, c)| (t.clone(), c.iter().map(|(k, v)| (k.clone(), v.iter().map(|o| o.sigla()).collect::<Vec<_>>())).collect::<std::collections::BTreeMap<_, _>>())).collect::<std::collections::BTreeMap<_, _>>(),
+            "areas": self.cena.areas.iter().map(|a| serde_json::json!({"chave": a.chave, "nome": a.nome, "x": a.x, "y": a.y, "largura": a.largura, "altura": a.altura, "tabelas": a.tabelas, "mae": a.mae, "nivel": a.nivel})).collect::<Vec<_>>(),
+            "marcas_areas": self.marcas_areas,
             "marcas": self.marcas.iter().map(|(t, (e, c))| (t.clone(), serde_json::json!({"tabela": format!("{e:?}"), "campos": c.iter().map(|(k, v)| (k.clone(), format!("{v:?}"))).collect::<std::collections::BTreeMap<_, _>>()}))).collect::<std::collections::BTreeMap<_, _>>(),
             "rotulo": self.rotulo,
         })
@@ -497,7 +721,7 @@ impl Component for CanvasFluxos {
 
     properties! {
         rotulo: String => "Appearance";
-        events: on_select: String, on_moved: String, on_zoom: f64
+        events: on_select: String, on_moved: String, on_zoom: f64, on_area: String
     }
 
     // Fundo pontilhado, ligações, cards, marcas e o rótulo
@@ -553,6 +777,71 @@ impl Component for CanvasFluxos {
         let progresso = self.progresso();
         let encontrados = self.encontrados();
         let mostra_texto = self.zoom >= 0.35;
+
+        // Áreas (atrás de tudo): fundo translúcido, borda, a faixa do título com o nome e a
+        // contagem, a seta de recolher e o canto de mudar o tamanho
+        let mut estilo_area = ctx.text_style();
+        estilo_area.v_align = TextAlign::Center;
+        estilo_area.trimming = aylis::core::text::Trimming::Character;
+        for a in &self.cena.areas {
+            let cor = hex(&a.cor);
+            let caixa = RectF::new(a.x, a.y, a.largura, a.altura);
+            let selecionada = self.selecionado.as_deref() == Some(a.chave.as_str());
+            let nova = self.marcas_areas.contains(&a.nome);
+            canvas.fill_rect(caixa, 12.0, &Brush::Solid(com_alfa(cor, 0.07)));
+            let faixa = RectF::new(a.x, a.y, a.largura, AREA_TITULO);
+            canvas.save();
+            canvas.clip_rect(faixa);
+            canvas.fill_rect(caixa, 12.0, &Brush::Solid(com_alfa(cor, 0.22)));
+            canvas.restore();
+            let (cor_borda, larg) = if nova {
+                (hex("#16A34A"), 3.0)
+            } else if selecionada {
+                (primaria, 2.5)
+            } else {
+                (com_alfa(cor, 0.85), 1.5)
+            };
+            canvas.stroke_rect(caixa, 12.0, &Stroke::new(cor_borda, larg));
+            // O quadradinho da cor e o nome (no texto do tema: legível no claro e no escuro)
+            canvas.fill_rect(
+                RectF::new(a.x + 10.0, a.y + AREA_TITULO / 2.0 - 5.0, 10.0, 10.0),
+                3.0,
+                &Brush::Solid(cor),
+            );
+            estilo_area.font = ctx.font(13.0);
+            estilo_area.font.weight = FontWeight::SemiBold;
+            estilo_area.color = texto;
+            estilo_area.h_align = TextAlign::Leading;
+            let rotulo = if nova {
+                format!("{}  ·  {} tabela(s)  (nova)", a.nome, a.tabelas)
+            } else {
+                format!("{}  ·  {} tabela(s)", a.nome, a.tabelas)
+            };
+            canvas.draw_text(
+                &rotulo,
+                RectF::new(a.x + 26.0, a.y, (a.largura - 62.0).max(20.0), AREA_TITULO),
+                &estilo_area,
+            );
+            // A seta de recolher
+            estilo_area.font = ctx.font(14.0);
+            estilo_area.h_align = TextAlign::Center;
+            estilo_area.color = apagado;
+            canvas.draw_text(
+                "▾",
+                RectF::new(a.x + a.largura - 30.0, a.y, 26.0, AREA_TITULO),
+                &estilo_area,
+            );
+            // O canto de mudar o tamanho: três riscos
+            let (cx, cy) = (a.x + a.largura - 4.0, a.y + a.altura - 4.0);
+            for k in 1..=3 {
+                let d = k as f32 * 4.0;
+                canvas.draw_line(
+                    PointF::new(cx - d, cy),
+                    PointF::new(cx, cy - d),
+                    &Stroke::new(com_alfa(cor, 0.9), 1.2),
+                );
+            }
+        }
 
         // Ligações
         for (i, l) in self.cena.ligacoes.iter().enumerate() {
@@ -676,6 +965,7 @@ impl Component for CanvasFluxos {
                 TipoNo::Tabela(_) => hex("#1E3A5F"),
                 TipoNo::Acao(_) => hex("#6D28D9"),
                 TipoNo::Passo { .. } => hex("#0F766E"),
+                TipoNo::Area(_) => hex("#475569"),
             };
             canvas.save();
             canvas.clip_rect(RectF::new(n.x, n.y, n.largura, TITULO));
@@ -709,9 +999,14 @@ impl Component for CanvasFluxos {
                         _ => {}
                     }
                 }
+                let reserva = if matches!(n.tipo, TipoNo::Area(_)) {
+                    54.0
+                } else {
+                    24.0
+                };
                 canvas.draw_text(
                     &titulo,
-                    RectF::new(n.x + 12.0, n.y, n.largura - 24.0, TITULO),
+                    RectF::new(n.x + 12.0, n.y, n.largura - reserva, TITULO),
                     &estilo,
                 );
                 if marca.is_some_and(|m| m.0 == Estado::Removido) {
@@ -719,6 +1014,25 @@ impl Component for CanvasFluxos {
                         PointF::new(n.x + 10.0, n.y + TITULO / 2.0),
                         PointF::new(n.x + n.largura - 10.0, n.y + TITULO / 2.0),
                         &Stroke::new(hex("#DC2626"), 2.0),
+                    );
+                }
+                // Área recolhida: a seta para abrir e, embaixo, a contagem
+                if matches!(n.tipo, TipoNo::Area(_)) {
+                    estilo.font = ctx.font(14.0);
+                    estilo.h_align = TextAlign::Center;
+                    canvas.draw_text(
+                        "▸",
+                        RectF::new(n.x + n.largura - 30.0, n.y, 26.0, TITULO),
+                        &estilo,
+                    );
+                    estilo.font = ctx.font(12.0);
+                    estilo.font.weight = FontWeight::Normal;
+                    estilo.color = apagado;
+                    estilo.h_align = TextAlign::Leading;
+                    canvas.draw_text(
+                        &n.subtitulo,
+                        RectF::new(n.x + 12.0, n.y + TITULO, n.largura - 24.0, LINHA),
+                        &estilo,
                     );
                 }
             }
@@ -892,6 +1206,16 @@ impl Component for CanvasFluxos {
     fn pointer_down(&mut self, ctx: &mut EventCtx<'_>, e: &PointerEvent) {
         let (px, py) = (e.position.x, e.position.y);
         let (x, y) = self.no_diagrama(px, py);
+        // A seta do card de área recolhida abre a área
+        if e.button == PointerButton::Primary
+            && let Some(n) = self.no_em(x, y)
+            && matches!(n.tipo, TipoNo::Area(_))
+            && y <= n.y + TITULO
+            && x >= n.x + n.largura - 30.0
+        {
+            ctx.fire("on_area", EventArgs::Text(format!("alternar:{}", n.chave)));
+            return;
+        }
         if e.button == PointerButton::Primary
             && let Some(n) = self.no_em(x, y)
         {
@@ -909,6 +1233,49 @@ impl Component for CanvasFluxos {
                 aperto: (x, y),
                 moveu: false,
             };
+            ctx.repaint();
+            return;
+        }
+        // Uma área: a seta recolhe, o título arrasta (com o conteúdo), o canto muda o tamanho
+        if e.button == PointerButton::Primary
+            && let Some((chave, parte)) = self.area_alvo(x, y)
+        {
+            match parte {
+                ParteArea::Alternar => {
+                    ctx.fire("on_area", EventArgs::Text(format!("alternar:{chave}")));
+                }
+                ParteArea::Titulo => {
+                    let origem = self
+                        .cena
+                        .area(&chave)
+                        .map(|a| (a.x, a.y))
+                        .unwrap_or_default();
+                    let (cards, filhas) = self.conteudo_da_area(&chave);
+                    self.selecionado = Some(chave.clone());
+                    ctx.fire("on_select", EventArgs::Text(chave.clone()));
+                    self.arrasto = Arrasto::Area {
+                        chave,
+                        origem,
+                        aperto: (x, y),
+                        cards,
+                        filhas,
+                        moveu: false,
+                    };
+                }
+                ParteArea::Canto => {
+                    let origem = self
+                        .cena
+                        .area(&chave)
+                        .map(|a| (a.largura, a.altura))
+                        .unwrap_or_default();
+                    self.arrasto = Arrasto::Tamanho {
+                        chave,
+                        origem,
+                        aperto: (x, y),
+                        moveu: false,
+                    };
+                }
+            }
             ctx.repaint();
             return;
         }
@@ -950,6 +1317,47 @@ impl Component for CanvasFluxos {
                 self.desloc = (desloc.0 + px - aperto.0, desloc.1 + py - aperto.1);
                 ctx.repaint();
             }
+            Arrasto::Area {
+                chave,
+                origem,
+                aperto,
+                cards,
+                filhas,
+                ..
+            } => {
+                let (x, y) = self.no_diagrama(px, py);
+                let dx = ((x - aperto.0) / 8.0).round() * 8.0;
+                let dy = ((y - aperto.1) / 8.0).round() * 8.0;
+                self.deslocar_area(&chave, origem, &cards, &filhas, dx, dy);
+                visoes::rotear(&mut self.cena);
+                self.arrasto = Arrasto::Area {
+                    chave,
+                    origem,
+                    aperto,
+                    cards,
+                    filhas,
+                    moveu: dx != 0.0 || dy != 0.0,
+                };
+                ctx.repaint();
+            }
+            Arrasto::Tamanho {
+                chave,
+                origem,
+                aperto,
+                ..
+            } => {
+                let (x, y) = self.no_diagrama(px, py);
+                let l = ((origem.0 + x - aperto.0) / 8.0).round() * 8.0;
+                let h = ((origem.1 + y - aperto.1) / 8.0).round() * 8.0;
+                self.redimensionar_area(&chave, l, h);
+                self.arrasto = Arrasto::Tamanho {
+                    chave,
+                    origem,
+                    aperto,
+                    moveu: true,
+                };
+                ctx.repaint();
+            }
             Arrasto::Nenhum => {
                 let (x, y) = self.no_diagrama(px, py);
                 let hover = self.campo_em(x, y);
@@ -957,11 +1365,17 @@ impl Component for CanvasFluxos {
                     self.hover = hover;
                     ctx.repaint();
                 }
-                self.base.set_cursor(if self.no_em(x, y).is_some() {
+                let cursor = if self.no_em(x, y).is_some() {
                     CursorShape::Pointer
                 } else {
-                    CursorShape::Default
-                });
+                    match self.area_alvo(x, y).map(|a| a.1) {
+                        Some(ParteArea::Canto) => CursorShape::ResizeNwSe,
+                        Some(ParteArea::Titulo) => CursorShape::Move,
+                        Some(ParteArea::Alternar) => CursorShape::Pointer,
+                        None => CursorShape::Default,
+                    }
+                };
+                self.base.set_cursor(cursor);
             }
         }
     }
@@ -974,6 +1388,15 @@ impl Component for CanvasFluxos {
             } => {
                 self.acomodar(&chave);
                 visoes::rotear(&mut self.cena);
+                ctx.repaint();
+                ctx.fire("on_moved", EventArgs::Text(chave));
+            }
+            Arrasto::Area {
+                chave, moveu: true, ..
+            }
+            | Arrasto::Tamanho {
+                chave, moveu: true, ..
+            } => {
                 ctx.repaint();
                 ctx.fire("on_moved", EventArgs::Text(chave));
             }
@@ -1089,5 +1512,101 @@ fn ponto_no_caminho(pontos: &[(f32, f32)], t: f32) -> Option<(f32, f32)> {
         falta -= d;
     }
     pontos.last().copied()
+}
+// #endregion
+
+// #region Testes
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::modulos::fluxos::dados::layout::Posicoes;
+    use crate::modulos::fluxos::modelo::Visao;
+    use crate::modulos::fluxos::seed;
+
+    // O canvas com a visão de tabelas do exemplo
+    fn canvas() -> CanvasFluxos {
+        let p = seed::exemplo();
+        let mut c = CanvasFluxos::default();
+        c.definir(visoes::montar(&p, Visao::Tabelas, &Posicoes::new()).unwrap());
+        c
+    }
+
+    #[test]
+    fn mover_a_area_leva_as_tabelas_de_dentro() {
+        let mut c = canvas();
+        let area = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Cadastros")
+            .cloned()
+            .unwrap();
+        let antes: Vec<(String, f32, f32)> = c
+            .cena()
+            .nos
+            .iter()
+            .filter(|n| {
+                area.retangulo()
+                    .contem_dentro(n.x + n.largura / 2.0, n.y + n.altura / 2.0)
+            })
+            .map(|n| (n.chave.clone(), n.x, n.y))
+            .collect();
+        assert_eq!(antes.len(), 5);
+        assert!(c.mover_area(&area.chave, area.x + 400.0, area.y + 800.0));
+        for (chave, x, y) in antes {
+            let n = c.cena().no(&chave).unwrap();
+            assert_eq!((n.x - x, n.y - y), (400.0, 800.0), "{chave} não foi junto");
+            assert_eq!(c.area_do_no(&chave).as_deref(), Some(area.chave.as_str()));
+        }
+        // As outras áreas ficaram onde estavam
+        let outra = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Auditoria")
+            .unwrap();
+        assert!(!area.retangulo().contem_dentro(outra.x + 1.0, outra.y + 1.0) || outra.x != area.x);
+    }
+
+    #[test]
+    fn soltar_fora_tira_da_area_e_soltar_dentro_poe() {
+        let mut c = canvas();
+        let cad = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Cadastros")
+            .cloned()
+            .unwrap();
+        // A Auditoria vai para um canto vazio e cresce (cabe mais card)
+        let chave_aud = c
+            .cena()
+            .areas
+            .iter()
+            .find(|a| a.nome == "Auditoria")
+            .unwrap()
+            .chave
+            .clone();
+        assert!(c.mover_area(&chave_aud, -4000.0, -4000.0));
+        let aud = c.cena().area(&chave_aud).cloned().unwrap();
+        c.redimensionar_area(&chave_aud, aud.largura + 300.0, aud.altura + 500.0);
+        let aud = c.cena().area(&chave_aud).cloned().unwrap();
+        assert_eq!(c.area_do_no("t:raca").as_deref(), Some(cad.chave.as_str()));
+        // Longe de todas as áreas
+        assert!(c.mover("t:raca", -5000.0, -5000.0));
+        assert_eq!(c.area_do_no("t:raca"), None);
+        // Para dentro da Auditoria, na parte que cresceu
+        assert!(c.mover(
+            "t:raca",
+            aud.x + visoes::AREA_MARGEM,
+            aud.y + aud.altura - 200.0
+        ));
+        assert_eq!(c.area_do_no("t:raca").as_deref(), Some(aud.chave.as_str()));
+        // Levar para dentro de uma área pela lista põe o card dentro dela
+        assert!(c.levar_para_area(&["t:lote".into()], Some(&aud.chave)));
+        assert_eq!(c.area_do_no("t:lote").as_deref(), Some(aud.chave.as_str()));
+        assert!(c.levar_para_area(&["t:lote".into()], None));
+        assert_eq!(c.area_do_no("t:lote"), None);
+    }
 }
 // #endregion
