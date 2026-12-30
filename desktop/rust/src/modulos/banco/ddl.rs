@@ -2478,7 +2478,10 @@ impl Contexto<'_> {
                         let v = valor_de_enum(self.diagrama, &c.tipo, padrao).unwrap_or_default();
                         seguro::expressao(&texto_mysql(&v), dialeto, seguro::Uso::Padrao).map(Some)
                     }
-                    Dialeto::Mysql if tem_fuso(&tirar_casts(padrao)) => Err(
+                    Dialeto::Mysql if data_zero(&tirar_casts(padrao)) => Err(
+                        "a data zero não vale no MySQL 8 com o sql_mode padrão (NO_ZERO_DATE, NO_ZERO_IN_DATE)".to_string(),
+                    ),
+                    Dialeto::Mysql if tem_fuso(&c.tipo, &tirar_casts(padrao)) => Err(
                         "o DEFAULT tem fuso horário, que o MySQL não guarda; defina o valor na hora da sessão".to_string(),
                     ),
                     Dialeto::Mysql => {
@@ -3924,7 +3927,7 @@ fn padrao_postgres(padrao: &str, tipo_pg: &str) -> Option<String> {
     let tipo = tipo_pg.to_lowercase();
     // A data zero do MySQL ('0000-00-00', com ou sem hora) não existe no Postgres: fica sem
     // default (avisado por quem chama)
-    if DATA_ZERO.as_ref().is_ok_and(|r| r.is_match(p)) {
+    if data_zero(p) {
         return None;
     }
     // JSON_OBJECT/JSON_ARRAY do MySQL: os do jsonb no Postgres (o leitor confere depois)
@@ -4412,18 +4415,37 @@ fn precisao_tempo(base: &str) -> u32 {
         .unwrap_or(6)
 }
 
-// O texto de data/hora traz fuso (`+03`, `-0300`, `Z`, ` UTC`)
-fn tem_fuso(v: &str) -> bool {
-    COM_FUSO.as_ref().is_ok_and(|r| r.is_match(v.trim()))
+// O literal de data/hora traz fuso (`+03`, `-0300`, `Z`, ` UTC`) depois da hora: só num campo
+// de hora (timestamp, datetime, time); a data comum e o texto ('Luiz', 'A1-20') não
+fn tem_fuso(tipo: &str, v: &str) -> bool {
+    tipo.to_lowercase().contains("time") && COM_FUSO.as_ref().is_ok_and(|r| r.is_match(v.trim()))
+}
+
+/// A data zero do MySQL, inteira ou em parte ('0000-00-00', '2020-00-00', '0000-01-01'):
+/// não existe no Postgres e o MySQL 8 a recusa com o sql_mode padrão.
+fn data_zero(v: &str) -> bool {
+    DATA_ZERO
+        .as_ref()
+        .ok()
+        .and_then(|r| r.captures(v.trim()))
+        .is_some_and(|c| {
+            ["a", "m", "d"].iter().any(|g| {
+                c.name(g)
+                    .is_some_and(|x| x.as_str().bytes().all(|b| b == b'0'))
+            })
+        })
 }
 
 // As expressões regulares, compiladas uma vez (por campo, com milhares de tabelas, pesava)
 type Expressao = std::sync::LazyLock<Result<regex::Regex, regex::Error>>;
 static COM_FUSO: Expressao = std::sync::LazyLock::new(|| {
-    regex::Regex::new(r"(?i)^'.*(\d([+-]\d{2}(:?\d{2})?)|z| utc| gmt)'$")
+    regex::Regex::new(
+        r"(?i)^'(\d{4}-\d{2}-\d{2}[ t])?\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*([+-]\d{2}(:?\d{2})?|z|utc|gmt)'$",
+    )
 });
-static DATA_ZERO: Expressao =
-    std::sync::LazyLock::new(|| regex::Regex::new(r"^'0000-00-00( 00:00:00(\.0+)?)?'$"));
+static DATA_ZERO: Expressao = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^'(?P<a>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})( \d{2}:\d{2}:\d{2}(\.\d+)?)?'$")
+});
 static COM_INTERVALO: Expressao = std::sync::LazyLock::new(|| {
     regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]|/")
 });
@@ -4816,6 +4838,70 @@ mod testes {
 
     // QA r18: a data zero do MySQL fica sem default no Postgres, com aviso; reservadas e nomes
     // acima de 64 caracteres
+    // QA r19: só o literal de hora com fuso é recusado; data, 'Luiz' e 'A1-20' ficam. A data
+    // zero, inteira ou em parte, sai sem default nos dois destinos, avisada
+    #[test]
+    fn fuso_so_em_hora_e_data_zero_parcial() {
+        assert!(tem_fuso("timestamptz", "'2020-01-01 10:00:00+03'"));
+        assert!(tem_fuso("timestamp", "'2020-01-01T10:00Z'"));
+        assert!(tem_fuso("time with time zone", "'10:00:00 UTC'"));
+        for (t, v) in [
+            ("date", "'2020-01-01'"),
+            ("text", "'Luiz'"),
+            ("varchar(20)", "'A1-20'"),
+            ("text", "'11 9999-0000'"),
+            ("timestamp", "'2020-01-01 10:00:00'"),
+            ("text", "'2020-01-01 10:00:00+03'"),
+        ] {
+            assert!(!tem_fuso(t, v), "{t} {v}");
+        }
+        for v in [
+            "'0000-00-00'",
+            "'2020-00-00'",
+            "'0000-01-01'",
+            "'2020-01-00 00:00:00'",
+        ] {
+            assert!(data_zero(v), "{v}");
+        }
+        assert!(!data_zero("'2020-01-01'") && !data_zero("'Luiz'"));
+        let mut d = exemplo();
+        d.origem = "mysql".into();
+        for (n, tipo, v) in [
+            ("d0", "date", "'2020-01-01'"),
+            ("d3", "date", "'2020-00-00'"),
+            ("d4", "date", "'0000-01-01'"),
+            ("fim", "datetime", "'0000-00-00 00:00:00'"),
+            ("nome", "varchar(20)", "'Luiz'"),
+            ("cod", "varchar(20)", "'A1-20'"),
+        ] {
+            d.tabelas[0].colunas.push(Coluna {
+                nome: n.into(),
+                tipo: tipo.into(),
+                nulo: true,
+                padrao: v.into(),
+                ..Default::default()
+            });
+        }
+        for dialeto in [Dialeto::Mysql, Dialeto::Postgres] {
+            let sql = gerar(&d, dialeto);
+            for v in ["'2020-01-01'", "'Luiz'", "'A1-20'"] {
+                assert!(sql.contains(&format!("DEFAULT {v}")), "{v}: {sql}");
+            }
+            for v in ["'2020-00-00'", "'0000-01-01'", "'0000-00-00 00:00:00'"] {
+                let fora: String = sql
+                    .lines()
+                    .filter(|l| !l.starts_with("--"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .replace(&format!("/* DEFAULT {v}"), "")
+                    .replace(&format!("): {v}"), "");
+                assert!(!fora.contains(&format!(" DEFAULT {v}")), "{v}: {sql}");
+            }
+            assert!(!sql.contains("fuso"), "{sql}");
+            assert!(sql.contains("d3:") && sql.contains("fim:"), "{sql}");
+        }
+    }
+
     #[test]
     fn data_zero_reservadas_e_nome_longo_no_mysql() {
         let mut d = exemplo();

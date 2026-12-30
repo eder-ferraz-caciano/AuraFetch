@@ -155,6 +155,8 @@ CREATE MATERIALIZED VIEW mv_tudo AS SELECT id FROM fazenda;
 CREATE STATISTICS st_tudo (ndistinct) ON id, big FROM cst;
 -- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
 CREATE TABLE "true" ("do" int PRIMARY KEY, "analyse" int, "window" int, "lateral" int, "system" int, "rank" int, "true" int);
+-- r19: defaults literais que parecem fuso (data, texto terminado em z, telefone)
+CREATE TABLE lit (id int PRIMARY KEY, d date DEFAULT '2020-01-01', n varchar(20) DEFAULT 'Luiz', cod varchar(20) DEFAULT 'A1-20', tel text DEFAULT '11 9999-0000', h timestamp DEFAULT '2020-01-01 10:00:00');
 "#,
     include_str!("dados/injecao_pg.sql")
 );
@@ -233,6 +235,11 @@ CREATE PROCEDURE pr_tudo() SELECT 1;
 CREATE TABLE inv (id int PRIMARY KEY, q int, e varchar(20) DEFAULT 'ok 🚀', KEY ix_inv (q) INVISIBLE);
 -- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
 CREATE TABLE `true` (`do` int PRIMARY KEY, `analyse` int, `window` int, `lateral` int, `system` int, `rank` int, `user` int);
+-- r19: defaults literais que parecem fuso (data, texto terminado em z, telefone) e a data zero
+CREATE TABLE lit (id int PRIMARY KEY, d date DEFAULT '2020-01-01', n varchar(20) DEFAULT 'Luiz', cod varchar(20) DEFAULT 'A1-20', tel varchar(20) DEFAULT '11 9999-0000', h datetime DEFAULT '2020-01-01 10:00:00');
+SET SESSION sql_mode = '';
+CREATE TABLE dz (id int PRIMARY KEY, d0 date DEFAULT '0000-00-00', d3 date NOT NULL DEFAULT '2020-00-00', d4 date DEFAULT '0000-01-01', fim datetime DEFAULT '0000-00-00 00:00:00');
+SET SESSION sql_mode = DEFAULT;
 "#,
     include_str!("dados/injecao_my.sql")
 );

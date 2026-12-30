@@ -350,6 +350,14 @@ fn conferir_comandos(fichas: &[Pedaco], sql: &str, mysql: bool) -> Result<(), St
     Ok(())
 }
 
+// A recusa de dois nomes que o corte de 63 bytes do Postgres deixa iguais
+fn colisao(cortado: &str, originais: &[String]) -> String {
+    format!(
+        "o .sql foi recusado: os nomes {} ficam iguais depois do corte de 63 bytes do Postgres ({cortado}), e o Postgres recusaria o arquivo. Encurte um deles e importe de novo.",
+        originais.join(" e ")
+    )
+}
+
 // Por que o .sql sem banco declarado lê diferente no MySQL e no Postgres, dito pelo que ele tem
 fn motivo_ambiguo(sql: &str) -> String {
     let causa = if sql.contains("\\'") {
@@ -422,6 +430,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     conferir_comandos(&fichas, &sem_meta, mysql)?;
     // O Postgres corta o nome em 63 bytes já na leitura (o NOTICE "will be truncated"): o
     // nome maior fica como o banco o guardaria
+    // Os nomes diferentes que ficam iguais depois do corte (o cortado → os originais)
+    let mut colisoes: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     if !mysql {
         let mut cortados = Vec::new();
         for f in &mut fichas {
@@ -433,9 +443,15 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     fim -= 1;
                 }
                 cortados.push(w.clone());
+                let original = w.clone();
                 w.truncate(fim);
+                let lista = colisoes.entry(w.clone()).or_default();
+                if !lista.contains(&original) {
+                    lista.push(original);
+                }
             }
         }
+        colisoes.retain(|_, l| l.len() > 1);
         if !cortados.is_empty() {
             cortados.sort();
             cortados.dedup();
@@ -473,7 +489,15 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             | ["CREATE", "TEMP", "TABLE", ..]
             | ["CREATE", "UNLOGGED", "TABLE", ..] => {
                 let antes_tabelas = diagrama.tabelas.last().map(|t| t.id());
+                let ja_havia: Vec<String> =
+                    diagrama.tabelas.iter().map(|t| t.nome.clone()).collect();
                 criar_tabela(comando, &mut diagrama)?;
+                if let Some(t) = diagrama.tabelas.last()
+                    && ja_havia.contains(&t.nome)
+                    && let Some(l) = colisoes.get(&t.nome)
+                {
+                    return Err(colisao(&t.nome, l));
+                }
                 let nova = diagrama
                     .tabelas
                     .last()
@@ -641,6 +665,16 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     }
     if diagrama.tabelas.is_empty() {
         return Err("o arquivo não tem nenhum CREATE TABLE.".into());
+    }
+    // Dois campos da mesma tabela que o corte deixou iguais
+    for t in &diagrama.tabelas {
+        for (i, c) in t.colunas.iter().enumerate() {
+            if t.colunas[..i].iter().any(|o| o.nome == c.nome)
+                && let Some(l) = colisoes.get(&c.nome)
+            {
+                return Err(colisao(&c.nome, l));
+            }
+        }
     }
     resolver_referencias(&mut diagrama);
     let mut soltas: Vec<String> = Vec::new();
@@ -2848,8 +2882,15 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
             while i < c.len() && c[i] != '\n' {
                 i += 1;
             }
+        } else if ch == '*' && c.get(i + 1) == Some(&'/') && c.get(i + 2) != Some(&'*') {
+            // Um `*/` fora de comentário: os dois bancos dão erro de sintaxe
+            let linha = c[..i].iter().filter(|x| **x == '\n').count() + 1;
+            return Err(format!(
+                "o .sql tem um */ solto na linha {linha}, fora de um comentário (o banco daria erro de sintaxe)."
+            ));
         } else if ch == '/' && c.get(i + 1) == Some(&'*') {
             // No Postgres o comentário aninha (`/* a /* b */ c */` é um só); no MySQL não
+            let inicio = i;
             i += 2;
             let mut nivel = 1;
             while i + 1 < c.len() && nivel > 0 {
@@ -2865,7 +2906,10 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
                 }
             }
             if nivel > 0 {
-                i = c.len();
+                let linha = c[..inicio].iter().filter(|x| **x == '\n').count() + 1;
+                return Err(format!(
+                    "o .sql tem um comentário /* que não fecha, aberto na linha {linha}: o resto do arquivo ficaria dentro dele."
+                ));
             }
         } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
             let escape = ch == 'E' || mysql;
@@ -3030,6 +3074,49 @@ mod testes {
 
     // `/*!NNNNN */` acima da 8.4 ou começando com vírgula é ignorado (avisado); o DELIMITER
     // `;;` com um CREATE TABLE comum mantém a tabela (QA r17)
+    // QA r19: comentário sem fechar e `*/` solto dizem o que é; nomes que o corte de 63 bytes
+    // junta são recusados
+    #[test]
+    fn comentario_sem_fechar_solto_e_colisao_do_corte() {
+        let e = importar("/* nunca fecha /* x */\nCREATE TABLE z4 (id int);\n", "n3")
+            .err()
+            .unwrap_or_default();
+        assert!(e.contains("não fecha") && e.contains("linha 1"), "{e}");
+        let e = importar("/* a */ */ CREATE TABLE z5 (id int);\n", "n4")
+            .err()
+            .unwrap_or_default();
+        assert!(e.contains("*/ solto"), "{e}");
+        assert!(importar("CREATE TABLE m (a int CHECK (a*/*x*/2 > 0));\n", "ok").is_ok());
+        let (c1, c2) = (
+            format!("{}1", "c".repeat(70)),
+            format!("{}2", "c".repeat(70)),
+        );
+        let sql = format!(
+            "CREATE TABLE a (id serial);\nCREATE TABLE {c1} (id int);\nCREATE TABLE {c2} (id int);\n"
+        );
+        let e = importar(&sql, "lim").err().unwrap_or_default();
+        assert!(
+            e.contains("ficam iguais") && e.contains(&c1) && e.contains(&c2),
+            "{e}"
+        );
+        let sql = format!(
+            "CREATE TABLE t (id serial, {} int, {} int);\n",
+            "z".repeat(65),
+            "z".repeat(66)
+        );
+        assert!(
+            importar(&sql, "lim2")
+                .err()
+                .unwrap_or_default()
+                .contains("ficam iguais")
+        );
+        // O mesmo nome longo usado duas vezes (tabela e a FK para ela) não é colisão
+        let sql = format!(
+            "CREATE TABLE {c1} (id serial PRIMARY KEY);\nCREATE TABLE f (r int REFERENCES {c1}(id));\n"
+        );
+        assert!(importar(&sql, "ok2").is_ok());
+    }
+
     // Gerador r18: COMMENT ON e DO $$ dizem que é Postgres (a barra no texto não é escape)
     #[test]
     fn comment_on_e_do_sao_postgres() {

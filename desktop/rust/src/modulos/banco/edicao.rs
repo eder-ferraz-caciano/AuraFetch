@@ -199,6 +199,15 @@ fn aplicar_em(
     if tabela_nome.is_empty() {
         return Err(invalido());
     }
+    // O mesmo limite dos campos (o MySQL recusa acima de 64 caracteres)
+    for (oque, n) in [("da tabela", &tabela_nome), ("do schema", &schema)] {
+        if n.chars().count() > 64 {
+            return Err(format!(
+                "o nome {oque} tem {} caracteres; o limite do banco é 64.",
+                n.chars().count()
+            ));
+        }
+    }
     let mut colunas = Vec::new();
     let mut refs = Vec::new();
     let mut linhas_dos_campos = Vec::new();
@@ -1875,6 +1884,15 @@ mod testes {
             texto.starts_with("situação tipo_animal"),
             "sem aspas: {texto}"
         );
+    }
+
+    // QA r19: o nome da tabela tem o mesmo limite de 64 caracteres que o do campo
+    #[test]
+    fn nome_de_tabela_ate_64() {
+        let mut d = Diagrama::default();
+        let e = aplicar(&mut d, None, &"n".repeat(300), "id int").unwrap_err();
+        assert!(e.contains("da tabela tem 300 caracteres"), "{e}");
+        assert!(aplicar(&mut d, None, &"n".repeat(64), "id int").is_ok());
     }
 
     // QA r18: "a expressão calculada foi recusada" (feminino)
