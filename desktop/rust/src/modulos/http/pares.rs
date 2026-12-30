@@ -121,7 +121,7 @@ pub fn escrever_form(campos: &[CampoForm]) -> String {
             let valor = match (&c.tipo[..], &c.file_info) {
                 ("file", Some(a)) => format!("@{}", a.path),
                 // Texto que começa com @ vai escapado, para não virar arquivo ao reler
-                _ if c.value.starts_with('@') => format!("\\{}", c.value),
+                _ if c.value.trim_start().starts_with('@') => format!("\\{}", c.value.trim_start()),
                 _ => c.value.clone(),
             };
             linha(&c.key, &valor, " = ", c.enabled, "")

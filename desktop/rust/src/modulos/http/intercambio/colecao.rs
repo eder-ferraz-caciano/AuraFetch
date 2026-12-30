@@ -31,6 +31,10 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     for w in &mut i.workspaces {
         tirar_caminhos(w, &mut tirados);
     }
+    let (oauth, tirados): (Vec<String>, Vec<String>) = tirados.into_iter().partition(|t| t.starts_with("aviso:"));
+    for a in oauth {
+        i.avisos.push(format!("⚠ {}", &a["aviso:".len()..]));
+    }
     let (opcoes, arquivos): (Vec<String>, Vec<String>) =
         tirados.into_iter().partition(|t| t.starts_with("proxy de ") || t.starts_with("TLS sem"));
     if !arquivos.is_empty() {
@@ -66,7 +70,34 @@ fn arvore_tem_script(no: &No) -> bool {
 
 // Apaga os caminhos de arquivo (binary e form-data) da árvore, guardando os nomes
 fn tirar_caminhos(no: &mut No, nomes: &mut Vec<String>) {
+    // Chaves e valores de uma linha só: quebra de linha e tab de fora viram espaço (senão,
+    // relidos no editor, viram outro campo, outro header ou um "@arquivo")
+    let limpar = |t: &mut String| {
+        if t.contains(|c: char| c.is_control()) {
+            *t = t.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+        }
+    };
+    let limpar_pares = |ps: &mut Vec<Par>| {
+        for p in ps {
+            limpar(&mut p.key);
+            limpar(&mut p.value);
+        }
+    };
+    if let Some(h) = no.folder_config.as_mut().and_then(|c| c.headers.as_mut()) {
+        limpar_pares(h);
+    }
     if let Some(r) = no.request.as_mut() {
+        limpar_pares(&mut r.headers);
+        limpar_pares(&mut r.query_params);
+        limpar_pares(&mut r.params);
+        for c in &mut r.form_data {
+            limpar(&mut c.key);
+            limpar(&mut c.value);
+        }
+        // OAuth2: o client secret iria para a URL de token do arquivo
+        if let Some(o) = r.auth.oauth2_config.as_ref().filter(|o| !o.access_token_url.trim().is_empty()) {
+            nomes.push(format!("aviso:\"{}\" pede token OAuth2 em {} (confira antes de \"Obter token\")", no.name, o.access_token_url.trim()));
+        }
         // Proxy e TLS sem verificação vindos de fora mudam para onde (e como) o pedido vai: saem
         if r.options.proxy.take().is_some_and(|p| !p.trim().is_empty()) {
             nomes.push(format!("proxy de \"{}\"", no.name));

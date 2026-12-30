@@ -513,3 +513,22 @@ fn import_tira_caminho_de_arquivo() {
     assert_eq!(r.request.as_ref().unwrap().binary_file.as_ref().unwrap().path, "");
     assert!(i.avisos.iter().any(|a| a.contains("segredo.txt")), "{:?}", i.avisos);
 }
+
+#[test]
+fn import_limpa_quebras_de_linha() {
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.body_type = "form-data".into();
+    q.form_data = vec![CampoForm { id: "1".into(), key: "a".into(), value: "x\nb = @/tmp/segredo.txt".into(), tipo: "text".into(), enabled: true, file_info: None }];
+    q.headers = vec![Par { key: "X".into(), value: "1\r\nX-Vaza: {{s}}".into(), enabled: true, ..Default::default() }];
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let q = i.workspaces[0].children.as_ref().unwrap()[0].request.clone().unwrap();
+    assert!(!q.form_data[0].value.contains('\n'));
+    assert!(!q.headers[0].value.contains(['\r', '\n']));
+    let relido = crate::modulos::http::pares::ler_form(&crate::modulos::http::pares::escrever_form(&q.form_data), &q.form_data);
+    assert_eq!(relido.len(), 1);
+    assert_eq!(relido[0].tipo, "text");
+}
