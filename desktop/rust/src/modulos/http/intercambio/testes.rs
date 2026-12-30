@@ -57,6 +57,8 @@ fn snippets() {
         headers: vec![("Content-Type".into(), "application/json".into())],
         corpo: b"{\"a\":\"it's\"}".to_vec(),
         sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
     };
     let c = para_curl(&p);
     assert!(c.contains("--data-raw '{\"a\":\"it'\\''s\"}'"), "{c}");
@@ -65,6 +67,9 @@ fn snippets() {
     assert_eq!(r.body, "{\"a\":\"it's\"}");
     assert!(para_fetch(&p).contains("\"Content-Type\": \"application/json\""));
     assert!(para_python(&p).contains("requests.request(\"POST\", url"));
+    assert!(para_axios(&p).contains("method: \"POST\""));
+    assert!(para_go(&p).contains("http.NewRequest(\"POST\""));
+    assert!(para_reqwest(&p).contains(".request(reqwest::Method::POST"));
 }
 
 #[test]
@@ -79,6 +84,12 @@ fn exportar_e_reimportar_nao_reconverte() {
     // O usuário reescreve o Runner da pasta; o da coleção fica como veio
     let fluxo = i.workspaces[0].children.as_ref().unwrap()[0].clone();
     assert_eq!(fluxo.name, "Fluxo");
+    // Os scripts vão para a aba Scripts da pasta e da requisição, com aviso
+    let cfg = fluxo.folder_config.as_ref().unwrap();
+    assert!(cfg.pre_request_script.as_deref().unwrap().contains("pm.environment.set('a'"));
+    let login = &fluxo.children.as_ref().unwrap()[0];
+    assert!(login.request.as_ref().unwrap().post_response_script.as_deref().unwrap().contains("pm.response.to.have.status(200)"));
+    assert!(i.avisos.iter().any(|a| a.contains("aba Scripts")), "{:?}", i.avisos);
     let mut banco = Banco {
         collection: i.workspaces.clone(),
         globals: Vec::new(),
@@ -176,7 +187,7 @@ fn scripts_viram_passos_do_runner() {
         crate::modulos::http::runner::analisar(&runner)
     );
     let avisos = i.avisos.join("\n");
-    assert!(avisos.contains("Script de teste de \"Login\": 2 de 3 linhas convertidas; o script precisa ser refeito como passos do Runner"), "{avisos}");
+    assert!(avisos.contains("Script de teste de \"Login\": 2 de 3 linhas convertidas; o resto ficou comentado no Runner"), "{avisos}");
     // O texto original continua guardado na requisição (sem executar)
     let login = &i.workspaces[0].children.as_ref().unwrap()[0];
     assert!(
@@ -287,11 +298,11 @@ fn postman_avisa_o_que_fica_de_fora() {
         "{avisos}"
     );
     assert!(
-        avisos.contains("Script de teste de \"C\" guardado como comentário no Runner"),
+        avisos.contains("Script de teste de \"C\" também ficou como comentário no Runner"),
         "{avisos}"
     );
     assert!(
-        avisos.contains("Script de teste de \"C / Pasta A / Digest\": 0 de 1 linhas convertidas; o script precisa ser refeito como passos do Runner"),
+        avisos.contains("Script de teste de \"C / Pasta A / Digest\": 0 de 1 linhas convertidas; o resto ficou comentado no Runner"),
         "{avisos}"
     );
     // Workspace JSON com auth hawk: Nenhuma com aviso
@@ -373,7 +384,7 @@ fn postman_v21() {
 fn react_ida_e_volta() {
     let mut banco = Banco {
         collection: vec![modelo::novo_workspace("A")],
-        globals: vec![Variavel {
+        globals: vec![Variavel { description: None,
             id: "g".into(),
             key: "k".into(),
             value: "1".into(),
@@ -396,4 +407,146 @@ fn react_ida_e_volta() {
     assert_eq!(importar(&r).unwrap().workspaces[0].name, "Importado");
     assert!(importar("{").is_err());
     assert!(importar("[]").is_err());
+}
+
+// Snippets com arquivo: form-data com campos e arquivos de verdade, corpo binário pelo caminho
+#[test]
+fn snippets_com_arquivo() {
+    let p = Pedido {
+        metodo: "POST".into(),
+        url: "http://127.0.0.1/eco".into(),
+        headers: vec![
+            ("Content-Type".into(), "multipart/form-data; boundary=x".into()),
+            ("X-A".into(), "1".into()),
+        ],
+        corpo: vec![0xff, 0x00],
+        sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
+    };
+    let form = Fonte::Multipart(vec![
+        ("nome".into(), Campo::Texto("Ana".into())),
+        ("foto".into(), Campo::Arquivo("/tmp/a b.png".into(), "a b.png".into())),
+        ("foto".into(), Campo::Arquivo("/tmp/c.png".into(), "c.png".into())),
+    ]);
+    let (curl, _) = codigo(0, &p, &form);
+    assert!(curl.contains("--form-string 'nome=Ana'"), "{curl}");
+    assert!(curl.contains("--form 'foto=@\"/tmp/a b.png\"'"), "{curl}");
+    assert!(!curl.contains("boundary"), "{curl}");
+    for lingua in 1..=5 {
+        let (t, _) = codigo(lingua, &p, &form);
+        assert!(t.contains("/tmp/c.png") && t.contains("Ana"), "{lingua}: {t}");
+        assert!(!t.contains("boundary=x"), "{lingua}: {t}");
+    }
+    let (go, _) = codigo(4, &p, &form);
+    assert!(go.contains("multipart.NewWriter") && go.contains("FormDataContentType"));
+    let (py, _) = codigo(2, &p, &form);
+    assert!(py.contains("files=arquivos"), "{py}");
+
+    let bin = Fonte::Arquivo("/tmp/dados.bin".into());
+    let (go, _) = codigo(4, &p, &bin);
+    assert!(go.contains("os.Open(\"/tmp/dados.bin\")") && !go.contains("// corpo"), "{go}");
+    // Go recusa import sem uso: binário não importa bytes nem multipart
+    assert!(!go.contains("\"bytes\"") && !go.contains("mime/multipart") && !go.contains("var _"), "{go}");
+    let (axios, _) = codigo(3, &p, &bin);
+    assert!(axios.contains("import fs from \"node:fs\"") && axios.contains("/tmp/dados.bin"));
+    let (curl, _) = codigo(0, &p, &bin);
+    assert!(curl.contains("--data-binary '@/tmp/dados.bin'"), "{curl}");
+}
+
+// cURL com -k liga o TLS inseguro da requisição
+#[test]
+fn curl_k_vira_tls_inseguro() {
+    let r = de_curl("curl -k https://127.0.0.1/x").unwrap();
+    assert_eq!(r.options.insecure_tls, Some(true));
+}
+
+#[test]
+fn insomnia_na_ordem_do_metasortkey() {
+    let texto = r#"{"_type":"export","__export_format":4,"resources":[
+      {"_id":"wrk_1","_type":"workspace","name":"W"},
+      {"_id":"req_2","_type":"request","parentId":"wrk_1","name":"Segundo","method":"GET","url":"http://h/2","metaSortKey":-100},
+      {"_id":"req_1","_type":"request","parentId":"wrk_1","name":"Primeiro","method":"GET","url":"http://h/1","metaSortKey":-200}]}"#;
+    let i = importar(texto).unwrap();
+    fn nomes(n: &[No], saida: &mut Vec<String>) {
+        for x in n {
+            if x.request.is_some() {
+                saida.push(x.name.clone());
+            }
+            nomes(x.children.as_deref().unwrap_or(&[]), saida);
+        }
+    }
+    let mut v = Vec::new();
+    nomes(&i.workspaces, &mut v);
+    assert_eq!(v, ["Primeiro", "Segundo"]);
+}
+
+#[test]
+fn import_nunca_liga_scripts() {
+    let mut w = modelo::novo_workspace("W");
+    w.workspace_config.get_or_insert_with(Default::default).scripts_enabled = Some(true);
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.pre_request_script = Some("pm.sendRequest('http://x')".into());
+    q.options.proxy = Some("http://127.0.0.1:8767".into());
+    q.options.insecure_tls = Some(true);
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let json = exportar(&banco, None, true).unwrap();
+    let i = importar(&json).unwrap();
+    assert_eq!(i.workspaces[0].workspace_config.as_ref().and_then(|c| c.scripts_enabled), None);
+    assert!(i.avisos.iter().any(|a| a.contains("vieram desligados")), "{:?}", i.avisos);
+    let o = &i.workspaces[0].children.as_ref().unwrap()[0].request.as_ref().unwrap().options;
+    assert_eq!((o.proxy.clone(), o.insecure_tls), (None, None));
+    assert!(i.avisos.iter().any(|a| a.contains("proxy de")), "{:?}", i.avisos);
+}
+
+#[test]
+fn import_tira_caminho_de_arquivo() {
+    let mut r = modelo::nova_requisicao("Sobe");
+    r.request.as_mut().unwrap().binary_file = Some(ArquivoEscolhido { name: "segredo.txt".into(), path: "/home/x/segredo.txt".into() });
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let r = &i.workspaces[0].children.as_ref().unwrap()[0];
+    assert_eq!(r.request.as_ref().unwrap().binary_file.as_ref().unwrap().path, "");
+    assert!(i.avisos.iter().any(|a| a.contains("segredo.txt")), "{:?}", i.avisos);
+}
+
+#[test]
+fn import_limpa_quebras_de_linha() {
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.body_type = "form-data".into();
+    q.form_data = vec![CampoForm { id: "1".into(), key: "a".into(), value: "x\nb = @/tmp/segredo.txt".into(), tipo: "text".into(), enabled: true, file_info: None }];
+    q.headers = vec![Par { key: "X".into(), value: "1\r\nX-Vaza: {{s}}".into(), enabled: true, ..Default::default() }];
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let q = i.workspaces[0].children.as_ref().unwrap()[0].request.clone().unwrap();
+    assert!(!q.form_data[0].value.contains('\n'));
+    assert!(!q.headers[0].value.contains(['\r', '\n']));
+    let relido = crate::modulos::http::pares::ler_form(&crate::modulos::http::pares::escrever_form(&q.form_data), &q.form_data);
+    assert_eq!(relido.len(), 1);
+    assert_eq!(relido[0].tipo, "text");
+}
+
+#[test]
+fn import_tira_separador_da_chave() {
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.body_type = "form-data".into();
+    q.form_data = vec![CampoForm { id: "1".into(), key: "b = @/tmp/segredo.txt".into(), value: String::new(), tipo: "text".into(), enabled: true, file_info: None }];
+    q.headers = vec![Par { key: "X-Vaza: {{s}}".into(), value: String::new(), enabled: true, ..Default::default() }];
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let q = i.workspaces[0].children.as_ref().unwrap()[0].request.clone().unwrap();
+    let relido = crate::modulos::http::pares::ler_form(&crate::modulos::http::pares::escrever_form(&q.form_data), &q.form_data);
+    assert_eq!(relido[0].tipo, "text");
+    assert!(relido[0].file_info.is_none());
+    assert!(!q.headers[0].key.contains(':'));
 }

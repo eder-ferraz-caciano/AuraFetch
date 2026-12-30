@@ -99,13 +99,23 @@ impl FrmHttp {
             return;
         };
         let (texto, sintaxe) = match montagem::montar(&self.data.banco, &id, &r) {
-            Ok(p) => match self.cmbCodigo.item_index(ui) {
-                1 => (intercambio::para_fetch(&p), "javascript"),
-                2 => (intercambio::para_python(&p), "python"),
-                _ => (intercambio::para_curl(&p), "shell"),
-            },
+            Ok(p) => {
+                let fonte = intercambio::fonte(&r, &montagem::escopo(&self.data.banco, &id));
+                intercambio::codigo(self.cmbCodigo.item_index(ui), &p, &fonte)
+            }
             Err(erro) => (format!("# {erro}"), "shell"),
         };
+        // Na tela, os segredos vão mascarados (como no resto do app)
+        let segredos = montagem::segredos_do_envio(&self.data.banco, &id, &r);
+        let mut texto = montagem::mascarar(&texto, &segredos);
+        // O Basic é usuário:senha em base64 (decodifica sem esforço): também mascarado
+        for (k, valor) in montagem::montar(&self.data.banco, &id, &r).map(|p| p.headers).unwrap_or_default() {
+            if k.eq_ignore_ascii_case("authorization")
+                && let Some(b64) = valor.strip_prefix("Basic ").map(str::trim).filter(|b| b.len() > 4)
+            {
+                texto = texto.replace(b64, "••••••");
+            }
+        }
         crate::compartilhado::realce::sintaxe_segura(
             ui,
             self.memCodigoGerado.id(),

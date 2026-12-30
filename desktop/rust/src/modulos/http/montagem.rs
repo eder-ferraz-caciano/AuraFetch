@@ -3,7 +3,7 @@
 
 use base64::Engine;
 
-use super::modelo::{Ambiente, Auth, Banco, No, Par, Requisicao, Variavel, caminho};
+use super::modelo::{Ambiente, Auth, Banco, No, Opcoes, Par, Requisicao, Variavel, caminho};
 
 // #region Tipos
 /// O pedido pronto para enviar.
@@ -15,6 +15,10 @@ pub struct Pedido {
     pub corpo: Vec<u8>,
     /// Variáveis `{{x}}` que ficaram sem valor (para avisar no console).
     pub sem_valor: Vec<String>,
+    /// Prazo, redirecionamentos, TLS e proxy (já com as variáveis aplicadas).
+    pub opcoes: Opcoes,
+    /// Os cookies do workspace (None: a requisição não usa cookies).
+    pub cookies: Option<super::cookies::Pote>,
 }
 
 /// Onde procurar as variáveis: ambiente ativo, pastas (da mais funda para a raiz) e globais.
@@ -33,17 +37,135 @@ pub const LIMITE_ARQUIVO: u64 = 50 * 1024 * 1024;
 // O escopo de variáveis do nó: as pastas do caminho, o ambiente ativo do workspace e as globais
 pub fn escopo(banco: &Banco, id: &str) -> Escopo {
     let trilha = caminho(&banco.collection, id);
-    let pastas = trilha
-        .iter()
-        .rev()
-        .filter(|n| n.tipo == "folder")
-        .filter_map(|n| n.folder_config.as_ref().and_then(|c| c.variables.clone()))
-        .collect();
+    let ambiente = ambiente_efetivo(banco, id).map(|(a, _)| a);
+    // Em cada pasta (da mais funda para a raiz): os valores só do ambiente vencem os gerais
+    let mut pastas = Vec::new();
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        let Some(c) = no.folder_config.as_ref() else { continue };
+        if let (Some(a), Some(sobre)) = (&ambiente, &c.environment_overrides)
+            && let Some(o) = sobre.iter().find(|o| o.name == a.name || o.id == a.id)
+            && !o.variables.is_empty()
+        {
+            pastas.push(o.variables.clone());
+        }
+        if let Some(v) = &c.variables {
+            pastas.push(v.clone());
+        }
+    }
     Escopo {
         pastas,
-        ambiente: trilha.first().and_then(|w| ambiente_ativo(w)),
+        ambiente,
         globais: banco.globals.clone(),
     }
+}
+
+/// De onde veio o ambiente efetivo de um nó.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrigemAmbiente {
+    Requisicao,
+    Pasta,
+    Workspace,
+}
+
+// O ambiente em que o nó roda: o escolhido na requisição, senão o padrão da pasta mais funda,
+// senão o ativo do workspace (um id que não existe mais é ignorado)
+pub fn ambiente_efetivo(banco: &Banco, id: &str) -> Option<(Ambiente, OrigemAmbiente)> {
+    let trilha = caminho(&banco.collection, id);
+    let workspace = trilha.first()?;
+    let ambientes = &workspace.workspace_config.as_ref()?.environments;
+    let achar = |eid: &Option<String>| {
+        eid.as_deref()
+            .filter(|e| !e.is_empty())
+            .and_then(|e| ambientes.iter().find(|a| a.id == e))
+            .cloned()
+    };
+    if let Some(a) = trilha
+        .last()
+        .and_then(|n| n.request.as_ref())
+        .and_then(|r| achar(&r.environment_id))
+    {
+        return Some((a, OrigemAmbiente::Requisicao));
+    }
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        if let Some(a) = no.folder_config.as_ref().and_then(|c| achar(&c.environment_id)) {
+            return Some((a, OrigemAmbiente::Pasta));
+        }
+    }
+    ambiente_ativo(workspace).map(|a| (a, OrigemAmbiente::Workspace))
+}
+
+// O método muda dados (pede confirmação em produção)?
+pub fn metodo_altera(metodo: &str) -> bool {
+    // Só os seguros passam (GET, HEAD, OPTIONS, TRACE); qualquer outro (PURGE, MOVE...) pode mudar dados
+    !matches!(metodo.trim().to_uppercase().as_str(), "GET" | "HEAD" | "OPTIONS" | "TRACE")
+}
+
+/// Uma variável que o nó enxerga: o valor (secreta: mascarado) e de onde vem.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Visivel {
+    pub chave: String,
+    pub valor: String,
+    pub origem: String,
+    pub descricao: Option<String>,
+}
+
+// As variáveis que valem no nó, uma por chave, na precedência do envio (pasta > ambiente > global)
+pub fn variaveis_visiveis(banco: &Banco, id: &str) -> Vec<Visivel> {
+    let trilha = caminho(&banco.collection, id);
+    let ambiente = ambiente_efetivo(banco, id).map(|(a, _)| a);
+    let mut grupos: Vec<(String, Vec<Variavel>)> = Vec::new();
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        let Some(c) = no.folder_config.as_ref() else { continue };
+        if let (Some(a), Some(sobre)) = (&ambiente, &c.environment_overrides)
+            && let Some(o) = sobre.iter().find(|o| o.name == a.name || o.id == a.id)
+        {
+            grupos.push((format!("pasta \"{}\" · só em {}", no.name, a.name), o.variables.clone()));
+        }
+        if let Some(v) = &c.variables {
+            grupos.push((format!("pasta \"{}\"", no.name), v.clone()));
+        }
+    }
+    if let Some(a) = &ambiente {
+        grupos.push((format!("ambiente {}", a.name), a.variables.clone()));
+    }
+    grupos.push(("global".into(), banco.globals.clone()));
+    let mut saida: Vec<Visivel> = Vec::new();
+    for (origem, lista) in grupos {
+        for v in lista {
+            if v.key.is_empty() || saida.iter().any(|x| x.chave == v.key) {
+                continue;
+            }
+            saida.push(Visivel {
+                valor: if v.secret && !v.value.is_empty() { "••••••".into() } else { v.value.clone() },
+                chave: v.key,
+                origem: origem.clone(),
+                descricao: v.description,
+            });
+        }
+    }
+    saida
+}
+
+// As variáveis usadas num texto, com o valor e a origem (as que faltam: "sem valor")
+pub fn explicar_variaveis(banco: &Banco, id: &str, texto: &str) -> Vec<String> {
+    let visiveis = variaveis_visiveis(banco, id);
+    let mut vistas = Vec::new();
+    let mut resto = texto;
+    while let Some(i) = resto.find("{{") {
+        let depois = &resto[i + 2..];
+        let Some(f) = depois.find("}}") else { break };
+        let chave = depois[..f].trim().to_string();
+        resto = &depois[f + 2..];
+        if chave.is_empty() || chave.starts_with('$') || chave.contains('{') || vistas.iter().any(|(c, _)| c == &chave) {
+            continue;
+        }
+        let linha = match visiveis.iter().find(|v| v.chave == chave) {
+            Some(v) => format!("{{{{{chave}}}}} = {} ({})", crate::compartilhado::texto::valor(&v.valor), v.origem),
+            None => format!("{{{{{chave}}}}}: sem valor (defina no ambiente, na pasta ou nas globais)"),
+        };
+        vistas.push((chave, linha));
+    }
+    vistas.into_iter().map(|(_, l)| l).collect()
 }
 
 // O ambiente ativo de um workspace
@@ -54,8 +176,8 @@ pub fn ambiente_ativo(workspace: &No) -> Option<Ambiente> {
 }
 
 impl Escopo {
-    // O valor da variável, como no Postman: ambiente ativo, depois pastas (da mais funda para
-    // a raiz, como as variáveis de coleção), depois globais
+    // O valor da variável, como na versão anterior: pastas (da mais funda para a raiz), depois o
+    // ambiente ativo do workspace, depois globais (global < workspace < pasta)
     pub fn valor(&self, chave: &str) -> Option<String> {
         let procurar = |lista: &[Variavel]| {
             lista
@@ -63,54 +185,177 @@ impl Escopo {
                 .find(|v| v.key == chave)
                 .map(|v| v.value.clone())
         };
-        self.ambiente
-            .as_ref()
-            .and_then(|a| procurar(&a.variables))
-            .or_else(|| self.pastas.iter().find_map(|p| procurar(p)))
+        self.pastas
+            .iter()
+            .find_map(|p| procurar(p))
+            .or_else(|| self.ambiente.as_ref().and_then(|a| procurar(&a.variables)))
             .or_else(|| procurar(&self.globais))
+    }
+
+    // Os valores das variáveis secretas (!chave), já resolvidos, para mascarar em tela e histórico
+    pub fn segredos(&self) -> Vec<String> {
+        self.pastas
+            .iter()
+            .flatten()
+            .chain(self.ambiente.iter().flat_map(|a| a.variables.iter()))
+            .chain(&self.globais)
+            .filter(|v| v.secret && !v.value.is_empty())
+            .map(|v| self.aplicar(&v.value))
+            .collect()
     }
 
     // Troca os {{x}} pelo valor (até 5 voltas, para variável que aponta para variável)
     pub fn aplicar(&self, texto: &str) -> String {
-        let mut atual = texto.to_string();
-        for _ in 0..5 {
-            if !atual.contains("{{") {
-                break;
-            }
-            let novo = self.uma_volta(&atual);
-            if novo == atual {
-                break;
-            }
-            atual = novo;
-        }
-        atual
+        self.resolver(texto, 0)
     }
 
-    // Uma passada de substituição
-    fn uma_volta(&self, texto: &str) -> String {
+    // Troca os {{}} com o aninhamento casado: o de dentro primeiro, e o valor de uma variável
+    // entra pronto (um "}" no fim dele não fecha o {{ de fora)
+    fn resolver(&self, texto: &str, profundidade: usize) -> String {
+        if profundidade > 5 || !texto.contains("{{") {
+            return texto.to_string();
+        }
+        let b = texto.as_bytes();
         let mut saida = String::with_capacity(texto.len());
-        let mut resto = texto;
-        while let Some(inicio) = resto.find("{{") {
-            saida.push_str(&resto[..inicio]);
-            let depois = &resto[inicio + 2..];
-            match depois.find("}}") {
-                Some(fim) if !depois[..fim].contains('}') => {
-                    let chave = depois[..fim].trim();
-                    match self.valor(chave) {
-                        Some(v) => saida.push_str(&v),
-                        None => saida.push_str(&resto[inicio..inicio + 4 + fim]),
+        let mut i = 0;
+        let mut copiado = 0;
+        while i + 1 < b.len() {
+            if !(b[i] == b'{' && b[i + 1] == b'{') {
+                i += 1;
+                continue;
+            }
+            // O "}}" que fecha este "{{", contando os de dentro
+            let mut nivel = 1;
+            let mut j = i + 2;
+            let mut fim = None;
+            while j + 1 < b.len() {
+                if b[j] == b'{' && b[j + 1] == b'{' {
+                    nivel += 1;
+                    j += 2;
+                } else if b[j] == b'}' && b[j + 1] == b'}' {
+                    nivel -= 1;
+                    if nivel == 0 {
+                        fim = Some(j);
+                        break;
                     }
-                    resto = &depois[fim + 2..];
-                }
-                _ => {
-                    saida.push_str("{{");
-                    resto = depois;
+                    j += 2;
+                } else {
+                    j += 1;
                 }
             }
+            let Some(fim) = fim else { break };
+            let dentro = self.resolver(&texto[i + 2..fim], profundidade + 1);
+            let chave = dentro.trim();
+            let achado = match chave.strip_prefix('$') {
+                // Com variável sem valor dentro, a dinâmica não roda (fica o aviso de "sem valor")
+                Some(_) if chave.contains("{{") => None,
+                Some(dinamica) => valor_dinamico(dinamica),
+                None if chave.contains(['{', '}', '\n']) || chave.is_empty() => None,
+                None => self.valor(chave).map(|v| self.resolver(&v, profundidade + 1)),
+            };
+            saida.push_str(&texto[copiado..i]);
+            match achado {
+                Some(v) => saida.push_str(&v),
+                None => {
+                    saida.push_str("{{");
+                    saida.push_str(&dentro);
+                    saida.push_str("}}");
+                }
+            }
+            i = fim + 2;
+            copiado = i;
         }
-        saida.push_str(resto);
+        saida.push_str(&texto[copiado..]);
         saida
     }
+}
+
+// A URL com as variáveis: na query, o "#" e o espaço que vieram de um valor são codificados
+// (senão o "#" viraria o fim da URL)
+fn url_resolvida(escopo: &Escopo, bruta: &str) -> String {
+    let Some((base, resto)) = bruta.split_once('?') else {
+        return escopo.aplicar(bruta);
+    };
+    let (query, fragmento) = match resto.split_once('#') {
+        Some((q, f)) => (q, Some(f)),
+        None => (resto, None),
+    };
+    let query = escopo.aplicar(query).replace('#', "%23").replace(' ', "%20");
+    let mut url = format!("{}?{query}", escopo.aplicar(base));
+    if let Some(f) = fragmento {
+        url.push('#');
+        url.push_str(&escopo.aplicar(f));
+    }
+    url
+}
+
+// As variáveis dinâmicas (o que os scripts da versão anterior faziam): $timestamp, $isoTimestamp,
+// $uuid ($guid), $randomInt, $randomEmail, $randomBoolean, $sha256 x, $sha1 x, $md5 x, $base64 x, $hmacSha256 chave|texto
+pub fn valor_dinamico(texto: &str) -> Option<String> {
+    use base64::Engine;
+    use hmac::Mac;
+    use sha2::Digest;
+    let (nome, argumento) = match texto.split_once(' ') {
+        Some((n, a)) => (n, Some(a.trim())),
+        None => (texto.trim(), None),
+    };
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    Some(match (nome, argumento) {
+        ("timestamp", None) => chrono::Utc::now().timestamp().to_string(),
+        ("timestampMs", None) => chrono::Utc::now().timestamp_millis().to_string(),
+        ("isoTimestamp", None) => chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        ("uuid" | "guid" | "randomUUID", None) => uuid::Uuid::new_v4().to_string(),
+        ("randomEmail", None) => format!("usuario{}@exemplo.test", uuid::Uuid::new_v4().as_u128() % 100000),
+        ("randomBoolean", None) => (uuid::Uuid::new_v4().as_u128() % 2 == 0).to_string(),
+        ("randomInt", None) => (uuid::Uuid::new_v4().as_u128() % 1001).to_string(),
+        ("sha256", Some(a)) => hex(&sha2::Sha256::digest(a.as_bytes())),
+        ("sha1", Some(a)) => hex(&sha1::Sha1::digest(a.as_bytes())),
+        ("md5", Some(a)) => hex(&md5::Md5::digest(a.as_bytes())),
+        ("base64", Some(a)) => base64::engine::general_purpose::STANDARD.encode(a),
+        ("hmacSha256", Some(a)) => {
+            let (chave, msg) = a.split_once('|')?;
+            let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(chave.as_bytes()).ok()?;
+            mac.update(msg.as_bytes());
+            hex(&mac.finalize().into_bytes())
+        }
+        _ => return None,
+    })
+}
+
+// Troca cada segredo (cru ou codificado para URL) por •••• (os maiores primeiro)
+pub fn mascarar(texto: &str, segredos: &[String]) -> String {
+    let mut lista: Vec<String> = segredos
+        .iter()
+        .filter(|s| s.chars().count() >= 3)
+        .flat_map(|s| [s.clone(), codificar(s), codificar_form(s)])
+        .collect();
+    lista.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    lista.dedup();
+    let mut saida = texto.to_string();
+    for s in lista {
+        saida = saida.replace(&s, "••••");
+    }
+    saida
+}
+
+// Os segredos de um envio: variáveis secretas e os valores da auth (token, senha, API key)
+pub fn segredos_do_envio(banco: &Banco, id: &str, r: &Requisicao) -> Vec<String> {
+    let escopo = escopo(banco, id);
+    let auth = if r.auth.tipo == "inherit" { auth_efetiva(banco, id) } else { r.auth.clone() };
+    let mut lista = escopo.segredos();
+    for v in [&auth.token, &auth.password, &auth.api_key_value].into_iter().flatten() {
+        if !v.trim().is_empty() {
+            lista.push(escopo.aplicar(v.trim()));
+        }
+    }
+    if let Some(o) = &auth.oauth2_config {
+        for v in [&o.access_token, &o.client_secret] {
+            if !v.trim().is_empty() {
+                lista.push(escopo.aplicar(v.trim()));
+            }
+        }
+    }
+    lista
 }
 
 // Os nomes {{x}} que sobraram num texto já resolvido
@@ -120,8 +365,13 @@ pub fn sem_valor(texto: &str) -> Vec<String> {
     while let Some(inicio) = resto.find("{{") {
         let depois = &resto[inicio + 2..];
         let Some(fim) = depois.find("}}") else { break };
+        // Aninhado ({{$base64 {{x}}}}): o nome é o do {{ mais de dentro
+        if let Some(dentro) = depois[..fim].rfind("{{") {
+            resto = &depois[dentro..];
+            continue;
+        }
         let nome = depois[..fim].trim().to_string();
-        if !nome.is_empty() && !nomes.contains(&nome) {
+        if !nome.is_empty() && !nome.starts_with('$') && !nomes.contains(&nome) {
             nomes.push(nome);
         }
         resto = &depois[fim + 2..];
@@ -204,7 +454,7 @@ pub fn montar_com(
     herdados: &[Par],
 ) -> Result<Pedido, String> {
     let v = |t: &str| escopo.aplicar(t);
-    let mut url = v(r.url.trim());
+    let mut url = url_resolvida(escopo, r.url.trim());
     for p in r
         .params
         .iter()
@@ -216,10 +466,16 @@ pub fn montar_com(
             .replace(&format!(":{chave}"), &valor)
             .replace(&format!("{{{chave}}}"), &valor);
     }
+    // A URL e a query andam espelhadas: só soma o que não está na URL (dado antigo ou importado)
+    let na_url: Vec<(String, String)> = super::pares::query_da_url(&r.url)
+        .into_iter()
+        .map(|(_, k, v)| (k, v))
+        .collect();
     let query: Vec<String> = r
         .query_params
         .iter()
         .filter(|q| q.enabled && !q.key.trim().is_empty())
+        .filter(|q| !na_url.iter().any(|(k, v)| *k == q.key && *v == q.value))
         .map(|q| {
             format!(
                 "{}={}",
@@ -256,6 +512,12 @@ pub fn montar_com(
             "A URL está vazia: digite o endereço, como https://api.exemplo.com/users.".into(),
         );
     }
+    // Só a query (?q=1) sem endereço: a URL está vazia
+    if url.starts_with('?') || url.starts_with('#') {
+        return Err(
+            "A URL está vazia: digite o endereço, como https://api.exemplo.com/users.".into(),
+        );
+    }
     if !url.contains("://") {
         return Err(if url.starts_with("{{") {
             // Só o nome da variável ({{x}}), não o resto da URL
@@ -271,6 +533,22 @@ pub fn montar_com(
             )
         });
     }
+    // Porta fora de 1..65535 (http://h:99999): mensagem própria, não "URL inválida"
+    let autoridade = url
+        .split_once("://")
+        .map_or("", |(_, r)| r.split(['/', '?', '#']).next().unwrap_or(""));
+    let hospedeiro = autoridade.rsplit_once('@').map_or(autoridade, |(_, h)| h);
+    // IPv6 sem porta ([::1]) não conta: a porta vem depois do "]"
+    if let Some((_, porta)) = hospedeiro.rsplit_once(':').filter(|(h, _)| !h.contains('[') || h.ends_with(']'))
+        && !porta.is_empty()
+        && porta.chars().all(|c| c.is_ascii_digit())
+        && porta.parse::<u32>().map_or(true, |n| n == 0 || n > 65535)
+    {
+        return Err(format!(
+            "A porta {} não existe: use um número de 1 a 65535.",
+            crate::compartilhado::texto::valor(porta)
+        ));
+    }
     // Content-Type só vai quando há corpo (o GET sem corpo não declara tipo)
     if corpo.is_empty() {
         headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
@@ -281,13 +559,32 @@ pub fn montar_com(
     for (k, valor) in &headers {
         faltando.extend(sem_valor(k).into_iter().chain(sem_valor(valor)));
     }
+    // O corpo de texto também (o binário não se lê como variável)
+    if r.body_type != "binary"
+        && let Ok(texto) = std::str::from_utf8(&corpo)
+    {
+        faltando.extend(sem_valor(texto));
+    }
+    faltando.sort();
     faltando.dedup();
+    // Variável que tem valor mas não se resolve: forma um ciclo (a -> b -> a)
+    if let Some(nome) = faltando.iter().find(|n| escopo.valor(n).is_some()) {
+        return Err(format!(
+            "A variável {} forma um ciclo com outra variável (ou com ela mesma): troque um dos valores por um texto.",
+            crate::compartilhado::texto::valor(&format!("{{{{{nome}}}}}"))
+        ));
+    }
     Ok(Pedido {
         metodo,
         url,
         headers,
         corpo,
         sem_valor: faltando,
+        opcoes: Opcoes {
+            proxy: r.options.proxy.as_deref().map(|p| v(p.trim())),
+            ..r.options.clone()
+        },
+        cookies: None,
     })
 }
 
@@ -423,7 +720,7 @@ fn aplicar_auth(
             if !texto(&auth.api_key_key).is_empty() && !texto(&auth.api_key_value).is_empty() =>
         {
             let (chave, valor) = (v(&texto(&auth.api_key_key)), v(&texto(&auth.api_key_value)));
-            if auth.api_key_in.as_deref() == Some("header") {
+            if auth.api_key_in.as_deref() != Some("query") {
                 definir(headers, &chave, &valor);
             } else {
                 juntar_query(
@@ -454,6 +751,14 @@ pub fn avisos(r: &Requisicao, pedido: &Pedido) -> Vec<String> {
             e.line(),
             e.column()
         ));
+    }
+    for p in r.params.iter().filter(|p| p.enabled && !p.key.trim().is_empty()) {
+        if p.value.trim().is_empty() {
+            lista.push(format!(
+                "O parâmetro de caminho :{} está vazio: o trecho dele sai vazio na URL.",
+                p.key.trim()
+            ));
+        }
     }
     for h in r.headers.iter().filter(|h| h.enabled) {
         if !h.key.trim().is_empty() && h.value.trim().is_empty() {
@@ -535,7 +840,8 @@ fn corpo(
         }
         "binary" => match &r.binary_file {
             Some(a) if !a.path.is_empty() => {
-                padrao(headers, "application/octet-stream");
+                // O tipo pela extensão (foto.png → image/png); sem extensão, octet-stream
+                padrao(headers, super::mime::por_nome(&a.name));
                 ler_arquivo(&a.path, &a.name)?
             }
             _ => return Err("Escolha o arquivo do corpo binário.".into()),
@@ -544,7 +850,7 @@ fn corpo(
             let fronteira = format!("----AuraFetch{}", uuid::Uuid::new_v4().simple());
             let mut saida = Vec::new();
             for f in ativos() {
-                let chave = v(&f.key).replace('"', "%22");
+                let chave = nome_de_parte(&v(&f.key));
                 saida.extend(format!("--{fronteira}\r\n").into_bytes());
                 if f.tipo == "file" {
                     let Some(info) = f.file_info.as_ref().filter(|i| !i.path.is_empty()) else {
@@ -555,8 +861,9 @@ fn corpo(
                     };
                     saida.extend(
                         format!(
-                            "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: application/octet-stream\r\n\r\n",
-                            info.name.replace('"', "%22")
+                            "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                            nome_de_parte(&info.name),
+                            super::mime::por_nome(&info.name)
                         )
                         .into_bytes(),
                     );
@@ -586,6 +893,14 @@ fn corpo(
 // #endregion
 
 // #region Auxiliares
+// Nome de campo ou de arquivo no Content-Disposition: aspas e quebras de linha escapadas
+// (como os navegadores), para um nome não abrir outra parte
+fn nome_de_parte(nome: &str) -> String {
+    nome.replace('"', "%22")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
 // Define o header (troca o valor de um com o mesmo nome, sem diferenciar maiúsculas)
 fn definir(headers: &mut Vec<(String, String)>, chave: &str, valor: &str) {
     match headers
@@ -630,7 +945,7 @@ pub fn codificar(texto: &str) -> String {
 }
 
 // Codificação de formulário (espaço vira +)
-fn codificar_form(texto: &str) -> String {
+pub fn codificar_form(texto: &str) -> String {
     codificar(texto).replace("%20", "+")
 }
 
@@ -659,16 +974,16 @@ mod testes {
     #[test]
     fn baixos_do_qa_r11() {
         let escopo = Escopo {
-            pastas: vec![vec![Variavel {
+            pastas: vec![vec![Variavel { description: None,
                 id: "p".into(),
                 key: "rota".into(),
                 value: "echo".into(),
                 secret: false,
             }]],
-            ambiente: Some(Ambiente {
+            ambiente: Some(Ambiente { production: None,
                 id: "a".into(),
                 name: "A".into(),
-                variables: vec![Variavel {
+                variables: vec![Variavel { description: None,
                     id: "e".into(),
                     key: "rota".into(),
                     value: "env".into(),
@@ -679,8 +994,8 @@ mod testes {
         };
         assert_eq!(
             escopo.aplicar("/{{rota}}"),
-            "/env",
-            "o ambiente vence a pasta, como no Postman"
+            "/echo",
+            "a pasta vence o ambiente (global < workspace < pasta), como na versão anterior"
         );
         let mut r = Requisicao {
             url: "http://eu:s%40nha@h/x".into(),
@@ -779,13 +1094,13 @@ mod testes {
         let mut w = novo_workspace("W");
         let amb = &mut w.workspace_config.as_mut().unwrap().environments[0];
         amb.variables = vec![
-            Variavel {
+            Variavel { description: None,
                 id: "1".into(),
                 key: "base_url".into(),
                 value: "http://h:1".into(),
                 secret: false,
             },
-            Variavel {
+            Variavel { description: None,
                 id: "2".into(),
                 key: "token".into(),
                 value: "{{segredo}}".into(),
@@ -799,7 +1114,7 @@ mod testes {
             token: Some("{{token}}".into()),
             ..Auth::default()
         };
-        c.variables = Some(vec![Variavel {
+        c.variables = Some(vec![Variavel { description: None,
             id: "3".into(),
             key: "id".into(),
             value: "7".into(),
@@ -816,7 +1131,7 @@ mod testes {
         w.children = Some(vec![pasta]);
         Banco {
             collection: vec![w],
-            globals: vec![Variavel {
+            globals: vec![Variavel { description: None,
                 id: "g".into(),
                 key: "segredo".into(),
                 value: "xyz".into(),
@@ -838,6 +1153,157 @@ mod testes {
     }
 
     // JSON inválido e header sem ":" avisam (sem impedir o envio)
+    #[test]
+    fn porta_invalida_e_ciclo() {
+        let mut r = Requisicao::default();
+        r.method = "GET".into();
+        r.url = "http://h:99999/x".into();
+        let erro = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(erro.starts_with("A porta \"99999\" não existe") || erro.starts_with("A porta 99999 não existe"), "{erro}");
+        r.url = "http://[::1]/x".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+        r.url = "http://u:p@h:8080/x".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+        let var = |k: &str, v: &str| Variavel { key: k.into(), value: v.into(), ..Default::default() };
+        let e = Escopo { globais: vec![var("a", "{{b}}"), var("b", "{{a}}")], ..Default::default() };
+        r.url = "http://h/{{a}}".into();
+        let erro = montar_com(&r, &e, &Auth::default(), &[]).unwrap_err();
+        assert!(erro.contains("forma um ciclo"), "{erro}");
+        r.url = "http://h/{{nada}}".into();
+        assert_eq!(montar_com(&r, &e, &Auth::default(), &[]).unwrap().sem_valor, ["nada"]);
+    }
+
+    #[test]
+    fn ambiente_por_requisicao_pasta_e_workspace() {
+        let amb = |id: &str, nome: &str, base: &str| Ambiente {
+            id: id.into(),
+            name: nome.into(),
+            variables: vec![Variavel { key: "base".into(), value: base.into(), ..Default::default() }],
+            production: None,
+        };
+        let mut w = crate::modulos::http::modelo::novo_workspace("W");
+        let c = w.workspace_config.as_mut().unwrap();
+        c.environments = vec![amb("dev", "DEV", "http://dev"), amb("prd", "Produção", "http://prod")];
+        c.active_environment_id = Some("dev".into());
+        let mut pasta = crate::modulos::http::modelo::nova_pasta("P");
+        let mut r1 = crate::modulos::http::modelo::nova_requisicao("A");
+        let r2 = crate::modulos::http::modelo::nova_requisicao("B");
+        let (i1, i2, ip) = (r1.id.clone(), r2.id.clone(), pasta.id.clone());
+        r1.request.as_mut().unwrap().environment_id = Some("prd".into());
+        pasta.children = Some(vec![r1, r2]);
+        w.children = Some(vec![pasta]);
+        let mut banco = Banco { collection: vec![w], globals: vec![] };
+        // Requisição escolhe PROD; a vizinha herda o ativo do workspace
+        let (a, o) = ambiente_efetivo(&banco, &i1).unwrap();
+        assert_eq!((a.name.as_str(), o), ("Produção", OrigemAmbiente::Requisicao));
+        assert!(a.e_producao());
+        let (a, o) = ambiente_efetivo(&banco, &i2).unwrap();
+        assert_eq!((a.name.as_str(), o), ("DEV", OrigemAmbiente::Workspace));
+        // A pasta com padrão PROD e um valor só para PROD
+        let p = crate::modulos::http::modelo::achar_mut(&mut banco.collection, &ip).unwrap();
+        let cfg = p.folder_config.as_mut().unwrap();
+        cfg.environment_id = Some("prd".into());
+        cfg.variables = Some(vec![Variavel { key: "base".into(), value: "http://pasta".into(), ..Default::default() }]);
+        cfg.environment_overrides = Some(vec![Ambiente {
+            id: "prd".into(),
+            name: "Produção".into(),
+            variables: vec![Variavel { key: "base".into(), value: "http://pasta-prod".into(), ..Default::default() }],
+            production: None,
+        }]);
+        let (a, o) = ambiente_efetivo(&banco, &i2).unwrap();
+        assert_eq!((a.name.as_str(), o), ("Produção", OrigemAmbiente::Pasta));
+        assert_eq!(escopo(&banco, &i2).aplicar("{{base}}"), "http://pasta-prod");
+        // Id apagado: volta ao workspace
+        let p = crate::modulos::http::modelo::achar_mut(&mut banco.collection, &ip).unwrap();
+        p.folder_config.as_mut().unwrap().environment_id = Some("sumiu".into());
+        assert_eq!(ambiente_efetivo(&banco, &i2).unwrap().1, OrigemAmbiente::Workspace);
+        assert_eq!(escopo(&banco, &i2).aplicar("{{base}}"), "http://pasta");
+        assert!(metodo_altera("delete") && !metodo_altera("GET"));
+        // O que cada {{}} vale e de onde vem
+        let vis = variaveis_visiveis(&banco, &i2);
+        assert_eq!(vis.iter().find(|v| v.chave == "base").unwrap().origem, "pasta \"P\"");
+        let linhas = explicar_variaveis(&banco, &i2, "{{base}}/x/{{nada}}/{{base}}/{{$uuid}}");
+        assert_eq!(linhas.len(), 2, "{linhas:?}");
+        assert!(linhas[0].starts_with("{{base}} = http://pasta (pasta"), "{linhas:?}");
+        assert!(linhas[1].starts_with("{{nada}}: sem valor"), "{linhas:?}");
+    }
+
+    #[test]
+    fn segredo_mascarado() {
+        let e = Escopo {
+            globais: vec![Variavel { key: "tok".into(), value: "s3gr3do x".into(), secret: true, ..Default::default() }],
+            ..Default::default()
+        };
+        assert_eq!(e.segredos(), ["s3gr3do x"]);
+        assert_eq!(
+            mascarar("http://h/?t=s3gr3do%20x&u=s3gr3do+x", &e.segredos()),
+            "http://h/?t=••••&u=••••"
+        );
+    }
+
+    #[test]
+    fn dinamica_com_valor_terminado_em_chave() {
+        let e = Escopo {
+            globais: vec![
+                Variavel { key: "segredo".into(), value: "k".into(), ..Default::default() },
+                Variavel { key: "assinar".into(), value: "POST\n{\"a\":{\"b\":1}}".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let feito = e.aplicar("X: {{$hmacSha256 {{segredo}}|{{assinar}}}}");
+        let esperado = format!("X: {}", valor_dinamico("hmacSha256 k|POST\n{\"a\":{\"b\":1}}").unwrap());
+        assert_eq!(feito, esperado);
+        assert!(!feito.ends_with('}'));
+        assert_eq!(e.aplicar("{\"x\": {{segredo}}}"), "{\"x\": k}");
+        assert_eq!(e.aplicar("{{nada}} e {{segredo}}"), "{{nada}} e k");
+        assert_eq!(e.aplicar("{{$base64 {{nada}}}}"), "{{$base64 {{nada}}}}");
+        assert_eq!(sem_valor("{{$base64 {{nada}}}}"), ["nada"]);
+        let c = Escopo { globais: vec![Variavel { key: "cor".into(), value: "#f a".into(), ..Default::default() }], ..Default::default() };
+        assert_eq!(url_resolvida(&c, "http://h/x?c={{cor}}#topo"), "http://h/x?c=%23f%20a#topo");
+    }
+
+    #[test]
+    fn variaveis_dinamicas() {
+        let e = Escopo {
+            globais: vec![Variavel { key: "senha".into(), value: "abc".into(), ..Default::default() }],
+            ..Default::default()
+        };
+        assert_eq!(
+            e.aplicar("{{$sha256 {{senha}}}}"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(e.aplicar("{{$md5 abc}}"), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(e.aplicar("{{$base64 {{senha}}}}"), "YWJj");
+        assert_eq!(
+            e.aplicar("{{$hmacSha256 key|The quick brown fox jumps over the lazy dog}}"),
+            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+        );
+        let ts: i64 = e.aplicar("{{$timestamp}}").parse().unwrap();
+        assert!(ts > 1_700_000_000);
+        assert_eq!(e.aplicar("{{$uuid}}").len(), 36);
+        assert_eq!(e.aplicar("{{$nada}}"), "{{$nada}}");
+    }
+
+    #[test]
+    fn api_key_sem_lugar_vai_no_header_e_url_so_com_query() {
+        let mut r = Requisicao::default();
+        r.method = "GET".into();
+        r.url = "http://h/x".into();
+        let auth = Auth {
+            tipo: "apikey".into(),
+            api_key_key: Some("x-api-key".into()),
+            api_key_value: Some("k".into()),
+            api_key_in: None,
+            ..Default::default()
+        };
+        let p = montar_com(&r, &Escopo::default(), &auth, &[]).unwrap();
+        assert!(p.headers.iter().any(|(k, v)| k == "x-api-key" && v == "k"));
+        assert_eq!(p.url, "http://h/x");
+        r.url = "?q=1".into();
+        let erro = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(erro.starts_with("A URL está vazia"), "{erro}");
+    }
+
     #[test]
     fn avisos_de_json_invalido_e_header_sem_dois_pontos() {
         let mut r = Requisicao::default();

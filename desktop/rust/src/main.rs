@@ -4,6 +4,10 @@
 
 // Abre o app (com --mcp-fluxos [--banco arquivo], serve só o MCP do Fluxos pelo stdio, sem janela)
 fn main() -> Result<(), aylis::Error> {
+    // Aberto para rodar um script (processo isolado): roda e sai, sem janela
+    if aura_fetch::modulos::http::script::e_filho() {
+        std::process::exit(aura_fetch::modulos::http::script::filho());
+    }
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--mcp-fluxos") {
         let banco = match (args.get(2).map(String::as_str), args.get(3)) {
@@ -24,5 +28,13 @@ fn main() -> Result<(), aylis::Error> {
     }
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
-    aura_fetch::app()?.run()
+    #[cfg(unix)]
+    aura_fetch::compartilhado::sinais::bloquear();
+    let app = aura_fetch::app()?;
+    #[cfg(unix)]
+    aura_fetch::compartilhado::sinais::vigiar(app.ui.poster());
+    let fim = app.run();
+    // A última gravação da coleção corre noutra thread: termina antes de sair
+    aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
+    fim
 }

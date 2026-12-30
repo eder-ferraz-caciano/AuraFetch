@@ -18,9 +18,12 @@ impl FrmHttp {
             pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
         );
         self.abrir_runner(ui, no);
-        self.memVariaveisPasta.set_text(
+        self.mostrar_ambiente_pasta(ui, no);
+        self.mostrar_scripts(
             ui,
-            pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
+            true,
+            config.pre_request_script.as_deref().unwrap_or(""),
+            config.post_response_script.as_deref().unwrap_or(""),
         );
     }
 
@@ -42,7 +45,28 @@ impl FrmHttp {
         self.mostrar_ambiente_editado(ui, editar);
         self.memGlobais
             .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
+        self.encher_grade(ui, grade_variaveis::Nivel::Globais);
         self.mostrar_historico(ui);
+        self.mostrar_cookies(ui);
+        self.mostrar_resumo(ui, no);
+    }
+
+    // Os cartões do Resumo: itens na raiz, pastas, requisições, ambientes e histórico
+    pub(super) fn mostrar_resumo(&mut self, ui: &mut Ui, no: &No) {
+        let (raiz, pastas, reqs) = modelo::contar(no);
+        let config = no.workspace_config.clone().unwrap_or_default();
+        let historico = config.history.len();
+        self.lblResumoRaiz.set_text(ui, raiz.to_string());
+        self.lblResumoPastas.set_text(ui, pastas.to_string());
+        self.lblResumoRequisicoes.set_text(ui, reqs.to_string());
+        self.lblResumoAmbientes.set_text(ui, config.environments.len().to_string());
+        self.lblResumoHistorico.set_text(ui, historico.to_string());
+        let ativo = config
+            .active_environment_id
+            .as_ref()
+            .and_then(|id| config.environments.iter().find(|a| &a.id == id))
+            .map_or("nenhum".to_string(), |a| format!("\"{}\"", a.name));
+        self.lblResumoAmbiente.set_text(ui, format!("Ambiente ativo: {ativo}."));
     }
 
     // O combo de cima: os ambientes do workspace do nó aberto e o ativo
@@ -80,6 +104,9 @@ impl FrmHttp {
         let tem = ambiente.is_some();
         self.edtNomeAmbiente.set_enabled(ui, tem);
         self.btnExcluirAmbiente.set_enabled(ui, tem);
+        self.chkProducao.set_enabled(ui, tem);
+        self.chkProducao
+            .set_checked(ui, ambiente.as_ref().is_some_and(|a| a.e_producao()));
         let _ = ui.set_prop(self.memVariaveisAmbiente.id(), "read_only", !tem);
         self.edtNomeAmbiente.set_text(
             ui,
@@ -94,6 +121,10 @@ impl FrmHttp {
                 .map(|a| pares::escrever_variaveis(&a.variables))
                 .unwrap_or_default(),
         );
+        self.encher_grade(ui, grade_variaveis::Nivel::Ambiente);
+        self.btnNovaVarAmbiente.set_enabled(ui, tem);
+        self.btnExcluirVarAmbiente.set_enabled(ui, tem);
+        self.grdVarAmbiente.set_enabled(ui, tem);
     }
 
     // Os ambientes do workspace do nó aberto
@@ -104,9 +135,10 @@ impl FrmHttp {
             .unwrap_or_default()
     }
 
-    // O ambiente ativo do workspace do nó aberto
+    // O ambiente em que o nó aberto roda (o da requisição, o da pasta ou o ativo do workspace)
     pub(super) fn ambiente_do_atual(&self) -> Option<Ambiente> {
-        self.workspace_atual().and_then(montagem::ambiente_ativo)
+        let id = self.data.atual.as_deref()?;
+        montagem::ambiente_efetivo(&self.data.banco, id).map(|(a, _)| a)
     }
 
     // Altera o ambiente editado; diz se mudou
@@ -145,13 +177,14 @@ impl FrmHttp {
             if let Some(r) = self.requisicao_atual().cloned() {
                 self.mostrar_auth(ui, &r);
             }
+            self.atualizar_faixa_producao(ui);
         }
     }
 
     // Cria um ambiente (o primeiro vira o ativo)
     pub(super) fn criar_ambiente(&mut self, ui: &mut Ui) {
         let numero = self.ambientes().len() + 1;
-        let novo = Ambiente {
+        let novo = Ambiente { production: None,
             id: modelo::novo_id(),
             name: format!("Ambiente {numero}"),
             variables: Vec::new(),

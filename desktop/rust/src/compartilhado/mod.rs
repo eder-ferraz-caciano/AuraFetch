@@ -17,3 +17,5 @@ pub mod teclas;
 pub mod tema;
 pub mod texto;
 pub mod tls;
+#[cfg(unix)]
+pub mod sinais;

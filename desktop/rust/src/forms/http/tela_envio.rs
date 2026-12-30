@@ -12,6 +12,10 @@ impl FrmHttp {
             sinal.store(true, std::sync::atomic::Ordering::SeqCst);
         }
         self.enviando(ui, None);
+        // Um script esperando o sim de produção: a barra fecha e vale como "não"
+        if matches!(self.data.confirmar, Some(Acao::ScriptPergunta(_))) {
+            self.fechar_confirmacao(ui);
+        }
         self.lblStatus.set_text(ui, "Cancelado.");
         self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
     }
@@ -132,6 +136,58 @@ impl FrmHttp {
         config.history.truncate(HISTORICO_MAXIMO);
     }
 
+    // Guarda no workspace os cookies que a resposta trouxe
+    pub(super) fn guardar_cookies(&mut self, id: &str, resposta: &Resposta) {
+        let Some(pote) = resposta.cookies.clone() else {
+            return;
+        };
+        let workspace = modelo::caminho(&self.data.banco.collection, id)
+            .first()
+            .map(|w| w.id.clone());
+        if let Some(w) = workspace.and_then(|w| modelo::achar_mut(&mut self.data.banco.collection, &w)) {
+            let config = w.workspace_config.get_or_insert_with(Default::default);
+            config.cookies = (!pote.cookies.is_empty()).then_some(pote);
+        }
+    }
+
+    // Roda os testes da requisição na resposta e mostra o placar no console e no status
+    pub(super) fn rodar_testes(
+        &mut self,
+        ui: &mut Ui,
+        id: &str,
+        testes: &runner::Passo,
+        resposta: &Resposta,
+    ) {
+        if testes.assercoes.is_empty() && testes.extracoes.is_empty() {
+            self.data.testes = None;
+            return;
+        }
+        let r = runner::testar_resposta(testes, resposta, &mut self.data.banco, id);
+        let mut linhas = Vec::new();
+        for a in &r.assercoes {
+            linhas.push(format!(
+                "{} {}{}",
+                if a.passou { "✔" } else { "✖" },
+                a.assercao,
+                if a.detalhe.is_empty() { String::new() } else { format!(" ({})", a.detalhe) }
+            ));
+        }
+        for g in &r.gravacoes {
+            linhas.push(format!("→ {} = {} ({})", g.variavel, crate::compartilhado::texto::valor(&g.valor), g.onde));
+        }
+        for a in &r.avisos {
+            linhas.push(format!("⚠ {a}"));
+        }
+        let (ok, total) = r.placar();
+        let titulo = format!("Testes: {ok} de {total} passaram");
+        self.log(ui, &titulo);
+        for l in &linhas {
+            self.log(ui, &format!("  {l}"));
+        }
+        self.data.testes = Some((id.to_string(), titulo, linhas.join("\n")));
+        self.mostrar_resultado_testes(ui);
+    }
+
     // #region Corpos dos eventos
     // Monta e envia a requisição aberta em segundo plano
     pub(super) fn enviar_requisicao(&mut self, ui: &mut Ui) {
@@ -155,10 +211,52 @@ impl FrmHttp {
         if r.method == "WS" || (self.data.ws.is_some() && self.ws_aberto()) {
             return self.alternar_ws(ui, id, r);
         }
-        let pedido = match montagem::montar(&self.data.banco, &id, &r) {
+        self.confirmar_numeros(ui);
+        let Some(r) = self.requisicao_atual().cloned() else {
+            return;
+        };
+        // Produção: POST, PUT, PATCH e DELETE só depois de confirmar
+        if self.pedir_confirmacao_producao(ui, &id, &r) {
+            return;
+        }
+        // Scripts de antes (ligados no workspace): rodam e o envio volta aqui depois
+        if self.rodar_scripts_antes(ui, &id, &r) {
+            return;
+        }
+        let mut r = r;
+        if let Some((pronto, pedido)) = self.data.scripts_prontos.take()
+            && pronto == id
+            && let Some(p) = pedido
+        {
+            crate::modulos::http::script_fila::aplicar_pedido(&mut r, &p);
+            self.log(ui, &format!("  scripts mudaram a requisição: {} {}", p.method, p.url));
+        }
+        // Os "definir" da aba Testes rodam antes de montar (pré-requisição)
+        let testes = match runner::ler_testes(r.test_script.as_deref().unwrap_or("")) {
+            Ok(t) => t,
+            Err(erros) => {
+                return self.falha_antes_do_envio(ui, &format!("Testes: {}", erros.join(" ")));
+            }
+        };
+        for g in runner::definir_antes(&testes, &mut self.data.banco, &id) {
+            self.log(
+                ui,
+                &format!("→ {} = {} ({})", g.variavel, crate::compartilhado::texto::valor(&g.valor), g.onde),
+            );
+        }
+        let mut pedido = match montagem::montar(&self.data.banco, &id, &r) {
             Ok(p) => p,
             Err(erro) => return self.falha_antes_do_envio(ui, &erro),
         };
+        // Cookies do workspace (desligáveis na aba Opções)
+        if r.options.cookies != Some(false) {
+            pedido.cookies = Some(
+                self.workspace_atual()
+                    .and_then(|w| w.workspace_config.as_ref())
+                    .and_then(|c| c.cookies.clone())
+                    .unwrap_or_default(),
+            );
+        }
         if let Some(ambiente) = self.ambiente_do_atual() {
             self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
         }
@@ -185,27 +283,46 @@ impl FrmHttp {
             self.log(ui, &aviso);
             self.aviso(ui, &aviso);
         }
+        // Segredo nunca aparece em tela, console nem histórico
+        let segredos = montagem::segredos_do_envio(&self.data.banco, &id, &r);
+        let url_vista = montagem::mascarar(&pedido.url, &segredos);
         self.log(
             ui,
             &format!(
                 "▶ {} {}",
                 pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
+                crate::compartilhado::texto::valor(&url_vista)
             ),
         );
+        // Envio novo: o status do download antigo desta requisição sai
+        if self.data.ultimo_download.as_ref().is_some_and(|(d, _)| d == &id) {
+            self.data.ultimo_download = None;
+        }
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.enviando(ui, Some(id.clone()));
+        // Proxy: o Console diz por onde o pedido sai (sem a senha do proxy)
+        if let Some(p) = pedido.opcoes.proxy.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+            let sem_senha = match p.split_once("://") {
+                Some((e, r)) => format!("{e}://{}", r.rsplit_once('@').map_or(r, |(_, h)| h)),
+                None => p.rsplit_once('@').map_or(p, |(_, h)| h).to_string(),
+            };
+            self.log(ui, &format!("  via proxy {}", crate::compartilhado::texto::valor(&sem_senha)));
+        }
+        // O aviso do envio anterior não vale para este
+        if self.lblAviso.text(ui).starts_with('✖') {
+            self.aviso(ui, "");
+        }
         self.lblStatus.set_text(
             ui,
             format!(
                 "Enviando {} {}…",
                 pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
+                crate::compartilhado::texto::valor(&url_vista)
             ),
         );
         let dono = self.form.id();
-        let (metodo, url) = (pedido.metodo.clone(), pedido.url.clone());
+        let (metodo, url) = (pedido.metodo.clone(), url_vista.clone());
         // O Cancelar liga este sinal: o download do corpo para no pedaço seguinte
         let cancelar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.data.cancelar_envio = Some(cancelar.clone());
@@ -221,7 +338,12 @@ impl FrmHttp {
                     let status = resultado.as_ref().map_or(0, |r| i64::from(r.status));
                     form.registrar_historico(&id, &metodo, &url, status);
                     match &resultado {
-                        Ok(resposta) => form.log(ui, &format!("◀ {}", exibicao::status(resposta))),
+                        Ok(resposta) => {
+                            form.log(ui, &format!("◀ {}", exibicao::status(resposta)));
+                            form.guardar_cookies(&id, resposta);
+                            form.rodar_testes(ui, &id, &testes, resposta);
+                            form.rodar_scripts_depois(ui, &id, resposta);
+                        }
                         Err(erro) => form.log(ui, &format!("✖ {erro}")),
                     }
                     form.guardar_resposta(&id, resultado);

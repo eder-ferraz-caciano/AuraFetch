@@ -38,7 +38,7 @@ impl FrmHttp {
         self.lblRunnerAviso.set_text(
             ui,
             if antigo {
-                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), guardado sem executar: o que ficou como \"# não convertido\" precisa ser refeito como passos do Runner."
+                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), comentado aqui; o original está na aba Scripts e roda com os scripts ligados."
             } else {
                 ""
             },
@@ -275,7 +275,18 @@ impl FrmHttp {
             crate::compartilhado::avisos::erro(ui, "Runner ocupado", &aviso);
             return;
         }
-        let texto = self.memRunner.text(ui);
+        let mut texto = self.memRunner.text(ui);
+        // Sem nenhum "passo": roda as requisições da pasta, na ordem da árvore (como no Postman)
+        if !texto.lines().any(|l| l.trim_start().to_lowercase().starts_with("passo ")) {
+            let nomes = runner::nomes_de_requisicoes(&self.data.banco, &dono);
+            if !nomes.is_empty() {
+                self.log(ui, &format!("Runner sem passos: rodando as {} requisições da pasta, na ordem, sem parar nas falhas (como o Postman).", nomes.len()));
+                texto.push_str("\ncontinuar");
+                for n in nomes {
+                    texto.push_str(&format!("\npasso {n}"));
+                }
+            }
+        }
         let plano = match runner::analisar(&texto) {
             Ok(p) => p,
             Err(erros) => return self.runner_com_erros(ui, &erros),
@@ -284,6 +295,29 @@ impl FrmHttp {
             Ok(p) => p,
             Err(erros) => return self.runner_com_erros(ui, &erros),
         };
+        // Produção: passos que mudam dados só depois de confirmar (vale uma rodada)
+        if self.data.producao_confirmada.as_deref() == Some(dono.as_str()) {
+            self.data.producao_confirmada = None;
+        } else {
+            let em_producao: Vec<String> = passos
+                .iter()
+                .filter_map(|p| {
+                    let no = modelo::achar(&self.data.banco.collection, &p.id)?;
+                    let r = no.request.as_ref()?;
+                    let (a, _) = montagem::ambiente_efetivo(&self.data.banco, &p.id)?;
+                    (a.e_producao() && montagem::metodo_altera(&r.method))
+                        .then(|| format!("{} {}", r.method.to_uppercase(), no.name))
+                })
+                .collect();
+            if !em_producao.is_empty() {
+                let pergunta = format!(
+                    "O Runner vai mudar dados em PRODUÇÃO ({}). Rodar mesmo assim?",
+                    em_producao.join(", ")
+                );
+                self.confirmar(ui, Acao::RodarRunnerEmProducao(dono), &pergunta, "Rodar em produção");
+                return;
+            }
+        }
         let nome = modelo::achar(&self.data.banco.collection, &dono)
             .map(|n| n.name.clone())
             .unwrap_or_default();

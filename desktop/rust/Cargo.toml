@@ -18,7 +18,7 @@ path = "src/main.rs"
 [dependencies]
 # O DDL só sai de expressões e tipos lidos por um parser de SQL (nunca o texto cru)
 sqlparser = "0.64"
-aylis = { version = "0.26.0", default-features = false, features = ["db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "mcp", "media", "providers", "ui", "vector"] }
+aylis = { version = "0.26.0", default-features = false, features = ["data", "db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "dbcontrols", "mcp", "media", "providers", "ui", "vector"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
 # Contagem de tokens do Ingest (vocabulário o200k)
@@ -29,6 +29,8 @@ serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision
 serde_yaml = "0.9"
 # Diff de textos
 similar = "2"
+# Decodifica o corpo da resposta pelo charset (latin1, windows-1252, shift_jis...)
+encoding_rs = "0.8"
 # Teste de expressões regulares (tempo linear)
 regex = "1"
 # Geradores: UUID e sorteio seguro (senhas, nó do UUID v1)
@@ -48,13 +50,15 @@ base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
 # Envio da tela HTTP e dos testes: `Agent::shutdown` fecha o socket no Cancelar (M5)
-ureq3 = { package = "ureq", version = "3.6" }
+ureq3 = { package = "ureq", version = "3.6", features = ["brotli"] }
 keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
 serde = { version = "1.0.230", features = ["derive"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-native-certs = "0.8"
 webpki-roots = "1"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+boa_engine = "0.22"
+libc = "0.2"
 resvg = "0.45"
 svg2pdf = "0.13.0"
 pdf-writer = "0.12"

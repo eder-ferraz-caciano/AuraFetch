@@ -1,4 +1,5 @@
 #[allow(unused_imports)]
+use crate::modulos::http::script_fila::{self, Fase};
 use super::*;
 
 // #region Execução
@@ -224,7 +225,7 @@ pub fn gravar(
     let workspace = caminho.first().cloned().unwrap_or_default();
     let colocar = |lista: &mut Vec<Variavel>| match lista.iter_mut().find(|v| v.key == variavel) {
         Some(v) => v.value = valor.to_string(),
-        None => lista.push(Variavel {
+        None => lista.push(Variavel { description: None,
             id: modelo::novo_id(),
             key: variavel.to_string(),
             value: valor.to_string(),
@@ -554,12 +555,39 @@ pub(super) fn rodar_passo(
         resultado.gravacoes.push(g.clone());
         gravacoes.push(g);
     }
-    let Some(requisicao) =
+    let Some(mut requisicao) =
         modelo::achar(&banco.collection, &pronto.id).and_then(|n| n.request.clone())
     else {
         resultado.erro = Some("a requisição não existe mais".into());
         return Some(resultado);
     };
+    // Scripts de antes (ligados no workspace): rodam aqui, como no envio pela tela
+    let com_scripts = script_fila::ligados(banco, &pronto.id);
+    if com_scripts {
+        let antes = resultado.gravacoes.len();
+        let r = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Antes, None, &mut resultado);
+        gravacoes.extend(resultado.gravacoes[antes..].iter().cloned());
+        match r {
+            Err(e) => {
+                resultado.erro = Some(e);
+                return Some(resultado);
+            }
+            Ok(Some(p)) => script_fila::aplicar_pedido(&mut requisicao, &p),
+            Ok(None) => {}
+        }
+    }
+    // A aba Testes da requisição vale também no Runner (como no Postman)
+    let testes_req = match ler_testes(requisicao.test_script.as_deref().unwrap_or("")) {
+        Ok(t) => t,
+        Err(e) => {
+            resultado.erro = Some(format!("Testes da requisição: {}", e.join(" ")));
+            return Some(resultado);
+        }
+    };
+    for g in definir_antes(&testes_req, banco, &pronto.id) {
+        resultado.gravacoes.push(g.clone());
+        gravacoes.push(g);
+    }
     if requisicao.method.eq_ignore_ascii_case("WS") {
         resultado.erro = Some("o Runner não roda WebSocket".into());
         return Some(resultado);
@@ -595,19 +623,7 @@ pub(super) fn rodar_passo(
         .map(|a| conferir(a, &resposta, json.as_ref()))
         .collect();
     for e in &p.extracoes {
-        let valor = match &e.origem {
-            Origem::Status => Some(resposta.status.to_string()),
-            Origem::Header(nome) => resposta
-                .headers
-                .iter()
-                .find(|(k, _)| k.eq_ignore_ascii_case(nome))
-                .map(|(_, v)| v.clone()),
-            Origem::Json(caminho) => json
-                .as_ref()
-                .and_then(|j| no_caminho(j, caminho))
-                .map(como_texto),
-        };
-        match valor {
+        match extrair(&e.origem, &resposta, json.as_ref()) {
             Some(v) => {
                 let onde = gravar(banco, dono, &e.variavel, &v, e.escopo);
                 let g = Gravacao {
@@ -626,9 +642,30 @@ pub(super) fn rodar_passo(
             )),
         }
     }
+    if !testes_req.assercoes.is_empty() || !testes_req.extracoes.is_empty() {
+        let t = testar_resposta(&testes_req, &resposta, banco, &pronto.id);
+        for mut a in t.assercoes {
+            a.assercao = format!("{} [Testes]", a.assercao);
+            resultado.assercoes.push(a);
+        }
+        resultado.avisos.extend(t.avisos);
+        for g in t.gravacoes {
+            resultado.gravacoes.push(g.clone());
+            gravacoes.push(g);
+        }
+    }
+    // Scripts de depois: os pm.test entram como asserções do passo
+    if com_scripts {
+        let antes = resultado.gravacoes.len();
+        let r = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Depois, Some(&resposta), &mut resultado);
+        gravacoes.extend(resultado.gravacoes[antes..].iter().cloned());
+        if let Err(e) = r {
+            resultado.assercoes.push(ResultadoAssercao { assercao: "script de depois".into(), passou: false, detalhe: e });
+        }
+    }
     resultado.passou = resultado.assercoes.iter().all(|a| a.passou);
     // 4xx/5xx sem "espera status": falha (como na tela da requisição), dizendo como aceitar
-    let confere_status = p.assercoes.iter().any(|a| a.alvo == Alvo::Status);
+    let confere_status = p.assercoes.iter().chain(&testes_req.assercoes).any(|a| a.alvo == Alvo::Status);
     if resposta.status >= 400 && !confere_status {
         resultado.passou = false;
         resultado.avisos.push(format!(
@@ -637,6 +674,216 @@ pub(super) fn rodar_passo(
         ));
     }
     Some(resultado)
+}
+
+// Roda a fila de scripts de uma fase no passo: grava as variáveis, põe os pm.test e os logs
+// no resultado e devolve a requisição mudada (Antes) ou o erro que parou
+fn rodar_scripts_do_passo(
+    banco: &mut Banco,
+    id: &str,
+    requisicao: &modelo::Requisicao,
+    fase: Fase,
+    resposta: Option<&Resposta>,
+    resultado: &mut ResultadoPasso,
+) -> Result<Option<crate::modulos::http::script::PedidoJs>, String> {
+    let itens = script_fila::fila(banco, id, fase);
+    if itens.is_empty() {
+        return Ok(None);
+    }
+    let ctx = script_fila::contexto(banco, id);
+    let ambiente_id = ctx.ambiente.as_ref().map(|a| a.id.clone());
+    let segredos = montagem::segredos_do_envio(banco, id, requisicao);
+    let mut ponte = script_fila::Ponte {
+        opcoes: montagem::montar(banco, id, requisicao).map(|p| p.opcoes).unwrap_or_default(),
+        segredos: segredos.clone(),
+        producao: montagem::ambiente_efetivo(banco, id).filter(|(a, _)| a.e_producao()).map(|(a, _)| a.name),
+        ..Default::default()
+    };
+    let nome = modelo::achar(&banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
+    let (feitos, pedido) = script_fila::rodar(
+        ctx,
+        &itens,
+        fase,
+        &nome,
+        Some(script_fila::pedido_de(requisicao)),
+        resposta.map(script_fila::resposta_de),
+        &mut ponte,
+    );
+    script_fila::gravar(banco, id, ambiente_id.as_deref(), &feitos);
+    // O que o script gravou volta como gravação do passo (o fim do Runner grava no banco real)
+    for f in &feitos {
+        let s = &f.saida;
+        for (lista, escopo) in [(&s.ambiente, Escopo::Ambiente), (&s.globais, Escopo::Global), (&s.pasta, Escopo::Pasta), (&s.colecao, Escopo::Pasta)] {
+            for (chave, valor) in lista {
+                if let Some(valor) = valor {
+                    resultado.gravacoes.push(Gravacao { variavel: chave.clone(), valor: valor.clone(), escopo, onde: format!("script ({})", f.origem) });
+                }
+            }
+        }
+        for l in &s.logs {
+            if l.tipo != "error" && l.tipo != "warn" {
+                resultado.avisos.push(format!("[{}] console: {}", f.origem, montagem::mascarar(&l.texto, &segredos)));
+            }
+        }
+    }
+    for c in &ponte.chamadas {
+        resultado.avisos.push(format!("via script: {} {} {}", c.metodo, c.url, c.erro.clone().unwrap_or_else(|| c.status.to_string())));
+    }
+    let mut erro = None;
+    for f in &feitos {
+        for l in f.saida.logs.iter().filter(|l| l.tipo == "error" || l.tipo == "warn") {
+            resultado.avisos.push(format!("[{}] {}", f.origem, montagem::mascarar(&l.texto, &segredos)));
+        }
+        for t in &f.saida.testes {
+            resultado.assercoes.push(ResultadoAssercao {
+                assercao: format!("pm.test {} [{}]", t.nome, f.origem),
+                passou: t.ok,
+                detalhe: t.erro.clone().unwrap_or_default(),
+            });
+        }
+        if let Some(e) = &f.saida.erro {
+            erro = Some(format!("script da {}: {e}", f.origem));
+        }
+    }
+    match erro {
+        Some(e) => Err(e),
+        None => Ok(pedido),
+    }
+}
+
+// O valor de uma extração na resposta (None: não há o que extrair)
+pub(super) fn extrair(o: &Origem, resposta: &Resposta, json: Option<&Value>) -> Option<String> {
+    match o {
+        Origem::Status => Some(resposta.status.to_string()),
+        Origem::Header(nome) => resposta
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(nome))
+            .map(|(_, v)| v.clone()),
+        Origem::Json(caminho) => json.and_then(|j| no_caminho(j, caminho)).map(como_texto),
+    }
+}
+
+/// O resultado dos testes de uma requisição (aba Testes).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ResultadoTestes {
+    pub assercoes: Vec<ResultadoAssercao>,
+    pub gravacoes: Vec<Gravacao>,
+    pub avisos: Vec<String>,
+}
+
+impl ResultadoTestes {
+    // Quantas asserções passaram, de quantas
+    pub fn placar(&self) -> (usize, usize) {
+        (
+            self.assercoes.iter().filter(|a| a.passou).count(),
+            self.assercoes.len(),
+        )
+    }
+}
+
+// Lê os testes de uma requisição: as linhas de um passo, sem o "passo" (espera…, x = json…,
+// definir…). Os "definir" rodam antes do envio; o resto, depois da resposta
+pub fn ler_testes(texto: &str) -> Result<Passo, Vec<String>> {
+    if texto.trim().is_empty() {
+        return Ok(Passo::default());
+    }
+    let recusadas = [
+        "passo ",
+        "repetir",
+        "intervalo",
+        "parar na falha",
+        "continuar",
+    ];
+    let mut erros = Vec::new();
+    for (i, l) in texto.lines().enumerate() {
+        let l = l.trim().to_lowercase();
+        if recusadas.iter().any(|r| l.starts_with(r)) {
+            erros.push(format!(
+                "Linha {}: \"{}\" é do Runner da pasta; aqui só vão espera, extrações e definir.",
+                i + 1,
+                l.split_whitespace().next().unwrap_or("")
+            ));
+        }
+    }
+    if !erros.is_empty() {
+        return Err(erros);
+    }
+    let plano = analisar(&format!("passo _\n{texto}"))
+        .map_err(|e| e.into_iter().map(|m| renumerar(&m)).collect::<Vec<_>>())?;
+    let mut passo = plano.passos.into_iter().next().unwrap_or_default();
+    // O "definir" antes de qualquer passo ficou no plano: também vale aqui
+    let mut definicoes = plano.definicoes;
+    definicoes.append(&mut passo.definicoes);
+    passo.definicoes = definicoes;
+    Ok(passo)
+}
+
+// "Linha 3: …" do texto com o "passo _" na frente → "Linha 2: …"
+fn renumerar(m: &str) -> String {
+    if let Some(resto) = m.strip_prefix("Linha ")
+        && let Some((n, depois)) = resto.split_once(':')
+        && let Ok(n) = n.trim().parse::<usize>()
+    {
+        return format!("Linha {}:{depois}", n.saturating_sub(1).max(1));
+    }
+    m.to_string()
+}
+
+// Roda as asserções e extrações dos testes na resposta, gravando as variáveis no banco
+pub fn testar_resposta(
+    passo: &Passo,
+    resposta: &Resposta,
+    banco: &mut Banco,
+    dono: &str,
+) -> ResultadoTestes {
+    let json: Option<Value> = serde_json::from_slice(&resposta.corpo).ok();
+    let mut r = ResultadoTestes {
+        assercoes: passo
+            .assercoes
+            .iter()
+            .map(|a| conferir(a, resposta, json.as_ref()))
+            .collect(),
+        ..Default::default()
+    };
+    for e in &passo.extracoes {
+        match extrair(&e.origem, resposta, json.as_ref()) {
+            Some(v) => {
+                let onde = gravar(banco, dono, &e.variavel, &v, e.escopo);
+                r.gravacoes.push(Gravacao {
+                    variavel: e.variavel.clone(),
+                    valor: v,
+                    escopo: e.escopo,
+                    onde,
+                });
+            }
+            None => r.avisos.push(format!(
+                "{}: nada para extrair ({})",
+                e.variavel,
+                descrever_origem(&e.origem)
+            )),
+        }
+    }
+    r
+}
+
+// Os "definir" antes do envio (pré-requisição): valores com {{variáveis}} já aplicadas
+pub fn definir_antes(passo: &Passo, banco: &mut Banco, dono: &str) -> Vec<Gravacao> {
+    let escopo = montagem::escopo(banco, dono);
+    passo
+        .definicoes
+        .iter()
+        .map(|d| {
+            let valor = escopo.aplicar(&d.valor);
+            let onde = gravar(banco, dono, &d.variavel, &valor, d.escopo);
+            Gravacao {
+                variavel: d.variavel.clone(),
+                valor,
+                escopo: d.escopo,
+                onde,
+            }
+        })
+        .collect()
 }
 
 // "json $.token", "header X", "status"

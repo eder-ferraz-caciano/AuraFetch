@@ -72,6 +72,78 @@ pub fn para_python(p: &Pedido) -> String {
     s
 }
 
+// O axios do Node/JavaScript
+pub fn para_axios(p: &Pedido) -> String {
+    let mut headers = Map::new();
+    for (k, v) in &p.headers {
+        headers.insert(k.clone(), Value::String(v.clone()));
+    }
+    let mut s = format!(
+        "import axios from \"axios\";\n\nconst resposta = await axios.request({{\n  method: {},\n  url: {},\n  headers: {},\n  validateStatus: () => true",
+        Value::String(p.metodo.clone()),
+        Value::String(p.url.clone()),
+        recuar(
+            &serde_json::to_string_pretty(&headers).unwrap_or_default(),
+            "  "
+        )
+    );
+    if !p.corpo.is_empty() {
+        match std::str::from_utf8(&p.corpo) {
+            Ok(texto) => s.push_str(&format!(",\n  data: {}", Value::String(texto.to_string()))),
+            Err(_) => s.push_str(",\n  data: undefined // corpo binário: use fs.readFileSync no arquivo"),
+        }
+    }
+    s.push_str("\n});\nconsole.log(resposta.status, resposta.data);");
+    s
+}
+
+// O net/http do Go
+pub fn para_go(p: &Pedido) -> String {
+    let corpo = if p.corpo.is_empty() {
+        "nil".to_string()
+    } else {
+        match std::str::from_utf8(&p.corpo) {
+            Ok(texto) => format!("strings.NewReader({})", py(texto)),
+            Err(_) => "nil /* corpo binário: abra o arquivo com os.Open */".to_string(),
+        }
+    };
+    let mut s = format!(
+        "package main\n\nimport (\n\t\"fmt\"\n\t\"io\"\n\t\"net/http\"\n\t\"strings\"\n)\n\nfunc main() {{\n\treq, err := http.NewRequest({}, {}, {corpo})\n\tif err != nil {{\n\t\tpanic(err)\n\t}}\n",
+        py(&p.metodo),
+        py(&p.url)
+    );
+    for (k, v) in &p.headers {
+        s.push_str(&format!("\treq.Header.Set({}, {})\n", py(k), py(v)));
+    }
+    s.push_str("\tresp, err := http.DefaultClient.Do(req)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tdefer resp.Body.Close()\n\tcorpo, _ := io.ReadAll(resp.Body)\n\tfmt.Println(resp.StatusCode, string(corpo))\n}\n\n// strings fica sem uso quando não há corpo\nvar _ = strings.NewReader");
+    s
+}
+
+// O reqwest (bloqueante) do Rust
+pub fn para_reqwest(p: &Pedido) -> String {
+    let metodo = match p.metodo.as_str() {
+        m @ ("GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS") => {
+            format!("reqwest::Method::{m}")
+        }
+        outro => format!("reqwest::Method::from_bytes(b{})?", py(outro)),
+    };
+    let mut s = format!(
+        "// Cargo.toml: reqwest = {{ version = \"0.12\", features = [\"blocking\"] }}\nfn main() -> Result<(), Box<dyn std::error::Error>> {{\n    let resposta = reqwest::blocking::Client::new()\n        .request({metodo}, {})\n",
+        py(&p.url)
+    );
+    for (k, v) in &p.headers {
+        s.push_str(&format!("        .header({}, {})\n", py(k), py(v)));
+    }
+    if !p.corpo.is_empty() {
+        match std::str::from_utf8(&p.corpo) {
+            Ok(texto) => s.push_str(&format!("        .body({})\n", py(texto))),
+            Err(_) => s.push_str("        .body(std::fs::read(\"arquivo\")?) // corpo binário\n"),
+        }
+    }
+    s.push_str("        .send()?;\n    println!(\"{} {}\", resposta.status(), resposta.text()?);\n    Ok(())\n}");
+    s
+}
+
 // Aspas simples do shell ('it'\''s')
 pub(super) fn aspas(texto: &str) -> String {
     format!("'{}'", texto.replace('\'', "'\\''"))

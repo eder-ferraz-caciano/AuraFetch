@@ -16,6 +16,7 @@ use crate::modulos::http::envio::{self, Resposta};
 use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
     self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
+    Variavel,
 };
 use crate::modulos::http::{armazenamento, intercambio, montagem, pares, runner, websocket};
 
@@ -34,6 +35,10 @@ mod importar_exportar;
 mod tela_websocket;
 mod tela_runner;
 mod confirmacao;
+mod opcoes;
+mod ambientes_req;
+mod tela_scripts;
+mod grade_variaveis;
 mod funcoes;
 use funcoes::*;
 // #endregion
@@ -73,6 +78,28 @@ pub struct Data {
     confirmar: Option<Acao>,
     /// Os ids das requisições na lista do histórico, na ordem.
     historico_ids: Vec<String>,
+    /// O resultado dos últimos testes: requisição, título ("Testes: 2 de 3") e linhas.
+    testes: Option<(String, String, String)>,
+    /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
+    arrastando: Option<(String, (f32, f32), bool)>,
+    /// Os scripts de antes já rodaram para esta requisição (e a requisição que deixaram).
+    scripts_prontos: Option<(String, Option<crate::modulos::http::script::PedidoJs>)>,
+    /// Os scripts desta requisição podem mudar dados em produção (vale uma execução).
+    scripts_prod_ok: Option<String>,
+    /// A última resposta que foi aos scripts de depois (para repetir após confirmar).
+    resposta_scripts: Option<(String, Resposta)>,
+    /// A grade de variáveis está sendo enchida (os eventos dela não gravam).
+    sincronizando_grade: bool,
+    /// A requisição já confirmada para enviar em produção (vale um envio).
+    producao_confirmada: Option<String>,
+    /// O status do último download (requisição, texto), para mostrar ao voltar a ela.
+    ultimo_download: Option<(String, String)>,
+    /// O campo de renomear está aberto.
+    renomeando: bool,
+    /// A requisição sendo reenviada pelo Repetir.
+    repetindo: Option<String>,
+    /// O download para arquivo em andamento (Baixar…).
+    download: Option<opcoes::Download>,
     /// As linhas do console (as últimas 500).
     console: VecDeque<String>,
     /// A conexão WebSocket aberta e o id da requisição dela.
@@ -93,6 +120,14 @@ enum Acao {
     /// Exportar de novo no mesmo arquivo, agora com senhas e tokens (pedido explícito).
     ExportarComSegredos(String),
     SobrescreverRelatorio(String),
+    /// Enviar em produção um método que muda dados.
+    EnviarEmProducao(String),
+    /// Deixar os scripts (da requisição; true = fase de antes) mudarem dados em produção.
+    ScriptsEmProducao(String, bool),
+    /// Um script parado num envio em produção espera o sim (true) ou o não.
+    ScriptPergunta(std::sync::mpsc::Sender<bool>),
+    /// Rodar o Runner (dono) com passos que mudam dados em produção.
+    RodarRunnerEmProducao(String),
 }
 
 /// O primeiro item do combo de passos (só rótulo).
@@ -288,7 +323,24 @@ impl FrmHttp {
     // Muda a URL
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
         if self.alterar(|r| troca(&mut r.url, value.clone())) {
+            // O erro do envio anterior não vale mais para a URL nova
+            if self.lblAviso.text(ui).starts_with('✖') {
+                self.aviso(ui, "");
+            }
             self.agendar_gravacao(ui);
+        }
+        self.atualizar_dica_url(ui);
+        // A query da URL vira as linhas de Params; :id ou {id} novo aparece para preencher
+        let mut novos = false;
+        self.alterar(|r| {
+            let query = pares::query_pela_url(&r.url, &r.query_params);
+            novos = troca(&mut r.query_params, query);
+            novos |= pares::incluir_path_params(&r.url, &mut r.params);
+            novos
+        });
+        if novos && let Some(r) = self.requisicao_atual().cloned() {
+            self.memParams
+                .set_text(ui, pares::escrever_params(&r.query_params, &r.params));
         }
     }
 
@@ -315,10 +367,17 @@ impl FrmHttp {
     ) {
         let mudou = self.alterar(|r| {
             let (query, caminho) = pares::ler_params(&value, &r.query_params, &r.params);
-            troca(&mut r.query_params, query) | troca(&mut r.params, caminho)
+            let url = pares::url_pela_query(&r.url, &query);
+            troca(&mut r.query_params, query) | troca(&mut r.params, caminho) | troca(&mut r.url, url)
         });
         if mudou {
             self.agendar_gravacao(ui);
+            // A URL acompanha a query (sem mexer no cursor se nada mudou)
+            if let Some(url) = self.requisicao_atual().map(|r| r.url.clone())
+                && self.edtUrl.text(ui) != url
+            {
+                self.edtUrl.set_text(ui, url);
+            }
         }
     }
 
@@ -418,7 +477,16 @@ impl FrmHttp {
             "json" | "text" | "xml" => troca(&mut r.body, value.clone()),
             "graphql" => troca(&mut r.graphql_query, Some(value.clone())),
             "urlencoded" | "form-data" => {
-                let campos = pares::ler_form(&value, &r.form_data);
+                let mut campos = pares::ler_form(&value, &r.form_data);
+                // No urlencoded não há arquivo: "@usuario" é texto
+                if r.body_type == "urlencoded" {
+                    for c in &mut campos {
+                        if let Some(a) = c.file_info.take() {
+                            c.tipo = "text".into();
+                            c.value = format!("@{}", a.path);
+                        }
+                    }
+                }
                 troca(&mut r.form_data, campos)
             }
             _ => false,
@@ -430,6 +498,15 @@ impl FrmHttp {
 
     // Escolhe o arquivo do corpo binário
     pub fn btnArquivo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        // No modo QA, pelo campo de caminho (vários separados por ;)
+        match self.caminho_qa(ui) {
+            Some(Some(caminhos)) => {
+                let lista = caminhos.split(';').map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect();
+                return self.dlgArquivo_select(ui, self.dlgArquivo, lista);
+            }
+            Some(None) => return,
+            None => {}
+        }
         self.dlgArquivo.execute(ui);
     }
 
@@ -440,6 +517,12 @@ impl FrmHttp {
         _sender: crate::generated::OpenDialog,
         value: Vec<String>,
     ) {
+        if self
+            .requisicao_atual()
+            .is_some_and(|r| r.body_type == "form-data")
+        {
+            return self.anexar_arquivos(ui, value);
+        }
         let Some(caminho) = value.into_iter().next() else {
             return;
         };
@@ -538,11 +621,8 @@ impl FrmHttp {
         _sender: crate::generated::CodeEditor,
         value: String,
     ) {
-        let mudou = self.alterar_pasta(|c| {
-            let novas = pares::ler_variaveis(&value, c.variables.as_deref().unwrap_or_default());
-            troca(&mut c.variables, Some(novas))
-        });
-        if mudou {
+        // Gerais ou só de um ambiente, conforme o "Valores para"
+        if self.gravar_variaveis_pasta(ui, &value) {
             self.agendar_gravacao(ui);
         }
     }
@@ -605,6 +685,7 @@ impl FrmHttp {
         });
         if mudou {
             self.agendar_gravacao(ui);
+            self.encher_grade(ui, grade_variaveis::Nivel::Ambiente);
         }
     }
 
@@ -638,6 +719,7 @@ impl FrmHttp {
         let novas = pares::ler_variaveis(&value, &self.data.banco.globals);
         if troca(&mut self.data.banco.globals, novas) {
             self.agendar_gravacao(ui);
+            self.encher_grade(ui, grade_variaveis::Nivel::Globais);
         }
     }
 
@@ -728,6 +810,17 @@ impl FrmHttp {
 
     // Abre o diálogo para salvar a resposta, com a extensão do tipo
     pub fn btnSalvarResposta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.resposta.is_none() {
+            return;
+        }
+        // No modo QA, pelo campo de caminho
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => {
+                return self.dlgSalvarResposta_select(ui, self.dlgSalvarResposta, vec![caminho]);
+            }
+            Some(None) => return,
+            None => {}
+        }
         let Some(r) = self.data.resposta.as_ref() else {
             return;
         };
@@ -759,13 +852,22 @@ impl FrmHttp {
         let (Some(destino), Some(r)) = (value.first(), self.data.resposta.as_ref()) else {
             return;
         };
-        match std::fs::write(destino, &r.corpo) {
-            Ok(()) => crate::compartilhado::avisos::sucesso(ui, "Resposta salva", destino),
-            Err(e) => crate::compartilhado::avisos::erro(
-                ui,
-                "Não salvou a resposta",
-                &crate::compartilhado::rede::erro_pt(&e.to_string()),
-            ),
+        // O retorno fica no aviso e no console, além do toast
+        let destino = destino.clone();
+        match std::fs::write(&destino, &r.corpo) {
+            Ok(()) => {
+                let texto = format!("✔ Resposta salva em {destino} ({} B).", r.corpo.len());
+                self.aviso(ui, &texto);
+                self.log(ui, &texto);
+                crate::compartilhado::avisos::sucesso(ui, "Resposta salva", &destino);
+            }
+            Err(e) => {
+                let motivo = crate::compartilhado::rede::erro_pt(&e.to_string());
+                let texto = format!("✖ Não salvou a resposta em {destino}: {motivo}");
+                self.aviso(ui, &texto);
+                self.log(ui, &texto);
+                crate::compartilhado::avisos::erro(ui, "Não salvou a resposta", &motivo);
+            }
         }
     }
     // #endregion
@@ -1043,15 +1145,579 @@ impl FrmHttp {
 
     // #endregion
 
-    // Esc na barra de confirmação: o mesmo que "Não"
-    pub fn btnConfirmaNao_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
-        self.esc_fecha_confirmacao(ui, &value);
+    // #region Opções, Testes, OAuth 2, Cookies, Baixar e Abrir
+    // A URL do token OAuth 2
+    pub fn edtOAuthUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.access_token_url, value));
+    }
+
+    // Pede o token client credentials e preenche o Access token
+    pub fn btnObterToken_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.obter_token(ui);
+    }
+
+    // O Client ID do OAuth 2
+    pub fn edtOAuthId_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.client_id, value));
+    }
+
+    // O Client Secret do OAuth 2
+    pub fn edtOAuthSegredo_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.client_secret, value));
+    }
+
+    // O escopo do OAuth 2
+    pub fn edtOAuthEscopo_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        self.alterar_oauth(ui, |c| troca(&mut c.scope, value));
+    }
+
+    // O roteiro de testes da requisição (vazio não vai para o arquivo)
+    pub fn memTestes_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        let novo = (!value.trim().is_empty()).then_some(value);
+        if self.alterar(|r| troca(&mut r.test_script, novo)) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // O prazo da requisição (0 = o padrão)
+    pub fn nbxTimeout_change(&mut self, ui: &mut Ui, _sender: crate::generated::NumberBox, value: f64) {
+        let ms = (value > 0.0).then(|| value.round() as u64);
+        self.alterar_opcoes(ui, |o| o.timeout_ms = ms);
+    }
+
+    // Seguir redirecionamentos (o máximo só vale ligado)
+    pub fn chkRedirecionar_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.nbxMaxRedir.set_enabled(ui, value);
+        self.alterar_opcoes(ui, |o| o.follow_redirects = (!value).then_some(false));
+    }
+
+    // Quantos redirecionamentos seguir
+    pub fn nbxMaxRedir_change(&mut self, ui: &mut Ui, _sender: crate::generated::NumberBox, value: f64) {
+        let max = value.clamp(0.0, 50.0).round() as u32;
+        self.alterar_opcoes(ui, |o| o.max_redirects = (max != 5).then_some(max));
+    }
+
+    // Aceitar certificado TLS inválido (avisa no console)
+    pub fn chkTlsInseguro_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if value {
+            self.log(ui, "⚠ TLS inseguro ligado nesta requisição: o certificado do servidor não é conferido.");
+        }
+        self.alterar_opcoes(ui, |o| o.insecure_tls = value.then_some(true));
+    }
+
+    // Guardar e mandar os cookies do workspace
+    pub fn chkCookies_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alterar_opcoes(ui, |o| o.cookies = (!value).then_some(false));
+    }
+
+    // O proxy da requisição (vazio: o do sistema)
+    pub fn edtProxy_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
+        let proxy = (!value.trim().is_empty()).then(|| value.trim().to_string());
+        self.alterar_opcoes(ui, |o| o.proxy = proxy);
+    }
+
+    // Baixar para arquivo (ou cancelar o download em andamento); no modo QA, pelo campo de caminho
+    pub fn btnBaixar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if let Some(d) = self.data.download.as_ref() {
+            // Cancelar só na requisição do download; noutra, avisa qual está baixando
+            if self.data.atual.as_deref() == Some(d.requisicao.as_str()) {
+                return self.cancelar_download(ui);
+            }
+            let nome = modelo::achar(&self.data.banco.collection, &d.requisicao)
+                .map_or(String::new(), |n| n.name.clone());
+            return self.aviso(
+                ui,
+                &format!("⚠ \"{nome}\" ainda está baixando: espere ou cancele nela."),
+            );
+        }
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => return self.baixar_para(ui, caminho),
+            Some(None) => return,
+            None => {}
+        }
+        self.dlgBaixar.execute(ui);
+    }
+
+    // Abre o corpo da resposta no programa padrão do sistema
+    pub fn btnAbrirResposta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.abrir_resposta(ui);
+    }
+
+    // Apaga os cookies do workspace
+    pub fn btnLimparCookies_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.limpar_cookies(ui);
+    }
+
+    // Escolheu o arquivo do download
+    pub fn dlgBaixar_select(&mut self, ui: &mut Ui, _sender: crate::generated::SaveDialog, value: Vec<String>) {
+        if let Some(destino) = value.into_iter().next() {
+            self.baixar_para(ui, destino);
+        }
+    }
+
+    // O andamento do download
+    pub fn tmrBaixar_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.mostrar_progresso(ui);
+    }
+    // #endregion
+
+    // #region Arrastar na árvore
+    // Apertou na árvore: guarda o nó, que pode virar arrasto
+    pub fn trvColecao_pointerDown(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        let (x, y) = (value.position.x, value.position.y);
+        match value.button {
+            aylis::prelude::PointerButton::Primary => self.comecar_arrasto(ui, x, y),
+            // Botão direito: o menu é do item embaixo do mouse
+            aylis::prelude::PointerButton::Secondary => {
+                if let Some((id, _)) = self.no_no_ponto(ui, x, y)
+                    && self.data.atual.as_deref() != Some(id.as_str())
+                {
+                    self.abrir(ui, Some(id));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // Andou: mostra para onde o nó vai
+    pub fn trvColecao_pointerMove(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        let (x, y) = self.mouse_na_arvore(ui).unwrap_or((value.position.x, value.position.y));
+        self.mover_arrasto(ui, x, y);
+    }
+
+    // Soltou: move o nó
+    pub fn trvColecao_pointerUp(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
+        let (x, y) = self.mouse_na_arvore(ui).unwrap_or((value.position.x, value.position.y));
+        self.terminar_arrasto(ui, x, y);
+    }
+    // #endregion
+
+    // Buscar na coleção: a árvore mostra só o que casa (e os pais)
+    pub fn edtBusca_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, _value: String) {
+        self.redesenhar_arvore(ui);
+    }
+
+    // #region Template, console e repetição
+    // Cria o workspace de exemplo (CRUD + login) e o abre
+    pub fn btnTemplateCrud_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let w = modelo::workspace_crud();
+        let id = w.id.clone();
+        self.data.banco.collection.push(w);
+        self.agendar_gravacao(ui);
+        self.abrir(ui, Some(id));
+        self.aviso_colecao(
+            ui,
+            "✔ Workspace de exemplo criado: ajuste base_url no ambiente DEV e rode o Login.",
+        );
+    }
+
+    // Liga ou para o envio repetido da requisição aberta
+    pub fn btnRepetir_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.repetindo.take().is_some() {
+            return self.parar_repeticao(ui);
+        }
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        self.confirmar_numeros(ui);
+        let intervalo = ui
+            .get::<aylis::prelude::NumberBox>(self.nbxIntervalo.id())
+            .and_then(|n| n.edit.text.trim().replace(',', ".").parse::<f64>().ok())
+            .unwrap_or_else(|| self.nbxIntervalo.value(ui))
+            .clamp(100.0, 3_600_000.0);
+        self.nbxIntervalo.set_value(ui, intervalo);
+        self.data.repetindo = Some(id);
+        self.tmrRepetir.set_interval(ui, intervalo);
+        self.tmrRepetir.set_enabled(ui, true);
+        self.btnRepetir.set_text(ui, "Parar");
+        self.log(ui, &format!("↻ Repetindo a cada {intervalo:.0} ms (Parar interrompe)."));
+        self.enviar_requisicao(ui);
+    }
+
+    // Copia as linhas do console
+    pub fn btnCopiarConsole_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let texto = self.memConsole.text(ui);
+        if texto.trim().is_empty() {
+            return crate::compartilhado::avisos::erro(ui, "Nada para copiar", "O console está vazio.");
+        }
+        match self.clpArea.copy_text(ui, &texto) {
+            Ok(_) => crate::compartilhado::avisos::copiado(ui, &texto),
+            Err(e) => crate::compartilhado::avisos::erro(ui, "Não copiou", &e.to_string()),
+        }
+    }
+
+    // Mais um envio da repetição (pula se o anterior ainda não voltou; para se trocou de item)
+    pub fn tmrRepetir_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        let Some(id) = self.data.repetindo.clone() else {
+            return self.parar_repeticao(ui);
+        };
+        if self.data.atual.as_deref() != Some(id.as_str()) {
+            self.data.repetindo = None;
+            return self.parar_repeticao(ui);
+        }
+        if self.data.em_voo.is_none() {
+            self.enviar_requisicao(ui);
+        }
+    }
+    // #endregion
+
+    // Sugestões nos headers: nomes comuns e os tipos de Content-Type/Accept
+    pub fn memHeaders_completeRequest(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: i64,
+    ) -> Result<(), String> {
+        if self.completar_variaveis(ui, self.memHeaders, value)? {
+            return Ok(());
+        }
+        let texto = self.memHeaders.text(ui);
+        let Some((lista, inicio)) = pares::sugestoes_header(&texto, value.max(0) as usize) else {
+            return self.memHeaders.hide_suggestions(ui);
+        };
+        let itens = lista
+            .into_iter()
+            .map(|t| crate::generated::components::Suggestion {
+                label: t.trim_end().to_string(),
+                detail: String::new(),
+                insert: t,
+                kind: "keyword".into(),
+            })
+            .collect();
+        self.memHeaders.show_suggestions(ui, itens, inicio as i64)
+    }
+
+    // #region Menu do item
+    // O botão ⋯: abre o menu do item aberto, ao lado do botão
+    pub fn btnMenuItem_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.atual.is_none() {
+            return self.aviso_colecao(ui, "⚠ Escolha um item na árvore.");
+        }
+        self.preparar_menu_item(ui);
+        if let Some(r) = ui.absolute_rect(self.btnMenuItem.id()) {
+            aylis::prelude::PopupMenu::popup_beside(ui, self.mnuItem.id(), r, self.btnMenuItem.id());
+        }
+    }
+
+    // Enter confirma e Esc cancela o novo nome
+    pub fn edtRenomear_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) -> Result<(), String> {
+        match value.key {
+            aylis::prelude::Key::Enter => self.terminar_renomear(ui, true),
+            aylis::prelude::Key::Escape => self.terminar_renomear(ui, false),
+            _ => {}
+        }
         Ok(())
     }
 
-    // Esc com o foco no botão de confirmar: também cancela
-    pub fn btnConfirmaSim_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
-        self.esc_fecha_confirmacao(ui, &value);
+    // Saiu do campo: confirma, como na versão anterior
+    pub fn edtRenomear_exit(&mut self, ui: &mut Ui, _sender: crate::generated::Edit) {
+        self.terminar_renomear(ui, true);
+    }
+
+    // Duplo clique no item: renomear
+    pub fn trvColecao_dblClick(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, _value: String) {
+        self.comecar_renomear(ui);
+    }
+
+    // O menu vai abrir (botão direito na árvore): liga o que vale para o item
+    pub fn mnuItem_popup(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
+        self.preparar_menu_item(ui);
+    }
+
+    // Renomear
+    pub fn mniRenomear_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.comecar_renomear(ui);
+    }
+
+    // Duplicar
+    pub fn mniDuplicar_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.btnDuplicar_click(ui, self.btnDuplicar);
+    }
+
+    // Copiar como cURL
+    pub fn mniCopiarCurl_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.copiar_como_curl(ui);
+    }
+
+    // Mover para cima
+    pub fn mniMoverCima_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, -1);
+    }
+
+    // Mover para baixo
+    pub fn mniMoverBaixo_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, 1);
+    }
+
+    // Mover para fora da pasta (fica logo depois dela)
+    pub fn mniMoverFora_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, 0);
+    }
+
+    // Excluir (com a confirmação de sempre)
+    pub fn mniExcluir_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.pedir_exclusao(ui);
+    }
+    // #endregion
+
+    // HTML como código ou como texto renderizado
+    pub fn cmbVisao_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        if let Some(r) = self.data.resposta.clone() {
+            self.mostrar_corpo_resposta(ui, &r);
+        }
+    }
+
+    // #region Ambiente por requisição e pasta
+    // Escolheu o ambiente desta requisição (Herdar = vazio)
+    pub fn cmbAmbienteReq_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        let i = self.cmbAmbienteReq.item_index(ui);
+        let escolhido = (i > 0).then(|| self.ambientes().get(i as usize - 1).map(|a| a.id.clone())).flatten();
+        if self.alterar(|r| troca(&mut r.environment_id, escolhido.clone())) {
+            self.agendar_gravacao(ui);
+        }
+        self.atualizar_faixa_producao(ui);
+        self.atualizar_dica_url(ui);
+    }
+
+    // Escolheu o ambiente padrão da pasta
+    pub fn cmbAmbientePasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        let i = self.cmbAmbientePasta.item_index(ui);
+        let escolhido = (i > 0).then(|| self.ambientes().get(i as usize - 1).map(|a| a.id.clone())).flatten();
+        if self.alterar_pasta(|c| troca(&mut c.environment_id, escolhido.clone())) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // "Valores para": troca a lista mostrada no editor de variáveis da pasta
+    pub fn cmbVarPastaAmbiente_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.mostrar_variaveis_pasta(ui);
+    }
+
+    // Marca ou desmarca o ambiente editado como produção
+    pub fn chkProducao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if self.alterar_ambiente(|a| troca(&mut a.production, Some(value))) {
+            self.agendar_gravacao(ui);
+            self.mostrar_ambientes_do_workspace(ui);
+        }
+    }
+    // #endregion
+
+    // #region Scripts
+    // Escolheu um exemplo de script da requisição
+    pub fn cmbExemplo_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.inserir_exemplo(ui, false);
+    }
+
+    // Liga ou desliga os scripts no workspace (o botão das duas abas)
+    pub fn btnLigarScripts_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.alternar_scripts(ui);
+    }
+
+    // Mudou o script de antes da requisição
+    pub fn memPre_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, false, crate::modulos::http::script_fila::Fase::Antes, value);
+    }
+
+    // Mudou o script de depois da requisição
+    pub fn memPos_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, false, crate::modulos::http::script_fila::Fase::Depois, value);
+    }
+
+    // Escolheu um exemplo de script da pasta
+    pub fn cmbExemploPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.inserir_exemplo(ui, true);
+    }
+
+    // Mudou o script de antes da pasta
+    pub fn memPrePasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, true, crate::modulos::http::script_fila::Fase::Antes, value);
+    }
+
+    // Mudou o script de depois da pasta
+    pub fn memPosPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, true, crate::modulos::http::script_fila::Fase::Depois, value);
+    }
+    // #endregion
+
+    // #region Formulário de variáveis
+    // + Variável (globais)
+    pub fn btnNovaVarGlobais_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Excluir a variável da linha atual (globais)
+    pub fn btnExcluirVarGlobais_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Editar como texto (globais)
+    pub fn chkVarTextoGlobais_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Globais, value);
+    }
+
+    // Gravou uma linha da grade (globais)
+    pub fn cdsVarGlobais_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Mudou de linha (cobre a exclusão) (globais)
+    pub fn cdsVarGlobais_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // + Variável (ambiente)
+    pub fn btnNovaVarAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Excluir a variável da linha atual (ambiente)
+    pub fn btnExcluirVarAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Editar como texto (ambiente)
+    pub fn chkVarTextoAmbiente_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Ambiente, value);
+    }
+
+    // Gravou uma linha da grade (ambiente)
+    pub fn cdsVarAmbiente_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Mudou de linha (cobre a exclusão) (ambiente)
+    pub fn cdsVarAmbiente_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // + Variável (pasta)
+    pub fn btnNovaVarPasta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Excluir a variável da linha atual (pasta)
+    pub fn btnExcluirVarPasta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Editar como texto (pasta)
+    pub fn chkVarTextoPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Pasta, value);
+    }
+
+    // Gravou uma linha da grade (pasta)
+    pub fn cdsVarPasta_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Mudou de linha (cobre a exclusão) (pasta)
+    pub fn cdsVarPasta_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Pasta);
+    }
+    // #endregion
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memParams_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memParams, value)? {
+            self.memParams.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memGraphqlVariaveis_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memGraphqlVariaveis, value)? {
+            self.memGraphqlVariaveis.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memCorpo_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memCorpo, value)? {
+            self.memCorpo.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memTestes_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memTestes, value)? {
+            self.memTestes.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memHeadersPasta_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memHeadersPasta, value)? {
+            self.memHeadersPasta.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memRunner_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memRunner, value)? {
+            self.memRunner.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memParams_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memParams.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memParams, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memHeaders_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memHeaders.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memHeaders, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memGraphqlVariaveis_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memGraphqlVariaveis.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memGraphqlVariaveis, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memCorpo_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memCorpo.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memCorpo, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memTestes_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memTestes.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memTestes, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memHeadersPasta_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memHeadersPasta.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memHeadersPasta, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memRunner_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memRunner.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memRunner, cursor);
+    }
+
+    /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
+    // Esc nos botões da confirmação: fecha sem fazer nada
+    pub fn btnConfirma_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        if value.key == Key::Escape {
+            self.fechar_confirmacao(ui);
+            ui.suppress_key();
+        }
         Ok(())
     }
 
@@ -1063,13 +1729,5 @@ impl FrmHttp {
             ui.suppress_key();
         }
         Ok(())
-    }
-
-    // Esc fecha a barra de confirmação sem executar a ação
-    fn esc_fecha_confirmacao(&mut self, ui: &mut Ui, value: &aylis::prelude::KeyEvent) {
-        if value.key == Key::Escape {
-            self.fechar_confirmacao(ui);
-            ui.suppress_key();
-        }
     }
 }

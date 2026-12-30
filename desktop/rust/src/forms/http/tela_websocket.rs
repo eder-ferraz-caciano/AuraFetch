@@ -46,7 +46,10 @@ impl FrmHttp {
             ui,
             &format!(
                 "🔌 Conectando em {}",
-                crate::compartilhado::texto::valor(&url)
+                crate::compartilhado::texto::valor(&montagem::mascarar(
+                    &url,
+                    &montagem::segredos_do_envio(&self.data.banco, &id, &r)
+                ))
             ),
         );
         // A requisição dona primeiro: a anotação vai para ela, não para a conexão anterior

@@ -51,6 +51,7 @@ pub fn arquivo_padrao() -> Result<PathBuf, String> {
 // #region Leitura e escrita
 // Lê a coleção; sem arquivo, começa com um workspace de exemplo
 pub fn carregar(arquivo: &Path) -> Result<Banco, String> {
+    esperar_gravacoes();
     match std::fs::read_to_string(arquivo) {
         Ok(texto) => ler_texto(&texto),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Banco {
@@ -78,6 +79,56 @@ pub fn ler_texto(texto: &str) -> Result<Banco, String> {
     }
     serde_json::from_str(texto).map_err(|e| erro_json(&e))
 }
+
+// #region Gravação em segundo plano
+// Quantas gravações estão na fila ou em andamento, e a última geração já gravada
+static FILA: std::sync::Mutex<(usize, u64)> = std::sync::Mutex::new((0, 0));
+static LIVRE: std::sync::Condvar = std::sync::Condvar::new();
+static GERACAO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+// Grava noutra thread (o disco lento não trava a tela); a mais nova vence e a antiga que
+// chegar depois não grava por cima. `fim` recebe o erro, se houver.
+pub fn gravar_em_segundo_plano(
+    arquivo: PathBuf,
+    banco: Banco,
+    fim: impl FnOnce(Result<(), String>) + Send + 'static,
+) {
+    let geracao = GERACAO.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    if let Ok(mut fila) = FILA.lock() {
+        fila.0 += 1;
+    }
+    std::thread::spawn(move || {
+        static UMA_POR_VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let resultado = {
+            let _vez = UMA_POR_VEZ.lock();
+            // Só a mais nova grava: com o disco lento, as antigas na fila não somam escritas
+            let ja_gravada = FILA.lock().map(|f| f.1).unwrap_or(0);
+            let mais_nova = GERACAO.load(std::sync::atomic::Ordering::SeqCst);
+            if geracao < ja_gravada || geracao < mais_nova {
+                Ok(())
+            } else {
+                let r = gravar(&arquivo, &banco);
+                if let Ok(mut fila) = FILA.lock() {
+                    fila.1 = fila.1.max(geracao);
+                }
+                r
+            }
+        };
+        if let Ok(mut fila) = FILA.lock() {
+            fila.0 -= 1;
+        }
+        LIVRE.notify_all();
+        fim(resultado);
+    });
+}
+
+// Espera as gravações pendentes (no máximo 30 s): ler, exportar e fechar veem o que foi gravado
+pub fn esperar_gravacoes() {
+    let Ok(fila) = FILA.lock() else { return };
+    // Com o disco muito lento, espera mais: sair antes deixaria só o .tmp
+    let _ = LIVRE.wait_timeout_while(fila, std::time::Duration::from_secs(180), |f| f.0 > 0);
+}
+// #endregion
 
 // Grava a coleção inteira, sem deixar o arquivo pela metade se algo falhar
 pub fn gravar(arquivo: &Path, banco: &Banco) -> Result<(), String> {

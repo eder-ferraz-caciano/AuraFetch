@@ -373,6 +373,11 @@ impl FrmPrincipal {
 
     // Ao fechar: guarda o tamanho da janela para a próxima abertura
     pub fn frmPrincipal_close(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        // A coleção com mudança ainda na pausa do timer grava agora (o main espera terminar)
+        if let Some(c) = crate::generated::FrmHttp::components(ui) {
+            let dono = c.form.id();
+            ui.with_form::<crate::generated::FrmHttp>(dono, |http, ui| http.gravar_pendente(ui));
+        }
         let (l, a) = (self.form.width(ui), self.form.height(ui));
         let _ = self
             .stoPreferencias

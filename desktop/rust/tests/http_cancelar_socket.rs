@@ -56,6 +56,8 @@ fn dez_cancelar_fecham_o_socket_e_as_threads_voltam() {
         headers: vec![("Content-Type".into(), "application/json".into())],
         corpo: b"{\"a\":1}".to_vec(),
         sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
     };
     // Um envio antes da contagem: carrega TLS, DNS e o que for preguiçoso
     let _ = enviar_cancelavel(&pedido, Duration::from_millis(300), &AtomicBool::new(false));

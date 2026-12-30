@@ -60,6 +60,14 @@ pub fn config_ureq() -> ureq3::tls::TlsConfig {
         .clone()
 }
 
+// Como `config_ureq`, mas sem conferir o certificado (opção "TLS inseguro" da requisição)
+pub fn config_ureq_inseguro() -> ureq3::tls::TlsConfig {
+    ureq3::tls::TlsConfig::builder()
+        .root_certs(ureq3::tls::RootCerts::WebPki)
+        .disable_verification(true)
+        .build()
+}
+
 // Falha de TLS em português: certificado, porta sem TLS, recusa do servidor (nada em inglês)
 pub fn erro_tls(texto: &str) -> String {
     if let Some(certificado) = erro_certificado(texto) {

@@ -66,6 +66,7 @@ impl FrmHttp {
         self.estVazio.set_visible(ui, tipo.is_empty());
         self.pnlNome.set_visible(ui, !tipo.is_empty());
         self.pnlRequisicao.set_visible(ui, tipo == "request");
+        self.cmbAmbienteReq.set_visible(ui, tipo == "request");
         if tipo != "request" {
             self.pnlWs.set_visible(ui, false);
         }

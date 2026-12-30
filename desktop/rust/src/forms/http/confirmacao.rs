@@ -15,6 +15,10 @@ impl FrmHttp {
 
     // Esconde a barra e esquece o pedido
     pub(super) fn fechar_confirmacao(&mut self, ui: &mut Ui) {
+        // Envio em produção recusado: o status diz isso (e não o do envio anterior)
+        if matches!(self.data.confirmar, Some(Acao::EnviarEmProducao(_)) | Some(Acao::ScriptsEmProducao(..))) {
+            self.lblStatus.set_text(ui, "Cancelado: nada foi enviado.");
+        }
         self.data.confirmar = None;
         self.pnlConfirma.set_visible(ui, false);
     }
@@ -81,6 +85,22 @@ impl FrmHttp {
             Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
             Acao::ExportarComSegredos(destino) => self.exportar_em(ui, &destino, true),
             Acao::SobrescreverRelatorio(destino) => self.gravar_relatorio(ui, &destino),
+            Acao::EnviarEmProducao(id) => {
+                if self.data.atual.as_deref() == Some(id.as_str()) {
+                    self.data.producao_confirmada = Some(id);
+                    self.enviar_requisicao(ui);
+                }
+            }
+            Acao::ScriptPergunta(tx) => {
+                let _ = tx.send(true);
+            }
+            Acao::ScriptsEmProducao(id, antes) => self.repetir_scripts_em_producao(ui, id, antes),
+            Acao::RodarRunnerEmProducao(dono) => {
+                if self.data.atual.as_deref() == Some(dono.as_str()) {
+                    self.data.producao_confirmada = Some(dono);
+                    self.rodar_runner(ui);
+                }
+            }
             Acao::LimparHistorico => {
                 if let Some(config) = self
                     .workspace_atual_mut()
