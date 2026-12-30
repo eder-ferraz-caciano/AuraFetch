@@ -50,3 +50,6 @@ test_output.txt
 
 # Config local do MCP da IDE do Aylis (caminho da máquina)
 desktop/.mcp.json
+# Relatórios de QA locais (têm caminhos da máquina; não sobem no repo público)
+docs/qa/
+desktop/docs/qa/

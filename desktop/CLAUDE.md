@@ -52,3 +52,10 @@ As 20 DevTools antigas viraram 14 ferramentas por assunto, sem as duplicadas:
 5. **Etiquetas** — ZPL / DPL (LabelPrinterTool dividido em `modulos/etiquetas`).
 6. **RTSP** — sonda, vídeo, PTZ ONVIF e Yoosee, foto/MJPEG por HTTP, zoom digital, log de descoberta.
 Fora das DevTools fica o cliente HTTP (o app principal): é um projeto à parte.
+
+## Onde parou — tela Banco (branch `feat/diagrama-banco`)
+- Diagrama de banco (PG e MySQL): leitura do schema só pelo catálogo, import de SQL, edição e exportação de DDL entre dialetos. QA às cegas até a r21, sem CRÍTICO/ALTO/MÉDIO pendente.
+- PR #3 aberto para `feat/desktop-aylis`, ainda sem merge (aguarda o Eder).
+- Os relatórios de QA ficam fora do git (`docs/qa/`, `desktop/docs/qa/` no .gitignore); copie à mão se quiser levá-los.
+- Testes de integração precisam de containers PG/MySQL próprios com senha no chaveiro; os da última rodada foram destruídos — recrie antes de rodar `tests/banco_matriz.rs`.
+- Próximos passos: revisar e mergear o PR #3; no Windows, conferir `cargo test` e o build do Aylis.
