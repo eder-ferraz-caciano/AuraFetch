@@ -21,5 +21,6 @@ frmEtiquetas
 frmHttp
 frmZplDpl
 frmBanco
-theme themes/aurafetch-dark.json 1798162989421515850 5125
-theme themes/aurafetch-light.json 1798162989422354763 5122
+frmFluxos
+theme themes/aurafetch-dark.json 1798583088949108644 5125
+theme themes/aurafetch-light.json 1798583088949108644 5122

@@ -25,6 +25,8 @@ pub fn app() -> Result<aylis::Application, aylis::Error> {
     compartilhado::realce::registrar();
     app.ui
         .register_class::<modulos::banco::diagrama_er::DiagramaEr>("AuraFetch");
+    app.ui
+        .register_class::<modulos::fluxos::canvas::CanvasFluxos>("AuraFetch");
     compartilhado::erros::instalar();
     Ok(app)
 }

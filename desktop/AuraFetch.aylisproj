@@ -118,6 +118,11 @@
       "name": "frmBanco",
       "file": "forms/banco/banco.json",
       "auto_create": false
+    },
+    {
+      "name": "frmFluxos",
+      "file": "forms/fluxos/fluxos.json",
+      "auto_create": false
     }
   ],
   "theme": "themes/aurafetch-dark.json",
