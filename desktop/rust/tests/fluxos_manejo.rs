@@ -133,3 +133,23 @@ fn tempo_das_visoes_do_manejo() {
     }
 }
 // #endregion
+
+// Importa um JSON de fora (com os campos das tabelas) num banco vazio:
+// AURAFETCH_FLUXOS_JSON=arquivo.json `cargo test --test fluxos_manejo -- --ignored importa_json_de_fora`
+#[test]
+#[ignore]
+fn importa_json_de_fora() {
+    let arq = std::env::var("AURAFETCH_FLUXOS_JSON").expect("AURAFETCH_FLUXOS_JSON");
+    let texto = std::fs::read_to_string(&arq).unwrap();
+    let d = importar_json::ler(&texto).expect("formato");
+    let pasta = std::env::temp_dir().join(format!("aurafetch-json-{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    let banco = Banco::abrir(&pasta.join("fluxos.db")).unwrap();
+    let r = importar_json::importar(&banco.db().unwrap(), &d);
+    let _ = std::fs::remove_dir_all(&pasta);
+    println!(
+        "{}",
+        r.as_ref().map(|r| r.texto()).unwrap_or_else(|e| e.clone())
+    );
+    assert!(r.is_ok());
+}

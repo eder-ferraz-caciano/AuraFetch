@@ -406,7 +406,12 @@ impl CanvasFluxos {
                     .partial_cmp(&custo(q))
                     .unwrap_or(std::cmp::Ordering::Equal)
             });
-            if let Some(c) = candidatos.into_iter().find(|c| livre(c.0, c.1)) {
+            // Nunca sobe: a área que cresceu (ou a mãe dela) desce ou vai para o lado, e o
+            // topo fica onde o usuário pôs
+            if let Some(c) = candidatos
+                .into_iter()
+                .find(|c| c.1 >= a.y && livre(c.0, c.1))
+            {
                 self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, c.0 - a.x, c.1 - a.y);
                 return;
             }
@@ -2067,7 +2072,12 @@ mod testes {
             chave(&c, "Auditoria"),
             chave(&c, "Movimentação"),
         );
+        let topo = c.cena().area(&cad).unwrap().y;
         assert!(c.por_dentro(&aud, &cad));
+        assert!(
+            c.cena().area(&cad).unwrap().y >= topo,
+            "a mãe subiu ao receber a filha"
+        );
         let sem_cobrir = |c: &CanvasFluxos| {
             let (a, b) = (
                 c.cena().area(&cad).unwrap().retangulo(),
@@ -2080,7 +2090,12 @@ mod testes {
         };
         // Cresce: a mãe acompanha e não cobre a vizinha
         let f = c.cena().area(&aud).cloned().unwrap();
+        let topo_filha = c.cena().area(&aud).unwrap().y;
         assert!(c.redimensionar_area(&aud, f.largura + 700.0, f.altura + 500.0));
+        assert!(
+            c.cena().area(&aud).unwrap().y >= topo_filha,
+            "a filha subiu ao crescer"
+        );
         assert_eq!(
             c.mae_da_area(&aud).as_deref(),
             Some(cad.as_str()),
