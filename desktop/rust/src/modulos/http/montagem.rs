@@ -267,6 +267,25 @@ impl Escopo {
     }
 }
 
+// A URL com as variáveis: na query, o "#" e o espaço que vieram de um valor são codificados
+// (senão o "#" viraria o fim da URL)
+fn url_resolvida(escopo: &Escopo, bruta: &str) -> String {
+    let Some((base, resto)) = bruta.split_once('?') else {
+        return escopo.aplicar(bruta);
+    };
+    let (query, fragmento) = match resto.split_once('#') {
+        Some((q, f)) => (q, Some(f)),
+        None => (resto, None),
+    };
+    let query = escopo.aplicar(query).replace('#', "%23").replace(' ', "%20");
+    let mut url = format!("{}?{query}", escopo.aplicar(base));
+    if let Some(f) = fragmento {
+        url.push('#');
+        url.push_str(&escopo.aplicar(f));
+    }
+    url
+}
+
 // As variáveis dinâmicas (o que os scripts da versão anterior faziam): $timestamp, $isoTimestamp,
 // $uuid, $randomInt, $sha256 x, $sha1 x, $md5 x, $base64 x, $hmacSha256 chave|texto
 pub fn valor_dinamico(texto: &str) -> Option<String> {
@@ -425,7 +444,7 @@ pub fn montar_com(
     herdados: &[Par],
 ) -> Result<Pedido, String> {
     let v = |t: &str| escopo.aplicar(t);
-    let mut url = v(r.url.trim());
+    let mut url = url_resolvida(escopo, r.url.trim());
     for p in r
         .params
         .iter()
@@ -1220,6 +1239,8 @@ mod testes {
         assert!(!feito.ends_with('}'));
         assert_eq!(e.aplicar("{\"x\": {{segredo}}}"), "{\"x\": k}");
         assert_eq!(e.aplicar("{{nada}} e {{segredo}}"), "{{nada}} e k");
+        let c = Escopo { globais: vec![Variavel { key: "cor".into(), value: "#f a".into(), ..Default::default() }], ..Default::default() };
+        assert_eq!(url_resolvida(&c, "http://h/x?c={{cor}}#topo"), "http://h/x?c=%23f%20a#topo");
     }
 
     #[test]

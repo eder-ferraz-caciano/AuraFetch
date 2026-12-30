@@ -378,6 +378,12 @@ impl FrmHttp {
                 _ => (id.to_string(), titulo, novo),
             });
             self.mostrar_resultado_testes(ui);
+            // Teste de script falhou: o status não fica com o ✔ da resposta
+            if placar.0 < placar.1 {
+                let status = self.lblStatus.text(ui);
+                let resto = status.trim_start_matches(['✔', ' ']);
+                self.lblStatus.set_text(ui, format!("✖ {resto} · {} de {} testes falharam", placar.1 - placar.0, placar.1));
+            }
         }
         self.mostrar_ambiente_editado(ui, self.data.ambiente_editado.clone());
         erro

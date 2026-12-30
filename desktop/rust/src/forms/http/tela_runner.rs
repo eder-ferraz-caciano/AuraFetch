@@ -275,7 +275,17 @@ impl FrmHttp {
             crate::compartilhado::avisos::erro(ui, "Runner ocupado", &aviso);
             return;
         }
-        let texto = self.memRunner.text(ui);
+        let mut texto = self.memRunner.text(ui);
+        // Sem nenhum "passo": roda as requisições da pasta, na ordem da árvore (como no Postman)
+        if !texto.lines().any(|l| l.trim_start().to_lowercase().starts_with("passo ")) {
+            let nomes = runner::nomes_de_requisicoes(&self.data.banco, &dono);
+            if !nomes.is_empty() {
+                self.log(ui, &format!("Runner sem passos: rodando as {} requisições da pasta, na ordem.", nomes.len()));
+                for n in nomes {
+                    texto.push_str(&format!("\npasso {n}"));
+                }
+            }
+        }
         let plano = match runner::analisar(&texto) {
             Ok(p) => p,
             Err(erros) => return self.runner_com_erros(ui, &erros),

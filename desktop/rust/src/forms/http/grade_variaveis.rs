@@ -183,6 +183,8 @@ impl FrmHttp {
             return Ok(false);
         };
         let digitado = digitado.to_lowercase();
+        // O editor já pode ter fechado as chaves: não repete o "}}"
+        let fecha = if texto.chars().skip(cursor.max(0) as usize).take(2).collect::<String>() == "}}" { "" } else { "}}" };
         let itens: Vec<_> = montagem::variaveis_visiveis(&self.data.banco, &id)
             .into_iter()
             .filter(|v| v.chave.to_lowercase().starts_with(&digitado))
@@ -194,7 +196,7 @@ impl FrmHttp {
                     v.origem,
                     v.descricao.map(|d| format!(" · {d}")).unwrap_or_default()
                 ),
-                insert: format!("{}}}}}", v.chave),
+                insert: format!("{}{fecha}", v.chave),
                 kind: "variable".into(),
             })
             .collect();

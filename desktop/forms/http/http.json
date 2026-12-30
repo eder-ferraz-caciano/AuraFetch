@@ -618,7 +618,8 @@
                         "minimap": false,
                         "on_change": "memParams_change",
                         "on_complete_request": "memParams_completeRequest",
-                        "suggest_triggers": "{"
+                        "suggest_triggers": "{",
+                        "on_suggest": "memParams_suggest"
                       }
                     ]
                   },
@@ -636,7 +637,8 @@
                         "minimap": false,
                         "on_change": "memHeaders_change",
                         "on_complete_request": "memHeaders_completeRequest",
-                        "suggest_triggers": "{"
+                        "suggest_triggers": "{",
+                        "on_suggest": "memHeaders_suggest"
                       }
                     ]
                   },
@@ -924,7 +926,8 @@
                             "placeholder": "{ \"id\": 1 }",
                             "on_change": "memGraphqlVariaveis_change",
                             "on_complete_request": "memGraphqlVariaveis_completeRequest",
-                            "suggest_triggers": "{"
+                            "suggest_triggers": "{",
+                            "on_suggest": "memGraphqlVariaveis_suggest"
                           }
                         ],
                         "width": 240
@@ -945,7 +948,8 @@
                         "on_change": "memCorpo_change",
                         "syntax": "json",
                         "on_complete_request": "memCorpo_completeRequest",
-                        "suggest_triggers": "{"
+                        "suggest_triggers": "{",
+                        "on_suggest": "memCorpo_suggest"
                       }
                     ]
                   },
@@ -979,7 +983,8 @@
                         "on_change": "memTestes_change",
                         "placeholder": "Asserções sobre a resposta, uma por linha (como no Runner):\nespera status = 200\nespera json id = 7\nespera header Content-Type contém json\ntoken = json access_token -> ambiente\ndefinir lote = 7   (roda antes do envio)",
                         "on_complete_request": "memTestes_completeRequest",
-                        "suggest_triggers": "{"
+                        "suggest_triggers": "{",
+                        "on_suggest": "memTestes_suggest"
                       }
                     ]
                   },
@@ -1790,7 +1795,8 @@
                         "minimap": false,
                         "on_change": "memHeadersPasta_change",
                         "on_complete_request": "memHeadersPasta_completeRequest",
-                        "suggest_triggers": "{"
+                        "suggest_triggers": "{",
+                        "on_suggest": "memHeadersPasta_suggest"
                       }
                     ]
                   },
@@ -2112,7 +2118,8 @@
                             "on_change": "memRunner_change",
                             "font_family": "Liberation Mono",
                             "on_complete_request": "memRunner_completeRequest",
-                            "suggest_triggers": "{"
+                            "suggest_triggers": "{",
+                            "on_suggest": "memRunner_suggest"
                           }
                         ]
                       }

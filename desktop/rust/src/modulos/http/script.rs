@@ -893,7 +893,7 @@ const PRELUDIO: &str = r#"
 
   // Sem rede: fetch e pm.sendRequest explicam e param
   const semRede = () => { const e = new Error('o script não abre conexões direto: use pm.sendRequest, que passa pelo envio do app.'); e.name = 'SemRede'; throw e; };
-  globalThis.fetch = async () => semRede();
+  globalThis.fetch = () => semRede();
 
   // pm.request: método, URL, headers e corpo que o script de antes pode mudar
   const p = __af_dados.pedido || { method: 'GET', url: '', headers: [], body: '' };
@@ -1148,6 +1148,9 @@ mod testes {
 
     #[test]
     fn erros_em_portugues() {
+        // fetch sem await também para com o aviso
+        let s = executar(&entrada("fetch('http://127.0.0.1:1');"));
+        assert!(s.erro.as_deref().unwrap_or("").contains("pm.sendRequest"), "{:?}", s.erro);
         let s = executar(&entrada("naoExiste();"));
         assert!(s.erro.as_deref().unwrap().starts_with("Erro de referência: naoExiste não está definido"), "{:?}", s.erro);
         let s = executar(&entrada("let = ;"));

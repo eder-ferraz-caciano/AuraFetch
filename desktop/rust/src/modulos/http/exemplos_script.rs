@@ -83,12 +83,16 @@ pm.request.headers.upsert({ key: 'X-Signature', value: '{{$hmacSha256 {{segredo_
     Exemplo {
         nome: "Paginação: próxima página (depois)",
         fase: Fase::Depois,
-        codigo: r#"// Use ?page={{pagina}} na URL. Guarda a próxima página (ou volta à 1 no fim).
+        codigo: r#"// Use ?page={{pagina}} na URL e crie a variável pagina = 1 na pasta.
+// Guarda a próxima página (ou volta à 1 no fim).
 const d = pm.response.json();
 const itens = d.items || d.data || d.results || [];
 pm.test('veio uma lista', () => pm.expect(itens).to.be.an('array'));
 const atual = Number(pm.variables.get('pagina') || 1);
-const proxima = d.next_page || (d.has_more || itens.length > 0 ? atual + 1 : null);
+// next_page: null (ou has_more: false) diz que acabou; sem os dois, segue enquanto vier item
+const proxima = 'next_page' in d ? d.next_page
+  : 'has_more' in d ? (d.has_more ? atual + 1 : null)
+  : (itens.length > 0 ? atual + 1 : null);
 pm.variables.set('pagina', String(proxima || 1));
 console.log(proxima ? 'próxima página: ' + proxima : 'última página: voltou para a 1');
 "#,

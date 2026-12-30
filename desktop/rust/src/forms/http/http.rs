@@ -1653,4 +1653,46 @@ impl FrmHttp {
         }
         Ok(())
     }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memParams_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memParams.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memParams, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memHeaders_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memHeaders.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memHeaders, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memGraphqlVariaveis_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memGraphqlVariaveis.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memGraphqlVariaveis, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memCorpo_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memCorpo.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memCorpo, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memTestes_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memTestes.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memTestes, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memHeadersPasta_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memHeadersPasta.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memHeadersPasta, cursor);
+    }
+
+    // Digitou {: abre a lista das variáveis
+    pub fn memRunner_suggest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, _value: String) {
+        let cursor = self.memRunner.sel_start(ui);
+        let _ = self.completar_variaveis(ui, self.memRunner, cursor);
+    }
 }

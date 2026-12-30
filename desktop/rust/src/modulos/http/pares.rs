@@ -121,6 +121,11 @@ pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
         .into_iter()
         .filter(|(chave, _, ligada)| *ligada && !chave.trim_start_matches('!').is_empty())
         .map(|(chave, valor, _)| {
+            // "valor  # comentário": o comentário (com espaço antes) não entra no valor
+            let valor = match valor.find(" #") {
+                Some(i) => valor[..i].trim_end().to_string(),
+                None => valor,
+            };
             let (chave, secret) = match chave.strip_prefix('!') {
                 Some(c) => (c.trim().to_string(), true),
                 None => (chave, false),
