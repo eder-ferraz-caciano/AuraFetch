@@ -143,8 +143,9 @@ impl FrmFluxos {
         let Some(r) = ui.absolute_rect(self.form.id) else {
             return;
         };
-        // As cinco abas cabem a partir de ~350 px; numa janela estreita o diagrama cede
-        let largura = (r.width * 0.34).clamp(350.0, 420.0) as f64;
+        // As cinco abas (com a contagem de propostas) cabem a partir de ~390 px; numa janela
+        // estreita o diagrama cede
+        let largura = (r.width * 0.36).clamp(390.0, 440.0) as f64;
         if (self.pnlLateral.width(ui) - largura).abs() > 1.0 {
             self.pnlLateral.set_width(ui, largura);
         }
@@ -1422,6 +1423,8 @@ impl FrmFluxos {
         };
         self.lblPasso.set_text(ui, texto);
         self.com_canvas(ui, self.data.canvas, |c| c.destacar(destaque, no));
+        // O passo pode ter mudado o zoom: o rótulo acompanha
+        self.zoom_mudou(ui, true);
         self.tmrAnim.set_enabled(ui, true);
         self.btnAnterior.set_enabled(ui, passo.is_some());
         self.btnProximo
@@ -1747,7 +1750,15 @@ impl FrmFluxos {
         let r = (|| -> Result<i64, String> {
             let texto = self.memNovaProposta.text(ui);
             if texto.trim().is_empty() {
-                return Err("Escreva as mudanças em JSON, por exemplo:\n[{\"tipo\": \"novo_campo\", \"tabela\": \"animal\", \"campo\": {\"nome\": \"peso_nascer\", \"tipo\": \"numeric(6,2)\", \"nulo\": true}}]".into());
+                // O exemplo usa uma tabela deste projeto
+                let tabela = p
+                    .tabelas
+                    .first()
+                    .map(|t| t.nome.clone())
+                    .unwrap_or_else(|| "minha_tabela".into());
+                return Err(format!(
+                    "Escreva as mudanças em JSON, por exemplo:\n[{{\"tipo\": \"novo_campo\", \"tabela\": \"{tabela}\", \"campo\": {{\"nome\": \"observacao\", \"tipo\": \"text\", \"nulo\": true}}}}]"
+                ));
             }
             let mudancas: Vec<Mudanca> = serde_json::from_str(&texto)
                 .map_err(|e| format!("JSON das mudanças inválido: {}", texto::erro_json(&e)))?;
@@ -2605,6 +2616,20 @@ impl FrmFluxos {
                 }
                 if !escolhidas.is_empty() {
                     self.levar_cards(ui, &escolhidas, nome.trim());
+                }
+                // Com mãe: o retângulo nasce dentro dela
+                if !mae.is_empty() {
+                    let m = self
+                        .data
+                        .projeto
+                        .as_ref()
+                        .and_then(|p| p.area(&mae))
+                        .map(|m| format!("r:{}", m.id));
+                    if let Some(m) = m {
+                        let chave = format!("r:{id}");
+                        self.com_canvas(ui, self.data.canvas, |c| c.por_dentro(&chave, &m));
+                        self.gravar_layout(ui, false);
+                    }
                 }
                 let aviso = format!(
                     "Área {} criada{}.",

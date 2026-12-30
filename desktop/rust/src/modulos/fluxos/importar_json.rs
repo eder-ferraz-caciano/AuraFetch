@@ -131,15 +131,23 @@ pub struct Resumo {
     pub tabelas_novas: usize,
     pub tabelas_completadas: usize,
     pub acoes: usize,
+    pub acoes_novas: usize,
     pub fluxos: usize,
+    pub fluxos_novos: usize,
 }
 
 impl Resumo {
     // A frase para a tela
     pub fn texto(&self) -> String {
         format!(
-            "{} área(s), {} tabela(s) nova(s), {} completada(s), {} ação(ões), {} fluxo(s).",
-            self.areas, self.tabelas_novas, self.tabelas_completadas, self.acoes, self.fluxos
+            "{} área(s) nova(s); tabelas: {} nova(s), {} completada(s); ações: {} nova(s), {} atualizada(s); fluxos: {} novo(s), {} atualizado(s).",
+            self.areas,
+            self.tabelas_novas,
+            self.tabelas_completadas,
+            self.acoes_novas,
+            self.acoes - self.acoes_novas,
+            self.fluxos_novos,
+            self.fluxos - self.fluxos_novos
         )
     }
 }
@@ -437,7 +445,10 @@ pub fn importar_em(db: &Db, projeto: i64, d: &Documento) -> Result<Resumo, Strin
                 .find(|x| x.nome.eq_ignore_ascii_case(a.nome.trim()))
             {
                 Some(x) => x.id,
-                None => fluxos::criar_acao(db, projeto, a.nome.trim(), &a.descricao)?,
+                None => {
+                    r.acoes_novas += 1;
+                    fluxos::criar_acao(db, projeto, a.nome.trim(), &a.descricao)?
+                }
             };
             let mut ops: Vec<OperacaoAcao> = Vec::new();
             for o in &a.operacoes {
@@ -475,7 +486,10 @@ pub fn importar_em(db: &Db, projeto: i64, d: &Documento) -> Result<Resumo, Strin
                 .find(|x| x.nome.eq_ignore_ascii_case(f.nome.trim()))
             {
                 Some(x) => x.id,
-                None => fluxos::criar_fluxo(db, projeto, f.nome.trim(), &f.descricao)?,
+                None => {
+                    r.fluxos_novos += 1;
+                    fluxos::criar_fluxo(db, projeto, f.nome.trim(), &f.descricao)?
+                }
             };
             let passos = f
                 .passos

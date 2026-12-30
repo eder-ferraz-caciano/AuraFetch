@@ -315,7 +315,7 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                         String::new()
                     };
                     return Err(erro(format!(
-                        "a tabela {tabela} ainda é usada ({}{mais}); remova antes esses usos (outras mudanças da proposta podem fazer isso).",
+                        "a tabela {tabela} ainda é usada ({}{mais}); tire antes esses usos: as FKs com remover_campo ou alterar_campo nesta proposta, as operações das ações na aba Ações.",
                         usos.join(", ")
                     )));
                 }
