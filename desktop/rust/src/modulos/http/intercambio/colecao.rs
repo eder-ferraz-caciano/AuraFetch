@@ -23,19 +23,27 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
         if let Some(c) = w.workspace_config.as_mut()
             && c.scripts_enabled.take() == Some(true)
         {
-            tinha = true;
+            tinha = tinha || arvore_tem_script(w);
         }
     }
-    // Arquivo do disco no corpo: o caminho vindo de fora não é usado (o usuário escolhe de novo)
-    let mut arquivos = Vec::new();
+    // Arquivo do disco no corpo, proxy e TLS sem verificação vindos de fora não são usados
+    let mut tirados = Vec::new();
     for w in &mut i.workspaces {
-        tirar_caminhos(w, &mut arquivos);
+        tirar_caminhos(w, &mut tirados);
     }
+    let (opcoes, arquivos): (Vec<String>, Vec<String>) =
+        tirados.into_iter().partition(|t| t.starts_with("proxy de ") || t.starts_with("TLS sem"));
     if !arquivos.is_empty() {
         i.avisos.push(format!(
-            "{} no corpo veio com caminho do disco e ficou sem arquivo: escolha de novo antes de enviar ({}).",
-            crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos"),
+            "Arquivos do disco no corpo não vêm junto: escolha de novo antes de enviar ({}: {}).",
+            arquivos.len(),
             arquivos.join(", ")
+        ));
+    }
+    if !opcoes.is_empty() {
+        i.avisos.push(format!(
+            "Opções do arquivo que mudam o caminho do envio foram desligadas (configure de novo se confiar): {}.",
+            opcoes.join(", ")
         ));
     }
     if !i.globais.is_empty() {
@@ -48,9 +56,24 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
     Ok(i)
 }
 
+// Algum script (de antes ou de depois) na árvore?
+fn arvore_tem_script(no: &No) -> bool {
+    let cheio = |t: &Option<String>| t.as_deref().is_some_and(|t| !t.trim().is_empty());
+    no.request.as_ref().is_some_and(|r| cheio(&r.pre_request_script) || cheio(&r.post_response_script))
+        || no.folder_config.as_ref().is_some_and(|c| cheio(&c.pre_request_script) || cheio(&c.post_response_script))
+        || no.children.as_deref().unwrap_or(&[]).iter().any(arvore_tem_script)
+}
+
 // Apaga os caminhos de arquivo (binary e form-data) da árvore, guardando os nomes
 fn tirar_caminhos(no: &mut No, nomes: &mut Vec<String>) {
     if let Some(r) = no.request.as_mut() {
+        // Proxy e TLS sem verificação vindos de fora mudam para onde (e como) o pedido vai: saem
+        if r.options.proxy.take().is_some_and(|p| !p.trim().is_empty()) {
+            nomes.push(format!("proxy de \"{}\"", no.name));
+        }
+        if r.options.insecure_tls.take() == Some(true) {
+            nomes.push(format!("TLS sem verificação de \"{}\"", no.name));
+        }
         if let Some(a) = r.binary_file.as_mut()
             && !a.path.is_empty()
         {

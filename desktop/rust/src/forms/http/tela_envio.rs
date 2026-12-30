@@ -301,6 +301,14 @@ impl FrmHttp {
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.enviando(ui, Some(id.clone()));
+        // Proxy: o Console diz por onde o pedido sai (sem a senha do proxy)
+        if let Some(p) = pedido.opcoes.proxy.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+            let sem_senha = match p.split_once("://") {
+                Some((e, r)) => format!("{e}://{}", r.rsplit_once('@').map_or(r, |(_, h)| h)),
+                None => p.rsplit_once('@').map_or(p, |(_, h)| h).to_string(),
+            };
+            self.log(ui, &format!("  via proxy {}", crate::compartilhado::texto::valor(&sem_senha)));
+        }
         // O aviso do envio anterior não vale para este
         if self.lblAviso.text(ui).starts_with('✖') {
             self.aviso(ui, "");

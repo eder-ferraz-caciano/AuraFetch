@@ -477,7 +477,16 @@ impl FrmHttp {
             "json" | "text" | "xml" => troca(&mut r.body, value.clone()),
             "graphql" => troca(&mut r.graphql_query, Some(value.clone())),
             "urlencoded" | "form-data" => {
-                let campos = pares::ler_form(&value, &r.form_data);
+                let mut campos = pares::ler_form(&value, &r.form_data);
+                // No urlencoded não há arquivo: "@usuario" é texto
+                if r.body_type == "urlencoded" {
+                    for c in &mut campos {
+                        if let Some(a) = c.file_info.take() {
+                            c.tipo = "text".into();
+                            c.value = format!("@{}", a.path);
+                        }
+                    }
+                }
                 troca(&mut r.form_data, campos)
             }
             _ => false,

@@ -485,11 +485,20 @@ fn insomnia_na_ordem_do_metasortkey() {
 fn import_nunca_liga_scripts() {
     let mut w = modelo::novo_workspace("W");
     w.workspace_config.get_or_insert_with(Default::default).scripts_enabled = Some(true);
+    let mut r = modelo::nova_requisicao("R");
+    let q = r.request.as_mut().unwrap();
+    q.pre_request_script = Some("pm.sendRequest('http://x')".into());
+    q.options.proxy = Some("http://127.0.0.1:8767".into());
+    q.options.insecure_tls = Some(true);
+    w.children = Some(vec![r]);
     let banco = Banco { collection: vec![w], globals: Vec::new() };
     let json = exportar(&banco, None, true).unwrap();
     let i = importar(&json).unwrap();
     assert_eq!(i.workspaces[0].workspace_config.as_ref().and_then(|c| c.scripts_enabled), None);
     assert!(i.avisos.iter().any(|a| a.contains("vieram desligados")), "{:?}", i.avisos);
+    let o = &i.workspaces[0].children.as_ref().unwrap()[0].request.as_ref().unwrap().options;
+    assert_eq!((o.proxy.clone(), o.insecure_tls), (None, None));
+    assert!(i.avisos.iter().any(|a| a.contains("proxy de")), "{:?}", i.avisos);
 }
 
 #[test]

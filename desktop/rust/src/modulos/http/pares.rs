@@ -36,13 +36,17 @@ pub fn ler_params(texto: &str, query: &[Par], caminho: &[Par]) -> (Vec<Par>, Vec
     )
 }
 
-// Campos de formulário: "@" no começo do valor é um arquivo
+// Campos de formulário: "@" no começo do valor é um arquivo ("\@" é o texto com @)
 pub fn ler_form(texto: &str, antigos: &[CampoForm]) -> Vec<CampoForm> {
     linhas(texto, '=')
         .into_iter()
         .enumerate()
         .map(|(i, (chave, valor, ligado))| {
             let id = antigos.get(i).map_or_else(novo_id, |c| c.id.clone());
+            // "\@texto": um texto que começa com @ (não é arquivo)
+            if let Some(texto) = valor.strip_prefix('\\').filter(|t| t.starts_with('@')) {
+                return CampoForm { id, key: chave, value: texto.to_string(), tipo: "text".into(), enabled: ligado, file_info: None };
+            }
             match valor.strip_prefix('@') {
                 Some(caminho) if !caminho.trim().is_empty() => {
                     let caminho = caminho.trim().to_string();
@@ -59,7 +63,19 @@ pub fn ler_form(texto: &str, antigos: &[CampoForm]) -> Vec<CampoForm> {
                         }),
                     }
                 }
-                _ => CampoForm {
+                // "@" sozinho: arquivo ainda não escolhido (o envio pede para escolher)
+                Some(_) => CampoForm {
+                    id,
+                    key: chave,
+                    value: String::new(),
+                    tipo: "file".into(),
+                    enabled: ligado,
+                    file_info: Some(ArquivoEscolhido {
+                        name: antigos.get(i).and_then(|c| c.file_info.as_ref()).map(|a| a.name.clone()).unwrap_or_default(),
+                        path: String::new(),
+                    }),
+                },
+                None => CampoForm {
                     id,
                     key: chave,
                     value: valor,
@@ -104,6 +120,8 @@ pub fn escrever_form(campos: &[CampoForm]) -> String {
         .map(|c| {
             let valor = match (&c.tipo[..], &c.file_info) {
                 ("file", Some(a)) => format!("@{}", a.path),
+                // Texto que começa com @ vai escapado, para não virar arquivo ao reler
+                _ if c.value.starts_with('@') => format!("\\{}", c.value),
                 _ => c.value.clone(),
             };
             linha(&c.key, &valor, " = ", c.enabled, "")
@@ -546,3 +564,19 @@ mod testes_sugestoes {
     }
 }
 
+
+#[cfg(test)]
+mod testes_arroba {
+    use super::*;
+
+    #[test]
+    fn texto_com_arroba_nao_vira_arquivo() {
+        let campos = vec![CampoForm { id: "1".into(), key: "a".into(), value: "@/etc/hosts".into(), tipo: "text".into(), enabled: true, file_info: None }];
+        let texto = escrever_form(&campos);
+        assert_eq!(texto, "a = \\@/etc/hosts");
+        let lidos = ler_form(&texto, &campos);
+        assert_eq!(lidos[0].tipo, "text");
+        assert_eq!(lidos[0].value, "@/etc/hosts");
+        assert!(lidos[0].file_info.is_none());
+    }
+}
