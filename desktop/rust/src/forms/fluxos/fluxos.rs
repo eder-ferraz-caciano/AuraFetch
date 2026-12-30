@@ -1547,6 +1547,10 @@ impl FrmFluxos {
     // Tira o destaque
     pub fn btnLimparPasso_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         self.limpar_passo(ui);
+        // Na visão de um fluxo, o passo a passo dele fica pronto para recomeçar
+        if let Some(Visao::Fluxo(id)) = self.visao_atual(ui) {
+            self.iniciar_fluxo(ui, id);
+        }
     }
 
     // Sem roteiro nem destaque
@@ -3175,7 +3179,16 @@ impl FrmFluxos {
     fn falha_json(&mut self, ui: &mut Ui, e: &str) {
         let e = texto::erro_do_sistema(e);
         self.lblImportarJson.set_text(ui, &e);
-        self.erro(ui, &e);
+        message_dlg(ui, &e, DlgKind::Error, &[ModalResult::Ok], |_, _| {});
+        // No status, só a primeira linha (a lista inteira fica no painel de importar)
+        let primeira = e.lines().next().unwrap_or_default();
+        let resto = e.lines().count().saturating_sub(1);
+        let status = if resto > 0 {
+            format!("{primeira} (lista completa na aba Importar)")
+        } else {
+            primeira.to_string()
+        };
+        self.lblStatus.set_text(ui, status);
     }
     // #endregion
 
