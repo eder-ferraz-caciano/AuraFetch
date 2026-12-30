@@ -91,6 +91,8 @@ pub struct Data {
     maes: Vec<String>,
     // O resultado da busca em foco (Enter anda)
     busca_i: i64,
+    // A seleção da lista de tabelas vale (falso depois de remontar a lista)
+    selecao_valida: bool,
 }
 // #endregion
 
@@ -2353,8 +2355,11 @@ impl FrmFluxos {
             }
         }
         self.data.linhas_tabelas = linhas;
+        // Esvazia antes: a seleção múltipla não pode sobrar em linhas que mudaram de lugar
+        self.lstTabelas.set_items(ui, &[] as &[String]);
         self.lstTabelas.set_items(ui, &textos);
         self.lstTabelas.set_item_index(ui, -1);
+        self.data.selecao_valida = false;
         // Os combos: filtro, destino e mãe
         let nomes: Vec<String> = ordem.iter().map(|(_, a)| a.nome.clone()).collect();
         if self
@@ -2473,6 +2478,10 @@ impl FrmFluxos {
 
     // As tabelas escolhidas na lista (Ctrl+clique para várias)
     fn tabelas_escolhidas(&self, ui: &Ui) -> Vec<String> {
+        // Depois de remontar a lista, só conta o que o usuário escolher de novo
+        if !self.data.selecao_valida {
+            return Vec::new();
+        }
         let indices: Vec<usize> = ui
             .get::<aylis::controls::ListBox>(self.lstTabelas.id)
             .map(|l| l.selected_indices())
@@ -2521,6 +2530,7 @@ impl FrmFluxos {
         _sender: crate::generated::ListBox,
         _value: String,
     ) {
+        self.data.selecao_valida = true;
         let i = self.lstTabelas.item_index(ui);
         match usize::try_from(i)
             .ok()
@@ -2801,8 +2811,23 @@ impl FrmFluxos {
     // Soltou um card ou uma área: grava o layout e acerta quem está dentro de quem
     fn movido(&mut self, ui: &mut Ui, chave: &str) {
         self.gravar_layout(ui, false);
-        // Só o tamanho: quem está dentro de quem não muda
-        if chave.starts_with("tamanho:") {
+        // Só o tamanho: quem está dentro de quem não muda; a mãe acompanha (encolhe ao que
+        // sobrou e cresce se a filha precisar)
+        if let Some(filha) = chave.strip_prefix("tamanho:") {
+            let filha = filha.to_string();
+            let mexeu = self
+                .com_canvas(ui, self.data.canvas, |c| {
+                    let mae = c.cena().area(&filha).and_then(|a| a.mae.clone());
+                    if let Some(m) = &mae {
+                        c.encolher_area(m);
+                        c.conter_filha(&filha);
+                    }
+                    mae.is_some()
+                })
+                .unwrap_or(false);
+            if mexeu {
+                self.gravar_layout(ui, false);
+            }
             return;
         }
         let Some(p) = self.data.projeto.clone() else {
@@ -2831,6 +2856,14 @@ impl FrmFluxos {
         let novo = nome_de(&dentro);
         // A área de agora só sai se está à vista (senão, soltar fora dela não diz nada)
         let visivel = |nome: &str| nome.is_empty() || cena.areas.iter().any(|a| a.nome == nome);
+        // A área que sai da mãe: a mãe antiga encolhe depois
+        let mae_antiga = chave
+            .strip_prefix("r:")
+            .and_then(|n| n.parse::<i64>().ok())
+            .and_then(|id| p.areas.iter().find(|a| a.id == id))
+            .filter(|a| !a.pai.is_empty() && a.pai != novo)
+            .and_then(|a| p.area(&a.pai))
+            .map(|m| format!("r:{}", m.id));
         let r = self.db().and_then(|db| -> Result<Option<String>, String> {
             if let Some(t) = chave.strip_prefix("t:") {
                 let atual = p.tabela(t).map(|t| t.area.clone()).unwrap_or_default();
@@ -2869,7 +2902,13 @@ impl FrmFluxos {
             }
         });
         match r {
-            Ok(Some(aviso)) => self.depois_de_mudar(ui, aviso),
+            Ok(Some(aviso)) => {
+                self.depois_de_mudar(ui, aviso);
+                if let Some(m) = mae_antiga {
+                    self.com_canvas(ui, self.data.canvas, |c| c.encolher_area(&m));
+                    self.gravar_layout(ui, false);
+                }
+            }
             Ok(None) => {}
             Err(e) => self.erro(ui, &e),
         }
