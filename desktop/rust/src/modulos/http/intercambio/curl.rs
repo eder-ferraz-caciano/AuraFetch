@@ -18,6 +18,8 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
     r.headers.clear();
     r.query_params.clear();
     let mut dados: Vec<String> = Vec::new();
+    // Só -d/--data/--data-binary/--data-ascii leem @arquivo; --data-raw e --json são literais
+    let mut dado_le_arquivo = false;
     let mut form: Vec<CampoForm> = Vec::new();
     let mut usar_get = false;
     while let Some(p) = iter.next() {
@@ -34,8 +36,14 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
                 let (k, v) = h.split_once(':').unwrap_or((&h, ""));
                 r.headers.push(modelo::par(k.trim(), v.trim()));
             }
-            "-d" | "--data" | "--data-raw" | "--data-binary" | "--data-ascii"
-            | "--data-urlencode" => dados.push(valor(&p)?),
+            "-d" | "--data" | "--data-binary" | "--data-ascii" => {
+                dados.push(valor(&p)?);
+                dado_le_arquivo = dados.len() == 1;
+            }
+            "--data-raw" | "--data-urlencode" => {
+                dados.push(valor(&p)?);
+                dado_le_arquivo = false;
+            }
             "--json" => {
                 dados.push(valor(&p)?);
                 r.headers
@@ -135,7 +143,7 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
     separar_query(&mut r);
     // -d @arquivo (um só): o corpo é o arquivo, como no curl (o usuário colou o comando)
     let arquivo_do_corpo = match &dados[..] {
-        [d] => d.strip_prefix('@').map(str::trim).filter(|c| !c.is_empty() && *c != "-").map(str::to_string),
+        [d] if dado_le_arquivo => d.strip_prefix('@').map(str::trim).filter(|c| !c.is_empty() && *c != "-").map(str::to_string),
         _ => None,
     };
     if !form.is_empty() {
@@ -294,3 +302,18 @@ pub(super) fn nome_da_url(url: &str) -> String {
     }
 }
 // #endregion
+
+#[cfg(test)]
+mod testes_dados {
+    use super::*;
+
+    #[test]
+    fn data_raw_e_literal_e_data_binary_le_arquivo() {
+        let r = de_curl("curl http://h/x --data-raw @/tmp/a.txt").unwrap();
+        assert_ne!(r.body_type, "binary");
+        assert!(r.binary_file.is_none());
+        let r = de_curl("curl http://h/x --data-binary @/tmp/a.txt").unwrap();
+        assert_eq!(r.body_type, "binary");
+        assert_eq!(r.binary_file.unwrap().path, "/tmp/a.txt");
+    }
+}

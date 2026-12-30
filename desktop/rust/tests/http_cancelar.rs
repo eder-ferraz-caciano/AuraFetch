@@ -86,6 +86,11 @@ fn enviar_vira_cancelar_e_nao_duplica() {
     h.press(Key::Enter);
     h.settle();
     assert_eq!(texto(&h, f.btnEnviar.id()), "Cancelar");
+    // Com a máquina carregada, a conexão pode demorar: espera ela abrir antes de cancelar
+    let inicio = Instant::now();
+    while conexoes.load(Ordering::SeqCst) == 0 && inicio.elapsed() < Duration::from_secs(5) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
     // Segundo clique cancela
     assert!(h.ui.click(f.btnEnviar.id()));
     h.settle();
