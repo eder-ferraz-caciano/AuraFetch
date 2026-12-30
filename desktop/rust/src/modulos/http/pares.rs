@@ -114,18 +114,26 @@ pub fn escrever_form(campos: &[CampoForm]) -> String {
 // #endregion
 
 // #region Variáveis
-// Lê variáveis "chave = valor" (linhas com # ficam de fora), reaproveitando os ids pela chave
+// Lê variáveis "chave = valor" (linhas com # ficam de fora; "!chave" é secreta),
+// reaproveitando os ids pela chave
 pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
     linhas(texto, '=')
         .into_iter()
-        .filter(|(chave, _, ligada)| *ligada && !chave.is_empty())
-        .map(|(chave, valor, _)| Variavel {
-            id: antigas
-                .iter()
-                .find(|v| v.key == chave)
-                .map_or_else(novo_id, |v| v.id.clone()),
-            key: chave,
-            value: valor,
+        .filter(|(chave, _, ligada)| *ligada && !chave.trim_start_matches('!').is_empty())
+        .map(|(chave, valor, _)| {
+            let (chave, secret) = match chave.strip_prefix('!') {
+                Some(c) => (c.trim().to_string(), true),
+                None => (chave, false),
+            };
+            Variavel {
+                id: antigas
+                    .iter()
+                    .find(|v| v.key == chave)
+                    .map_or_else(novo_id, |v| v.id.clone()),
+                key: chave,
+                value: valor,
+                secret,
+            }
         })
         .collect()
 }
@@ -134,7 +142,14 @@ pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
 pub fn escrever_variaveis(variaveis: &[Variavel]) -> String {
     variaveis
         .iter()
-        .map(|v| linha(&v.key, &v.value, " = ", true, ""))
+        .map(|v| {
+            let chave = if v.secret {
+                format!("!{}", v.key)
+            } else {
+                v.key.clone()
+            };
+            linha(&chave, &v.value, " = ", true, "")
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -210,6 +225,16 @@ mod testes {
         assert_eq!(v.len(), 2);
         assert_eq!(v[1].value, "a=b");
         assert_eq!(escrever_variaveis(&v), "base_url = http://x\ntoken = a=b");
+    }
+
+    // "!chave = valor" é secreta, e escrever devolve o "!"
+    #[test]
+    fn variavel_secreta_no_editor() {
+        let v = ler_variaveis("base = http://h\n!token = abc\n! = x", &[]);
+        assert_eq!(v.len(), 2);
+        assert!(!v[0].secret && v[1].secret);
+        assert_eq!((v[1].key.as_str(), v[1].value.as_str()), ("token", "abc"));
+        assert_eq!(escrever_variaveis(&v), "base = http://h\n!token = abc");
     }
 }
 // #endregion

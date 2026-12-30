@@ -153,6 +153,13 @@ CREATE FUNCTION tq_int(tq) RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT $1.v';
 CREATE CAST (tq AS int) WITH FUNCTION tq_int(tq);
 CREATE MATERIALIZED VIEW mv_tudo AS SELECT id FROM fazenda;
 CREATE STATISTICS st_tudo (ndistinct) ON id, big FROM cst;
+-- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
+CREATE TABLE "true" ("do" int PRIMARY KEY, "analyse" int, "window" int, "lateral" int, "system" int, "rank" int, "true" int);
+-- r19: defaults literais que parecem fuso (data, texto terminado em z, telefone)
+CREATE TABLE lit (id int PRIMARY KEY, d date DEFAULT '2020-01-01', n varchar(20) DEFAULT 'Luiz', cod varchar(20) DEFAULT 'A1-20', tel text DEFAULT '11 9999-0000', h timestamp DEFAULT '2020-01-01 10:00:00');
+-- r20: os booleanos e o 'epoch' do Postgres ('now' e 'today' ele fixa na hora de criar: o
+-- valor muda a cada rodada, então ficam nos testes de unidade)
+CREATE TABLE esp (id int PRIMARY KEY, b1 boolean DEFAULT 't', b2 boolean DEFAULT 'off', b3 boolean DEFAULT 'yes', b4 boolean DEFAULT '0', b5 boolean DEFAULT 'on', b6 boolean DEFAULT 'f', ep date DEFAULT 'epoch', ep2 timestamp DEFAULT 'epoch');
 "#,
     include_str!("dados/injecao_pg.sql")
 );
@@ -229,6 +236,15 @@ CREATE TRIGGER tg_tudo BEFORE INSERT ON pai FOR EACH ROW SET NEW.nome = upper(NE
 CREATE PROCEDURE pr_tudo() SELECT 1;
 -- r11: o índice INVISIBLE e o default com emoji (o information_schema devolve `?`)
 CREATE TABLE inv (id int PRIMARY KEY, q int, e varchar(20) DEFAULT 'ok 🚀', KEY ix_inv (q) INVISIBLE);
+-- r18: palavras reservadas (de um banco ou do outro) como nome de tabela e de campo
+CREATE TABLE `true` (`do` int PRIMARY KEY, `analyse` int, `window` int, `lateral` int, `system` int, `rank` int, `user` int);
+-- r19: defaults literais que parecem fuso (data, texto terminado em z, telefone) e a data zero
+CREATE TABLE lit (id int PRIMARY KEY, d date DEFAULT '2020-01-01', n varchar(20) DEFAULT 'Luiz', cod varchar(20) DEFAULT 'A1-20', tel varchar(20) DEFAULT '11 9999-0000', h datetime DEFAULT '2020-01-01 10:00:00');
+SET SESSION sql_mode = '';
+CREATE TABLE dz (id int PRIMARY KEY, d0 date DEFAULT '0000-00-00', d3 date NOT NULL DEFAULT '2020-00-00', d4 date DEFAULT '0000-01-01', fim datetime DEFAULT '0000-00-00 00:00:00');
+SET SESSION sql_mode = DEFAULT;
+-- r20: o boolean (TINYINT(1)) e a data do começo da época
+CREATE TABLE esp (id int PRIMARY KEY, b1 tinyint(1) DEFAULT 1, b2 boolean DEFAULT '0', ep datetime DEFAULT '1970-01-01 00:00:00', ed date DEFAULT '1970-01-01');
 "#,
     include_str!("dados/injecao_my.sql")
 );
@@ -326,7 +342,11 @@ impl Drop for Limpeza {
         for tentativa in 1..=5 {
             match admin.execute(&format!("DROP DATABASE IF EXISTS {}{extra}", self.1), &[]) {
                 Ok(_) => break,
-                Err(e) if e.to_string().contains("timeout") && tentativa < 5 => {
+                Err(e)
+                    if (e.to_string().contains("timeout")
+                        || e.to_string().contains("temporarily unavailable"))
+                        && tentativa < 5 =>
+                {
                     eprintln!(
                         "limpeza: DROP de {} passou do tempo, tentativa {tentativa}",
                         self.1
@@ -2477,6 +2497,8 @@ fn sortear_pg(s: &mut Sorte) -> String {
         "order",
         "traço-x",
         "Maiúscula",
+        "true",
+        "window",
     ];
     let campos = [
         "nome",
@@ -2487,6 +2509,9 @@ fn sortear_pg(s: &mut Sorte) -> String {
         "código",
         "quantidade",
         "order",
+        "do",
+        "lateral",
+        "system",
         "x y",
         "linha\nquebra",
         "a;b'c",
@@ -2876,6 +2901,8 @@ fn sortear_my(s: &mut Sorte) -> String {
         "order",
         "traço-x",
         "Maiúscula",
+        "true",
+        "window",
     ];
     let campos = [
         "nome",
@@ -2885,6 +2912,9 @@ fn sortear_my(s: &mut Sorte) -> String {
         "código",
         "quantidade",
         "order",
+        "do",
+        "lateral",
+        "system",
         "x y",
         "linha\nquebra",
         "a;b'c",

@@ -152,6 +152,7 @@
         "visible": false,
         "on_change": "memResultado_change"
       }
-    ]
+    ],
+    "on_show": "frmRede_show"
   }
 }

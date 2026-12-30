@@ -13,6 +13,7 @@ pub struct FrmPrincipal {
     pub mcpQaNos: McpTool,
     pub mcpQaAbrirNo: McpTool,
     pub mcpQaFluxos: McpTool,
+    pub scrNavegacao: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -23,6 +24,11 @@ pub struct FrmPrincipal {
     pub tstAvisos: ToastStack,
     pub pnlPaleta: Panel,
     pub cmdPaleta: CommandPalette,
+    pub pnlAjuda: Panel,
+    pub pnlAjudaTopo: Panel,
+    pub btnFecharAjuda: Button,
+    pub lblAjudaTitulo: Label,
+    pub lblAtalhos: Label,
     pub data: super::principal::Data,
 }
 
@@ -40,6 +46,7 @@ pub struct FrmPrincipalComponents {
     pub mcpQaNos: McpTool,
     pub mcpQaAbrirNo: McpTool,
     pub mcpQaFluxos: McpTool,
+    pub scrNavegacao: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
     pub btnTema: Button,
@@ -50,6 +57,11 @@ pub struct FrmPrincipalComponents {
     pub tstAvisos: ToastStack,
     pub pnlPaleta: Panel,
     pub cmdPaleta: CommandPalette,
+    pub pnlAjuda: Panel,
+    pub pnlAjudaTopo: Panel,
+    pub btnFecharAjuda: Button,
+    pub lblAjudaTitulo: Label,
+    pub lblAtalhos: Label,
 }
 
 impl std::ops::Deref for FrmPrincipal {
@@ -76,6 +88,7 @@ impl FrmPrincipal {
             mcpQaNos: McpTool { id: handles::resolve(ui, root, "mcpQaNos", "McpTool", &mut problems) },
             mcpQaAbrirNo: McpTool { id: handles::resolve(ui, root, "mcpQaAbrirNo", "McpTool", &mut problems) },
             mcpQaFluxos: McpTool { id: handles::resolve(ui, root, "mcpQaFluxos", "McpTool", &mut problems) },
+            scrNavegacao: ScrollBox { id: handles::resolve(ui, root, "scrNavegacao", "ScrollBox", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
             btnTema: Button { id: handles::resolve(ui, root, "btnTema", "Button", &mut problems) },
@@ -86,6 +99,11 @@ impl FrmPrincipal {
             tstAvisos: ToastStack { id: handles::resolve(ui, root, "tstAvisos", "ToastStack", &mut problems) },
             pnlPaleta: Panel { id: handles::resolve(ui, root, "pnlPaleta", "Panel", &mut problems) },
             cmdPaleta: CommandPalette { id: handles::resolve(ui, root, "cmdPaleta", "CommandPalette", &mut problems) },
+            pnlAjuda: Panel { id: handles::resolve(ui, root, "pnlAjuda", "Panel", &mut problems) },
+            pnlAjudaTopo: Panel { id: handles::resolve(ui, root, "pnlAjudaTopo", "Panel", &mut problems) },
+            btnFecharAjuda: Button { id: handles::resolve(ui, root, "btnFecharAjuda", "Button", &mut problems) },
+            lblAjudaTitulo: Label { id: handles::resolve(ui, root, "lblAjudaTitulo", "Label", &mut problems) },
+            lblAtalhos: Label { id: handles::resolve(ui, root, "lblAtalhos", "Label", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -102,6 +120,7 @@ impl FrmPrincipal {
             mcpQaNos: instance.mcpQaNos,
             mcpQaAbrirNo: instance.mcpQaAbrirNo,
             mcpQaFluxos: instance.mcpQaFluxos,
+            scrNavegacao: instance.scrNavegacao,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
             btnTema: instance.btnTema,
@@ -112,6 +131,11 @@ impl FrmPrincipal {
             tstAvisos: instance.tstAvisos,
             pnlPaleta: instance.pnlPaleta,
             cmdPaleta: instance.cmdPaleta,
+            pnlAjuda: instance.pnlAjuda,
+            pnlAjudaTopo: instance.pnlAjudaTopo,
+            btnFecharAjuda: instance.btnFecharAjuda,
+            lblAjudaTitulo: instance.lblAjudaTitulo,
+            lblAtalhos: instance.lblAtalhos,
         }));
         Ok(Box::new(instance))
     }
@@ -170,6 +194,7 @@ impl FrmPrincipal {
     pub fn find_button(&self, name: &str) -> Option<Button> {
         match name {
             "btnTema" => Some(self.btnTema),
+            "btnFecharAjuda" => Some(self.btnFecharAjuda),
             _ => None,
         }
     }
@@ -210,6 +235,8 @@ impl FrmPrincipal {
         match name {
             "lblTituloFerramenta" => Some(self.lblTituloFerramenta),
             "lblDescricaoFerramenta" => Some(self.lblDescricaoFerramenta),
+            "lblAjudaTitulo" => Some(self.lblAjudaTitulo),
+            "lblAtalhos" => Some(self.lblAtalhos),
             _ => None,
         }
     }
@@ -281,6 +308,8 @@ impl FrmPrincipal {
             "pnlCabecalho" => Some(self.pnlCabecalho),
             "pnlTitulos" => Some(self.pnlTitulos),
             "pnlPaleta" => Some(self.pnlPaleta),
+            "pnlAjuda" => Some(self.pnlAjuda),
+            "pnlAjudaTopo" => Some(self.pnlAjudaTopo),
             _ => None,
         }
     }
@@ -288,6 +317,19 @@ impl FrmPrincipal {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O ScrollBox deste form com o nome (`None` se não há um ScrollBox com ele).
+    pub fn find_scroll_box(&self, name: &str) -> Option<ScrollBox> {
+        match name {
+            "scrNavegacao" => Some(self.scrNavegacao),
+            _ => None,
+        }
+    }
+
+    /// O ScrollBox que disparou o evento (`None` se o `sender` não é um ScrollBox deste form).
+    pub fn sender_as_scroll_box(&self, ui: &Ui, sender: ComponentId) -> Option<ScrollBox> {
+        self.find_scroll_box(ui.name(sender)?)
     }
 
     /// O Timer deste form com o nome (`None` se não há um Timer com ele).

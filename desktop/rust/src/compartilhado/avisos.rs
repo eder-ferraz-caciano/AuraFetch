@@ -20,6 +20,11 @@ pub fn copiado(ui: &mut Ui, texto: &str) {
     sucesso(ui, "Copiado", &resumo);
 }
 
+// Aviso de atenção (deu certo, mas há o que conferir) que fica 5 s
+pub fn atencao(ui: &mut Ui, titulo: &str, texto: &str) {
+    mostrar(ui, titulo, texto, ToastKind::Warning, 5000);
+}
+
 // Aviso de erro que fica 5 s
 pub fn erro(ui: &mut Ui, titulo: &str, texto: &str) {
     mostrar(ui, titulo, texto, ToastKind::Error, 5000);

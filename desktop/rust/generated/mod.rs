@@ -85,6 +85,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_form_class("frmPrincipal", FrmPrincipal::bind);
     ui.register_handler("frmPrincipal.frmPrincipal_show", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_show));
     ui.register_handler("frmPrincipal.frmPrincipal_keyDown", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_keyDown));
+    ui.register_handler("frmPrincipal.frmPrincipal_close", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_close));
     ui.register_handler("frmPrincipal.tmrJanela_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrJanela_timer));
     ui.register_handler("frmPrincipal.tmrErros_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrErros_timer));
     ui.register_handler("frmPrincipal.mcpQa_error", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_error));
@@ -97,6 +98,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmPrincipal.navFerramentas_change", aylis::prelude::instances::form_handler(FrmPrincipal::navFerramentas_change));
     ui.register_handler("frmPrincipal.btnTema_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTema_click));
     ui.register_handler("frmPrincipal.cmdPaleta_select", aylis::prelude::instances::form_handler(FrmPrincipal::cmdPaleta_select));
+    ui.register_handler("frmPrincipal.btnFecharAjuda_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnFecharAjuda_click));
     ui.register_form_class("frmDiagram", FrmDiagram::bind);
     ui.register_handler("frmDiagram.frmDiagram_keyDown", aylis::prelude::instances::form_handler(FrmDiagram::frmDiagram_keyDown));
     ui.register_handler("frmDiagram.frmDiagram_navigate", aylis::prelude::instances::form_handler(FrmDiagram::frmDiagram_navigate));
@@ -117,6 +119,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDiagram.grfDiagrama_node_click", aylis::prelude::instances::form_handler(FrmDiagram::grfDiagrama_node_click));
     ui.register_handler("frmDiagram.estFiltroVazio_action", aylis::prelude::instances::form_handler(FrmDiagram::estFiltroVazio_action));
     ui.register_form_class("frmIngest", FrmIngest::bind);
+    ui.register_handler("frmIngest.frmIngest_show", aylis::prelude::instances::form_handler(FrmIngest::frmIngest_show));
     ui.register_handler("frmIngest.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmIngest::tmrProgresso_timer));
     ui.register_handler("frmIngest.dlgPasta_select", aylis::prelude::instances::form_handler(FrmIngest::dlgPasta_select));
     ui.register_handler("frmIngest.dlgSalvarTexto_select", aylis::prelude::instances::form_handler(FrmIngest::dlgSalvarTexto_select));
@@ -139,7 +142,6 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_keyDown));
     ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
-    ui.register_handler("frmRtsp.cmbProtocoloPtz_change", aylis::prelude::instances::form_handler(FrmRtsp::cmbProtocoloPtz_change));
     ui.register_handler("frmRtsp.btnDescobrir_click", aylis::prelude::instances::form_handler(FrmRtsp::btnDescobrir_click));
     ui.register_handler("frmRtsp.btnPtz_pointer_down", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_down));
     ui.register_handler("frmRtsp.btnPtz_pointer_up", aylis::prelude::instances::form_handler(FrmRtsp::btnPtz_pointer_up));
@@ -155,7 +157,9 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.pnlVideo_resize", aylis::prelude::instances::form_handler(FrmRtsp::pnlVideo_resize));
     ui.register_handler("frmRtsp.vidCamera_ready", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_ready));
     ui.register_handler("frmRtsp.vidCamera_error", aylis::prelude::instances::form_handler(FrmRtsp::vidCamera_error));
+    ui.register_handler("frmRtsp.tmrProgresso_timer", aylis::prelude::instances::form_handler(FrmRtsp::tmrProgresso_timer));
     ui.register_form_class("frmRede", FrmRede::bind);
+    ui.register_handler("frmRede.frmRede_show", aylis::prelude::instances::form_handler(FrmRede::frmRede_show));
     ui.register_handler("frmRede.edtHost_keyDown", aylis::prelude::instances::form_handler(FrmRede::edtHost_keyDown));
     ui.register_handler("frmRede.btnPing_click", aylis::prelude::instances::form_handler(FrmRede::btnPing_click));
     ui.register_handler("frmRede.edtPorta_keyDown", aylis::prelude::instances::form_handler(FrmRede::edtPorta_keyDown));
@@ -184,6 +188,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmJsonYaml.btnCopiar_click", aylis::prelude::instances::form_handler(FrmJsonYaml::btnCopiar_click));
     ui.register_handler("frmJsonYaml.memEntrada_change", aylis::prelude::instances::form_handler(FrmJsonYaml::memEntrada_change));
     ui.register_form_class("frmDiff", FrmDiff::bind);
+    ui.register_handler("frmDiff.frmDiff_resize", aylis::prelude::instances::form_handler(FrmDiff::frmDiff_resize));
     ui.register_handler("frmDiff.chkEspacos_change", aylis::prelude::instances::form_handler(FrmDiff::chkEspacos_change));
     ui.register_handler("frmDiff.btnCopiar_click", aylis::prelude::instances::form_handler(FrmDiff::btnCopiar_click));
     ui.register_handler("frmDiff.memTexto_change", aylis::prelude::instances::form_handler(FrmDiff::memTexto_change));
@@ -226,6 +231,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmDocumentos.memDocumentos_change", aylis::prelude::instances::form_handler(FrmDocumentos::memDocumentos_change));
     ui.register_handler("frmDocumentos.memResultado_change", aylis::prelude::instances::form_handler(FrmDocumentos::memResultado_change));
     ui.register_form_class("frmJwt", FrmJwt::bind);
+    ui.register_handler("frmJwt.frmJwt_resize", aylis::prelude::instances::form_handler(FrmJwt::frmJwt_resize));
     ui.register_handler("frmJwt.memToken_change", aylis::prelude::instances::form_handler(FrmJwt::memToken_change));
     ui.register_handler("frmJwt.edtSegredo_change", aylis::prelude::instances::form_handler(FrmJwt::edtSegredo_change));
     ui.register_handler("frmJwt.btnAssinar_click", aylis::prelude::instances::form_handler(FrmJwt::btnAssinar_click));
@@ -311,6 +317,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.dlgRelatorio_select", aylis::prelude::instances::form_handler(FrmHttp::dlgRelatorio_select));
     ui.register_form_class("frmZplDpl", FrmZplDpl::bind);
     ui.register_handler("frmZplDpl.frmZplDpl_resize", aylis::prelude::instances::form_handler(FrmZplDpl::frmZplDpl_resize));
+    ui.register_handler("frmZplDpl.frmZplDpl_show", aylis::prelude::instances::form_handler(FrmZplDpl::frmZplDpl_show));
     ui.register_handler("frmZplDpl.cmbLinguagem_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbLinguagem_change));
     ui.register_handler("frmZplDpl.cmbTamanho_change", aylis::prelude::instances::form_handler(FrmZplDpl::cmbTamanho_change));
     ui.register_handler("frmZplDpl.btnModelo_click", aylis::prelude::instances::form_handler(FrmZplDpl::btnModelo_click));

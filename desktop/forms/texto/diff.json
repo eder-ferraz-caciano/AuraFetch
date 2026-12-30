@@ -109,6 +109,7 @@
         "placeholder": "As diferenças aparecem aqui (+ adicionada, − removida)",
         "on_change": "memDiferenca_change"
       }
-    ]
+    ],
+    "on_resize": "frmDiff_resize"
   }
 }

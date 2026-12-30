@@ -36,7 +36,7 @@
               0,
               0
             ],
-            "placeholder": "Atalhos",
+            "placeholder": "Exemplos prontos…",
             "items": "Cada minuto;A cada 5 min;A cada 30 min;A cada hora;Todo dia às 9h;Seg a sex às 9h;Dia 1º à meia-noite;Domingo à meia-noite",
             "on_change": "cmbAtalhos_change"
           },
@@ -90,7 +90,8 @@
         "class": "Memo",
         "name": "memProximas",
         "align": "client",
-        "read_only": true
+        "read_only": true,
+        "placeholder": "Escreva uma expressão acima (ou escolha um exemplo pronto à direita) para ver quando ela roda."
       }
     ]
   }

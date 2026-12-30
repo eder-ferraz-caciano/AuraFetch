@@ -152,6 +152,10 @@ pub fn erro_pt(erro: &str) -> String {
         ("network is unreachable", "rede inalcançável"),
         ("host is unreachable", "destino inalcançável"),
         ("connection reset", "a conexão caiu"),
+        (
+            "unexpected eof",
+            "o servidor fechou a conexão sem terminar a resposta",
+        ),
         ("broken pipe", "a conexão caiu"),
         ("failed to lookup address", "nome não encontrado"),
         ("name or service not known", "nome não encontrado"),

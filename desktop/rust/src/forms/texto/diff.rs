@@ -1,6 +1,7 @@
 //! Tela Diff: compara os dois textos a cada tecla.
 
 #[allow(unused_imports)]
+use aylis::prelude::handles::Handle;
 use aylis::prelude::*;
 
 use crate::generated::FrmDiff;
@@ -74,4 +75,16 @@ impl FrmDiff {
         self.btnCopiar
             .set_enabled(ui, !value.trim().is_empty() && !iguais);
     }
+
+    // #region Tamanho
+    // O texto antigo e o novo dividem a largura meio a meio; a altura acompanha a janela
+    pub fn frmDiff_resize(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        if let Some(r) = ui.absolute_rect(self.form.id()) {
+            self.memAntigo
+                .set_width(ui, ((r.width as f64 - 24.0) / 2.0).round().max(140.0));
+            self.pnlTextos
+                .set_height(ui, (r.height as f64 * 0.45).round().clamp(160.0, 520.0));
+        }
+    }
+    // #endregion
 }

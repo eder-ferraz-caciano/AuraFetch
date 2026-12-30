@@ -32,6 +32,8 @@ thread_local! {
     static AVISOS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     // O script é do MySQL (o nome do CHECK sem nome sai marcado, para o MySQL numerar)
     static SCRIPT_MYSQL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    // A leitura do Postgres achou um comentário dentro de outro (só o Postgres aninha)
+    static ANINHADO: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // O CHECK sem nome: no MySQL, marcado (vira `tabela_chk_N` no fim, na ordem); senão o nome do
@@ -306,6 +308,11 @@ fn dialeto_do_script(sql: &str) -> &'static str {
         ]
         .iter()
         .any(|s| m.contains(s))
+        // COMMENT ON e o bloco DO $$ também só o Postgres tem (fora de texto)
+        || {
+            let f = fora.to_uppercase();
+            f.contains("COMMENT ON ") || f.contains("DO $$")
+        }
     {
         "postgres"
     } else {
@@ -336,11 +343,35 @@ fn conferir_comandos(fichas: &[Pedaco], sql: &str, mysql: bool) -> Result<(), St
     let deles = t.iter().filter(|x| matches!(x, Token::SemiColon)).count();
     if nossos != deles {
         return Err(format!(
-            "o .sql foi recusado: a leitura dos textos entre aspas dá {nossos} comandos e a do {} dá {deles} (um texto com escape pode estar escondendo um comando)",
+            "o .sql foi recusado: a leitura do AuraFetch dá {nossos} comandos e a do leitor de SQL do {} dá {deles} (um texto com escape ou um comentário pode estar escondendo um comando)",
             if mysql { "MySQL" } else { "Postgres" }
         ));
     }
     Ok(())
+}
+
+// A recusa de dois nomes que o corte de 63 bytes do Postgres deixa iguais
+fn colisao(cortado: &str, originais: &[String]) -> String {
+    format!(
+        "o .sql foi recusado: os nomes {} ficam iguais depois do corte de 63 bytes do Postgres ({cortado}), e o Postgres recusaria o arquivo. Encurte um deles e importe de novo.",
+        originais.join(" e ")
+    )
+}
+
+// Por que o .sql sem banco declarado lê diferente no MySQL e no Postgres, dito pelo que ele tem
+fn motivo_ambiguo(sql: &str) -> String {
+    let causa = if sql.contains("\\'") {
+        "tem barra invertida antes de aspa dentro de um texto (no MySQL a barra escapa a aspa e no Postgres não)"
+    } else if sql.contains("/*!") {
+        "tem comentário versionado do MySQL (/*!...*/) que não fecha do mesmo jeito nos dois bancos"
+    } else if sql.contains("/*") {
+        "tem um comentário /* */ que os dois bancos fecham em lugares diferentes"
+    } else {
+        "é lido de um jeito no MySQL e de outro no Postgres"
+    };
+    format!(
+        "o .sql foi recusado: ele não diz de qual banco é e {causa}, e os comandos sairiam diferentes. Exporte com o mysqldump ou com o pg_dump (que se identificam) e importe de novo."
+    )
 }
 
 // Lê o DDL e monta o diagrama
@@ -383,14 +414,14 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     // Sem nada que diga o banco, a barra antes da aspa (`'a\'; ...`) muda onde o texto acaba:
     // no MySQL ela escapa, no Postgres não. Se as duas leituras não dão os mesmos comandos, o
     // script é recusado (nunca um texto vira comando)
+    // O comentário aninhado só existe no Postgres (no MySQL é erro de sintaxe): ele decide
+    ANINHADO.with(|a| a.set(false));
     if decidido.is_empty() {
-        let como_mysql = tokens(&sem_delimitador(&sem_meta), true);
         let como_pg = tokens(&sem_meta, false);
-        if como_mysql.as_ref().ok() != como_pg.as_ref().ok() {
-            return Err(
-                "o .sql tem barra invertida antes de aspa dentro de um texto e não diz de qual banco é: no MySQL a barra escapa a aspa e no Postgres não, e os comandos sairiam diferentes. Exporte com o mysqldump ou com o pg_dump (que se identificam) e importe de novo."
-                    .into(),
-            );
+        let aninhado = ANINHADO.with(|a| a.get());
+        let como_mysql = tokens(&sem_delimitador(&sem_meta), true);
+        if !aninhado && como_mysql.as_ref().ok() != como_pg.as_ref().ok() {
+            return Err(motivo_ambiguo(&sem_meta));
         }
     }
     let mut fichas = tokens(&sem_meta, mysql)?;
@@ -399,6 +430,8 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     conferir_comandos(&fichas, &sem_meta, mysql)?;
     // O Postgres corta o nome em 63 bytes já na leitura (o NOTICE "will be truncated"): o
     // nome maior fica como o banco o guardaria
+    // Os nomes diferentes que ficam iguais depois do corte (o cortado → os originais)
+    let mut colisoes: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     if !mysql {
         let mut cortados = Vec::new();
         for f in &mut fichas {
@@ -410,9 +443,15 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
                     fim -= 1;
                 }
                 cortados.push(w.clone());
+                let original = w.clone();
                 w.truncate(fim);
+                let lista = colisoes.entry(w.clone()).or_default();
+                if !lista.contains(&original) {
+                    lista.push(original);
+                }
             }
         }
+        colisoes.retain(|_, l| l.len() > 1);
         if !cortados.is_empty() {
             cortados.sort();
             cortados.dedup();
@@ -450,7 +489,15 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
             | ["CREATE", "TEMP", "TABLE", ..]
             | ["CREATE", "UNLOGGED", "TABLE", ..] => {
                 let antes_tabelas = diagrama.tabelas.last().map(|t| t.id());
+                let ja_havia: Vec<String> =
+                    diagrama.tabelas.iter().map(|t| t.nome.clone()).collect();
                 criar_tabela(comando, &mut diagrama)?;
+                if let Some(t) = diagrama.tabelas.last()
+                    && ja_havia.contains(&t.nome)
+                    && let Some(l) = colisoes.get(&t.nome)
+                {
+                    return Err(colisao(&t.nome, l));
+                }
                 let nova = diagrama
                     .tabelas
                     .last()
@@ -618,6 +665,16 @@ pub fn importar(sql: &str, nome: &str) -> Result<Importado, String> {
     }
     if diagrama.tabelas.is_empty() {
         return Err("o arquivo não tem nenhum CREATE TABLE.".into());
+    }
+    // Dois campos da mesma tabela que o corte deixou iguais
+    for t in &diagrama.tabelas {
+        for (i, c) in t.colunas.iter().enumerate() {
+            if t.colunas[..i].iter().any(|o| o.nome == c.nome)
+                && let Some(l) = colisoes.get(&c.nome)
+            {
+                return Err(colisao(&c.nome, l));
+            }
+        }
     }
     resolver_referencias(&mut diagrama);
     let mut soltas: Vec<String> = Vec::new();
@@ -2650,7 +2707,12 @@ fn juntar(pedacos: &[Pedaco]) -> String {
             .is_some_and(|c| c.is_ascii_lowercase() || c == '_')
             && w.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-        if mysql && simples && !crate::modulos::banco::ddl::RESERVADAS.contains(&w) {
+        if mysql
+            && simples
+            && !crate::modulos::banco::ddl::RESERVADAS.contains(&w)
+            && !crate::modulos::banco::reservadas::reservada(w, true)
+            && !crate::modulos::banco::reservadas::reservada(w, false)
+        {
             w.to_string()
         } else {
             format!("\"{}\"", w.replace('"', "\"\""))
@@ -2820,12 +2882,35 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
             while i < c.len() && c[i] != '\n' {
                 i += 1;
             }
+        } else if ch == '*' && c.get(i + 1) == Some(&'/') && c.get(i + 2) != Some(&'*') {
+            // Um `*/` fora de comentário: os dois bancos dão erro de sintaxe
+            let linha = c[..i].iter().filter(|x| **x == '\n').count() + 1;
+            return Err(format!(
+                "o .sql tem um */ solto na linha {linha}, fora de um comentário (o banco daria erro de sintaxe)."
+            ));
         } else if ch == '/' && c.get(i + 1) == Some(&'*') {
+            // No Postgres o comentário aninha (`/* a /* b */ c */` é um só); no MySQL não
+            let inicio = i;
             i += 2;
-            while i + 1 < c.len() && !(c[i] == '*' && c[i + 1] == '/') {
-                i += 1;
+            let mut nivel = 1;
+            while i + 1 < c.len() && nivel > 0 {
+                if c[i] == '*' && c[i + 1] == '/' {
+                    nivel -= 1;
+                    i += 2;
+                } else if !mysql && c[i] == '/' && c[i + 1] == '*' {
+                    nivel += 1;
+                    ANINHADO.with(|a| a.set(true));
+                    i += 2;
+                } else {
+                    i += 1;
+                }
             }
-            i += 2;
+            if nivel > 0 {
+                let linha = c[..inicio].iter().filter(|x| **x == '\n').count() + 1;
+                return Err(format!(
+                    "o .sql tem um comentário /* que não fecha, aberto na linha {linha}: o resto do arquivo ficaria dentro dele."
+                ));
+            }
         } else if ch == '\'' || (ch == 'E' || ch == 'N') && c.get(i + 1) == Some(&'\'') {
             let escape = ch == 'E' || mysql;
             if ch != '\'' {
@@ -2881,9 +2966,15 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
                 ch.to_ascii_uppercase()
             )));
             i = fim;
-        } else if ch.is_alphanumeric() || ch == '_' {
+        } else if ch.is_alphanumeric() || ch == '_' || (!ch.is_ascii() && !ch.is_whitespace()) {
             let inicio = i;
-            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {
+            // (o Postgres aceita sem aspas qualquer letra fora do ASCII, emoji inclusive)
+            while i < c.len()
+                && (c[i].is_alphanumeric()
+                    || c[i] == '_'
+                    || c[i] == '$'
+                    || (!c[i].is_ascii() && !c[i].is_whitespace()))
+            {
                 i += 1;
             }
             saida.push(Pedaco::Palavra(c[inicio..i].iter().collect()));
@@ -2989,6 +3080,93 @@ mod testes {
 
     // `/*!NNNNN */` acima da 8.4 ou começando com vírgula é ignorado (avisado); o DELIMITER
     // `;;` com um CREATE TABLE comum mantém a tabela (QA r17)
+    // QA r19: comentário sem fechar e `*/` solto dizem o que é; nomes que o corte de 63 bytes
+    // junta são recusados
+    #[test]
+    fn comentario_sem_fechar_solto_e_colisao_do_corte() {
+        let e = importar("/* nunca fecha /* x */\nCREATE TABLE z4 (id int);\n", "n3")
+            .err()
+            .unwrap_or_default();
+        assert!(e.contains("não fecha") && e.contains("linha 1"), "{e}");
+        let e = importar("/* a */ */ CREATE TABLE z5 (id int);\n", "n4")
+            .err()
+            .unwrap_or_default();
+        assert!(e.contains("*/ solto"), "{e}");
+        assert!(importar("CREATE TABLE m (a int CHECK (a*/*x*/2 > 0));\n", "ok").is_ok());
+        let (c1, c2) = (
+            format!("{}1", "c".repeat(70)),
+            format!("{}2", "c".repeat(70)),
+        );
+        let sql = format!(
+            "CREATE TABLE a (id serial);\nCREATE TABLE {c1} (id int);\nCREATE TABLE {c2} (id int);\n"
+        );
+        let e = importar(&sql, "lim").err().unwrap_or_default();
+        assert!(
+            e.contains("ficam iguais") && e.contains(&c1) && e.contains(&c2),
+            "{e}"
+        );
+        let sql = format!(
+            "CREATE TABLE t (id serial, {} int, {} int);\n",
+            "z".repeat(65),
+            "z".repeat(66)
+        );
+        assert!(
+            importar(&sql, "lim2")
+                .err()
+                .unwrap_or_default()
+                .contains("ficam iguais")
+        );
+        // O mesmo nome longo usado duas vezes (tabela e a FK para ela) não é colisão
+        let sql = format!(
+            "CREATE TABLE {c1} (id serial PRIMARY KEY);\nCREATE TABLE f (r int REFERENCES {c1}(id));\n"
+        );
+        assert!(importar(&sql, "ok2").is_ok());
+    }
+
+    // QA r21: o nome com emoji sem aspas, que o Postgres aceita, importa
+    #[test]
+    fn nome_unicode_sem_aspas() {
+        let i = importar("CREATE TABLE café☕ (id int, 🚀x int);\n", "u").expect("importa");
+        assert_eq!(i.diagrama.tabelas[0].nome, "café☕");
+        assert_eq!(i.diagrama.tabelas[0].colunas[1].nome, "🚀x");
+    }
+
+    // Gerador r18: COMMENT ON e DO $$ dizem que é Postgres (a barra no texto não é escape)
+    #[test]
+    fn comment_on_e_do_sao_postgres() {
+        let sql = "DO $$ BEGIN NULL; END $$;\nCREATE TABLE c (id int);\nCOMMENT ON COLUMN c.id IS 'campo \\ 0';\n";
+        let i = importar(sql, "g").expect("importa");
+        assert_eq!(i.diagrama.tabelas[0].colunas[0].comentario, "campo \\ 0");
+    }
+
+    // QA r18: o comentário aninhado do Postgres importa; a recusa diz a causa certa
+    #[test]
+    fn comentario_aninhado_e_motivo_da_recusa() {
+        let i =
+            importar("/* a /* b */ c; */\nCREATE TABLE z1 (id int);\n", "t1").expect("aninhado");
+        assert_eq!(i.diagrama.tabelas.len(), 1);
+        assert_eq!(i.diagrama.tabelas[0].nome, "z1");
+        let pg = importar(
+            "CREATE TABLE a (id serial);\n/* x /* y */ CREATE TABLE b (id int); */\nCREATE TABLE c (id int);\n",
+            "t2",
+        )
+        .expect("pg");
+        let nomes: Vec<_> = pg
+            .diagrama
+            .tabelas
+            .iter()
+            .map(|t| t.nome.as_str())
+            .collect();
+        assert_eq!(nomes, ["a", "c"]);
+        let e = importar(
+            "CREATE TABLE real1 (id int);\n/*!50001 CREATE TABLE c1 (id int /*!80000 , x int */) */;\n",
+            "c3",
+        )
+        .err()
+        .unwrap_or_default();
+        assert!(!e.contains("barra invertida"), "{e}");
+    }
+
     #[test]
     fn versionado_por_versao_e_delimiter_de_tabela() {
         let v01 = "-- MySQL dump\nCREATE TABLE `t` (\n  `a` int /*!99999 , `fantasma` int */,\n  `b` int /* , `comum` int */,\n  `c` varchar(5) DEFAULT _binary'ab'\n) ENGINE=InnoDB;\n";

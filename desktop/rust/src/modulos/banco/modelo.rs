@@ -318,12 +318,12 @@ impl Diagrama {
 
     // A tabela pelo identificador (`schema.nome`, ou só `nome` sem schema)
     pub fn tabela(&self, id: &str) -> Option<&Tabela> {
-        self.tabelas.iter().find(|t| t.id() == id)
+        self.tabelas.iter().find(|t| t.tem_id(id))
     }
 
     // A tabela pelo identificador, para mudar
     pub fn tabela_mut(&mut self, id: &str) -> Option<&mut Tabela> {
-        self.tabelas.iter_mut().find(|t| t.id() == id)
+        self.tabelas.iter_mut().find(|t| t.tem_id(id))
     }
 
     // As ligações reais mais as inferidas (se ligadas), sem repetir uma real
@@ -387,6 +387,18 @@ impl Diagrama {
 
 impl Tabela {
     // O identificador da tabela no diagrama: `schema.nome` (ou só o nome sem schema)
+    /// O identificador é este (o mesmo que `id() == id`, sem montar o texto: com milhares de
+    /// tabelas, a busca pesava)
+    pub fn tem_id(&self, id: &str) -> bool {
+        if self.schema.is_empty() {
+            return self.nome == id;
+        }
+        id.len() == self.schema.len() + 1 + self.nome.len()
+            && id.starts_with(self.schema.as_str())
+            && id.as_bytes()[self.schema.len()] == b'.'
+            && id.ends_with(self.nome.as_str())
+    }
+
     pub fn id(&self) -> String {
         if self.schema.is_empty() {
             self.nome.clone()
@@ -413,10 +425,26 @@ pub fn para_json(diagrama: &Diagrama) -> Result<String, String> {
         .map_err(|e| format!("não foi possível gravar o diagrama: {e}"))
 }
 
+// O erro do leitor de JSON dito em português (o texto dele é em inglês)
+fn erro_json(e: &serde_json::Error) -> String {
+    use serde_json::error::Category;
+    let onde = format!("linha {}, coluna {}", e.line(), e.column());
+    match e.classify() {
+        Category::Eof => format!("o arquivo acaba no meio ({onde}): está incompleto ou cortado"),
+        Category::Syntax => format!("não é um JSON válido ({onde})"),
+        Category::Data => format!("o conteúdo não tem o formato de um diagrama ({onde})"),
+        Category::Io => "não foi possível ler o arquivo".to_string(),
+    }
+}
+
 // Lê um diagrama salvo (recusa versão mais nova que a deste programa)
 pub fn de_json(texto: &str) -> Result<Diagrama, String> {
-    let diagrama: Diagrama = serde_json::from_str(texto)
-        .map_err(|e| format!("o arquivo não é um diagrama do AuraFetch: {e}"))?;
+    let diagrama: Diagrama = serde_json::from_str(texto).map_err(|e| {
+        format!(
+            "o arquivo não é um diagrama do AuraFetch: {}",
+            erro_json(&e)
+        )
+    })?;
     if diagrama.versao > Diagrama::VERSAO {
         return Err(format!(
             "o diagrama é da versão {} do formato; este programa lê até a {}.",
@@ -452,6 +480,18 @@ pub fn de_json(texto: &str) -> Result<Diagrama, String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // QA r18: o diagrama cortado ou inválido é dito em português, sem o texto do serde
+    #[test]
+    fn json_invalido_em_portugues() {
+        let e = de_json("{\"nome\": \"x\", \"tabelas\": [").unwrap_err();
+        assert!(e.contains("acaba no meio") && !e.contains("EOF"), "{e}");
+        let e = de_json("-x").unwrap_err();
+        assert!(
+            e.contains("não é um JSON válido") && !e.contains("invalid"),
+            "{e}"
+        );
+    }
 
     // Tabela com campos (nome, nulo, pk)
     pub fn tabela(nome: &str, campos: &[(&str, bool, bool)]) -> Tabela {

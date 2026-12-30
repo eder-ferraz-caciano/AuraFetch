@@ -43,4 +43,55 @@ impl FrmHttp {
         let pergunta = format!("Excluir {o_que}? Não dá para desfazer.");
         self.confirmar(ui, Acao::ExcluirNo(id), &pergunta, "Excluir");
     }
+
+    // #region Corpos dos eventos
+    // Confirmou: faz o que estava pedido
+    pub(super) fn executar_confirmado(&mut self, ui: &mut Ui) {
+        let Some(acao) = self.data.confirmar.take() else {
+            return self.fechar_confirmacao(ui);
+        };
+        self.fechar_confirmacao(ui);
+        match acao {
+            Acao::ExcluirNo(id) => {
+                let nome = modelo::achar(&self.data.banco.collection, &id)
+                    .map(|n| n.name.clone())
+                    .unwrap_or_default();
+                let pai = self.pai_de(&id);
+                modelo::remover(&mut self.data.banco.collection, &id);
+                self.log(ui, &format!("Excluído: {nome}"));
+                crate::compartilhado::avisos::sucesso(ui, "Excluído", &nome);
+                self.depois_de_mudar(ui, pai);
+            }
+            Acao::ExcluirAmbiente(id) => {
+                if let Some(config) = self
+                    .workspace_atual_mut()
+                    .and_then(|w| w.workspace_config.as_mut())
+                {
+                    config.environments.retain(|a| a.id != id);
+                    if config.active_environment_id.as_deref() == Some(id.as_str()) {
+                        config.active_environment_id =
+                            config.environments.first().map(|a| a.id.clone());
+                    }
+                }
+                self.gravar_agora(ui);
+                let primeiro = self.ambientes().first().map(|a| a.id.clone());
+                self.mostrar_ambiente_editado(ui, primeiro);
+                self.mostrar_ambientes_do_workspace(ui);
+            }
+            Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
+            Acao::ExportarComSegredos(destino) => self.exportar_em(ui, &destino, true),
+            Acao::SobrescreverRelatorio(destino) => self.gravar_relatorio(ui, &destino),
+            Acao::LimparHistorico => {
+                if let Some(config) = self
+                    .workspace_atual_mut()
+                    .and_then(|w| w.workspace_config.as_mut())
+                {
+                    config.history.clear();
+                }
+                self.mostrar_historico(ui);
+                self.gravar_agora(ui);
+            }
+        }
+    }
+    // #endregion
 }

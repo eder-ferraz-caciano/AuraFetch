@@ -76,7 +76,7 @@ pub fn gerar(diagrama: &Diagrama, dialeto: Dialeto) -> String {
             .filter(|t| {
                 !t.schema.is_empty()
                     && t.schema != "public"
-                    && !nomes.renomeadas.iter().any(|(id, _)| *id == t.id())
+                    && !nomes.renomeadas.iter().any(|(id, _)| t.tem_id(id))
             })
             .map(|t| t.id())
             .collect();
@@ -712,7 +712,7 @@ fn chaves_de_texto_em_varchar(
         }
         // A FK sem campos do outro lado aponta para a PK
         if l.para_colunas.is_empty()
-            && let Some(t) = diagrama.tabelas.iter().find(|t| t.id() == l.para)
+            && let Some(t) = diagrama.tabelas.iter().find(|t| t.tem_id(&l.para))
         {
             for c in t.colunas.iter().filter(|c| c.pk) {
                 alvo.insert((l.para.clone(), c.nome.clone()));
@@ -919,7 +919,11 @@ fn comentarios_sem_aviso(corpo: &str, perdas: &std::collections::BTreeSet<String
                 nome_limpo(p.get(1).map(String::as_str).unwrap_or("")),
                 resto.to_string(),
             )
-        } else if let (Some(a), Some(b)) = (l.find("/*"), l.rfind("*/")) {
+        } else if let (Some(a), Some(b)) = {
+            // O `/*` dentro de um texto ('...') é dado, não um comentário do gerador
+            let m = textos_em_branco(l);
+            (m.find("/*"), m.rfind("*/"))
+        } {
             if b < a + 2 {
                 continue;
             }
@@ -1049,6 +1053,20 @@ impl Contexto<'_> {
                     "{}: o nome {n} passa de 63 bytes (o limite do Postgres) e vira {}",
                     tabela.nome,
                     nome_curto_pg(n)
+                ));
+            }
+        }
+        // E os que passam de 64 caracteres no MySQL, do mesmo jeito
+        if dialeto == Dialeto::Mysql {
+            let nomes = std::iter::once(&tabela.nome)
+                .chain(tabela.colunas.iter().map(|c| &c.nome))
+                .chain(tabela.indices.iter().map(|i| &i.nome))
+                .chain(tabela.regras.iter().map(|r| &r.nome));
+            for n in nomes.filter(|n| n.chars().count() > 64) {
+                self.perdas.borrow_mut().insert(format!(
+                    "{}: o nome {n} passa de 64 caracteres (o limite do MySQL) e vira {}",
+                    nome_curto_my(&tabela.nome),
+                    nome_curto_my(n)
                 ));
             }
         }
@@ -1351,7 +1369,7 @@ impl Contexto<'_> {
             .iter()
             .filter(|l| {
                 !l.inferida
-                    && l.de == tabela.id()
+                    && tabela.tem_id(&l.de)
                     && [&l.ao_excluir, &l.ao_atualizar].iter().any(|a| {
                         !a.trim().is_empty()
                             && !a.eq_ignore_ascii_case("NO ACTION")
@@ -2460,7 +2478,10 @@ impl Contexto<'_> {
                         let v = valor_de_enum(self.diagrama, &c.tipo, padrao).unwrap_or_default();
                         seguro::expressao(&texto_mysql(&v), dialeto, seguro::Uso::Padrao).map(Some)
                     }
-                    Dialeto::Mysql if tem_fuso(&tirar_casts(padrao)) => Err(
+                    Dialeto::Mysql if data_zero(&tirar_casts(padrao)) => Err(
+                        "a data zero não vale no MySQL 8 com o sql_mode padrão (NO_ZERO_DATE, NO_ZERO_IN_DATE)".to_string(),
+                    ),
+                    Dialeto::Mysql if tem_fuso(&c.tipo, &tirar_casts(padrao)) => Err(
                         "o DEFAULT tem fuso horário, que o MySQL não guarda; defina o valor na hora da sessão".to_string(),
                     ),
                     Dialeto::Mysql => {
@@ -2469,8 +2490,7 @@ impl Contexto<'_> {
                         } else {
                             // Intervalo e data ± dias: só pela árvore (tirar o cast mudaria o valor)
                             // (e a divisão: no Postgres a de inteiros corta as casas, no MySQL não)
-                            let com_intervalo = regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]|/")
-                                .is_ok_and(|r| r.is_match(&fora_de_texto(padrao)));
+                            let com_intervalo = COM_INTERVALO.as_ref().is_ok_and(|r| r.is_match(&fora_de_texto(padrao)));
                             if com_intervalo {
                                 traducao::traduzir(padrao, self.origem().unwrap_or(Dialeto::Postgres), dialeto, tabela, traducao::Uso::Padrao)
                                     .ok()
@@ -2479,7 +2499,8 @@ impl Contexto<'_> {
                             padrao_mysql(padrao, &tipo).or_else(|| {
                                 // NaN/infinito: o MySQL não tem (o texto não serve no lugar)
                                 let m = tirar_casts(padrao).to_lowercase();
-                                if ["nan", "infinity", "-infinity", "inf", "-inf"].contains(&m.trim().trim_matches('\'')) {
+                                // (e as datas especiais 'today', 'epoch'..., que o padrao_mysql já recusou)
+                                if ["nan", "infinity", "-infinity", "inf", "-inf", "today", "tomorrow", "yesterday", "epoch"].contains(&m.trim().trim_matches('\'')) {
                                     return None;
                                 }
                                 traducao::traduzir(padrao, Dialeto::Postgres, dialeto, tabela, traducao::Uso::Padrao)
@@ -2493,6 +2514,33 @@ impl Contexto<'_> {
                             .transpose()
                     }
                 });
+            // O 'now' do Postgres é fixado quando a tabela é criada; o CURRENT_TIMESTAMP do
+            // MySQL é a hora de cada gravação
+            if dialeto == Dialeto::Mysql
+                && tirar_casts(padrao).trim().eq_ignore_ascii_case("'now'")
+                && let Ok(Some(p)) = &convertido
+                && let Some(vira) = [
+                    "CURRENT_TIMESTAMP",
+                    "(CURRENT_DATE)",
+                    "CURRENT_DATE",
+                    "(CURRENT_TIME)",
+                    "CURRENT_TIME",
+                ]
+                .iter()
+                .find(|v| p.starts_with(*v))
+            {
+                let quando = if vira.contains("DATE") {
+                    "o dia"
+                } else {
+                    "a hora"
+                };
+                self.perdas.borrow_mut().insert(format!(
+                    "{}.{}: o DEFAULT 'now' (que o Postgres fixa na criação da tabela) vira {}, {quando} de cada gravação",
+                    tabela.nome,
+                    c.nome,
+                    vira.trim_matches(['(', ')'])
+                ));
+            }
             match convertido {
                 Ok(Some(p))
                     if dialeto == Dialeto::Mysql && padrao_nao_cabe(&tipo, &p).is_some() =>
@@ -2863,11 +2911,15 @@ impl Nomes {
         let mut renomeadas = Vec::new();
         if dialeto == Dialeto::Mysql {
             let mut usados: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+            let mut quantas: std::collections::HashMap<String, usize> = Default::default();
+            for t in tabelas {
+                *quantas.entry(t.nome.to_ascii_lowercase()).or_default() += 1;
+            }
             let repetido = |t: &Tabela| {
-                tabelas
-                    .iter()
-                    .filter(|o| o.nome.eq_ignore_ascii_case(&t.nome))
-                    .count()
+                quantas
+                    .get(&t.nome.to_ascii_lowercase())
+                    .copied()
+                    .unwrap_or(0)
                     > 1
             };
             // Primeiro as que ficam com o nome (sem schema ou no schema padrão)
@@ -3055,6 +3107,43 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
     if minusculo.starts_with("nextval(") {
         return None;
     }
+    let t = tipo_mysql.to_uppercase();
+    let de_hora = ["DATE", "TIME", "DATETIME", "TIMESTAMP"]
+        .iter()
+        .any(|p| t.starts_with(p));
+    let entre_aspas = v.len() >= 2 && v.starts_with('\'') && v.ends_with('\'');
+    let dentro = if entre_aspas {
+        minusculo[1..minusculo.len() - 1].trim().to_string()
+    } else {
+        String::new()
+    };
+    // O boolean do Postgres aceita 't', 'yes', 'on', '1'...; o TINYINT(1) do MySQL só o número
+    if entre_aspas && (t == "TINYINT(1)" || t.starts_with("BOOL")) {
+        match dentro.as_str() {
+            "t" | "true" | "y" | "yes" | "on" | "1" => return Some("1".into()),
+            "f" | "false" | "n" | "no" | "of" | "off" | "0" => return Some("0".into()),
+            _ => {}
+        }
+    }
+    // As datas especiais do Postgres: 'now' é a hora da gravação; 'epoch' é 1970-01-01 (o
+    // TIMESTAMP do MySQL começa um segundo depois); 'today', 'tomorrow' e 'yesterday' são o
+    // dia de quando a tabela foi criada, que o MySQL não guarda: ficam sem default
+    let v = if entre_aspas && de_hora && dentro == "now" {
+        "now()".to_string()
+    } else {
+        v
+    };
+    if entre_aspas && de_hora {
+        match dentro.as_str() {
+            "epoch" if t.starts_with("TIMESTAMP") => return None,
+            "epoch" if t.starts_with("DATETIME") => return Some("'1970-01-01 00:00:00'".into()),
+            "epoch" if t.starts_with("DATE") => return Some("'1970-01-01'".into()),
+            "epoch" => return Some("'00:00:00'".into()),
+            "today" | "tomorrow" | "yesterday" => return None,
+            _ => {}
+        }
+    }
+    let minusculo = v.to_lowercase();
     let tempo = [
         "now()",
         "current_timestamp",
@@ -3064,7 +3153,6 @@ pub fn padrao_mysql(padrao: &str, tipo_mysql: &str) -> Option<String> {
         "statement_timestamp()",
         "clock_timestamp()",
     ];
-    let t = tipo_mysql.to_uppercase();
     if tempo.contains(&minusculo.as_str())
         || minusculo == "current_date"
         || minusculo == "current_time"
@@ -3346,7 +3434,8 @@ fn tirar_casts(texto: &str) -> String {
                         while i < chars.len() && chars[i] != ')' {
                             i += 1;
                         }
-                        i += 1;
+                        // (o parêntese sem fechar não passa do fim)
+                        i = (i + 1).min(chars.len());
                     }
                     while i + 1 < chars.len() && chars[i] == '[' && chars[i + 1] == ']' {
                         i += 2;
@@ -3835,6 +3924,39 @@ fn ao_atualizar_valido(texto: &str) -> Option<String> {
 // O default no Postgres: o que é do MySQL ganha o nome de lá (curdate, uuid, 0x…, o 1 do
 // boolean); None quando não tem equivalente
 // O texto sem o que está entre aspas simples (para procurar operadores)
+// A linha com o miolo dos textos entre aspas simples trocado por espaços (as posições ficam):
+// o `''` e a barra (do MySQL) não fecham o texto
+fn textos_em_branco(l: &str) -> String {
+    let mut b = l.as_bytes().to_vec();
+    let mut dentro = false;
+    let mut i = 0;
+    while i < b.len() {
+        if dentro {
+            if b[i] == b'\\' && i + 1 < b.len() {
+                b[i] = b' ';
+                b[i + 1] = b' ';
+                i += 2;
+                continue;
+            }
+            if b[i] == b'\'' {
+                if b.get(i + 1) == Some(&b'\'') {
+                    b[i] = b' ';
+                    b[i + 1] = b' ';
+                    i += 2;
+                    continue;
+                }
+                dentro = false;
+            } else {
+                b[i] = b' ';
+            }
+        } else if b[i] == b'\'' {
+            dentro = true;
+        }
+        i += 1;
+    }
+    String::from_utf8(b).unwrap_or_default()
+}
+
 fn fora_de_texto(v: &str) -> String {
     let mut saida = String::new();
     let mut dentro = false;
@@ -3868,6 +3990,11 @@ fn padrao_postgres(padrao: &str, tipo_pg: &str) -> Option<String> {
     }
     let minusculo = p.to_lowercase();
     let tipo = tipo_pg.to_lowercase();
+    // A data zero do MySQL ('0000-00-00', com ou sem hora) não existe no Postgres: fica sem
+    // default (avisado por quem chama)
+    if data_zero(p) {
+        return None;
+    }
     // JSON_OBJECT/JSON_ARRAY do MySQL: os do jsonb no Postgres (o leitor confere depois)
     if (minusculo.starts_with("json_object(") || minusculo.starts_with("json_array("))
         && tipo.starts_with("json")
@@ -4353,11 +4480,40 @@ fn precisao_tempo(base: &str) -> u32 {
         .unwrap_or(6)
 }
 
-// O texto de data/hora traz fuso (`+03`, `-0300`, `Z`, ` UTC`)
-fn tem_fuso(v: &str) -> bool {
-    regex::Regex::new(r"(?i)^'.*(\d([+-]\d{2}(:?\d{2})?)|z| utc| gmt)'$")
-        .is_ok_and(|r| r.is_match(v.trim()))
+// O literal de data/hora traz fuso (`+03`, `-0300`, `Z`, ` UTC`) depois da hora: só num campo
+// de hora (timestamp, datetime, time); a data comum e o texto ('Luiz', 'A1-20') não
+fn tem_fuso(tipo: &str, v: &str) -> bool {
+    tipo.to_lowercase().contains("time") && COM_FUSO.as_ref().is_ok_and(|r| r.is_match(v.trim()))
 }
+
+/// A data zero do MySQL, inteira ou em parte ('0000-00-00', '2020-00-00', '0000-01-01'):
+/// não existe no Postgres e o MySQL 8 a recusa com o sql_mode padrão.
+fn data_zero(v: &str) -> bool {
+    DATA_ZERO
+        .as_ref()
+        .ok()
+        .and_then(|r| r.captures(v.trim()))
+        .is_some_and(|c| {
+            ["a", "m", "d"].iter().any(|g| {
+                c.name(g)
+                    .is_some_and(|x| x.as_str().bytes().all(|b| b == b'0'))
+            })
+        })
+}
+
+// As expressões regulares, compiladas uma vez (por campo, com milhares de tabelas, pesava)
+type Expressao = std::sync::LazyLock<Result<regex::Regex, regex::Error>>;
+static COM_FUSO: Expressao = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"(?i)^'(\d{4}-\d{2}-\d{2}[ t])?\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*([+-]\d{2}(:?\d{2})?|z|utc|gmt)'$",
+    )
+});
+static DATA_ZERO: Expressao = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^'(?P<a>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})( \d{2}:\d{2}:\d{2}(\.\d+)?)?'$")
+});
+static COM_INTERVALO: Expressao = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"(?i)interval|current_date\s*[-+]|now\(\)\s*[-+]|/")
+});
 
 fn texto_longo(tipo_mysql: &str) -> bool {
     let t = tipo_mysql.to_uppercase();
@@ -4538,14 +4694,30 @@ pub fn ident(nome: &str, dialeto: Dialeto) -> String {
         && nome
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
-        && !RESERVADAS.contains(&nome);
-    if simples && (dialeto == Dialeto::Mysql || nome.len() <= 63) {
+        && !RESERVADAS.contains(&nome)
+        && !super::reservadas::reservada(nome, dialeto == Dialeto::Mysql);
+    if simples && (dialeto == Dialeto::Mysql && nome.len() <= 64 || nome.len() <= 63) {
         return nome.to_string();
     }
     match dialeto {
         Dialeto::Postgres => format!("\"{}\"", nome_curto_pg(nome).replace('"', "\"\"")),
-        Dialeto::Mysql => format!("`{}`", nome.replace('`', "``")),
+        Dialeto::Mysql => format!("`{}`", nome_curto_my(nome).replace('`', "``")),
     }
+}
+
+/// O MySQL recusa nome com mais de 64 caracteres (erro 1059/1103): o que passa disso fica com
+/// os primeiros caracteres e um resumo do nome todo, como no Postgres.
+pub fn nome_curto_my(nome: &str) -> std::borrow::Cow<'_, str> {
+    if nome.chars().count() <= 64 {
+        return std::borrow::Cow::Borrowed(nome);
+    }
+    let mut h: u32 = 0x811c_9dc5;
+    for b in nome.as_bytes() {
+        h ^= u32::from(*b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    let inicio: String = nome.chars().take(55).collect();
+    std::borrow::Cow::Owned(format!("{inicio}_{h:08x}"))
 }
 
 /// O Postgres corta o nome em 63 bytes (e dois nomes longos colidiriam): o que passa disso
@@ -4628,7 +4800,8 @@ const MYSQL: &[&str] = &[
     "polygon",
 ];
 
-/// Palavras que precisam de aspas como nome (as mais comuns nos dois bancos).
+/// Palavras que saem sempre entre aspas como nome, além das reservadas de cada banco
+/// (`reservadas.rs`): as mais comuns, para o DDL ficar igual nos dois.
 pub(crate) const RESERVADAS: &[&str] = &[
     "user",
     "order",
@@ -4682,6 +4855,220 @@ pub(crate) const RESERVADAS: &[&str] = &[
 mod testes {
     use super::*;
     use crate::modulos::banco::modelo::Ligacao;
+
+    // QA r18: 3000 tabelas encadeadas por FK: o DDL sai sem custo quadrático
+    #[test]
+    fn tres_mil_tabelas_rapido() {
+        let mut sql = String::from(
+            "CREATE TABLE g1 (id INT PRIMARY KEY, nome VARCHAR(100) NOT NULL DEFAULT 'x');\n",
+        );
+        for i in 2..=3000 {
+            sql.push_str(&format!(
+                "CREATE TABLE g{i} (id INT PRIMARY KEY, nome VARCHAR(100) NOT NULL DEFAULT 'x', ref INT REFERENCES g{}(id));\n",
+                i - 1
+            ));
+        }
+        let t = std::time::Instant::now();
+        let d = crate::modulos::banco::importar::importar(&sql, "g3000")
+            .expect("importar")
+            .diagrama;
+        let importar = t.elapsed();
+        let t = std::time::Instant::now();
+        let pg = gerar(&d, Dialeto::Postgres);
+        let my = gerar(&d, Dialeto::Mysql);
+        let gerar_ = t.elapsed();
+        eprintln!("3000 tabelas: importar {importar:?}, DDL dos dois {gerar_:?}");
+        assert!(pg.contains("CREATE TABLE g3000") && my.contains("CREATE TABLE g3000"));
+    }
+
+    // QA r18: um `/*...*/` dentro de um texto (comentário, default) não vira aviso
+    #[test]
+    fn comentario_dentro_de_texto_nao_vira_aviso() {
+        let mut d = exemplo();
+        d.tabelas[0].comentario = "Clientes /*!50000 DROP TABLE x */".into();
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "a".into(),
+            tipo: "text".into(),
+            nulo: true,
+            padrao: "'/*!50000 evil*/'".into(),
+            ..Default::default()
+        });
+        for dialeto in [Dialeto::Postgres, Dialeto::Mysql] {
+            let sql = gerar(&d, dialeto);
+            let topo: Vec<_> = sql.lines().take_while(|l| l.starts_with("--")).collect();
+            assert!(!topo.iter().any(|l| l.contains("!50000")), "{sql}");
+        }
+        assert_eq!(textos_em_branco("a '/*x*/' /* y */"), "a '     ' /* y */");
+    }
+
+    // QA r18: a data zero do MySQL fica sem default no Postgres, com aviso; reservadas e nomes
+    // acima de 64 caracteres
+    // QA r20: o boolean e as datas especiais do Postgres no MySQL
+    #[test]
+    fn boolean_e_datas_especiais_no_mysql() {
+        for v in ["'t'", "'TRUE'", "'yes'", "'on'", "'1'", "'y'"] {
+            assert_eq!(padrao_mysql(v, "TINYINT(1)").as_deref(), Some("1"), "{v}");
+        }
+        for v in ["'f'", "'no'", "'off'", "'0'", "'false'"] {
+            assert_eq!(padrao_mysql(v, "TINYINT(1)").as_deref(), Some("0"), "{v}");
+        }
+        assert_eq!(
+            padrao_mysql("'yes'", "VARCHAR(10)").as_deref(),
+            Some("'yes'")
+        );
+        assert_eq!(
+            padrao_mysql("'now'", "DATETIME").as_deref(),
+            Some("CURRENT_TIMESTAMP")
+        );
+        assert_eq!(
+            padrao_mysql("'now'::timestamp", "DATETIME(3)").as_deref(),
+            Some("CURRENT_TIMESTAMP(3)")
+        );
+        assert_eq!(padrao_mysql("'now'", "TEXT").as_deref(), Some("('now')"));
+        assert_eq!(
+            padrao_mysql("'epoch'", "DATE").as_deref(),
+            Some("'1970-01-01'")
+        );
+        assert_eq!(
+            padrao_mysql("'epoch'", "DATETIME").as_deref(),
+            Some("'1970-01-01 00:00:00'")
+        );
+        assert_eq!(padrao_mysql("'today'", "DATE"), None);
+        assert_eq!(tirar_casts("'x'::numeric(1"), "'x'");
+        assert_eq!(padrao_mysql("'epoch'", "TIMESTAMP"), None);
+        let mut d = exemplo();
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "hoje".into(),
+            tipo: "date".into(),
+            nulo: true,
+            padrao: "'today'::date".into(),
+            ..Default::default()
+        });
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "agora".into(),
+            tipo: "timestamp".into(),
+            nulo: true,
+            padrao: "'now'::timestamp without time zone".into(),
+            ..Default::default()
+        });
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "dia".into(),
+            tipo: "date".into(),
+            nulo: true,
+            padrao: "'now'::date".into(),
+            ..Default::default()
+        });
+        let my = gerar(&d, Dialeto::Mysql);
+        assert!(my.contains("hoje") && my.contains("sem default"), "{my}");
+        assert!(
+            my.contains("dia: o DEFAULT 'now'")
+                && my.contains("vira CURRENT_DATE, o dia de cada gravação"),
+            "{my}"
+        );
+        assert!(
+            my.contains("DEFAULT CURRENT_TIMESTAMP") && my.contains("a hora de cada gravação"),
+            "{my}"
+        );
+    }
+
+    // QA r19: só o literal de hora com fuso é recusado; data, 'Luiz' e 'A1-20' ficam. A data
+    // zero, inteira ou em parte, sai sem default nos dois destinos, avisada
+    #[test]
+    fn fuso_so_em_hora_e_data_zero_parcial() {
+        assert!(tem_fuso("timestamptz", "'2020-01-01 10:00:00+03'"));
+        assert!(tem_fuso("timestamp", "'2020-01-01T10:00Z'"));
+        assert!(tem_fuso("time with time zone", "'10:00:00 UTC'"));
+        for (t, v) in [
+            ("date", "'2020-01-01'"),
+            ("text", "'Luiz'"),
+            ("varchar(20)", "'A1-20'"),
+            ("text", "'11 9999-0000'"),
+            ("timestamp", "'2020-01-01 10:00:00'"),
+            ("text", "'2020-01-01 10:00:00+03'"),
+        ] {
+            assert!(!tem_fuso(t, v), "{t} {v}");
+        }
+        for v in [
+            "'0000-00-00'",
+            "'2020-00-00'",
+            "'0000-01-01'",
+            "'2020-01-00 00:00:00'",
+        ] {
+            assert!(data_zero(v), "{v}");
+        }
+        assert!(!data_zero("'2020-01-01'") && !data_zero("'Luiz'"));
+        let mut d = exemplo();
+        d.origem = "mysql".into();
+        for (n, tipo, v) in [
+            ("d0", "date", "'2020-01-01'"),
+            ("d3", "date", "'2020-00-00'"),
+            ("d4", "date", "'0000-01-01'"),
+            ("fim", "datetime", "'0000-00-00 00:00:00'"),
+            ("nome", "varchar(20)", "'Luiz'"),
+            ("cod", "varchar(20)", "'A1-20'"),
+        ] {
+            d.tabelas[0].colunas.push(Coluna {
+                nome: n.into(),
+                tipo: tipo.into(),
+                nulo: true,
+                padrao: v.into(),
+                ..Default::default()
+            });
+        }
+        for dialeto in [Dialeto::Mysql, Dialeto::Postgres] {
+            let sql = gerar(&d, dialeto);
+            for v in ["'2020-01-01'", "'Luiz'", "'A1-20'"] {
+                assert!(sql.contains(&format!("DEFAULT {v}")), "{v}: {sql}");
+            }
+            for v in ["'2020-00-00'", "'0000-01-01'", "'0000-00-00 00:00:00'"] {
+                let fora: String = sql
+                    .lines()
+                    .filter(|l| !l.starts_with("--"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .replace(&format!("/* DEFAULT {v}"), "")
+                    .replace(&format!("): {v}"), "");
+                assert!(!fora.contains(&format!(" DEFAULT {v}")), "{v}: {sql}");
+            }
+            assert!(!sql.contains("fuso"), "{sql}");
+            assert!(sql.contains("d3:") && sql.contains("fim:"), "{sql}");
+        }
+    }
+
+    #[test]
+    fn data_zero_reservadas_e_nome_longo_no_mysql() {
+        let mut d = exemplo();
+        d.origem = "mysql".into();
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "end".into(),
+            tipo: "datetime".into(),
+            nulo: true,
+            padrao: "'0000-00-00 00:00:00'".into(),
+            ..Default::default()
+        });
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "do".into(),
+            tipo: "int".into(),
+            nulo: true,
+            ..Default::default()
+        });
+        d.tabelas[0].nome = "true".into();
+        let pg = gerar(&d, Dialeto::Postgres);
+        assert!(!pg.contains(") DEFAULT '0000-00-00"), "{pg}");
+        assert!(pg.contains("\"end\"") && pg.contains("sem default"), "{pg}");
+        assert!(pg.contains("\"do\"") && pg.contains("\"true\""), "{pg}");
+        let my = gerar(&d, Dialeto::Mysql);
+        assert!(my.contains("`true`"), "{my}");
+        let mut d = exemplo();
+        d.tabelas[0].nome = "n".repeat(300);
+        let my = gerar(&d, Dialeto::Mysql);
+        let criar = my
+            .lines()
+            .find(|l| l.starts_with("CREATE TABLE"))
+            .unwrap_or("");
+        assert!(!criar.contains(&"n".repeat(65)), "{criar}");
+        assert!(my.contains("64"), "{my}");
+    }
 
     // Diagrama com cliente e pedido (FK real) e uma inferida que não entra no DDL
     fn exemplo() -> Diagrama {

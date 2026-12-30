@@ -131,4 +131,116 @@ impl FrmHttp {
         );
         config.history.truncate(HISTORICO_MAXIMO);
     }
+
+    // #region Corpos dos eventos
+    // Monta e envia a requisição aberta em segundo plano
+    pub(super) fn enviar_requisicao(&mut self, ui: &mut Ui) {
+        let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
+        else {
+            return;
+        };
+        if self.data.em_voo.as_ref() == Some(&id) {
+            return self.cancelar_envio(ui);
+        }
+        if let Some(outra) = self.data.em_voo.clone() {
+            let nome = modelo::achar(&self.data.banco.collection, &outra)
+                .map_or(String::new(), |n| n.name.clone());
+            return self.aviso(
+                ui,
+                &format!(
+                    "⚠ \"{nome}\" ainda está sendo enviada: espere a resposta ou cancele nela."
+                ),
+            );
+        }
+        if r.method == "WS" || (self.data.ws.is_some() && self.ws_aberto()) {
+            return self.alternar_ws(ui, id, r);
+        }
+        let pedido = match montagem::montar(&self.data.banco, &id, &r) {
+            Ok(p) => p,
+            Err(erro) => return self.falha_antes_do_envio(ui, &erro),
+        };
+        if let Some(ambiente) = self.ambiente_do_atual() {
+            self.log(ui, &format!("Ambiente: {}", nome_ambiente(&ambiente)));
+        }
+        // JSON inválido e header sem ":" não impedem o envio, mas avisam
+        let avisos = montagem::avisos(&r, &pedido);
+        for aviso in &avisos {
+            self.log(ui, &format!("⚠ {aviso}"));
+        }
+        if pedido.sem_valor.is_empty() {
+            match avisos.first() {
+                Some(a) => self.aviso(ui, &format!("⚠ {a}")),
+                None => self.aviso(ui, ""),
+            }
+        } else {
+            let nomes: Vec<String> = pedido
+                .sem_valor
+                .iter()
+                .map(|n| format!("{{{{{n}}}}}"))
+                .collect();
+            let aviso = format!(
+                "⚠ Sem valor: {}. Elas vão como texto; defina-as no ambiente, na pasta ou nas globais.",
+                nomes.join(", ")
+            );
+            self.log(ui, &aviso);
+            self.aviso(ui, &aviso);
+        }
+        self.log(
+            ui,
+            &format!(
+                "▶ {} {}",
+                pedido.metodo,
+                crate::compartilhado::texto::valor(&pedido.url)
+            ),
+        );
+        self.data.geracao += 1;
+        let geracao = self.data.geracao;
+        self.enviando(ui, Some(id.clone()));
+        self.lblStatus.set_text(
+            ui,
+            format!(
+                "Enviando {} {}…",
+                pedido.metodo,
+                crate::compartilhado::texto::valor(&pedido.url)
+            ),
+        );
+        let dono = self.form.id();
+        let (metodo, url) = (pedido.metodo.clone(), pedido.url.clone());
+        // O Cancelar liga este sinal: o download do corpo para no pedaço seguinte
+        let cancelar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.data.cancelar_envio = Some(cancelar.clone());
+        ui.background(
+            dono,
+            move || envio::enviar_cancelavel(&pedido, envio::PRAZO_PADRAO, &cancelar),
+            move |ui, resultado| {
+                ui.with_form::<FrmHttp>(dono, move |form, ui| {
+                    if form.data.geracao != geracao {
+                        return;
+                    }
+                    form.enviando(ui, None);
+                    let status = resultado.as_ref().map_or(0, |r| i64::from(r.status));
+                    form.registrar_historico(&id, &metodo, &url, status);
+                    match &resultado {
+                        Ok(resposta) => form.log(ui, &format!("◀ {}", exibicao::status(resposta))),
+                        Err(erro) => form.log(ui, &format!("✖ {erro}")),
+                    }
+                    form.guardar_resposta(&id, resultado);
+                    if form.data.atual.as_deref() == Some(id.as_str()) {
+                        form.restaurar_resposta(ui);
+                    } else {
+                        let nome = modelo::achar(&form.data.banco.collection, &id)
+                            .map_or(String::new(), |n| n.name.clone());
+                        crate::compartilhado::avisos::sucesso(
+                            ui,
+                            "Resposta recebida",
+                            &format!("{nome}: abra a requisição para ver."),
+                        );
+                    }
+                    form.mostrar_historico(ui);
+                    form.agendar_gravacao(ui);
+                });
+            },
+        );
+    }
+    // #endregion
 }

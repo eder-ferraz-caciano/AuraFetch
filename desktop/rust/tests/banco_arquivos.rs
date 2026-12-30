@@ -568,6 +568,15 @@ fn servidor_que_nao_responde_tem_cancelar_e_limite() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert!(conectou, "o app chegou a conectar no servidor mudo");
+    // QA r18: exportar no meio da leitura sairia do diagrama antigo; espera
+    let p = pasta("lendo");
+    com_caminho(&mut h, &f, f.btnDdl.id(), &p.join("d.sql"));
+    assert!(
+        f.lblStatus.text(&h.ui).contains("sendo lido"),
+        "{}",
+        f.lblStatus.text(&h.ui)
+    );
+    assert!(!p.join("d.sql").exists(), "nada foi gravado");
     assert!(h.ui.click(f.btnCancelarLeitura.id()));
     h.settle();
     assert!(f.btnLer.enabled(&h.ui) && !f.btnCancelarLeitura.visible(&h.ui));

@@ -1,4 +1,4 @@
-//! RTSP: Remover pede confirmação e confirma; trocar o PTZ limpa o erro do outro protocolo.
+//! RTSP: Remover pede confirmação e confirma; sem ONVIF, o PTZ diz por quê e não tem setas.
 
 use aura_fetch::generated::*;
 use aylis::prelude::PropValue;
@@ -16,7 +16,7 @@ fn texto(h: &aylis::headless::Headless, id: aylis::prelude::ComponentId) -> Stri
 
 // #region Teste
 #[test]
-fn remover_confirma_e_ptz_limpa_erro_velho() {
+fn remover_confirma_e_ptz_sem_onvif() {
     let mut app = aura_fetch::app_de_teste().expect("app");
     FrmRtsp::create(&mut app.ui).expect("rtsp");
     let mut h = app.headless();
@@ -47,15 +47,24 @@ fn remover_confirma_e_ptz_limpa_erro_velho() {
         texto(&h, f.memDiagnostico.id())
     );
 
-    // Erro do ONVIF some ao trocar o PTZ para Yoosee
-    f.memDiagnostico
-        .set_text(&mut h.ui, "✖ Informe a porta ONVIF (ou use Descobrir).");
-    f.cmbProtocoloPtz.set_item_index(&mut h.ui, 1);
+    // Procurar numa câmera sem ONVIF: setas desligadas e a frase do porquê
+    f.edtUrl.set_text(&mut h.ui, "rtsp://127.0.0.1:554/onvif1");
     h.settle();
+    assert!(h.ui.click(f.btnDescobrir.id()));
+    // A sondagem roda numa thread de verdade: espera em tempo real (até 20 s)
+    for _ in 0..200 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        h.advance(0.1);
+        if texto(&h, f.lblPtzEstado.id()).contains("Sem PTZ na rede local") {
+            break;
+        }
+    }
     assert!(
-        texto(&h, f.memDiagnostico.id()).starts_with("PTZ Yoosee"),
+        texto(&h, f.lblPtzEstado.id()).contains("Sem PTZ na rede local"),
         "{}",
-        texto(&h, f.memDiagnostico.id())
+        texto(&h, f.lblPtzEstado.id())
     );
+    assert!(!f.grdPtz.visible(&h.ui));
+    assert!(!f.trkVelocidade.visible(&h.ui));
 }
 // #endregion

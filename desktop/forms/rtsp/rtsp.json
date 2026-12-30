@@ -116,7 +116,7 @@
             "class": "Panel",
             "name": "pnlPtz",
             "align": "bottom",
-            "height": 330,
+            "height": 338,
             "margins": [
               0,
               8,
@@ -127,26 +127,25 @@
               {
                 "class": "Label",
                 "name": "lblPtz",
-                "text": "PTZ — segure a seta",
+                "text": "PTZ",
                 "bold": true,
                 "align": "top",
                 "height": 28,
                 "style": "caption"
               },
               {
-                "class": "ComboBox",
-                "name": "cmbProtocoloPtz",
+                "class": "Label",
+                "name": "lblPtzEstado",
+                "text": "Ver ao vivo (ou Procurar) confere se esta câmera tem PTZ por ONVIF.",
+                "wrap": true,
                 "align": "top",
-                "height": 36,
+                "height": 44,
                 "margins": [
                   0,
                   0,
                   0,
                   4
-                ],
-                "items": "ONVIF;Yoosee (RTSP SET_PARAMETER)",
-                "item_index": 0,
-                "on_change": "cmbProtocoloPtz_change"
+                ]
               },
               {
                 "class": "Panel",
@@ -163,7 +162,7 @@
                   {
                     "class": "Button",
                     "name": "btnDescobrir",
-                    "text": "Descobrir",
+                    "text": "Procurar",
                     "align": "right",
                     "width": 110,
                     "margins": [
@@ -271,7 +270,8 @@
                     "on_pointer_up": "btnPtz_pointer_up",
                     "style": "secondary"
                   }
-                ]
+                ],
+                "enabled": false
               },
               {
                 "class": "TrackBar",
@@ -286,7 +286,8 @@
                   8,
                   0,
                   0
-                ]
+                ],
+                "enabled": false
               }
             ]
           },
@@ -534,6 +535,13 @@
             "visible": false
           }
         ]
+      },
+      {
+        "class": "Timer",
+        "name": "tmrProgresso",
+        "interval": 500,
+        "enabled": false,
+        "on_timer": "tmrProgresso_timer"
       }
     ]
   }
