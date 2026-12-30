@@ -74,6 +74,8 @@ pub struct CanvasFluxos {
     pub enquadrado: bool,
     /// A última área solta foi para outro lugar (o de soltar cobria algo)
     pub ajustou: bool,
+    /// De quem era cada card no fim da última mudança (crescer não "engole" cards alheios)
+    donos_antes: std::collections::HashMap<String, Option<String>>,
     selecionado: Option<String>,
     /// O campo sob o ponteiro: (chave do nó, campo).
     hover: Option<(String, String)>,
@@ -104,6 +106,7 @@ impl Default for CanvasFluxos {
             desloc: (40.0, 40.0),
             enquadrado: false,
             ajustou: false,
+            donos_antes: Default::default(),
             selecionado: None,
             hover: None,
             busca: String::new(),
@@ -134,6 +137,7 @@ impl CanvasFluxos {
     // Troca a cena (mantém zoom e seleção se o nó ainda existe)
     pub fn definir(&mut self, cena: Cena) {
         self.cena = cena;
+        self.donos_antes = self.donos();
         if self
             .selecionado
             .as_ref()
@@ -455,7 +459,7 @@ impl CanvasFluxos {
             r.largura = fim.0 - r.x;
             r.altura = fim.1 - r.y;
         }
-        visoes::rotear(&mut self.cena);
+        self.rotear();
         true
     }
 
@@ -471,7 +475,7 @@ impl CanvasFluxos {
             };
             // O conteúdo antes de crescer
             let (cards, filhas) = self.conteudo_da_area(&m);
-            let donos = self.donos();
+            let donos = self.donos_antes.clone();
             let Some(mm) = self.cena.areas.iter_mut().find(|z| z.chave == m) else {
                 return;
             };
@@ -484,6 +488,12 @@ impl CanvasFluxos {
             }
             atual = m;
         }
+    }
+
+    // Refaz as linhas e guarda de quem é cada card (o fim de uma mudança)
+    fn rotear(&mut self) {
+        visoes::rotear(&mut self.cena);
+        self.donos_antes = self.donos();
     }
 
     // De quem é cada card agora (antes de algo crescer por cima)
@@ -636,7 +646,7 @@ impl CanvasFluxos {
             .collect();
         // O conteúdo da mãe antes de crescer (crescida, ela cobriria cards de outras áreas)
         let (mut m_cards, mut m_filhas) = self.conteudo_da_area(mae);
-        let donos = self.donos();
+        let donos = self.donos_antes.clone();
         m_cards.retain(|(c, _)| !cards.iter().any(|(x, _)| x == c));
         m_filhas.retain(|(c, _)| c != chave && !filhas.iter().any(|(x, _)| x == c));
         let r = m.retangulo();
@@ -677,7 +687,7 @@ impl CanvasFluxos {
         m_filhas.extend(filhas.iter().cloned());
         self.abrir_espaco(mae, &m_cards, &m_filhas, &donos, 0);
         self.conter_filha(mae);
-        visoes::rotear(&mut self.cena);
+        self.rotear();
         true
     }
 
@@ -688,6 +698,7 @@ impl CanvasFluxos {
         };
         let (cards, filhas) = self.conteudo_da_area(chave);
         self.ajustou = false;
+        let pedido = (x, y);
         // Longe de tudo, a área fica a no máximo 1200 do resto
         let (bx0, by0, bx1, by1) = self.caixa_sem(chave);
         let x = x.clamp(bx0 - 1200.0 - a.largura, bx1 + 1200.0);
@@ -696,12 +707,16 @@ impl CanvasFluxos {
         let dy = ((y - a.y) / 8.0).round() * 8.0;
         self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, dx, dy);
         self.acomodar_area(chave, &cards, &filhas);
-        visoes::rotear(&mut self.cena);
+        // Não ficou onde foi pedida (longe demais ou lugar ocupado): a tela avisa
+        if let Some(f) = self.cena.area(chave)
+            && ((f.x - pedido.0).abs() > 8.0 || (f.y - pedido.1).abs() > 8.0)
+        {
+            self.ajustou = true;
+        }
+        self.rotear();
         true
     }
 
-    // Leva os cards para dentro da área `destino` (embaixo do que já está nela, crescendo a
-    // área) ou, sem destino, para fora da área onde estão; devolve se mexeu em algo
     // Na comparação: cada tabela (nome) vai para a área (nome; vazio = sem área) da proposta
     pub fn levar_tabelas_para(&mut self, movidas: &[(String, String)]) {
         for (tabela, area) in movidas {
@@ -721,6 +736,8 @@ impl CanvasFluxos {
         }
     }
 
+    // Leva os cards para dentro da área `destino` (embaixo do que já está nela, crescendo a
+    // área) ou, sem destino, para fora da área onde estão; devolve se mexeu em algo
     pub fn levar_para_area(&mut self, chaves: &[String], destino: Option<&str>) -> bool {
         let mut mexeu = false;
         // O conteúdo do destino antes de crescer
@@ -790,7 +807,7 @@ impl CanvasFluxos {
                 }
                 self.acomodar_area(d, &cards, &filhas);
             }
-            visoes::rotear(&mut self.cena);
+            self.rotear();
         }
         mexeu
     }
@@ -803,7 +820,7 @@ impl CanvasFluxos {
         a.largura = largura.max(visoes::AREA_MIN.0).min(6000.0);
         a.altura = altura.max(visoes::AREA_MIN.1).min(6000.0);
         self.conter_filha(chave);
-        visoes::rotear(&mut self.cena);
+        self.rotear();
         true
     }
 
@@ -967,7 +984,7 @@ impl CanvasFluxos {
         n.x = (x / 8.0).round() * 8.0;
         n.y = (y / 8.0).round() * 8.0;
         self.acomodar(chave);
-        visoes::rotear(&mut self.cena);
+        self.rotear();
         true
     }
 
@@ -1936,7 +1953,7 @@ impl Component for CanvasFluxos {
                 chave, moveu: true, ..
             } => {
                 self.acomodar(&chave);
-                visoes::rotear(&mut self.cena);
+                self.rotear();
                 ctx.repaint();
                 ctx.fire("on_moved", EventArgs::Text(chave));
             }
@@ -1949,7 +1966,7 @@ impl Component for CanvasFluxos {
             } => {
                 self.ajustou = false;
                 self.acomodar_area(&chave, &cards, &filhas);
-                visoes::rotear(&mut self.cena);
+                self.rotear();
                 ctx.repaint();
                 ctx.fire("on_moved", EventArgs::Text(chave));
             }
@@ -1958,7 +1975,7 @@ impl Component for CanvasFluxos {
                 chave, moveu: true, ..
             } => {
                 self.conter_filha(&chave);
-                visoes::rotear(&mut self.cena);
+                self.rotear();
                 ctx.repaint();
                 ctx.fire("on_moved", EventArgs::Text(format!("tamanho:{chave}")));
             }
@@ -1982,7 +1999,7 @@ impl Component for CanvasFluxos {
                 n.x = origem.0;
                 n.y = origem.1;
             }
-            visoes::rotear(&mut self.cena);
+            self.rotear();
             ctx.repaint();
         }
     }
@@ -2321,6 +2338,59 @@ mod testes {
             "a filha foi empurrada para fora"
         );
         assert!(sem_cobrir(&c));
+        let nos = &c.cena().nos;
+        for (i, a) in nos.iter().enumerate() {
+            for b in nos.iter().skip(i + 1) {
+                assert!(
+                    !(a.x < b.x + b.largura
+                        && b.x < a.x + a.largura
+                        && a.y < b.y + b.altura
+                        && b.y < a.y + a.altura),
+                    "{} cobre {}",
+                    a.chave,
+                    b.chave
+                );
+            }
+        }
+        assert!(c.cena().ligacoes.iter().all(|l| l.pontos.len() >= 2));
+    }
+
+    #[test]
+    fn filha_que_cresce_nao_deixa_tabelas_da_vizinha_para_tras() {
+        let mut c = canvas();
+        let chave = |c: &CanvasFluxos, n: &str| {
+            c.cena()
+                .areas
+                .iter()
+                .find(|a| a.nome == n)
+                .unwrap()
+                .chave
+                .clone()
+        };
+        let (cad, aud, mov) = (
+            chave(&c, "Cadastros"),
+            chave(&c, "Auditoria"),
+            chave(&c, "Movimentação"),
+        );
+        assert!(c.por_dentro(&aud, &cad));
+        let de = |c: &CanvasFluxos, area: &str| -> Vec<String> {
+            c.cena()
+                .nos
+                .iter()
+                .filter(|n| c.area_do_no(&n.chave).as_deref() == Some(area))
+                .map(|n| n.chave.clone())
+                .collect()
+        };
+        let da_vizinha = de(&c, &mov);
+        assert!(!da_vizinha.is_empty());
+        assert!(c.redimensionar_area(&aud, 900.0, 700.0));
+        for t in &da_vizinha {
+            assert_eq!(
+                c.area_do_no(t).as_deref(),
+                Some(mov.as_str()),
+                "{t} ficou para trás"
+            );
+        }
         let nos = &c.cena().nos;
         for (i, a) in nos.iter().enumerate() {
             for b in nos.iter().skip(i + 1) {

@@ -166,15 +166,17 @@ pub fn salvar(db: &Db, projeto: i64, area: &Area) -> Result<(), String> {
 // Apaga a área: as tabelas dela ficam sem área e as filhas sobem para a mãe dela
 pub fn apagar(db: &Db, projeto: i64, id: i64) -> Result<(), String> {
     db.transaction(|db| -> Result<(), String> {
-        let pai: Option<Option<i64>> = db
+        // pai_id nulo (área de cima) não pode ser confundido com "a área não existe"
+        let pai: Option<i64> = db
             .value(
-                "select pai_id from area where id = :id and projeto_id = :p",
+                "select coalesce(pai_id, 0) from area where id = :id and projeto_id = :p",
                 &[("id", &id), ("p", &projeto)],
             )
             .map_err(erro)?;
         let Some(pai) = pai else {
             return Err("A área não existe mais.".into());
         };
+        let pai = (pai != 0).then_some(pai);
         db.execute(
             "update area set pai_id = :m where pai_id = :id",
             &[("m", &pai), ("id", &id)],
@@ -267,6 +269,10 @@ mod testes {
         let carregado = projetos::carregar(&db, p).unwrap();
         assert!(carregado.tabelas.iter().all(|t| t.area.is_empty()));
         assert_eq!(carregado.areas.len(), 1);
+        // A área de cima (sem mãe) também se apaga
+        apagar(&db, p, cad).unwrap();
+        assert!(projetos::carregar(&db, p).unwrap().areas.is_empty());
+        assert!(apagar(&db, p, cad).is_err());
     }
 }
 // #endregion

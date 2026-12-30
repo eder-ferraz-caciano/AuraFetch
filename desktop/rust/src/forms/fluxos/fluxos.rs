@@ -1319,6 +1319,10 @@ impl FrmFluxos {
             })
             .collect();
         self.ir_para(ui, None);
+        // A descrição do fluxo (com avisos como "A CONFIRMAR") aparece no status
+        if !f.descricao.trim().is_empty() {
+            self.avisar(ui, format!("{}: {}", f.nome, f.descricao.trim()));
+        }
     }
 
     // Editor vazio para um fluxo novo
@@ -1716,7 +1720,12 @@ impl FrmFluxos {
                             } else {
                                 area.clone()
                             };
-                            format!("área de {tabela}: {de} → {para}")
+                            // Fora de pendente, o schema já é o de depois: só o destino
+                            if p.estado == EstadoProposta::Pendente {
+                                format!("área de {tabela}: {de} → {para}")
+                            } else {
+                                format!("área de {tabela} → {para}")
+                            }
                         }
                         outra => outra.resumo(),
                     };
@@ -1763,6 +1772,16 @@ impl FrmFluxos {
         else {
             return;
         };
+        if p.estado != EstadoProposta::Pendente {
+            return self.avisar(
+                ui,
+                format!(
+                    "A proposta #{} não está pendente ({}): nada a fazer.",
+                    p.id,
+                    p.estado.texto()
+                ),
+            );
+        }
         self.confirmar(ui, &format!("Aceitar a proposta #{} \"{}\"? As {} mudança(s) serão aplicadas no schema do projeto.", p.id, texto::sem_emoji(&p.titulo), p.mudancas.len()), Confirmar::Aceitar(p.id));
     }
 
@@ -1776,6 +1795,16 @@ impl FrmFluxos {
         else {
             return;
         };
+        if p.estado != EstadoProposta::Pendente {
+            return self.avisar(
+                ui,
+                format!(
+                    "A proposta #{} não está pendente ({}): nada a fazer.",
+                    p.id,
+                    p.estado.texto()
+                ),
+            );
+        }
         self.confirmar(
             ui,
             &format!(
@@ -2007,8 +2036,15 @@ impl FrmFluxos {
             .unwrap_or_default()
             .iter()
             .map(|r| {
-                let resultado: String = r.resultado.chars().take(120).collect();
+                // Uma linha por registro: quebras e ";" viram " · "
+                let limpar = |t: &str| t.replace(['\n', '\r'], " ").replace("; ", " · ");
+                let resultado: String = limpar(&r.resultado).chars().take(120).collect();
                 let mut linha = format!("{} · {} · {}", r.quando, r.origem, r.ferramenta);
+                let args: String = limpar(&r.argumentos).chars().take(60).collect();
+                if r.origem == "ui" && !args.trim().is_empty() {
+                    linha.push_str(" · ");
+                    linha.push_str(&args);
+                }
                 if !resultado.trim().is_empty() {
                     linha.push_str(" · ");
                     linha.push_str(&resultado);
@@ -2195,6 +2231,27 @@ impl FrmFluxos {
         ) else {
             return;
         };
+        // As tabelas que a proposta aceita muda de área
+        let movidas: Vec<(String, String)> = match &acao {
+            Confirmar::Aceitar(id) => self
+                .data
+                .propostas
+                .iter()
+                .find(|p| p.id == *id)
+                .map(|p| {
+                    p.mudancas
+                        .iter()
+                        .filter_map(|m| match m {
+                            Mudanca::MoverTabela { tabela, area } => {
+                                Some((tabela.clone(), area.trim().to_string()))
+                            }
+                            _ => None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
         // A mãe da área que vai ser apagada (para encolher depois)
         let mae_apagada = match &acao {
             Confirmar::ApagarArea(id) => self.data.projeto.as_ref().and_then(|p| {
@@ -2281,6 +2338,13 @@ impl FrmFluxos {
                     Confirmar::Aceitar(_) | Confirmar::Recusar(_) => {
                         self.cmbComparar.set_item_index(ui, 0);
                         self.abrir_projeto(ui, projeto);
+                        // Aceita: a tabela que mudou de área vai para dentro da área nova
+                        if !movidas.is_empty() {
+                            self.com_canvas(ui, self.data.canvas, |c| {
+                                c.levar_tabelas_para(&movidas)
+                            });
+                            self.gravar_layout(ui, false);
+                        }
                         self.mostrar_mcp(ui);
                     }
                     Confirmar::Exemplo => {}
@@ -2964,7 +3028,7 @@ impl FrmFluxos {
         {
             self.avisar(
                 ui,
-                "A área foi para o lugar livre mais perto: onde foi solta, cobria outra área ou card (as linhas precisam de um vão).",
+                "A área não coube onde foi solta (cobria outra área ou card, ou ficava longe demais do resto) e foi para o lugar livre mais perto.",
             );
         }
     }
@@ -3081,7 +3145,16 @@ impl FrmFluxos {
                 &db,
                 "ui",
                 "importar_json",
-                &format!("{caminho} → projeto {}", resumo.projeto),
+                &format!(
+                    "{} ← {}",
+                    projetos::carregar(&db, resumo.projeto)
+                        .map(|p| p.projeto.nome)
+                        .unwrap_or_default(),
+                    std::path::Path::new(caminho)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_default()
+                ),
                 &resumo.texto(),
             );
             Ok(resumo)
