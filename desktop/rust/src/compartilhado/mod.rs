@@ -3,6 +3,8 @@
 pub mod armazenamento_local;
 pub mod arquivo;
 pub mod arquivos;
+/// Dobra de homóglifos e invisíveis para comparar nomes.
+pub mod confusos;
 pub mod avisos;
 pub mod datas;
 pub mod erros;

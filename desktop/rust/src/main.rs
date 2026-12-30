@@ -8,6 +8,16 @@ fn main() -> Result<(), aylis::Error> {
     if aura_fetch::modulos::http::script::e_filho() {
         std::process::exit(aura_fetch::modulos::http::script::filho());
     }
+    // Aberto como servidor MCP (stdio, sem janela): só lê e propõe
+    if aura_fetch::modulos::mcp::servidor::pedido() {
+        std::process::exit(aura_fetch::modulos::mcp::servidor::rodar());
+    }
+    // Build de QA: as ferramentas do MCP por HTTP em 127.0.0.1, com token
+    #[cfg(feature = "qa")]
+    if std::env::args().nth(1).as_deref() == Some("--mcp-http-qa") {
+        let porta = std::env::args().nth(2).unwrap_or_default();
+        std::process::exit(aura_fetch::modulos::mcp::qa_http::rodar(&porta));
+    }
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
     #[cfg(unix)]

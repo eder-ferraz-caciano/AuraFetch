@@ -57,6 +57,11 @@ webpki-roots = "1"
 tungstenite = { version = "0.28", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 boa_engine = "0.22"
 libc = "0.2"
+# Servidor MCP (stdio), o SDK oficial; mesma versão e features do Muralha (docs/mcp.md)
+rmcp = { version = "3.17.1", default-features = false, features = ["server", "transport-io"] }
+tokio = { version = "1", features = ["rt", "io-std"] }
+# NFKC para comparar nomes sem homóglifos (já vinha pelo rmcp; MIT/Apache-2.0)
+unicode-normalization = "0.1"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

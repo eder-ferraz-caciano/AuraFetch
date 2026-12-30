@@ -51,6 +51,7 @@
     "frmHttp.btnColarCurl_click": 2,
     "frmHttp.btnConfirmaNao_click": 1,
     "frmHttp.btnConfirmaSim_click": 5,
+    "frmHttp.btnConfirma_keyDown": 1,
     "frmHttp.btnCopiarCodigo_click": 1,
     "frmHttp.btnCopiarConsole_click": 1,
     "frmHttp.btnCopiarResposta_click": 4,
@@ -133,14 +134,14 @@
     "frmHttp.edtProxy_change": 1,
     "frmHttp.edtRenomear_exit": 1,
     "frmHttp.edtRenomear_keyDown": 1,
-    "frmHttp.edtUrl_change": 4,
+    "frmHttp.edtUrl_change": 5,
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
     "frmHttp.frmHttp_resize": 8,
     "frmHttp.frmHttp_show": 5,
     "frmHttp.lstHistorico_change": 2,
-    "frmHttp.memCorpo_change": 3,
+    "frmHttp.memCorpo_change": 4,
     "frmHttp.memCorpo_completeRequest": 1,
     "frmHttp.memCorpo_suggest": 1,
     "frmHttp.memGlobais_change": 2,
@@ -387,6 +388,7 @@
         "frmHttp/cdsVarPasta.after_post": "cdsVarPasta_afterPost",
         "frmHttp/cdsVarPasta.after_scroll": "cdsVarPasta_afterScroll",
         "frmHttp/chkCookies.on_change": "chkCookies_change",
+        "frmHttp/chkMcp.on_change": "chkMcp_change",
         "frmHttp/chkProducao.on_change": "chkProducao_change",
         "frmHttp/chkRedirecionar.on_change": "chkRedirecionar_change",
         "frmHttp/chkTlsInseguro.on_change": "chkTlsInseguro_change",
@@ -477,6 +479,7 @@
         "frmHttp/tabResposta.on_change": "tabResposta_change",
         "frmHttp/tmrBaixar.on_timer": "tmrBaixar_timer",
         "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
+        "frmHttp/tmrMcp.on_timer": "tmrMcp_timer",
         "frmHttp/tmrRepetir.on_timer": "tmrRepetir_timer",
         "frmHttp/tmrRunner.on_timer": "tmrRunner_timer",
         "frmHttp/tmrWs.on_timer": "tmrWs_timer",
@@ -817,8 +820,8 @@
           "seen": 5
         },
         "frmHttp.btnConfirma_keyDown": {
-          "hash": "v2:2f28d01cda39ae44",
-          "seen": 0
+          "hash": "v2:c28ed8c96911d16b",
+          "seen": 1
         },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
@@ -979,6 +982,10 @@
         "frmHttp.chkCookies_change": {
           "hash": "v2:552b83dfbeb0ebf1",
           "seen": 1
+        },
+        "frmHttp.chkMcp_change": {
+          "hash": "v2:5ce21ce49b938ae4",
+          "seen": 0
         },
         "frmHttp.chkProducao_change": {
           "hash": "v2:97e924f3731ec73d",
@@ -1149,8 +1156,8 @@
           "seen": 1
         },
         "frmHttp.edtUrl_change": {
-          "hash": "v2:cd7a5636ba505155",
-          "seen": 4
+          "hash": "v2:e479624f99d73031",
+          "seen": 5
         },
         "frmHttp.edtUrl_keyDown": {
           "hash": "v2:ad21e8df616784ca",
@@ -1177,8 +1184,8 @@
           "seen": 2
         },
         "frmHttp.memCorpo_change": {
-          "hash": "v2:70371e093e060baf",
-          "seen": 3
+          "hash": "v2:95324fe4843de8bd",
+          "seen": 4
         },
         "frmHttp.memCorpo_completeRequest": {
           "hash": "v2:b4b38bd9f4eca40b",
@@ -1339,6 +1346,10 @@
         "frmHttp.tmrGravar_timer": {
           "hash": "v2:b004da631dc80695",
           "seen": 1
+        },
+        "frmHttp.tmrMcp_timer": {
+          "hash": "v2:bb34aa548afcaeb1",
+          "seen": 0
         },
         "frmHttp.tmrRepetir_timer": {
           "hash": "v2:f1a03f6cacb45a9d",
@@ -1881,6 +1892,7 @@
     "chkGlobal",
     "chkLembrarSenha",
     "chkMaiusculas",
+    "chkMcp",
     "chkMinusculas",
     "chkMultilinha",
     "chkNumeros",
@@ -2040,6 +2052,8 @@
     "lblHttp",
     "lblInfo",
     "lblMaxRedir",
+    "lblMcpInfo",
+    "lblMcpRegistroTitulo",
     "lblOrigem",
     "lblPan",
     "lblPasta",
@@ -2107,6 +2121,7 @@
     "memHeadersPasta",
     "memHeadersResposta",
     "memLote",
+    "memMcpRegistro",
     "memNovo",
     "memOcorrencias",
     "memParams",
@@ -2255,6 +2270,7 @@
     "stoPreferencias",
     "svgPrevia",
     "tabAmbientes",
+    "tabAssistente",
     "tabAuth",
     "tabAuthPasta",
     "tabBody",
@@ -2306,6 +2322,7 @@
     "tmrFilaPosts",
     "tmrGravar",
     "tmrJanela",
+    "tmrMcp",
     "tmrProgresso",
     "tmrRepetir",
     "tmrRunner",

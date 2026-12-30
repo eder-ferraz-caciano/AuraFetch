@@ -40,6 +40,7 @@ mod ambientes_req;
 mod tela_scripts;
 mod grade_variaveis;
 mod funcoes;
+mod tela_mcp;
 use funcoes::*;
 // #endregion
 
@@ -90,6 +91,10 @@ pub struct Data {
     resposta_scripts: Option<(String, Resposta)>,
     /// A grade de variáveis está sendo enchida (os eventos dela não gravam).
     sincronizando_grade: bool,
+    /// O interruptor do MCP como a tela decidiu (None: ainda não leu o arquivo).
+    mcp_ligado: Option<bool>,
+    /// O tamanho do registro de auditoria da última vez (redesenha quando cresce).
+    mcp_tamanho: u64,
     /// A requisição já confirmada para enviar em produção (vale um envio).
     producao_confirmada: Option<String>,
     /// O status do último download (requisição, texto), para mostrar ao voltar a ela.
@@ -126,6 +131,8 @@ enum Acao {
     ScriptsEmProducao(String, bool),
     /// Um script parado num envio em produção espera o sim (true) ou o não.
     ScriptPergunta(std::sync::mpsc::Sender<bool>),
+    /// Uma proposta de envio do assistente (id na fila, id da requisição).
+    PropostaMcp(String, String),
     /// Rodar o Runner (dono) com passos que mudam dados em produção.
     RodarRunnerEmProducao(String),
 }
@@ -1719,5 +1726,15 @@ impl FrmHttp {
             ui.suppress_key();
         }
         Ok(())
+    }
+
+    // Liga ou desliga o assistente (MCP)
+    pub fn chkMcp_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.mudar_mcp(ui, value);
+    }
+
+    // Vigia o interruptor, o registro e a fila de propostas do MCP
+    pub fn tmrMcp_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.vigiar_mcp(ui);
     }
 }
