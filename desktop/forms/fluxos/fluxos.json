@@ -135,7 +135,9 @@
             "width": 200,
             "height": 34,
             "placeholder": "Buscar tabela ou campo",
-            "on_change": "edtBusca_change"
+            "hint": "Enter: próximo resultado; Shift+Enter: anterior",
+            "on_change": "edtBusca_change",
+            "on_key_down": "edtBusca_keyDown"
           },
           {
             "class": "Label",
@@ -1457,7 +1459,8 @@
                           0
                         ],
                         "height": 28,
-                        "text": "MCP do Fluxos ligado (a IA lê e propõe; nada é aplicado sem você)",
+                        "text": "MCP ligado (nada é aplicado sem você)",
+                        "hint": "A IA lê e propõe pelo MCP; só a tela aceita uma proposta",
                         "on_change": "chkMcp_change"
                       },
                       {

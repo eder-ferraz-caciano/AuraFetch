@@ -43,7 +43,7 @@ pub fn registrar(
 // As últimas linhas, da mais nova para a mais velha
 pub fn ultimos(db: &Db, quantos: i64) -> Result<Vec<Registro>, String> {
     let linhas = db
-        .query("select id, quando, origem, ferramenta, argumentos, resultado from auditoria order by id desc limit :n", &[("n", &quantos.clamp(1, 1000))])
+        .query("select id, coalesce(datetime(quando, 'localtime'), quando) as quando, origem, ferramenta, argumentos, resultado from auditoria order by id desc limit :n", &[("n", &quantos.clamp(1, 1000))])
         .map_err(erro)?;
     linhas
         .iter()

@@ -89,6 +89,8 @@ pub struct Data {
     areas_filtro: Vec<String>,
     // As mães possíveis no editor (sem a própria área e as filhas dela)
     maes: Vec<String>,
+    // O resultado da busca em foco (Enter anda)
+    busca_i: i64,
 }
 // #endregion
 
@@ -141,10 +143,28 @@ impl FrmFluxos {
         let Some(r) = ui.absolute_rect(self.form.id) else {
             return;
         };
-        let largura = (r.width * 0.34).clamp(250.0, 380.0) as f64;
+        // As cinco abas cabem a partir de ~350 px; numa janela estreita o diagrama cede
+        let largura = (r.width * 0.34).clamp(350.0, 420.0) as f64;
         if (self.pnlLateral.width(ui) - largura).abs() > 1.0 {
             self.pnlLateral.set_width(ui, largura);
         }
+        // Vista enquadrada que ninguém mexeu: reenquadra no tamanho novo (depois do layout)
+        let dono = self.form.id;
+        ui.poster().post(move |ui| {
+            ui.with_form::<FrmFluxos>(dono, |form, ui| {
+                let refez = form
+                    .com_canvas(ui, form.data.canvas, |c| {
+                        if c.enquadrado {
+                            c.enquadrar();
+                        }
+                        c.enquadrado
+                    })
+                    .unwrap_or(false);
+                if refez {
+                    form.zoom_mudou(ui, true);
+                }
+            });
+        });
     }
 
     // O campo de QA aparece só com AURAFETCH_QA (os diálogos de nome leem dele)
@@ -272,6 +292,8 @@ impl FrmFluxos {
             self.data.proposta = None;
             self.limpar_passo(ui);
             self.limpar_editores(ui);
+            // A mensagem do projeto anterior não vale para este
+            self.data.aviso = None;
         }
         self.atualizar_listas(ui);
         self.mostrar_visao(ui, !mesmo);
@@ -445,6 +467,10 @@ impl FrmFluxos {
         self.data.aviso = None;
         self.limpar_passo(ui);
         self.mostrar_visao(ui, true);
+        // A visão de um fluxo já prepara o passo a passo dele
+        if let Some(Visao::Fluxo(id)) = self.visao_atual(ui) {
+            self.iniciar_fluxo(ui, id);
+        }
     }
 
     // Monta a cena da visão atual (e a comparação, se houver) e mostra
@@ -667,14 +693,29 @@ impl FrmFluxos {
         } else if achados.is_empty() {
             self.avisar(ui, format!("Nenhum card com \"{texto}\"."));
         } else {
-            self.avisar(ui, format!("{} card(s) com \"{texto}\".", achados.len()));
+            self.avisar(
+                ui,
+                format!(
+                    "{} card(s) com \"{texto}\" (Enter: próximo).",
+                    achados.len()
+                ),
+            );
         }
+        self.data.busca_i = 0;
         // Sem achados, o destaque da busca anterior sai
         let primeiro = achados.first().cloned();
         let centralizar = primeiro.is_some();
         self.com_canvas(ui, self.data.canvas, |c| {
-            c.selecionar(primeiro, centralizar)
+            c.selecionar(primeiro.clone(), centralizar)
         });
+        // O painel mostra o primeiro achado (a tabela abre na aba Tabelas)
+        if let Some(p) = primeiro {
+            let aviso = self.data.aviso.clone();
+            self.no_escolhido(ui, &p, true);
+            if let Some(a) = aviso {
+                self.avisar(ui, a);
+            }
+        }
         self.zoom_mudou(ui, true);
     }
 
@@ -694,13 +735,20 @@ impl FrmFluxos {
             self.tabLateral.set_tab_index(ui, 1);
         } else if let Some(id) = chave.strip_prefix("p:").and_then(|s| s.parse::<i64>().ok()) {
             let achado = self.data.projeto.as_ref().and_then(|p| {
-                p.fluxos
-                    .iter()
-                    .find_map(|f| f.passos.iter().position(|s| s.id == id).map(|i| (f.id, i)))
+                p.fluxos.iter().find_map(|f| {
+                    f.passos
+                        .iter()
+                        .position(|s| s.id == id)
+                        .map(|i| (f.id, i, f.passos[i].acao_id))
+                })
             });
-            if let Some((fluxo, i)) = achado {
+            if let Some((fluxo, i, acao)) = achado {
                 self.iniciar_fluxo(ui, fluxo);
                 self.ir_para(ui, Some(i));
+                // O editor mostra a ação do passo
+                if let Some(a) = acao {
+                    self.escolher_acao(ui, a);
+                }
                 self.tabLateral.set_tab_index(ui, 1);
             }
         } else {
@@ -1360,7 +1408,9 @@ impl FrmFluxos {
                 (
                     d,
                     no,
-                    if total == 0 {
+                    if total == 0 && nome.is_empty() {
+                        "Escolha uma ação ou um fluxo para o passo a passo.".to_string()
+                    } else if total == 0 {
                         format!("{nome}: nenhum passo ainda.")
                     } else {
                         format!(
@@ -1623,7 +1673,9 @@ impl FrmFluxos {
                         }
                         outra => outra.resumo(),
                     };
-                    s.push_str(&format!("{}. {linha}\n", i + 1));
+                    // O editor não quebra linha: quebra aqui, pela largura do painel
+                    s.push_str(&quebrar(&format!("{}. {linha}", i + 1), 46));
+                    s.push('\n');
                 }
                 self.memProposta.set_text(ui, s);
                 let pendente = p.estado == EstadoProposta::Pendente;
@@ -1756,15 +1808,15 @@ impl FrmFluxos {
         };
         let host = match crate::compartilhado::rede::ler_host(&self.edtHost.text(ui)) {
             Ok(h) => h,
-            Err(e) => return self.erro(ui, &e),
+            Err(e) => return self.erro_importar(ui, &e),
         };
         let porta = match self.edtPorta.text(ui).trim().parse::<u16>() {
             Ok(p) if p > 0 => p,
-            _ => return self.erro(ui, "A porta precisa ser um número de 1 a 65535."),
+            _ => return self.erro_importar(ui, "A porta precisa ser um número de 1 a 65535."),
         };
         let banco = self.edtBanco.text(ui).trim().to_string();
         if banco.is_empty() {
-            return self.erro(ui, "Diga o nome do banco.");
+            return self.erro_importar(ui, "Diga o nome do banco.");
         }
         let conexao = Conexao {
             tipo,
@@ -1818,10 +1870,17 @@ impl FrmFluxos {
                 }
             }
             Err(e) => {
+                let e = texto::erro_do_sistema(&e);
                 self.lblImportar.set_text(ui, format!("Não importou: {e}"));
                 self.erro(ui, &e);
             }
         }
+    }
+
+    // Um erro da importação do banco: embaixo do botão e no diálogo
+    fn erro_importar(&mut self, ui: &mut Ui, e: &str) {
+        self.lblImportar.set_text(ui, format!("Não importou: {e}"));
+        self.erro(ui, e);
     }
 
     // Grava de novo o exemplo (confirma)
@@ -2170,6 +2229,10 @@ impl FrmFluxos {
         self.memOperacoes.set_text(ui, "");
         self.memPassos.set_text(ui, "");
         self.btnApagarTabela.set_enabled(ui, false);
+        self.lblEditarAcao.set_text(ui, "Nova ação");
+        self.edtNomeArea.set_text(ui, "");
+        self.edtCorArea.set_text(ui, "");
+        self.data.area = None;
     }
 
     // Um aviso na barra de status; a próxima atualização do diagrama o mantém na frente
@@ -2808,12 +2871,71 @@ impl FrmFluxos {
                 self.avisar(ui, texto);
             }
             Err(e) => {
+                let e = texto::erro_do_sistema(&e);
                 self.lblImportarJson.set_text(ui, &e);
                 self.erro(ui, &e);
             }
         }
     }
     // #endregion
+
+    /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
+    // Enter vai para o próximo resultado da busca; Shift+Enter, para o anterior
+    pub fn edtBusca_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) -> Result<(), String> {
+        if value.key != aylis::prelude::Key::Enter {
+            return Ok(());
+        }
+        let passo: i64 = if value.modifiers.shift { -1 } else { 1 };
+        ui.suppress_key();
+        let dono = self.form.id;
+        ui.poster().post(move |ui| {
+            ui.with_form::<FrmFluxos>(dono, move |form, ui| form.proximo_achado(ui, passo));
+        });
+        Ok(())
+    }
+
+    // Seleciona e centraliza o resultado seguinte (ou anterior) da busca
+    fn proximo_achado(&mut self, ui: &mut Ui, passo: i64) {
+        let achados = self
+            .com_canvas(ui, self.data.canvas, |c| c.encontrados())
+            .unwrap_or_default();
+        if achados.is_empty() {
+            return;
+        }
+        let n = achados.len() as i64;
+        let i = (self.data.busca_i + passo).rem_euclid(n);
+        self.data.busca_i = i;
+        let alvo = achados[i as usize].clone();
+        self.com_canvas(ui, self.data.canvas, |c| {
+            c.selecionar(Some(alvo.clone()), true)
+        });
+        self.no_escolhido(ui, &alvo, true);
+        self.zoom_mudou(ui, true);
+        self.avisar(ui, format!("Resultado {} de {n}.", i + 1));
+    }
+}
+
+// Quebra o texto em linhas de até `largura` caracteres (pelas palavras; as seguintes recuadas)
+fn quebrar(texto: &str, largura: usize) -> String {
+    let mut linhas: Vec<String> = Vec::new();
+    let mut atual = String::new();
+    for palavra in texto.split(' ') {
+        if !atual.is_empty() && atual.chars().count() + 1 + palavra.chars().count() > largura {
+            linhas.push(std::mem::take(&mut atual));
+            atual.push_str("   ");
+        }
+        if !atual.is_empty() && !atual.ends_with("   ") {
+            atual.push(' ');
+        }
+        atual.push_str(palavra);
+    }
+    linhas.push(atual);
+    linhas.join("\n")
 }
 
 // Os itens do combo de mãe: "(nenhuma)" e as possíveis

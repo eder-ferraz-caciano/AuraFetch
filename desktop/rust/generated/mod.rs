@@ -394,6 +394,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmFluxos.btnSalvarLayout_click", aylis::prelude::instances::form_handler(FrmFluxos::btnSalvarLayout_click));
     ui.register_handler("frmFluxos.btnEnquadrar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnEnquadrar_click));
     ui.register_handler("frmFluxos.edtBusca_change", aylis::prelude::instances::form_handler(FrmFluxos::edtBusca_change));
+    ui.register_handler("frmFluxos.edtBusca_keyDown", aylis::prelude::instances::form_handler(FrmFluxos::edtBusca_keyDown));
     ui.register_handler("frmFluxos.lstTabelas_change", aylis::prelude::instances::form_handler(FrmFluxos::lstTabelas_change));
     ui.register_handler("frmFluxos.btnEnviarArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnEnviarArea_click));
     ui.register_handler("frmFluxos.btnNovaArea_click", aylis::prelude::instances::form_handler(FrmFluxos::btnNovaArea_click));

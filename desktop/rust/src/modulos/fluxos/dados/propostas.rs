@@ -14,7 +14,7 @@ pub const MAX_MUDANCAS: usize = 200;
 pub fn listar(db: &Db, projeto: i64) -> Result<Vec<Proposta>, String> {
     let linhas = db
         .query(
-            "select id, projeto_id, titulo, justificativa, origem, estado, mudancas, criada_em from proposta where projeto_id = :p
+            "select id, projeto_id, titulo, justificativa, origem, estado, mudancas, coalesce(datetime(criada_em, 'localtime'), criada_em) as criada_em from proposta where projeto_id = :p
              order by case estado when 'pendente' then 0 when 'rascunho' then 1 else 2 end, id desc",
             &[("p", &projeto)],
         )
@@ -289,6 +289,36 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                 });
             }
             Mudanca::RemoverTabela { tabela } => {
+                // Em uso (FK de outra tabela ou operação de uma ação): recusa, como no editor
+                let mut usos: Vec<String> = p
+                    .tabelas
+                    .iter()
+                    .filter(|t| &t.nome != tabela)
+                    .flat_map(|t| {
+                        t.campos
+                            .iter()
+                            .filter(|c| &c.fk_tabela == tabela)
+                            .map(move |c| format!("FK {}.{}", t.nome, c.nome))
+                    })
+                    .collect();
+                for a in &p.acoes {
+                    if a.operacoes.iter().any(|o| &o.tabela == tabela) {
+                        usos.push(format!("ação \"{}\"", a.nome));
+                    }
+                }
+                if !usos.is_empty() {
+                    let total = usos.len();
+                    usos.truncate(8);
+                    let mais = if total > 8 {
+                        format!(" e mais {}", total - 8)
+                    } else {
+                        String::new()
+                    };
+                    return Err(erro(format!(
+                        "a tabela {tabela} ainda é usada ({}{mais}); remova antes esses usos (outras mudanças da proposta podem fazer isso).",
+                        usos.join(", ")
+                    )));
+                }
                 let antes = p.tabelas.len();
                 p.tabelas.retain(|t| &t.nome != tabela);
                 if p.tabelas.len() == antes {

@@ -191,7 +191,7 @@ pub fn texto_para_operacoes(
         let mut partes = linha.split_whitespace();
         let Some(op) = partes.next() else { continue };
         let operacao = Operacao::de_texto(op).ok_or_else(|| {
-            format!("Linha {n}: \"{op}\" não é INSERT, UPDATE, SELECT nem DELETE.")
+            format!("Linha {n}: \"{op}\" não é INSERT, UPDATE, SELECT nem DELETE (nem I, U, S, D).")
         })?;
         let alvo = partes.next().ok_or_else(|| {
             format!(
@@ -349,11 +349,15 @@ pub fn erro_json(e: &serde_json::Error) -> String {
                     lista(&msg)
                 )
             } else if msg.starts_with("unknown field") {
-                format!(
-                    "chave desconhecida \"{}\" (aceitas: {})",
-                    entre_crases(&msg),
-                    lista(&msg)
-                )
+                let aceitas = lista(&msg);
+                if aceitas.is_empty() {
+                    format!("chave desconhecida \"{}\"", entre_crases(&msg))
+                } else {
+                    format!(
+                        "chave desconhecida \"{}\" (aceitas: {aceitas})",
+                        entre_crases(&msg)
+                    )
+                }
             } else if msg.starts_with("missing field") {
                 format!("falta a chave \"{}\"", entre_crases(&msg))
             } else if msg.contains("expected a sequence") {
@@ -380,3 +384,36 @@ pub fn erro_json(e: &serde_json::Error) -> String {
     format!("{traduzido} na {onde}.")
 }
 // #endregion
+
+// Troca as mensagens em inglês mais comuns do sistema operacional pelo português
+pub fn erro_do_sistema(msg: &str) -> String {
+    const TROCAS: [(&str, &str); 7] = [
+        (
+            "No such file or directory (os error 2)",
+            "arquivo ou pasta não existe",
+        ),
+        ("Permission denied (os error 13)", "sem permissão de acesso"),
+        (
+            "Is a directory (os error 21)",
+            "é uma pasta, não um arquivo",
+        ),
+        (
+            "Connection refused (os error 111)",
+            "conexão recusada (o banco está no ar nessa porta?)",
+        ),
+        (
+            "Connection timed out (os error 110)",
+            "a conexão demorou demais",
+        ),
+        ("No route to host (os error 113)", "sem rota até o servidor"),
+        (
+            "stream did not contain valid UTF-8",
+            "o arquivo não é texto UTF-8",
+        ),
+    ];
+    let mut s = msg.to_string();
+    for (de, para) in TROCAS {
+        s = s.replace(de, para);
+    }
+    s
+}

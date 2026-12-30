@@ -132,6 +132,8 @@ pub struct AreaCena {
     pub altura: f32,
     /// As tabelas dela e das filhas no projeto (não só as da visão).
     pub tabelas: usize,
+    /// Quantas dessas estão nesta visão.
+    pub na_visao: usize,
     /// A profundidade (0: sem mãe).
     pub nivel: usize,
 }
@@ -555,6 +557,20 @@ fn cadeia(projeto: &ProjetoCompleto, area: &str) -> Vec<String> {
     v
 }
 
+impl AreaCena {
+    // "nome · N tabela(s)" (ou "M de N" quando a visão mostra só parte)
+    pub fn rotulo(&self) -> String {
+        if self.na_visao < self.tabelas {
+            format!(
+                "{}  ·  {} de {} tabela(s)",
+                self.nome, self.na_visao, self.tabelas
+            )
+        } else {
+            format!("{}  ·  {} tabela(s)", self.nome, self.tabelas)
+        }
+    }
+}
+
 // A área recolhida mais de fora na cadeia (a tabela some dentro dela)
 fn recolhida_de_fora<'a>(
     projeto: &'a ProjetoCompleto,
@@ -668,6 +684,16 @@ fn montar_areas(
             largura: AREA_MIN.0 + 60.0,
             altura: AREA_MIN.1 + 30.0,
             tabelas: contagem(projeto, &a.nome),
+            na_visao: cena
+                .nos
+                .iter()
+                .filter(|n| match &n.tipo {
+                    TipoNo::Tabela(t) => projeto
+                        .tabela(t)
+                        .is_some_and(|t| cadeia(projeto, &t.area).contains(&a.nome)),
+                    _ => false,
+                })
+                .count(),
             nivel: nivel(a),
         };
         let gravada = posicoes

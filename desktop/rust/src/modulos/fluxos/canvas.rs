@@ -70,6 +70,8 @@ pub struct CanvasFluxos {
     cena: Cena,
     zoom: f32,
     desloc: (f32, f32),
+    /// A vista está enquadrada e ninguém mexeu nela desde então (redimensionar reenquadra)
+    pub enquadrado: bool,
     selecionado: Option<String>,
     /// O campo sob o ponteiro: (chave do nó, campo).
     hover: Option<(String, String)>,
@@ -98,6 +100,7 @@ impl Default for CanvasFluxos {
             cena: Cena::default(),
             zoom: 1.0,
             desloc: (40.0, 40.0),
+            enquadrado: false,
             selecionado: None,
             hover: None,
             busca: String::new(),
@@ -155,6 +158,7 @@ impl CanvasFluxos {
     fn centralizar_em(&mut self, x: f32, y: f32) {
         if self.zoom < 0.6 {
             self.zoom = 0.85;
+            self.enquadrado = false;
         }
         let b = self.base.bounds();
         self.desloc = (
@@ -173,17 +177,34 @@ impl CanvasFluxos {
         if self.busca.is_empty() {
             return Vec::new();
         }
-        self.cena
+        // Ordem: nome igual, tabela cujo nome contém, card com campo que contém, o resto
+        let mut v: Vec<(u8, String)> = self
+            .cena
             .nos
             .iter()
-            .filter(|n| {
-                n.titulo.to_lowercase().contains(&self.busca)
-                    || n.linhas
-                        .iter()
-                        .any(|l| l.texto.to_lowercase().contains(&self.busca))
+            .filter_map(|n| {
+                let titulo = n.titulo.to_lowercase();
+                let tabela = matches!(n.tipo, TipoNo::Tabela(_));
+                let peso = if titulo == self.busca {
+                    0
+                } else if tabela && titulo.contains(&self.busca) {
+                    1
+                } else if titulo.contains(&self.busca) {
+                    2
+                } else if n
+                    .linhas
+                    .iter()
+                    .any(|l| l.texto.to_lowercase().contains(&self.busca))
+                {
+                    if tabela { 3 } else { 4 }
+                } else {
+                    return None;
+                };
+                Some((peso, n.chave.clone()))
             })
-            .map(|n| n.chave.clone())
-            .collect()
+            .collect();
+        v.sort_by_key(|(p, _)| *p);
+        v.into_iter().map(|(_, c)| c).collect()
     }
 
     // O destaque de um passo (vazio: nenhum) e o nó do passo; reinicia a animação
@@ -202,6 +223,30 @@ impl CanvasFluxos {
         self.destaque = destaque;
         self.no_passo = no;
         self.inicio_passo = Some(Instant::now());
+        // As tabelas do passo cabem na vista com zoom de leitura (até 90%): a vista se ajusta
+        let rects: Vec<Retangulo> = self
+            .destaque
+            .keys()
+            .filter_map(|t| self.cena.no(&format!("t:{t}")).map(|n| n.retangulo()))
+            .collect();
+        let b = self.base.bounds();
+        if !rects.is_empty() && b.width > 10.0 && b.height > 10.0 {
+            let x0 = rects.iter().map(|r| r.x).fold(f32::MAX, f32::min);
+            let y0 = rects.iter().map(|r| r.y).fold(f32::MAX, f32::min);
+            let x1 = rects.iter().map(|r| r.x + r.largura).fold(f32::MIN, f32::max);
+            let y1 = rects.iter().map(|r| r.y + r.altura).fold(f32::MIN, f32::max);
+            let (w, h) = (x1 - x0 + 80.0, y1 - y0 + 80.0);
+            let zoom = (b.width / w).min(b.height / h).clamp(Self::ZOOM_MIN, 0.9);
+            if zoom > self.zoom {
+                self.zoom = zoom;
+                self.enquadrado = false;
+                self.desloc = (
+                    b.width / 2.0 - (x0 + x1) / 2.0 * zoom,
+                    b.height / 2.0 - (y0 + y1) / 2.0 * zoom,
+                );
+                return;
+            }
+        }
         // O passo fora da vista: a vista vai até ele
         if let Some((x, y)) = centro {
             let b = self.base.bounds();
@@ -384,6 +429,12 @@ impl CanvasFluxos {
             mm.largura = mm.largura.max(a.largura + 2.0 * visoes::AREA_MARGEM);
             mm.altura = mm.altura.max(y + a.altura + visoes::AREA_MARGEM - mm.y);
         }
+        if let Some(f) = self.cena.areas.iter_mut().find(|z| z.chave == chave) {
+            f.mae = Some(mae.to_string());
+        }
+        // A mãe cresceu: se passou a cobrir outra área ou card, sai de cima (com o conteúdo)
+        let (cards, filhas) = self.conteudo_da_area(mae);
+        self.acomodar_area(mae, &cards, &filhas);
         visoes::rotear(&mut self.cena);
         true
     }
@@ -462,6 +513,11 @@ impl CanvasFluxos {
             }
         }
         if mexeu {
+            // A área que cresceu sai de cima do que passou a cobrir
+            if let Some(d) = destino {
+                let (cards, filhas) = self.conteudo_da_area(d);
+                self.acomodar_area(d, &cards, &filhas);
+            }
             visoes::rotear(&mut self.cena);
         }
         mexeu
@@ -472,8 +528,8 @@ impl CanvasFluxos {
         let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) else {
             return false;
         };
-        a.largura = largura.max(visoes::AREA_MIN.0).min(8000.0);
-        a.altura = altura.max(visoes::AREA_MIN.1).min(8000.0);
+        a.largura = largura.max(visoes::AREA_MIN.0).min(6000.0);
+        a.altura = altura.max(visoes::AREA_MIN.1).min(6000.0);
         visoes::rotear(&mut self.cena);
         true
     }
@@ -514,7 +570,7 @@ impl CanvasFluxos {
         dx: f32,
         dy: f32,
     ) {
-        const LIMITE: f32 = 20000.0;
+        const LIMITE: f32 = 6000.0;
         let dx = (origem.0 + dx).clamp(-LIMITE, LIMITE) - origem.0;
         let dy = (origem.1 + dy).clamp(-LIMITE, LIMITE) - origem.1;
         if let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) {
@@ -591,6 +647,7 @@ impl CanvasFluxos {
             b.width / 2.0 - (x0 + x1) / 2.0 * self.zoom,
             b.height / 2.0 - (y0 + y1) / 2.0 * self.zoom,
         );
+        self.enquadrado = true;
     }
 
     // Aproxima ou afasta pelo centro
@@ -629,7 +686,7 @@ impl CanvasFluxos {
     // Depois de soltar: limita a posição e, se o card caiu em cima de outro, leva-o ao lugar
     // livre mais perto (um card nunca cobre outro, senão as linhas somem por baixo)
     fn acomodar(&mut self, chave: &str) {
-        const LIMITE: f32 = 20000.0;
+        const LIMITE: f32 = 6000.0;
         const VAO: f32 = 16.0;
         let Some(i) = self.cena.nos.iter().position(|n| n.chave == chave) else {
             return;
@@ -735,6 +792,7 @@ impl CanvasFluxos {
     fn zoom_em(&mut self, fator: f32, ponto: (f32, f32)) {
         let antes = self.no_diagrama(ponto.0, ponto.1);
         self.zoom = (self.zoom * fator).clamp(Self::ZOOM_MIN, Self::ZOOM_MAX);
+        self.enquadrado = false;
         self.desloc = (ponto.0 - antes.0 * self.zoom, ponto.1 - antes.1 * self.zoom);
     }
 
@@ -962,9 +1020,9 @@ impl Component for CanvasFluxos {
             estilo_area.color = texto;
             estilo_area.h_align = TextAlign::Leading;
             let rotulo = if nova {
-                format!("{}  ·  {} tabela(s)  (nova)", a.nome, a.tabelas)
+                format!("{}  (nova)", a.rotulo())
             } else {
-                format!("{}  ·  {} tabela(s)", a.nome, a.tabelas)
+                a.rotulo()
             };
             canvas.draw_text(
                 &rotulo,
@@ -1233,6 +1291,16 @@ impl Component for CanvasFluxos {
                     );
                 } else if hover {
                     canvas.fill_rect(faixa, 0.0, &Brush::Solid(com_alfa(primaria, 0.16)));
+                } else if !self.busca.is_empty() && linha.texto.to_lowercase().contains(&self.busca)
+                {
+                    // O campo achado pela busca: faixa amarela com a borda à esquerda
+                    let achado = tema.color("warning");
+                    canvas.fill_rect(faixa, 0.0, &Brush::Solid(com_alfa(achado, 0.26)));
+                    canvas.fill_rect(
+                        RectF::new(faixa.x, faixa.y, 3.0, faixa.height),
+                        0.0,
+                        &Brush::Solid(achado),
+                    );
                 } else if i % 2 == 1 {
                     canvas.fill_rect(faixa, 0.0, &Brush::Solid(com_alfa(borda, 0.22)));
                 }
@@ -1463,6 +1531,7 @@ impl Component for CanvasFluxos {
                 }
             }
             Arrasto::Vista { aperto, desloc } => {
+                self.enquadrado = false;
                 self.desloc = (desloc.0 + px - aperto.0, desloc.1 + py - aperto.1);
                 ctx.repaint();
             }
@@ -1501,8 +1570,8 @@ impl Component for CanvasFluxos {
                 let h = ((origem.1 + y - aperto.1) / 8.0).round() * 8.0;
                 // As linhas são refeitas ao soltar (o tamanho não move card)
                 if let Some(a) = self.cena.areas.iter_mut().find(|a| a.chave == chave) {
-                    a.largura = l.max(visoes::AREA_MIN.0).min(8000.0);
-                    a.altura = h.max(visoes::AREA_MIN.1).min(8000.0);
+                    a.largura = l.max(visoes::AREA_MIN.0).min(6000.0);
+                    a.altura = h.max(visoes::AREA_MIN.1).min(6000.0);
                 }
                 self.arrasto = Arrasto::Tamanho {
                     chave,
@@ -1809,6 +1878,37 @@ mod testes {
                 .count();
             assert_eq!(sem, 0, "rodada {rodada}: {sem} linha(s) sem rota");
         }
+    }
+
+    #[test]
+    fn por_dentro_faz_a_mae_crescer_sem_cobrir_outra_area() {
+        let mut c = canvas();
+        let chave = |c: &CanvasFluxos, n: &str| {
+            c.cena()
+                .areas
+                .iter()
+                .find(|a| a.nome == n)
+                .unwrap()
+                .chave
+                .clone()
+        };
+        let (cad, aud, mov) = (
+            chave(&c, "Cadastros"),
+            chave(&c, "Auditoria"),
+            chave(&c, "Movimentação"),
+        );
+        assert!(c.por_dentro(&aud, &cad));
+        assert_eq!(c.mae_da_area(&aud).as_deref(), Some(cad.as_str()));
+        let (a, b) = (
+            c.cena().area(&cad).unwrap().retangulo(),
+            c.cena().area(&mov).unwrap().retangulo(),
+        );
+        let cobre = a.x < b.x + b.largura
+            && b.x < a.x + a.largura
+            && a.y < b.y + b.altura
+            && b.y < a.y + a.altura;
+        assert!(!cobre, "Cadastros cresceu por cima de Movimentação");
+        assert!(c.cena().ligacoes.iter().all(|l| l.pontos.len() >= 2));
     }
 
     #[test]

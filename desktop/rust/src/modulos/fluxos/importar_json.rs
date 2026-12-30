@@ -323,11 +323,25 @@ pub fn importar(db: &Db, d: &Documento) -> Result<Resumo, String> {
     if nome.is_empty() {
         return Err("O projeto do JSON está sem nome.".into());
     }
-    let id = match projetos::por_nome(db, nome)? {
-        Some(p) => p.id,
-        None => projetos::criar(db, nome, &d.projeto.descricao)?,
-    };
-    importar_em(db, id, d)
+    match projetos::por_nome(db, nome)? {
+        Some(p) => importar_em(db, p.id, d),
+        None => {
+            // Projeto novo: confere antes de criar (com problema, nem o projeto fica)
+            let vazio = ProjetoCompleto::default();
+            if !d.tabelas.is_empty() && d.tabelas.iter().all(|t| t.campos.is_empty()) {
+                return Err(format!(
+                    "O projeto \"{nome}\" ainda não existe e o JSON só descreve as tabelas (sem campos). \
+                     Importe antes o schema: crie o projeto \"{nome}\" e use \"Importar tabelas\" com o banco real; \
+                     depois importe este JSON. Nada foi criado."
+                ));
+            }
+            conferir(d, &vazio)?;
+            let id = projetos::criar(db, nome, &d.projeto.descricao)?;
+            importar_em(db, id, d).inspect_err(|_| {
+                let _ = projetos::apagar(db, id);
+            })
+        }
+    }
 }
 
 // Importa num projeto que já existe

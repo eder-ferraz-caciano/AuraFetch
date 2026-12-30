@@ -111,7 +111,7 @@
     "frmFluxos.btnEscolherJson_click": 1,
     "frmFluxos.btnExemplo_click": 1,
     "frmFluxos.btnImportarJson_click": 1,
-    "frmFluxos.btnImportar_click": 2,
+    "frmFluxos.btnImportar_click": 3,
     "frmFluxos.btnLimparPasso_click": 1,
     "frmFluxos.btnNovaAcao_click": 1,
     "frmFluxos.btnNovaArea_click": 1,
@@ -134,9 +134,10 @@
     "frmFluxos.cmbComparar_change": 2,
     "frmFluxos.cmbProjeto_change": 1,
     "frmFluxos.cmbTipo_change": 1,
-    "frmFluxos.cmbVisao_change": 2,
+    "frmFluxos.cmbVisao_change": 3,
     "frmFluxos.dlgJson_select": 1,
-    "frmFluxos.edtBusca_change": 3,
+    "frmFluxos.edtBusca_change": 4,
+    "frmFluxos.edtBusca_keyDown": 1,
     "frmFluxos.frmFluxos_keyDown": 1,
     "frmFluxos.frmFluxos_show": 2,
     "frmFluxos.lstAcoes_change": 2,
@@ -476,6 +477,7 @@
         "frmFluxos/cmbVisao.on_change": "cmbVisao_change",
         "frmFluxos/dlgJson.on_select": "dlgJson_select",
         "frmFluxos/edtBusca.on_change": "edtBusca_change",
+        "frmFluxos/edtBusca.on_key_down": "edtBusca_keyDown",
         "frmFluxos/frmFluxos.on_key_down": "frmFluxos_keyDown",
         "frmFluxos/frmFluxos.on_show": "frmFluxos_show",
         "frmFluxos/lstAcoes.on_change": "lstAcoes_change",
@@ -1135,8 +1137,8 @@
           "seen": 1
         },
         "frmFluxos.btnImportar_click": {
-          "hash": "v2:cbf1969ce8e4184b",
-          "seen": 2
+          "hash": "v2:7c7b51f776000d0e",
+          "seen": 3
         },
         "frmFluxos.btnLimparPasso_click": {
           "hash": "v2:3afb56830d57e01b",
@@ -1227,16 +1229,20 @@
           "seen": 1
         },
         "frmFluxos.cmbVisao_change": {
-          "hash": "v2:5700d36e0348fc75",
-          "seen": 2
+          "hash": "v2:19a2eba59c6c3c0f",
+          "seen": 3
         },
         "frmFluxos.dlgJson_select": {
           "hash": "v2:f0e156dd95f22695",
           "seen": 1
         },
         "frmFluxos.edtBusca_change": {
-          "hash": "v2:bb906e1fa9ab8513",
-          "seen": 3
+          "hash": "v2:36a4c23eebecef37",
+          "seen": 4
+        },
+        "frmFluxos.edtBusca_keyDown": {
+          "hash": "v2:57e51994673aca2f",
+          "seen": 1
         },
         "frmFluxos.frmFluxos_keyDown": {
           "hash": "v2:42b2c22f9bd3b66f",

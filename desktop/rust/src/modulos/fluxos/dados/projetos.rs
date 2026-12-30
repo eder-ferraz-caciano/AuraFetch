@@ -38,7 +38,18 @@ pub fn ler(db: &Db, id: i64) -> Result<Projeto, String> {
 pub fn por_nome(db: &Db, nome: &str) -> Result<Option<Projeto>, String> {
     Ok(listar(db)?
         .into_iter()
-        .find(|p| p.nome.eq_ignore_ascii_case(nome.trim())))
+        .find(|p| p.nome.to_lowercase() == nome.trim().to_lowercase()))
+}
+
+// Recusa outro projeto com o mesmo nome sem diferença de maiúsculas (`id`: o próprio)
+fn nome_livre(db: &Db, nome: &str, id: i64) -> Result<(), String> {
+    match por_nome(db, nome)? {
+        Some(p) if p.id != id => Err(format!(
+            "Já existe o projeto \"{}\" (nomes não diferem só por maiúsculas).",
+            p.nome
+        )),
+        _ => Ok(()),
+    }
 }
 
 // O projeto com tabelas, fluxos e ações
@@ -60,6 +71,7 @@ pub fn criar(db: &Db, nome: &str, descricao: &str) -> Result<i64, String> {
     if nome.is_empty() {
         return Err("Dê um nome ao projeto.".into());
     }
+    nome_livre(db, nome, 0)?;
     db.value(
         "insert into projeto (nome, descricao) values (:nome, :descricao) returning id",
         &[("nome", &nome), ("descricao", &descricao.trim())],
@@ -73,6 +85,7 @@ pub fn renomear(db: &Db, id: i64, nome: &str, descricao: &str) -> Result<(), Str
     if nome.is_empty() {
         return Err("Dê um nome ao projeto.".into());
     }
+    nome_livre(db, nome, id)?;
     let n = db
         .execute(
             "update projeto set nome = :nome, descricao = :descricao where id = :id",

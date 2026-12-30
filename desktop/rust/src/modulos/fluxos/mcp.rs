@@ -643,6 +643,7 @@ pub fn servir_stdio(caminho: Option<std::path::PathBuf>) -> Result<(), String> {
     let servidor = ServidorFluxos::novo(Nucleo::novo(banco));
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_io()
+        .enable_time()
         .build()
         .map_err(|e| e.to_string())?;
     rt.block_on(async move {
@@ -766,7 +767,13 @@ mod testes {
     fn rascunho_editado_e_mudanca_invalida_recusada() {
         let (n, banco) = nucleo();
         config::gravar(&banco.db().unwrap(), config::MCP_LIGADO, "1").unwrap();
-        let r = n.chamar("criar_rascunho", json!({"projeto": seed::NOME, "titulo": "x", "mudancas": [{"tipo": "remover_tabela", "tabela": "vacina"}]})).unwrap();
+        // Tabela em uso (FK e ação) não sai por proposta
+        let e = n.chamar("criar_rascunho", json!({"projeto": seed::NOME, "titulo": "x", "mudancas": [{"tipo": "remover_tabela", "tabela": "vacina"}]})).unwrap_err();
+        assert!(
+            e.contains("ainda é usada") && e.contains("aplicacao_vacina.vacina_id"),
+            "{e}"
+        );
+        let r = n.chamar("criar_rascunho", json!({"projeto": seed::NOME, "titulo": "x", "mudancas": [{"tipo": "novo_campo", "tabela": "vacina", "campo": {"nome": "lote_fabricante", "tipo": "varchar(40)", "nulo": true}}]})).unwrap();
         let id = r["proposta"].as_i64().unwrap();
         n.chamar(
             "editar_rascunho",

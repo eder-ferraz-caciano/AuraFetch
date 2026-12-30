@@ -7,7 +7,9 @@ fn main() -> Result<(), aylis::Error> {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--mcp-fluxos") {
         let banco = match (args.get(2).map(String::as_str), args.get(3)) {
-            (Some("--banco"), Some(c)) => Some(std::path::PathBuf::from(c)),
+            (Some("--banco"), Some(c)) => {
+                Some(std::path::absolute(c).unwrap_or_else(|_| std::path::PathBuf::from(c)))
+            }
             (None, _) => None,
             _ => {
                 eprintln!("Uso: --mcp-fluxos [--banco arquivo.db]");

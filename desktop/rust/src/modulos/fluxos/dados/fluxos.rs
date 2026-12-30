@@ -112,9 +112,39 @@ pub fn salvar_fluxo(db: &Db, projeto: i64, fluxo: &Fluxo) -> Result<(), String> 
         if n == 0 {
             return Err("O fluxo não existe mais.".into());
         }
+        // Os ids dos passos ficam (o layout guarda a posição pelo id): o passo sem id pega o
+        // do passo antigo na mesma ordem
+        let antigos: Vec<i64> = db
+            .query(
+                "select id from passo where fluxo_id = :f order by ordem, id",
+                &[("f", &fluxo.id)],
+            )
+            .map_err(erro)?
+            .iter()
+            .map(|r| r.get::<i64>("id"))
+            .collect::<Result<_, _>>()
+            .map_err(erro)?;
+        let mut usados: Vec<i64> = fluxo
+            .passos
+            .iter()
+            .map(|p| p.id)
+            .filter(|id| antigos.contains(id))
+            .collect();
         db.execute("delete from passo where fluxo_id = :f", &[("f", &fluxo.id)])
             .map_err(erro)?;
         for (ordem, p) in fluxo.passos.iter().enumerate() {
+            let id = if antigos.contains(&p.id) {
+                Some(p.id)
+            } else {
+                let livre = antigos
+                    .get(ordem)
+                    .copied()
+                    .filter(|a| !usados.contains(a));
+                if let Some(a) = livre {
+                    usados.push(a);
+                }
+                livre
+            };
             if let Some(a) = p.acao_id {
                 let dono: Option<i64> = db
                     .value("select projeto_id from acao where id = :a", &[("a", &a)])
@@ -127,8 +157,9 @@ pub fn salvar_fluxo(db: &Db, projeto: i64, fluxo: &Fluxo) -> Result<(), String> 
                 }
             }
             db.execute(
-                "insert into passo (fluxo_id, ordem, nome, acao_id) values (:f, :o, :n, :a)",
+                "insert into passo (id, fluxo_id, ordem, nome, acao_id) values (:id, :f, :o, :n, :a)",
                 &[
+                    ("id", &id),
                     ("f", &fluxo.id),
                     ("o", &(ordem as i64)),
                     ("n", &p.nome.trim()),

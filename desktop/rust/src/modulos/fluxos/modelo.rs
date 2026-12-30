@@ -54,9 +54,10 @@ impl Operacao {
 
     // Lê a sigla (sem diferença de caixa)
     pub fn de_texto(texto: &str) -> Option<Operacao> {
-        Operacao::TODAS
-            .into_iter()
-            .find(|o| o.sigla().eq_ignore_ascii_case(texto.trim()))
+        Operacao::TODAS.into_iter().find(|o| {
+            o.sigla().eq_ignore_ascii_case(texto.trim())
+                || o.letra().eq_ignore_ascii_case(texto.trim())
+        })
     }
 }
 // #endregion

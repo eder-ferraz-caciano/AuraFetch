@@ -22,7 +22,13 @@ fn o_json_do_manejo_le_e_pede_o_schema() {
     std::fs::create_dir_all(&pasta).unwrap();
     let banco = Banco::abrir(&pasta.join("fluxos.db")).unwrap();
     let e = importar_json::importar(&banco.db().unwrap(), &d).unwrap_err();
-    assert!(e.contains("veio sem campos"), "{e}");
+    assert!(e.contains("Importe antes o schema"), "{e}");
+    assert!(
+        projetos::por_nome(&banco.db().unwrap(), "Manejo Animal")
+            .unwrap()
+            .is_none(),
+        "projeto fantasma"
+    );
     let _ = std::fs::remove_dir_all(&pasta);
 }
 
