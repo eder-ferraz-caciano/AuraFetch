@@ -301,6 +301,10 @@ impl FrmHttp {
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.enviando(ui, Some(id.clone()));
+        // O aviso do envio anterior não vale para este
+        if self.lblAviso.text(ui).starts_with('✖') {
+            self.aviso(ui, "");
+        }
         self.lblStatus.set_text(
             ui,
             format!(

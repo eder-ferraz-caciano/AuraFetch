@@ -26,10 +26,16 @@ pub(super) fn de_insomnia(v: &Value, avisos: &mut Vec<String>) -> Result<Vec<No>
             return Vec::new();
         }
         let mut nos = Vec::new();
-        for r in recursos
+        // Na ordem do Insomnia (metaSortKey); sem ela, a ordem do arquivo
+        let mut irmaos: Vec<&Value> = recursos
             .iter()
             .filter(|r| r.get("parentId").and_then(Value::as_str) == Some(pai))
-        {
+            .collect();
+        irmaos.sort_by(|a, b| {
+            let chave = |r: &Value| r.get("metaSortKey").and_then(Value::as_f64).unwrap_or(f64::MAX);
+            chave(a).total_cmp(&chave(b))
+        });
+        for r in irmaos {
             let id = r.get("_id").and_then(Value::as_str).unwrap_or("");
             match r.get("_type").and_then(Value::as_str) {
                 Some("request_group") => {

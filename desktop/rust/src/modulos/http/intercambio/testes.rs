@@ -460,3 +460,23 @@ fn curl_k_vira_tls_inseguro() {
     let r = de_curl("curl -k https://127.0.0.1/x").unwrap();
     assert_eq!(r.options.insecure_tls, Some(true));
 }
+
+#[test]
+fn insomnia_na_ordem_do_metasortkey() {
+    let texto = r#"{"_type":"export","__export_format":4,"resources":[
+      {"_id":"wrk_1","_type":"workspace","name":"W"},
+      {"_id":"req_2","_type":"request","parentId":"wrk_1","name":"Segundo","method":"GET","url":"http://h/2","metaSortKey":-100},
+      {"_id":"req_1","_type":"request","parentId":"wrk_1","name":"Primeiro","method":"GET","url":"http://h/1","metaSortKey":-200}]}"#;
+    let i = importar(texto).unwrap();
+    fn nomes(n: &[No], saida: &mut Vec<String>) {
+        for x in n {
+            if x.request.is_some() {
+                saida.push(x.name.clone());
+            }
+            nomes(x.children.as_deref().unwrap_or(&[]), saida);
+        }
+    }
+    let mut v = Vec::new();
+    nomes(&i.workspaces, &mut v);
+    assert_eq!(v, ["Primeiro", "Segundo"]);
+}

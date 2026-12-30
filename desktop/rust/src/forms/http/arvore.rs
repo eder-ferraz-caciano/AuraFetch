@@ -61,6 +61,10 @@ impl FrmHttp {
         };
         let novo = no.id.clone();
         let _ = modelo::inserir(&mut self.data.banco.collection, &destino, no);
+        // Com busca ativa, o novo (ainda "Nova requisição") sumiria do filtro: limpa a busca
+        if !self.edtBusca.text(ui).trim().is_empty() {
+            self.edtBusca.set_text(ui, "");
+        }
         self.depois_de_mudar(ui, Some(novo));
     }
 
