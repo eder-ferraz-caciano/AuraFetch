@@ -353,7 +353,8 @@
                   0,
                   0
                 ],
-                "on_click": "btnConfirmaNao_click"
+                "on_click": "btnConfirmaNao_click",
+                "on_key_down": "btnConfirma_keyDown"
               },
               {
                 "class": "Button",
@@ -367,7 +368,8 @@
                   0,
                   0
                 ],
-                "on_click": "btnConfirmaSim_click"
+                "on_click": "btnConfirmaSim_click",
+                "on_key_down": "btnConfirma_keyDown"
               }
             ]
           },

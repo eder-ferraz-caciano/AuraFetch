@@ -1695,4 +1695,14 @@ impl FrmHttp {
         let cursor = self.memRunner.sel_start(ui);
         let _ = self.completar_variaveis(ui, self.memRunner, cursor);
     }
+
+    /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
+    // Esc nos botões da confirmação: fecha sem fazer nada
+    pub fn btnConfirma_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::Button, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        if value.key == Key::Escape {
+            self.fechar_confirmacao(ui);
+            ui.suppress_key();
+        }
+        Ok(())
+    }
 }

@@ -142,23 +142,30 @@
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
     "frmHttp.memCorpo_completeRequest": 1,
+    "frmHttp.memCorpo_suggest": 1,
     "frmHttp.memGlobais_change": 2,
     "frmHttp.memGraphqlVariaveis_change": 1,
     "frmHttp.memGraphqlVariaveis_completeRequest": 1,
+    "frmHttp.memGraphqlVariaveis_suggest": 1,
     "frmHttp.memHeadersPasta_change": 1,
     "frmHttp.memHeadersPasta_completeRequest": 1,
+    "frmHttp.memHeadersPasta_suggest": 1,
     "frmHttp.memHeaders_change": 1,
     "frmHttp.memHeaders_completeRequest": 2,
+    "frmHttp.memHeaders_suggest": 1,
     "frmHttp.memParams_change": 2,
     "frmHttp.memParams_completeRequest": 1,
+    "frmHttp.memParams_suggest": 1,
     "frmHttp.memPosPasta_change": 1,
     "frmHttp.memPos_change": 1,
     "frmHttp.memPrePasta_change": 1,
     "frmHttp.memPre_change": 1,
     "frmHttp.memRunner_change": 2,
     "frmHttp.memRunner_completeRequest": 1,
+    "frmHttp.memRunner_suggest": 1,
     "frmHttp.memTestes_change": 1,
     "frmHttp.memTestes_completeRequest": 1,
+    "frmHttp.memTestes_suggest": 1,
     "frmHttp.memVariaveisAmbiente_change": 2,
     "frmHttp.memVariaveisPasta_change": 2,
     "frmHttp.mniCopiarCurl_click": 1,
@@ -336,7 +343,9 @@
         "frmHttp/btnBaixar.on_click": "btnBaixar_click",
         "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
         "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+        "frmHttp/btnConfirmaNao.on_key_down": "btnConfirma_keyDown",
         "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
+        "frmHttp/btnConfirmaSim.on_key_down": "btnConfirma_keyDown",
         "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
         "frmHttp/btnCopiarConsole.on_click": "btnCopiarConsole_click",
         "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
@@ -807,6 +816,10 @@
           "hash": "v2:976522d020c17e57",
           "seen": 5
         },
+        "frmHttp.btnConfirma_keyDown": {
+          "hash": "v2:2f28d01cda39ae44",
+          "seen": 0
+        },
         "frmHttp.btnCopiarCodigo_click": {
           "hash": "v2:2f3bbee6addec6d1",
           "seen": 1
@@ -1172,8 +1185,8 @@
           "seen": 1
         },
         "frmHttp.memCorpo_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:91edaa728b6c49cd",
+          "seen": 1
         },
         "frmHttp.memGlobais_change": {
           "hash": "v2:b87ab9d65d3dc67d",
@@ -1188,8 +1201,8 @@
           "seen": 1
         },
         "frmHttp.memGraphqlVariaveis_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:cbe3eab22fa5dbb9",
+          "seen": 1
         },
         "frmHttp.memHeadersPasta_change": {
           "hash": "v2:c5527b94e0fece6f",
@@ -1200,8 +1213,8 @@
           "seen": 1
         },
         "frmHttp.memHeadersPasta_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:8064be9c01e593cd",
+          "seen": 1
         },
         "frmHttp.memHeaders_change": {
           "hash": "v2:9d4143d0f1a4050b",
@@ -1212,8 +1225,8 @@
           "seen": 2
         },
         "frmHttp.memHeaders_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:be3a400b38a3417b",
+          "seen": 1
         },
         "frmHttp.memParams_change": {
           "hash": "v2:ab9285d343f4cc86",
@@ -1224,8 +1237,8 @@
           "seen": 1
         },
         "frmHttp.memParams_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:ea801a07b680c14d",
+          "seen": 1
         },
         "frmHttp.memPosPasta_change": {
           "hash": "v2:d91f5b0416812f24",
@@ -1252,8 +1265,8 @@
           "seen": 1
         },
         "frmHttp.memRunner_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:a54023cd1c0542e1",
+          "seen": 1
         },
         "frmHttp.memTestes_change": {
           "hash": "v2:08251c5e8aaf3f1d",
@@ -1264,8 +1277,8 @@
           "seen": 1
         },
         "frmHttp.memTestes_suggest": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:9dd575cb95b96141",
+          "seen": 1
         },
         "frmHttp.memVariaveisAmbiente_change": {
           "hash": "v2:89b3aae46c8ccec1",

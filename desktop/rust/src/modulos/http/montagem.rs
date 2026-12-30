@@ -287,7 +287,7 @@ fn url_resolvida(escopo: &Escopo, bruta: &str) -> String {
 }
 
 // As variáveis dinâmicas (o que os scripts da versão anterior faziam): $timestamp, $isoTimestamp,
-// $uuid, $randomInt, $sha256 x, $sha1 x, $md5 x, $base64 x, $hmacSha256 chave|texto
+// $uuid ($guid), $randomInt, $randomEmail, $randomBoolean, $sha256 x, $sha1 x, $md5 x, $base64 x, $hmacSha256 chave|texto
 pub fn valor_dinamico(texto: &str) -> Option<String> {
     use base64::Engine;
     use hmac::Mac;
@@ -301,7 +301,9 @@ pub fn valor_dinamico(texto: &str) -> Option<String> {
         ("timestamp", None) => chrono::Utc::now().timestamp().to_string(),
         ("timestampMs", None) => chrono::Utc::now().timestamp_millis().to_string(),
         ("isoTimestamp", None) => chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
-        ("uuid", None) => uuid::Uuid::new_v4().to_string(),
+        ("uuid" | "guid" | "randomUUID", None) => uuid::Uuid::new_v4().to_string(),
+        ("randomEmail", None) => format!("usuario{}@exemplo.test", uuid::Uuid::new_v4().as_u128() % 100000),
+        ("randomBoolean", None) => (uuid::Uuid::new_v4().as_u128() % 2 == 0).to_string(),
         ("randomInt", None) => (uuid::Uuid::new_v4().as_u128() % 1001).to_string(),
         ("sha256", Some(a)) => hex(&sha2::Sha256::digest(a.as_bytes())),
         ("sha1", Some(a)) => hex(&sha1::Sha1::digest(a.as_bytes())),

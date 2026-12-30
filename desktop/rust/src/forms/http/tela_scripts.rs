@@ -71,7 +71,7 @@ impl FrmHttp {
             aba.aviso.set_text(
                 ui,
                 if ligados {
-                    "Ligados neste workspace: rodam isolados (sem rede, arquivos nem processos, até 30 s), primeiro os das pastas, da raiz para dentro, depois o da requisição."
+                    "Ligados neste workspace: rodam isolados (sem arquivos, processos nem conexão direta; rede só pelo pm.sendRequest, até 5 chamadas; 10 s de CPU e 30 s no total), primeiro os das pastas, da raiz para dentro, depois o da requisição."
                 } else {
                     "Desligados neste workspace: o que estiver escrito aqui não roda até você ligar."
                 },

@@ -253,6 +253,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.trvColecao_pointerUp", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_pointerUp));
     ui.register_handler("frmHttp.trvColecao_dblClick", aylis::prelude::instances::form_handler(FrmHttp::trvColecao_dblClick));
     ui.register_handler("frmHttp.btnConfirmaNao_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaNao_click));
+    ui.register_handler("frmHttp.btnConfirma_keyDown", aylis::prelude::instances::form_handler(FrmHttp::btnConfirma_keyDown));
     ui.register_handler("frmHttp.btnConfirmaSim_click", aylis::prelude::instances::form_handler(FrmHttp::btnConfirmaSim_click));
     ui.register_handler("frmHttp.btnCurlFechar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlFechar_click));
     ui.register_handler("frmHttp.btnCurlCriar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlCriar_click));
