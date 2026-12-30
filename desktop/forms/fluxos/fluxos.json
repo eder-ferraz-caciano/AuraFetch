@@ -306,7 +306,8 @@
                           6,
                           0,
                           0
-                        ]
+                        ],
+                        "minimap": false
                       },
                       {
                         "class": "Label",
@@ -333,7 +334,8 @@
                           6,
                           0,
                           0
-                        ]
+                        ],
+                        "minimap": false
                       },
                       {
                         "class": "FlowLayout",
@@ -386,7 +388,7 @@
               {
                 "class": "TabItem",
                 "name": "tabAcoes",
-                "caption": "Ações e fluxos",
+                "caption": "Ações",
                 "children": [
                   {
                     "class": "ScrollBox",
@@ -583,7 +585,8 @@
                           6,
                           0,
                           0
-                        ]
+                        ],
+                        "minimap": false
                       },
                       {
                         "class": "FlowLayout",
@@ -696,7 +699,8 @@
                           6,
                           0,
                           0
-                        ]
+                        ],
+                        "minimap": false
                       },
                       {
                         "class": "FlowLayout",
@@ -818,7 +822,8 @@
                           0,
                           0
                         ],
-                        "read_only": true
+                        "read_only": true,
+                        "minimap": false
                       },
                       {
                         "class": "ComboBox",
@@ -925,7 +930,8 @@
                           0,
                           0
                         ],
-                        "language": "json"
+                        "language": "json",
+                        "minimap": false
                       },
                       {
                         "class": "FlowLayout",
@@ -1001,7 +1007,8 @@
                         ],
                         "items": "PostgreSQL;MySQL / MariaDB",
                         "item_index": 0,
-                        "height": 34
+                        "height": 34,
+                        "on_change": "cmbTipo_change"
                       },
                       {
                         "class": "Edit",
@@ -1184,7 +1191,8 @@
                           0
                         ],
                         "language": "json",
-                        "read_only": true
+                        "read_only": true,
+                        "minimap": false
                       },
                       {
                         "class": "Label",

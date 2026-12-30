@@ -11,6 +11,7 @@ use aylis::prelude::*;
 
 use crate::modulos::fluxos::comparar::Estado;
 use crate::modulos::fluxos::modelo::Operacao;
+use crate::modulos::fluxos::roteamento::Retangulo;
 use crate::modulos::fluxos::visoes::{self, Cena, LINHA, No, TITULO, TipoLigacao, TipoNo};
 
 // #region Tipos
@@ -249,8 +250,69 @@ impl CanvasFluxos {
         };
         n.x = (x / 8.0).round() * 8.0;
         n.y = (y / 8.0).round() * 8.0;
+        self.acomodar(chave);
         visoes::rotear(&mut self.cena);
         true
+    }
+
+    // Depois de soltar: limita a posição e, se o card caiu em cima de outro, leva-o ao lugar
+    // livre mais perto (um card nunca cobre outro, senão as linhas somem por baixo)
+    fn acomodar(&mut self, chave: &str) {
+        const LIMITE: f32 = 20000.0;
+        const VAO: f32 = 16.0;
+        let Some(i) = self.cena.nos.iter().position(|n| n.chave == chave) else {
+            return;
+        };
+        let (w, h) = (self.cena.nos[i].largura, self.cena.nos[i].altura);
+        let x0 = self.cena.nos[i].x.clamp(-LIMITE, LIMITE);
+        let y0 = self.cena.nos[i].y.clamp(-LIMITE, LIMITE);
+        let outros: Vec<Retangulo> = self
+            .cena
+            .nos
+            .iter()
+            .filter(|n| n.chave != chave)
+            .map(|n| n.retangulo().folgado(VAO))
+            .collect();
+        let livre = |x: f32, y: f32| {
+            !outros
+                .iter()
+                .any(|o| x < o.x + o.largura && o.x < x + w && y < o.y + o.altura && o.y < y + h)
+        };
+        let mut melhor = (x0, y0);
+        if !livre(x0, y0) {
+            let mut achou = None;
+            'aneis: for anel in 1..200 {
+                let d = anel as f32 * 8.0;
+                let mut candidatos = Vec::new();
+                let passos = anel * 2;
+                for k in 0..=passos {
+                    let t = -d + k as f32 * 8.0;
+                    candidatos.extend([
+                        (x0 + t, y0 - d),
+                        (x0 + t, y0 + d),
+                        (x0 - d, y0 + t),
+                        (x0 + d, y0 + t),
+                    ]);
+                }
+                candidatos.sort_by(|a, b| {
+                    let da = (a.0 - x0).hypot(a.1 - y0);
+                    let db = (b.0 - x0).hypot(b.1 - y0);
+                    da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
+                });
+                for c in candidatos {
+                    if livre(c.0, c.1) {
+                        achou = Some(c);
+                        break 'aneis;
+                    }
+                }
+            }
+            if let Some(c) = achou {
+                melhor = c;
+            }
+        }
+        let n = &mut self.cena.nos[i];
+        n.x = melhor.0;
+        n.y = melhor.1;
     }
 
     // O estado para o QA: hover, seleção, nós em foco, destaque e marcas
@@ -386,6 +448,12 @@ fn cor_estado(e: Estado) -> Option<Color> {
     }
 }
 
+// O sinal de um número com zero valendo zero (o `signum` do Rust dá 1 para 0.0 e entortava
+// os cantos)
+fn sinal(v: f32) -> f32 {
+    if v.abs() < 0.01 { 0.0 } else { v.signum() }
+}
+
 // O caminho de uma polilinha ortogonal com cantos arredondados
 fn caminho(pontos: &[(f32, f32)]) -> Path {
     let mut p = Path::new();
@@ -401,8 +469,8 @@ fn caminho(pontos: &[(f32, f32)]) -> Path {
             let r = 8.0f32
                 .min(((x - ax).abs() + (y - ay).abs()) / 2.0)
                 .min(((bx - x).abs() + (by - y).abs()) / 2.0);
-            let antes = (x - (x - ax).signum() * r, y - (y - ay).signum() * r);
-            let depois = (x + (bx - x).signum() * r, y + (by - y).signum() * r);
+            let antes = (x - sinal(x - ax) * r, y - sinal(y - ay) * r);
+            let depois = (x + sinal(bx - x) * r, y + sinal(by - y) * r);
             p.line_to(antes.0, antes.1)
                 .quad_to(x, y, depois.0, depois.1);
         } else {
@@ -551,7 +619,7 @@ impl Component for CanvasFluxos {
                         RectF::new(ini.0 - 4.0, ini.1 - 4.0, 8.0, 8.0),
                         &Brush::Solid(cor),
                     );
-                    let d = (fim.0 - antes.0).signum();
+                    let d = sinal(fim.0 - antes.0);
                     canvas.draw_line(
                         PointF::new(fim.0 - d * 7.0, fim.1 - 6.0),
                         PointF::new(fim.0 - d * 7.0, fim.1 + 6.0),
@@ -559,7 +627,7 @@ impl Component for CanvasFluxos {
                     );
                 }
                 _ => {
-                    let (dx, dy) = ((fim.0 - antes.0).signum(), (fim.1 - antes.1).signum());
+                    let (dx, dy) = (sinal(fim.0 - antes.0), sinal(fim.1 - antes.1));
                     let mut seta = Path::new();
                     seta.move_to(fim.0, fim.1)
                         .line_to(fim.0 - dx * 9.0 - dy * 5.0, fim.1 - dy * 9.0 - dx * 5.0)
@@ -681,7 +749,18 @@ impl Component for CanvasFluxos {
                     .as_ref()
                     .is_some_and(|(c, f)| c == &n.chave && f == &linha.texto);
                 if let Some(c) = estado_campo.and_then(cor_estado) {
-                    canvas.fill_rect(faixa, 0.0, &Brush::Solid(com_alfa(c, 0.22)));
+                    // O removido leva fundo mais leve: o risco vermelho é que marca
+                    let alfa = if estado_campo == Some(Estado::Removido) {
+                        0.10
+                    } else {
+                        0.22
+                    };
+                    canvas.fill_rect(faixa, 0.0, &Brush::Solid(com_alfa(c, alfa)));
+                    canvas.fill_rect(
+                        RectF::new(faixa.x, faixa.y, 3.0, faixa.height),
+                        0.0,
+                        &Brush::Solid(c),
+                    );
                 } else if let Some(o) = ops_campo.first() {
                     let alfa = 0.18 + 0.25 * (1.0 - progresso);
                     canvas.fill_rect(
@@ -720,7 +799,7 @@ impl Component for CanvasFluxos {
                             FontWeight::Normal
                         };
                         estilo.color = if estado_campo == Some(Estado::Removido) {
-                            hex("#DC2626")
+                            apagado
                         } else {
                             texto
                         };
@@ -737,7 +816,7 @@ impl Component for CanvasFluxos {
                             canvas.draw_line(
                                 PointF::new(n.x + 30.0, y + LINHA / 2.0),
                                 PointF::new(n.x + 34.0 + w, y + LINHA / 2.0),
-                                &Stroke::new(hex("#DC2626"), 1.6),
+                                &Stroke::new(hex("#DC2626"), 2.2),
                             );
                         }
                         estilo.font = ctx.font(11.0);
@@ -892,7 +971,12 @@ impl Component for CanvasFluxos {
         match std::mem::take(&mut self.arrasto) {
             Arrasto::Card {
                 chave, moveu: true, ..
-            } => ctx.fire("on_moved", EventArgs::Text(chave)),
+            } => {
+                self.acomodar(&chave);
+                visoes::rotear(&mut self.cena);
+                ctx.repaint();
+                ctx.fire("on_moved", EventArgs::Text(chave));
+            }
             Arrasto::Vista { aperto, .. } => {
                 let parado =
                     (e.position.x - aperto.0).abs() < 3.0 && (e.position.y - aperto.1).abs() < 3.0;

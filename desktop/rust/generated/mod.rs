@@ -413,6 +413,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmFluxos.btnAceitar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnAceitar_click));
     ui.register_handler("frmFluxos.btnRecusar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnRecusar_click));
     ui.register_handler("frmFluxos.btnCriarProposta_click", aylis::prelude::instances::form_handler(FrmFluxos::btnCriarProposta_click));
+    ui.register_handler("frmFluxos.cmbTipo_change", aylis::prelude::instances::form_handler(FrmFluxos::cmbTipo_change));
     ui.register_handler("frmFluxos.btnImportar_click", aylis::prelude::instances::form_handler(FrmFluxos::btnImportar_click));
     ui.register_handler("frmFluxos.btnExemplo_click", aylis::prelude::instances::form_handler(FrmFluxos::btnExemplo_click));
     ui.register_handler("frmFluxos.chkMcp_change", aylis::prelude::instances::form_handler(FrmFluxos::chkMcp_change));

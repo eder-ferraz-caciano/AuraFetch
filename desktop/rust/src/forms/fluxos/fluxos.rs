@@ -48,6 +48,8 @@ enum Confirmar {
 #[derive(Default)]
 pub struct Data {
     banco: Option<Banco>,
+    /// O último aviso, que o resumo do diagrama mantém na frente.
+    aviso: Option<String>,
     projetos: Vec<Projeto>,
     projeto: Option<ProjetoCompleto>,
     /// As visões na ordem do `cmbVisao`.
@@ -85,8 +87,7 @@ impl FrmFluxos {
         let banco = match aberto {
             Ok(b) => b,
             Err(e) => {
-                self.lblStatus
-                    .set_text(ui, format!("Não foi possível abrir o banco do Fluxos: {e}"));
+                self.avisar(ui, format!("Não foi possível abrir o banco do Fluxos: {e}"));
                 return;
             }
         };
@@ -99,6 +100,33 @@ impl FrmFluxos {
         self.preparar_qa(ui);
         self.carregar_projetos(ui, None);
         self.mostrar_mcp(ui);
+        let dono = self.form.id;
+        ui.on(self.form.id, "on_resize", move |ui, _, _| {
+            ui.with_form::<FrmFluxos>(dono, move |form, ui| form.redimensionou(ui));
+        });
+        ui.on(self.tabLateral.id, "on_change", move |ui, _, _| {
+            ui.with_form::<FrmFluxos>(dono, move |form, ui| form.trocou_aba(ui));
+        });
+    }
+
+    // Saiu da aba Propostas: a comparação desliga (ela só faz sentido lá)
+    fn trocou_aba(&mut self, ui: &mut Ui) {
+        if self.tabLateral.tab_index(ui) != 2 && self.cmbComparar.item_index(ui) > 0 {
+            self.cmbComparar.set_item_index(ui, 0);
+            self.mostrar_visao(ui, false);
+        }
+    }
+
+    // A janela mudou de tamanho: o painel lateral encolhe junto (o diagrama nunca fica com
+    // menos de ~60% da largura)
+    fn redimensionou(&mut self, ui: &mut Ui) {
+        let Some(r) = ui.absolute_rect(self.form.id) else {
+            return;
+        };
+        let largura = (r.width * 0.34).clamp(250.0, 380.0) as f64;
+        if (self.pnlLateral.width(ui) - largura).abs() > 1.0 {
+            self.pnlLateral.set_width(ui, largura);
+        }
     }
 
     // O campo de QA aparece só com AURAFETCH_QA (os diálogos de nome leem dele)
@@ -110,7 +138,7 @@ impl FrmFluxos {
     // Cria um CanvasFluxos dentro do painel e liga seleção, arrasto e zoom
     fn criar_canvas(&mut self, ui: &mut Ui, pai: ComponentId, nome: &str) -> Option<ComponentId> {
         let Ok(id) = ui.create("CanvasFluxos", Some(pai)) else {
-            self.lblStatus.set_text(ui, "Não foi possível criar o diagrama (o componente CanvasFluxos não está registrado).");
+            self.avisar(ui, "Não foi possível criar o diagrama (o componente CanvasFluxos não está registrado).");
             return None;
         };
         let _ = ui.set_prop(id, "align", "client");
@@ -182,7 +210,7 @@ impl FrmFluxos {
                 self.data.projeto = None;
                 self.cmbProjeto.set_item_index(ui, -1);
                 self.com_canvas(ui, self.data.canvas, |c| c.definir(Default::default()));
-                self.lblStatus.set_text(
+                self.avisar(
                     ui,
                     "Nenhum projeto. Clique em Novo projeto (ou Recriar exemplo, na aba Importar).",
                 );
@@ -243,62 +271,85 @@ impl FrmFluxos {
         }
     }
 
-    // Novo projeto: pergunta o nome
+    // Novo projeto: pergunta o nome (no modo QA, o texto do campo de QA responde)
     pub fn btnNovoProjeto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        let qa = self.texto_qa(ui);
+        if !qa.is_empty() {
+            self.criar_projeto(ui, &qa);
+            return;
+        }
         let dono = self.form.id;
-        let sugestao = self.texto_qa(ui);
         prompt(
             ui,
             "Novo projeto",
             "Nome do projeto (ex.: Manejo Animal):",
-            &sugestao,
+            "",
             move |ui, nome| {
                 let Some(nome) = nome else { return };
-                ui.with_form::<FrmFluxos>(dono, move |form, ui| {
-                match form.db().and_then(|db| projetos::criar(&db, &nome, "")) {
-                    Ok(id) => {
-                        form.carregar_projetos(ui, Some(id));
-                        form.lblStatus.set_text(ui, format!("Projeto \"{}\" criado. Crie tabelas em Detalhes → Nova, ou importe de um banco.", nome.trim()));
-                    }
-                    Err(e) => form.erro(ui, &e),
-                }
-            });
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| form.criar_projeto(ui, &nome));
             },
         );
     }
 
-    // Renomeia o projeto atual
+    // Cria o projeto com o nome dado
+    fn criar_projeto(&mut self, ui: &mut Ui, nome: &str) {
+        match self.db().and_then(|db| projetos::criar(&db, nome, "")) {
+            Ok(id) => {
+                self.carregar_projetos(ui, Some(id));
+                self.avisar(ui,
+                    format!(
+                        "Projeto \"{}\" criado. Crie tabelas em Detalhes → Nova, ou importe de um banco.",
+                        nome.trim()
+                    ),
+                );
+            }
+            Err(e) => self.erro(ui, &e),
+        }
+    }
+
+    // Renomeia o projeto atual (no modo QA, o texto do campo de QA responde)
     pub fn btnRenomearProjeto_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         let Some(p) = self.data.projeto.as_ref().map(|p| p.projeto.clone()) else {
             return;
         };
+        let qa = self.texto_qa(ui);
+        if !qa.is_empty() {
+            self.renomear_projeto(ui, &p, &qa);
+            return;
+        }
         let dono = self.form.id;
-        let atual = {
-            let q = self.texto_qa(ui);
-            if q.is_empty() { p.nome.clone() } else { q }
-        };
         prompt(
             ui,
             "Renomear projeto",
             "Novo nome:",
-            &atual,
+            &p.nome.clone(),
             move |ui, nome| {
                 let Some(nome) = nome else { return };
                 ui.with_form::<FrmFluxos>(dono, move |form, ui| {
-                    match form
-                        .db()
-                        .and_then(|db| projetos::renomear(&db, p.id, &nome, &p.descricao))
-                    {
-                        Ok(()) => {
-                            form.data.projeto = None;
-                            form.carregar_projetos(ui, Some(p.id));
-                            form.lblStatus.set_text(ui, "Projeto renomeado.");
-                        }
-                        Err(e) => form.erro(ui, &e),
-                    }
+                    form.renomear_projeto(ui, &p, &nome)
                 });
             },
         );
+    }
+
+    // Grava o nome novo do projeto
+    fn renomear_projeto(
+        &mut self,
+        ui: &mut Ui,
+        p: &crate::modulos::fluxos::modelo::Projeto,
+        nome: &str,
+    ) {
+        match self
+            .db()
+            .and_then(|db| projetos::renomear(&db, p.id, nome, &p.descricao))
+        {
+            Ok(()) => {
+                self.data.projeto = None;
+                self.carregar_projetos(ui, Some(p.id));
+                self.avisar(ui, "Projeto renomeado.");
+            }
+            Err(e) => self.erro(ui, &e),
+        }
     }
 
     // Apaga o projeto (com confirmação)
@@ -366,6 +417,7 @@ impl FrmFluxos {
         if self.visao_atual(ui) == self.data.visao_mostrada {
             return;
         }
+        self.data.aviso = None;
         self.limpar_passo(ui);
         self.mostrar_visao(ui, true);
     }
@@ -390,7 +442,7 @@ impl FrmFluxos {
             (Some(pr), 1 | 2) => match propostas::aplicar(&p, &pr.mudancas) {
                 Ok(depois) => Some((comparar::comparar(&p, &depois, &pr.mudancas), depois)),
                 Err(e) => {
-                    self.lblStatus.set_text(
+                    self.avisar(
                         ui,
                         format!("A proposta não se aplica mais ao schema de agora: {e}"),
                     );
@@ -446,15 +498,24 @@ impl FrmFluxos {
                 }
             });
         }
-        self.lblStatus.set_text(ui, resumo);
+        let status = match self.data.aviso.take() {
+            Some(a) => format!("{a}  ·  {resumo}"),
+            None => resumo,
+        };
+        self.lblStatus.set_text(ui, status);
         if enquadrar {
             let dono = self.form.id;
             ui.poster().post(move |ui| {
                 ui.with_form::<FrmFluxos>(dono, |form, ui| {
-                    form.com_canvas(ui, form.data.canvas, |c| c.enquadrar());
-                    let vista = form.com_canvas(ui, form.data.canvas, |c| c.vista());
-                    if let Some(v) = vista {
-                        form.com_canvas(ui, form.data.canvas_depois, |c| c.definir_vista(v));
+                    // Lado a lado, o "como vai ficar" (que tem as tabelas novas) manda na vista
+                    if form.pnlDepois.visible(ui) {
+                        form.com_canvas(ui, form.data.canvas_depois, |c| c.enquadrar());
+                        let vista = form.com_canvas(ui, form.data.canvas_depois, |c| c.vista());
+                        if let Some(v) = vista {
+                            form.com_canvas(ui, form.data.canvas, |c| c.definir_vista(v));
+                        }
+                    } else {
+                        form.com_canvas(ui, form.data.canvas, |c| c.enquadrar());
                     }
                     form.zoom_mudou(ui, true);
                 });
@@ -495,7 +556,7 @@ impl FrmFluxos {
         }
         self.mostrar_visao(ui, true);
         self.gravar_layout(ui, false);
-        self.lblStatus.set_text(ui, "Layout refeito e gravado.");
+        self.avisar(ui, "Layout refeito e gravado.");
     }
 
     // Grava as posições da visão
@@ -508,7 +569,7 @@ impl FrmFluxos {
         // Na comparação, a cena mostra o "depois": não grava por cima do layout real
         if self.cmbComparar.item_index(ui) == 2 && self.data.proposta.is_some() {
             if avisar {
-                self.lblStatus.set_text(
+                self.avisar(
                     ui,
                     "Na visão sobreposta o layout não é gravado (volte para Só o atual).",
                 );
@@ -528,7 +589,7 @@ impl FrmFluxos {
             .db()
             .and_then(|db| layout::gravar(&db, p, &v.chave(), &posicoes))
         {
-            Ok(()) if avisar => self.lblStatus.set_text(
+            Ok(()) if avisar => self.avisar(
                 ui,
                 format!("Layout da visão gravado ({} posições).", posicoes.len()),
             ),
@@ -568,15 +629,21 @@ impl FrmFluxos {
         let achados = self
             .com_canvas(ui, self.data.canvas, |c| c.encontrados())
             .unwrap_or_default();
-        if !value.trim().is_empty() {
-            self.lblStatus.set_text(
-                ui,
-                format!("{} card(s) com \"{}\".", achados.len(), value.trim()),
-            );
+        let texto = value.trim();
+        if texto.is_empty() {
+            self.avisar(ui, "Busca limpa.");
+        } else if achados.is_empty() {
+            self.avisar(ui, format!("Nenhum card com \"{texto}\"."));
+        } else {
+            self.avisar(ui, format!("{} card(s) com \"{texto}\".", achados.len()));
         }
-        if let Some(primeiro) = achados.first().cloned() {
-            self.com_canvas(ui, self.data.canvas, |c| c.selecionar(Some(primeiro), true));
-        }
+        // Sem achados, o destaque da busca anterior sai
+        let primeiro = achados.first().cloned();
+        let centralizar = primeiro.is_some();
+        self.com_canvas(ui, self.data.canvas, |c| {
+            c.selecionar(primeiro, centralizar)
+        });
+        self.zoom_mudou(ui, true);
     }
 
     // Clicou num card do diagrama
@@ -739,7 +806,7 @@ impl FrmFluxos {
                 .next()
                 .unwrap_or_default()
                 .to_string();
-            self.lblStatus.set_text(ui, format!("FK para {tabela}."));
+            self.avisar(ui, format!("FK para {tabela}."));
         }
     }
 
@@ -824,8 +891,7 @@ impl FrmFluxos {
             Ok(nome) => {
                 self.abrir_projeto(ui, p.projeto.id);
                 self.mostrar_tabela(ui, &nome);
-                self.lblStatus
-                    .set_text(ui, format!("Tabela {nome} gravada."));
+                self.avisar(ui, format!("Tabela {nome} gravada."));
             }
             Err(e) => self.erro(ui, &e),
         }
@@ -899,7 +965,7 @@ impl FrmFluxos {
     ) {
         let i = self.lstAcoes.item_index(ui);
         if let Some(&id) = usize::try_from(i).ok().and_then(|i| self.data.acoes.get(i)) {
-            if self.data.roteiro != Some(Roteiro::Acao(id)) {
+            if self.data.acao != Some(id) && self.data.roteiro != Some(Roteiro::Acao(id)) {
                 self.escolher_acao(ui, id);
             }
         }
@@ -1014,7 +1080,7 @@ impl FrmFluxos {
                 self.data.acao = Some(id);
                 self.abrir_projeto(ui, p.projeto.id);
                 self.escolher_acao(ui, id);
-                self.lblStatus.set_text(ui, "Ação gravada.");
+                self.avisar(ui, "Ação gravada.");
             }
             Err(e) => self.erro(ui, &e),
         }
@@ -1054,7 +1120,8 @@ impl FrmFluxos {
             .ok()
             .and_then(|i| self.data.fluxos.get(i))
         {
-            if self.data.roteiro != Some(Roteiro::Fluxo(id)) {
+            // O mesmo fluxo já escolhido é o eco de recarregar a lista: não troca a visão
+            if self.data.fluxo != Some(id) && self.data.roteiro != Some(Roteiro::Fluxo(id)) {
                 self.iniciar_fluxo(ui, id);
             }
         }
@@ -1181,7 +1248,7 @@ impl FrmFluxos {
                 self.data.roteiro = None;
                 self.abrir_projeto(ui, p.projeto.id);
                 self.iniciar_fluxo(ui, id);
-                self.lblStatus.set_text(ui, "Fluxo gravado.");
+                self.avisar(ui, "Fluxo gravado.");
             }
             Err(e) => self.erro(ui, &e),
         }
@@ -1520,10 +1587,11 @@ impl FrmFluxos {
         _value: String,
     ) {
         if self.cmbComparar.item_index(ui) > 0 && self.data.proposta.is_none() {
-            self.lblStatus
-                .set_text(ui, "Escolha uma proposta na lista para comparar.");
+            self.avisar(ui, "Escolha uma proposta na lista para comparar.");
         }
-        self.mostrar_visao(ui, false);
+        // Na comparação, o foco antigo não esmaece a tabela nova; e tudo cabe na vista
+        self.com_canvas(ui, self.data.canvas, |c| c.selecionar(None, false));
+        self.mostrar_visao(ui, true);
     }
 
     // Aceita a proposta (confirma: aplica no schema)
@@ -1570,7 +1638,7 @@ impl FrmFluxos {
                 return Err("Escreva as mudanças em JSON, por exemplo:\n[{\"tipo\": \"novo_campo\", \"tabela\": \"animal\", \"campo\": {\"nome\": \"peso_nascer\", \"tipo\": \"numeric(6,2)\", \"nulo\": true}}]".into());
             }
             let mudancas: Vec<Mudanca> = serde_json::from_str(&texto)
-                .map_err(|e| format!("JSON das mudanças inválido: {e}."))?;
+                .map_err(|e| format!("JSON das mudanças inválido: {}", texto::erro_json(&e)))?;
             let db = self.db()?;
             let id = propostas::criar(
                 &db,
@@ -1589,8 +1657,7 @@ impl FrmFluxos {
                 self.atualizar_propostas(ui);
                 self.cmbComparar.set_item_index(ui, 1);
                 self.mostrar_visao(ui, false);
-                self.lblStatus
-                    .set_text(ui, format!("Proposta #{id} criada (pendente)."));
+                self.avisar(ui, format!("Proposta #{id} criada (pendente)."));
             }
             Err(e) => self.erro(ui, &e),
         }
@@ -1598,11 +1665,29 @@ impl FrmFluxos {
     // #endregion
 
     // #region Importar
+    // Trocou o tipo de banco: a porta padrão acompanha (se ainda era a do outro)
+    pub fn cmbTipo_change(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::ComboBox,
+        _value: String,
+    ) {
+        let mysql = self.cmbTipo.item_index(ui) == 1;
+        let porta = self.edtPorta.text(ui);
+        match (mysql, porta.trim()) {
+            (true, "5432" | "") => self.edtPorta.set_text(ui, "3306"),
+            (false, "3306" | "") => self.edtPorta.set_text(ui, "5432"),
+            _ => {}
+        }
+    }
+
     // Lê as tabelas de um banco (só leitura, em segundo plano) e grava no projeto
     pub fn btnImportar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
         let Some(projeto) = self.data.projeto.as_ref().map(|p| p.projeto.id) else {
             return self.erro(ui, "Crie ou escolha um projeto antes.");
         };
+        // O resultado da tentativa anterior sai
+        self.lblImportar.set_text(ui, "");
         use crate::modulos::banco::conexao::{Conexao, TipoBanco};
         let tipo = if self.cmbTipo.item_index(ui) == 1 {
             TipoBanco::Mysql
@@ -1613,7 +1698,10 @@ impl FrmFluxos {
             Ok(h) => h,
             Err(e) => return self.erro(ui, &e),
         };
-        let porta = self.edtPorta.text(ui).trim().parse::<u16>().unwrap_or(0);
+        let porta = match self.edtPorta.text(ui).trim().parse::<u16>() {
+            Ok(p) if p > 0 => p,
+            _ => return self.erro(ui, "A porta precisa ser um número de 1 a 65535."),
+        };
         let banco = self.edtBanco.text(ui).trim().to_string();
         if banco.is_empty() {
             return self.erro(ui, "Diga o nome do banco.");
@@ -1658,7 +1746,7 @@ impl FrmFluxos {
                     resumo.novas, resumo.atualizadas
                 );
                 self.lblImportar.set_text(ui, &texto);
-                self.lblStatus.set_text(ui, texto);
+                self.avisar(ui, texto);
                 if self
                     .data
                     .projeto
@@ -1719,7 +1807,13 @@ impl FrmFluxos {
         let exe = std::env::current_exe()
             .map(|p| p.display().to_string())
             .unwrap_or_else(|_| "aura_fetch".into());
-        let config = serde_json::json!({"mcpServers": {"aurafetch-fluxos": {"command": exe, "args": ["--mcp-fluxos"]}}});
+        let arquivo = self
+            .data
+            .banco
+            .as_ref()
+            .map(|b| b.caminho().display().to_string())
+            .unwrap_or_default();
+        let config = serde_json::json!({"mcpServers": {"aurafetch-fluxos": {"command": exe, "args": ["--mcp-fluxos", "--banco", arquivo]}}});
         self.memMcpConfig.set_text(
             ui,
             serde_json::to_string_pretty(&config).unwrap_or_default(),
@@ -1728,13 +1822,13 @@ impl FrmFluxos {
             .unwrap_or_default()
             .iter()
             .map(|r| {
-                format!(
-                    "{} · {} · {} · {}",
-                    r.quando,
-                    r.origem,
-                    r.ferramenta,
-                    r.resultado.chars().take(120).collect::<String>()
-                )
+                let resultado: String = r.resultado.chars().take(120).collect();
+                let mut linha = format!("{} · {} · {}", r.quando, r.origem, r.ferramenta);
+                if !resultado.trim().is_empty() {
+                    linha.push_str(" · ");
+                    linha.push_str(&resultado);
+                }
+                linha
             })
             .collect();
         self.lstAuditoria.set_items(ui, &linhas);
@@ -1753,7 +1847,7 @@ impl FrmFluxos {
         _sender: crate::generated::ListBox,
         value: String,
     ) {
-        self.lblStatus.set_text(ui, value);
+        self.avisar(ui, value);
     }
     // #endregion
 
@@ -1848,7 +1942,12 @@ impl FrmFluxos {
 
     // #region Confirmação e erros
     // Pergunta antes de uma ação que não se desfaz
+    // (no modo QA, "sim" no campo de QA confirma sem a caixa, que o QA não alcança)
     fn confirmar(&mut self, ui: &mut Ui, texto: &str, acao: Confirmar) {
+        if self.texto_qa(ui).trim() == "sim" {
+            self.executar(ui, acao);
+            return;
+        }
         let dono = self.form.id;
         message_dlg(
             ui,
@@ -1940,7 +2039,7 @@ impl FrmFluxos {
                     }
                     Confirmar::Exemplo => {}
                 }
-                self.lblStatus.set_text(ui, msg);
+                self.avisar(ui, msg);
             }
             Err(e) => self.erro(ui, &e),
         }
@@ -1966,6 +2065,13 @@ impl FrmFluxos {
         self.memOperacoes.set_text(ui, "");
         self.memPassos.set_text(ui, "");
         self.btnApagarTabela.set_enabled(ui, false);
+    }
+
+    // Um aviso na barra de status; a próxima atualização do diagrama o mantém na frente
+    fn avisar(&mut self, ui: &mut Ui, texto: impl Into<String>) {
+        let texto = texto.into();
+        self.lblStatus.set_text(ui, texto.as_str());
+        self.data.aviso = Some(texto);
     }
 
     // Mostra um erro ao usuário

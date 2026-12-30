@@ -220,6 +220,12 @@ pub fn conferir(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<(), S
 // O projeto como fica depois das mudanças (a base do "como vai ficar")
 pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<ProjetoCompleto, String> {
     let mut p = projeto.clone();
+    // As FKs que a proposta declara: o alvo precisa existir no fim
+    let mut fks: Vec<(usize, String, String, String)> = Vec::new();
+    let validar_campo = |c: &Campo| -> Result<(), String> {
+        tabelas::validar_nome(&c.nome, "campo")?;
+        tabelas::validar_tipo(&c.nome, &c.tipo)
+    };
     for (i, m) in mudancas.iter().enumerate() {
         let n = i + 1;
         let erro = |texto: String| format!("Mudança {n}: {texto}");
@@ -230,11 +236,31 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                 campos,
             } => {
                 tabelas::validar_nome(tabela, "tabela").map_err(erro)?;
-                if p.tabela(tabela).is_some() {
+                if p.tabelas
+                    .iter()
+                    .any(|t| t.nome.eq_ignore_ascii_case(tabela.trim()))
+                {
                     return Err(erro(format!("a tabela {tabela} já existe.")));
                 }
-                for c in campos {
-                    tabelas::validar_nome(&c.nome, "campo").map_err(erro)?;
+                if campos.is_empty() {
+                    return Err(erro(format!(
+                        "a tabela {tabela} precisa de pelo menos um campo."
+                    )));
+                }
+                for (j, c) in campos.iter().enumerate() {
+                    validar_campo(c).map_err(erro)?;
+                    if campos[..j]
+                        .iter()
+                        .any(|x| x.nome.eq_ignore_ascii_case(&c.nome))
+                    {
+                        return Err(erro(format!(
+                            "o campo {tabela}.{} aparece duas vezes.",
+                            c.nome
+                        )));
+                    }
+                    if c.e_fk() {
+                        fks.push((n, tabela.trim().into(), c.nome.clone(), c.fk_tabela.clone()));
+                    }
                 }
                 p.tabelas.push(Tabela {
                     id: 0,
@@ -253,7 +279,15 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                 }
             }
             Mudanca::NovoCampo { tabela, campo } => {
-                tabelas::validar_nome(&campo.nome, "campo").map_err(erro)?;
+                validar_campo(campo).map_err(erro)?;
+                if campo.e_fk() {
+                    fks.push((
+                        n,
+                        tabela.clone(),
+                        campo.nome.clone(),
+                        campo.fk_tabela.clone(),
+                    ));
+                }
                 let t = p
                     .tabelas
                     .iter_mut()
@@ -281,7 +315,10 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
                 campo,
                 novo,
             } => {
-                tabelas::validar_nome(&novo.nome, "campo").map_err(erro)?;
+                validar_campo(novo).map_err(erro)?;
+                if novo.e_fk() {
+                    fks.push((n, tabela.clone(), novo.nome.clone(), novo.fk_tabela.clone()));
+                }
                 let t = p
                     .tabelas
                     .iter_mut()
@@ -313,8 +350,15 @@ pub fn aplicar(projeto: &ProjetoCompleto, mudancas: &[Mudanca]) -> Result<Projet
             }
         }
     }
-    // FKs para tabelas que não existem mais deixam de ser FK (como no apagar)
     let nomes: Vec<String> = p.tabelas.iter().map(|t| t.nome.clone()).collect();
+    for (n, tabela, campo, alvo) in &fks {
+        if !nomes.contains(alvo) && nomes.contains(tabela) {
+            return Err(format!(
+                "Mudança {n}: a FK {tabela}.{campo} aponta para a tabela {alvo}, que não existe."
+            ));
+        }
+    }
+    // FKs para tabelas que não existem mais deixam de ser FK (como no apagar)
     for t in &mut p.tabelas {
         for c in &mut t.campos {
             if c.e_fk() && !nomes.contains(&c.fk_tabela) {

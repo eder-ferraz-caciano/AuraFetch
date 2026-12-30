@@ -88,7 +88,7 @@ pub struct Pedido {
 pub const FOLGA: f32 = 14.0;
 /// Penalidades do A* (em pixels equivalentes).
 const CURVA: f32 = 40.0;
-const SOBREPOSTA: f32 = 120.0;
+const SOBREPOSTA: f32 = 300.0;
 // #endregion
 
 // #region Grafo
@@ -342,6 +342,96 @@ impl Roteador {
             .unwrap_or(0.0)
     }
 }
+
+// #region Afastamento
+/// A distância entre linhas paralelas que dividiam o mesmo trecho.
+pub const PISTA: f32 = 6.0;
+
+// Afasta as linhas que ainda correm juntas: cada trecho do meio (os da porta ficam) que divide
+// a mesma reta com outro ganha uma pista própria, a `PISTA` px, se continuar sem cortar card
+pub fn afastar(rotas: &mut [Vec<(f32, f32)>], cards: &[Retangulo]) {
+    let obstaculos: Vec<Retangulo> = cards.to_vec();
+    for _ in 0..3 {
+        // (rota, índice do trecho) agrupados pela reta
+        let mut retas: HashMap<(bool, i32), Vec<(usize, usize, f32, f32)>> = HashMap::new();
+        for (r, pts) in rotas.iter().enumerate() {
+            for i in 1..pts.len().saturating_sub(2) {
+                let (k, lo, hi) = chave(pts[i], pts[i + 1]);
+                if hi - lo > 1.0 {
+                    retas.entry(k).or_default().push((r, i, lo, hi));
+                }
+            }
+        }
+        let mut mudou = false;
+        let mut chaves: Vec<(bool, i32)> = retas.keys().copied().collect();
+        chaves.sort();
+        for k in chaves {
+            let trechos = &retas[&k];
+            // Os grupos de trechos que se sobrepõem (de rotas diferentes)
+            let mut grupo: Vec<(usize, usize)> = Vec::new();
+            for (a, &(ra, ia, la, ha)) in trechos.iter().enumerate() {
+                let divide = trechos.iter().enumerate().any(|(b, &(rb, _, lb, hb))| {
+                    a != b && ra != rb && ha.min(hb) - la.max(lb) > 1.0
+                });
+                if divide && !grupo.iter().any(|g| g.0 == ra) {
+                    grupo.push((ra, ia));
+                }
+            }
+            if grupo.len() < 2 {
+                continue;
+            }
+            let n = grupo.len() as f32;
+            for (j, &(r, i)) in grupo.iter().enumerate() {
+                let desvio = (j as f32 - (n - 1.0) / 2.0) * PISTA;
+                if desvio.abs() < 0.01 {
+                    continue;
+                }
+                for d in [
+                    desvio,
+                    -desvio,
+                    desvio * 2.0,
+                    -desvio * 2.0,
+                    desvio * 3.0,
+                    -desvio * 3.0,
+                ] {
+                    if mover_trecho(&mut rotas[r], i, k.0, d, &obstaculos) {
+                        mudou = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if !mudou {
+            break;
+        }
+    }
+}
+
+// Move o trecho `i` (e as pontas dos vizinhos) `d` px na perpendicular, se nada cortar card
+fn mover_trecho(
+    pts: &mut [(f32, f32)],
+    i: usize,
+    vertical: bool,
+    d: f32,
+    obstaculos: &[Retangulo],
+) -> bool {
+    let mut novo = pts.to_vec();
+    for p in [i, i + 1] {
+        if vertical {
+            novo[p].0 += d;
+        } else {
+            novo[p].1 += d;
+        }
+    }
+    let ini = i.saturating_sub(1);
+    let fim = (i + 2).min(novo.len() - 1);
+    let livre = (ini..fim).all(|s| !obstaculos.iter().any(|o| o.cruza(novo[s], novo[s + 1])));
+    if livre {
+        pts.copy_from_slice(&novo);
+    }
+    livre
+}
+// #endregion
 
 // A moldura em volta de todos os obstáculos (com mais folga)
 fn moldura(obstaculos: &[Retangulo]) -> Option<Retangulo> {

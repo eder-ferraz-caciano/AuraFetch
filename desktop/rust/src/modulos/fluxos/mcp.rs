@@ -314,7 +314,13 @@ fn casa(chave: &Value, id: i64, nome: &str) -> bool {
 
 // Os argumentos no tipo da ferramenta
 fn argumentos<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, String> {
-    serde_json::from_value(args).map_err(|e| format!("Argumentos inválidos: {e}."))
+    serde_json::from_value(args).map_err(|e| {
+        // Vindo de um valor (não de texto), o serde não tem linha: tira o "na linha 0"
+        format!(
+            "Argumentos inválidos: {}",
+            super::texto::erro_json(&e).replace(" na linha 0, coluna 0", "")
+        )
+    })
 }
 // #endregion
 
@@ -490,10 +496,17 @@ impl ServerHandler for ServidorFluxos {
 }
 
 // Serve o MCP pelo stdio até o cliente fechar (recusa se a tela não ligou o MCP)
-pub fn servir_stdio() -> Result<(), String> {
-    let banco = Banco::abrir(&Banco::caminho_padrao()?)?;
+pub fn servir_stdio(caminho: Option<std::path::PathBuf>) -> Result<(), String> {
+    let caminho = match caminho {
+        Some(c) => c,
+        None => Banco::caminho_padrao()?,
+    };
+    let banco = Banco::abrir(&caminho)?;
     if !config::mcp_ligado(&banco.db()?)? {
-        return Err("O MCP do Fluxos está desligado. Ligue em Fluxos → MCP no AuraFetch.".into());
+        return Err(format!(
+            "O MCP do Fluxos está desligado em {}. Ligue em Fluxos → MCP no AuraFetch (e use o comando que a aba mostra).",
+            caminho.display()
+        ));
     }
     let servidor = ServidorFluxos::novo(Nucleo::novo(banco));
     let rt = tokio::runtime::Builder::new_current_thread()

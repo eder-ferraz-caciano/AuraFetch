@@ -72,9 +72,9 @@ pub struct Projeto {
 
 /// Um campo de tabela; a FK aponta para outra tabela do projeto pelo nome.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Campo {
-    #[serde(skip_deserializing)]
+    /// O id gravado (ignorado nas propostas).
     #[schemars(skip)]
     pub id: i64,
     pub nome: String,
@@ -229,7 +229,7 @@ impl ProjetoCompleto {
 // #region Propostas
 /// Uma mudança proposta no schema.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
-#[serde(tag = "tipo", rename_all = "snake_case")]
+#[serde(tag = "tipo", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Mudanca {
     /// Uma tabela nova, com os campos.
     NovaTabela {

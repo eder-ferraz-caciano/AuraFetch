@@ -680,6 +680,12 @@ pub fn rotear(cena: &mut Cena) {
             .unwrap_or_default();
         cena.ligacoes[i].pontos = pontos;
     }
+    // As que ainda correm juntas ganham pistas próprias
+    let mut rotas: Vec<Vec<(f32, f32)>> = cena.ligacoes.iter().map(|l| l.pontos.clone()).collect();
+    crate::modulos::fluxos::roteamento::afastar(&mut rotas, &retangulos);
+    for (l, r) in cena.ligacoes.iter_mut().zip(rotas) {
+        l.pontos = r;
+    }
 }
 // #endregion
 
@@ -711,6 +717,63 @@ mod testes {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn linhas_diferentes_nao_correm_juntas_no_meio_do_caminho() {
+        let p = seed::exemplo();
+        let mut visoes = vec![Visao::Misto, Visao::Tabelas, Visao::Fluxos];
+        visoes.extend(p.fluxos.iter().map(|f| Visao::Fluxo(f.id)));
+        for v in visoes {
+            let cena = montar(&p, v, &Posicoes::new()).unwrap();
+            // Os trechos do meio de cada rota (os das portas podem convergir no card)
+            let meio = |l: &Ligacao| -> Vec<((f32, f32), (f32, f32))> {
+                let n = l.pontos.len();
+                (1..n.saturating_sub(2))
+                    .map(|i| (l.pontos[i], l.pontos[i + 1]))
+                    .collect()
+            };
+            let mut juntas = 0;
+            for (i, a) in cena.ligacoes.iter().enumerate() {
+                for b in cena.ligacoes.iter().skip(i + 1) {
+                    for (a0, a1) in meio(a) {
+                        for (b0, b1) in meio(b) {
+                            let va = (a0.0 - a1.0).abs() < 0.01;
+                            let vb = (b0.0 - b1.0).abs() < 0.01;
+                            if va != vb {
+                                continue;
+                            }
+                            let (fa, fb, la, ha, lb, hb) = if va {
+                                (
+                                    a0.0,
+                                    b0.0,
+                                    a0.1.min(a1.1),
+                                    a0.1.max(a1.1),
+                                    b0.1.min(b1.1),
+                                    b0.1.max(b1.1),
+                                )
+                            } else {
+                                (
+                                    a0.1,
+                                    b0.1,
+                                    a0.0.min(a1.0),
+                                    a0.0.max(a1.0),
+                                    b0.0.min(b1.0),
+                                    b0.0.max(b1.0),
+                                )
+                            };
+                            if (fa - fb).abs() < 0.5 && ha.min(hb) - la.max(lb) > 20.0 {
+                                juntas += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            assert!(
+                juntas == 0,
+                "{v:?}: {juntas} trechos de linhas diferentes correm juntos"
+            );
         }
     }
 

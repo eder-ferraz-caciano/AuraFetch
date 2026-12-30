@@ -97,42 +97,43 @@
     "frmDocumentos.btnGerarCpf_click": 1,
     "frmDocumentos.memDocumentos_change": 2,
     "frmDocumentos.memResultado_change": 1,
-    "frmFluxos.btnAceitar_click": 1,
+    "frmFluxos.btnAceitar_click": 2,
     "frmFluxos.btnAnterior_click": 1,
-    "frmFluxos.btnApagarAcao_click": 1,
-    "frmFluxos.btnApagarFluxo_click": 1,
-    "frmFluxos.btnApagarProjeto_click": 1,
-    "frmFluxos.btnApagarTabela_click": 1,
+    "frmFluxos.btnApagarAcao_click": 2,
+    "frmFluxos.btnApagarFluxo_click": 2,
+    "frmFluxos.btnApagarProjeto_click": 2,
+    "frmFluxos.btnApagarTabela_click": 2,
     "frmFluxos.btnAtualizarLog_click": 1,
-    "frmFluxos.btnCriarProposta_click": 1,
+    "frmFluxos.btnCriarProposta_click": 2,
     "frmFluxos.btnEnquadrar_click": 1,
     "frmFluxos.btnExemplo_click": 1,
-    "frmFluxos.btnImportar_click": 1,
+    "frmFluxos.btnImportar_click": 2,
     "frmFluxos.btnLimparPasso_click": 1,
     "frmFluxos.btnNovaAcao_click": 1,
     "frmFluxos.btnNovaTabela_click": 1,
     "frmFluxos.btnNovoFluxo_click": 1,
-    "frmFluxos.btnNovoProjeto_click": 1,
-    "frmFluxos.btnOrganizar_click": 1,
+    "frmFluxos.btnNovoProjeto_click": 2,
+    "frmFluxos.btnOrganizar_click": 2,
     "frmFluxos.btnProximo_click": 1,
-    "frmFluxos.btnRecusar_click": 1,
-    "frmFluxos.btnRenomearProjeto_click": 1,
-    "frmFluxos.btnSalvarAcao_click": 1,
-    "frmFluxos.btnSalvarFluxo_click": 1,
+    "frmFluxos.btnRecusar_click": 2,
+    "frmFluxos.btnRenomearProjeto_click": 2,
+    "frmFluxos.btnSalvarAcao_click": 2,
+    "frmFluxos.btnSalvarFluxo_click": 2,
     "frmFluxos.btnSalvarLayout_click": 1,
-    "frmFluxos.btnSalvarTabela_click": 1,
+    "frmFluxos.btnSalvarTabela_click": 2,
     "frmFluxos.btnTocar_click": 1,
     "frmFluxos.chkMcp_change": 1,
-    "frmFluxos.cmbComparar_change": 1,
+    "frmFluxos.cmbComparar_change": 2,
     "frmFluxos.cmbProjeto_change": 1,
-    "frmFluxos.cmbVisao_change": 1,
-    "frmFluxos.edtBusca_change": 1,
+    "frmFluxos.cmbTipo_change": 1,
+    "frmFluxos.cmbVisao_change": 2,
+    "frmFluxos.edtBusca_change": 2,
     "frmFluxos.frmFluxos_keyDown": 1,
-    "frmFluxos.frmFluxos_show": 1,
-    "frmFluxos.lstAcoes_change": 1,
-    "frmFluxos.lstAuditoria_change": 1,
-    "frmFluxos.lstCampos_change": 1,
-    "frmFluxos.lstFluxos_change": 1,
+    "frmFluxos.frmFluxos_show": 2,
+    "frmFluxos.lstAcoes_change": 2,
+    "frmFluxos.lstAuditoria_change": 2,
+    "frmFluxos.lstCampos_change": 2,
+    "frmFluxos.lstFluxos_change": 2,
     "frmFluxos.lstPropostas_change": 1,
     "frmFluxos.tmrAnim_timer": 1,
     "frmFluxos.tmrPasso_timer": 1,
@@ -453,6 +454,7 @@
         "frmFluxos/chkMcp.on_change": "chkMcp_change",
         "frmFluxos/cmbComparar.on_change": "cmbComparar_change",
         "frmFluxos/cmbProjeto.on_change": "cmbProjeto_change",
+        "frmFluxos/cmbTipo.on_change": "cmbTipo_change",
         "frmFluxos/cmbVisao.on_change": "cmbVisao_change",
         "frmFluxos/edtBusca.on_change": "edtBusca_change",
         "frmFluxos/frmFluxos.on_key_down": "frmFluxos_keyDown",
@@ -1057,36 +1059,36 @@
           "seen": 1
         },
         "frmFluxos.btnAceitar_click": {
-          "hash": "v2:c790b6d5d3d05b64",
-          "seen": 1
+          "hash": "v2:caa755631afbb4e9",
+          "seen": 2
         },
         "frmFluxos.btnAnterior_click": {
           "hash": "v2:faabc09b54157bb6",
           "seen": 1
         },
         "frmFluxos.btnApagarAcao_click": {
-          "hash": "v2:43a766e70758120f",
-          "seen": 1
+          "hash": "v2:63a89952979daeea",
+          "seen": 2
         },
         "frmFluxos.btnApagarFluxo_click": {
-          "hash": "v2:c4d812511b98d222",
-          "seen": 1
+          "hash": "v2:649aa298e3a09c89",
+          "seen": 2
         },
         "frmFluxos.btnApagarProjeto_click": {
-          "hash": "v2:13a9b22d417543a1",
-          "seen": 1
+          "hash": "v2:84227160ecbee7f2",
+          "seen": 2
         },
         "frmFluxos.btnApagarTabela_click": {
-          "hash": "v2:6308b00a11dc8db4",
-          "seen": 1
+          "hash": "v2:f6ddeb414fd34a55",
+          "seen": 2
         },
         "frmFluxos.btnAtualizarLog_click": {
           "hash": "v2:ff80de825d2a3c3b",
           "seen": 1
         },
         "frmFluxos.btnCriarProposta_click": {
-          "hash": "v2:85f48cc52cdc61f2",
-          "seen": 1
+          "hash": "v2:59552c4de32c5ce5",
+          "seen": 2
         },
         "frmFluxos.btnEnquadrar_click": {
           "hash": "v2:c3e125c719ce5428",
@@ -1097,8 +1099,8 @@
           "seen": 1
         },
         "frmFluxos.btnImportar_click": {
-          "hash": "v2:a24ca6ce694e131a",
-          "seen": 1
+          "hash": "v2:cbf1969ce8e4184b",
+          "seen": 2
         },
         "frmFluxos.btnLimparPasso_click": {
           "hash": "v2:3afb56830d57e01b",
@@ -1117,40 +1119,40 @@
           "seen": 1
         },
         "frmFluxos.btnNovoProjeto_click": {
-          "hash": "v2:d7e0e9b0cee88eae",
-          "seen": 1
+          "hash": "v2:939340f27fb9a2ad",
+          "seen": 2
         },
         "frmFluxos.btnOrganizar_click": {
-          "hash": "v2:ce142f5f37c8040e",
-          "seen": 1
+          "hash": "v2:c9f204a3ffb18f29",
+          "seen": 2
         },
         "frmFluxos.btnProximo_click": {
           "hash": "v2:9e1c7a9f598962d5",
           "seen": 1
         },
         "frmFluxos.btnRecusar_click": {
-          "hash": "v2:3b77a924c2afc586",
-          "seen": 1
+          "hash": "v2:744ba8217755dbad",
+          "seen": 2
         },
         "frmFluxos.btnRenomearProjeto_click": {
-          "hash": "v2:b8a42f7a354a7429",
-          "seen": 1
+          "hash": "v2:0eacb67c4c4a1703",
+          "seen": 2
         },
         "frmFluxos.btnSalvarAcao_click": {
-          "hash": "v2:792bafd3cf3d2e69",
-          "seen": 1
+          "hash": "v2:65c34adf05b8eeec",
+          "seen": 2
         },
         "frmFluxos.btnSalvarFluxo_click": {
-          "hash": "v2:ff8ec613074e8a90",
-          "seen": 1
+          "hash": "v2:fe0af0b51216b481",
+          "seen": 2
         },
         "frmFluxos.btnSalvarLayout_click": {
           "hash": "v2:0b87f5e946133a13",
           "seen": 1
         },
         "frmFluxos.btnSalvarTabela_click": {
-          "hash": "v2:67dca044c90a0ac1",
-          "seen": 1
+          "hash": "v2:4fb533887451a1a8",
+          "seen": 2
         },
         "frmFluxos.btnTocar_click": {
           "hash": "v2:fd956db985fa0af5",
@@ -1161,44 +1163,48 @@
           "seen": 1
         },
         "frmFluxos.cmbComparar_change": {
-          "hash": "v2:ce3b0999a3c5647b",
-          "seen": 1
+          "hash": "v2:c24a6a1322c3306f",
+          "seen": 2
         },
         "frmFluxos.cmbProjeto_change": {
           "hash": "v2:d2f70659c425dc03",
           "seen": 1
         },
-        "frmFluxos.cmbVisao_change": {
-          "hash": "v2:a37a4ba4439c4c50",
+        "frmFluxos.cmbTipo_change": {
+          "hash": "v2:d11f29c2de043e18",
           "seen": 1
         },
+        "frmFluxos.cmbVisao_change": {
+          "hash": "v2:5700d36e0348fc75",
+          "seen": 2
+        },
         "frmFluxos.edtBusca_change": {
-          "hash": "v2:a47d2380dabed1c4",
-          "seen": 1
+          "hash": "v2:845007de6ab12411",
+          "seen": 2
         },
         "frmFluxos.frmFluxos_keyDown": {
           "hash": "v2:42b2c22f9bd3b66f",
           "seen": 1
         },
         "frmFluxos.frmFluxos_show": {
-          "hash": "v2:a2cbadc364717348",
-          "seen": 1
+          "hash": "v2:d7de9d5e5d1d095e",
+          "seen": 2
         },
         "frmFluxos.lstAcoes_change": {
-          "hash": "v2:4967581469315a99",
-          "seen": 1
+          "hash": "v2:e14590342bcaa06d",
+          "seen": 2
         },
         "frmFluxos.lstAuditoria_change": {
-          "hash": "v2:fb1b1d033c1f829e",
-          "seen": 1
+          "hash": "v2:8117bd18ad9bde72",
+          "seen": 2
         },
         "frmFluxos.lstCampos_change": {
-          "hash": "v2:60fb92188b24e755",
-          "seen": 1
+          "hash": "v2:23a12cb71b7611c5",
+          "seen": 2
         },
         "frmFluxos.lstFluxos_change": {
-          "hash": "v2:d501186a2bb7f923",
-          "seen": 1
+          "hash": "v2:9dc2f378e932af3f",
+          "seen": 2
         },
         "frmFluxos.lstPropostas_change": {
           "hash": "v2:089ec1e60074a6fd",

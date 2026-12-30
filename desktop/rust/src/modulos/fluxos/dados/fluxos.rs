@@ -5,6 +5,29 @@ use aylis::db::Db;
 use super::erro;
 use crate::modulos::fluxos::modelo::{Acao, Fluxo, Operacao, OperacaoAcao, Passo};
 
+// Recusa outro item com o mesmo nome sem diferença de maiúsculas (`id`: o próprio)
+fn nome_livre(
+    db: &Db,
+    tabela: &str,
+    o_que: &str,
+    projeto: i64,
+    nome: &str,
+    id: i64,
+) -> Result<(), String> {
+    let outro: Option<String> = db
+        .value(
+            &format!("select nome from {tabela} where projeto_id = :p and lower(nome) = lower(:n) and id <> :id"),
+            &[("p", &projeto), ("n", &nome.trim()), ("id", &id)],
+        )
+        .map_err(erro)?;
+    match outro {
+        Some(o) => Err(format!(
+            "Já existe {o_que} \"{o}\" (nomes não diferem só por maiúsculas)."
+        )),
+        None => Ok(()),
+    }
+}
+
 // #region Fluxos
 // Os fluxos do projeto, com os passos na ordem
 pub fn listar_fluxos(db: &Db, projeto: i64) -> Result<Vec<Fluxo>, String> {
@@ -46,6 +69,7 @@ pub fn criar_fluxo(db: &Db, projeto: i64, nome: &str, descricao: &str) -> Result
     if nome.trim().is_empty() {
         return Err("Dê um nome ao fluxo.".into());
     }
+    nome_livre(db, "fluxo", "o fluxo", projeto, nome, 0)?;
     db.value(
         "insert into fluxo (projeto_id, nome, descricao) values (:p, :n, :d) returning id",
         &[
@@ -63,6 +87,17 @@ pub fn salvar_fluxo(db: &Db, projeto: i64, fluxo: &Fluxo) -> Result<(), String> 
         return Err("Dê um nome ao fluxo.".into());
     }
     db.transaction(|db| -> Result<(), String> {
+        nome_livre(db, "fluxo", "o fluxo", projeto, &fluxo.nome, fluxo.id)?;
+        if let Some(i) = fluxo
+            .passos
+            .iter()
+            .position(|p| p.acao_id.is_none() && p.nome.trim().is_empty())
+        {
+            return Err(format!(
+                "O passo {} está vazio (sem ação e sem nome).",
+                i + 1
+            ));
+        }
         let n = db
             .execute(
                 "update fluxo set nome = :n, descricao = :d where id = :id and projeto_id = :p",
@@ -162,6 +197,7 @@ pub fn criar_acao(db: &Db, projeto: i64, nome: &str, descricao: &str) -> Result<
     if nome.trim().is_empty() {
         return Err("Dê um nome à ação.".into());
     }
+    nome_livre(db, "acao", "a ação", projeto, nome, 0)?;
     db.value(
         "insert into acao (projeto_id, nome, descricao) values (:p, :n, :d) returning id",
         &[
@@ -179,6 +215,13 @@ pub fn salvar_acao(db: &Db, projeto: i64, acao: &Acao) -> Result<(), String> {
         return Err("Dê um nome à ação.".into());
     }
     db.transaction(|db| -> Result<(), String> {
+        nome_livre(db, "acao", "a ação", projeto, &acao.nome, acao.id)?;
+        for (i, o) in acao.operacoes.iter().enumerate() {
+            if acao.operacoes[..i].iter().any(|x| x.tabela == o.tabela && x.campo == o.campo && x.operacao == o.operacao) {
+                let alvo = if o.campo.is_empty() { o.tabela.clone() } else { format!("{}.{}", o.tabela, o.campo) };
+                return Err(format!("A operação {} {alvo} aparece duas vezes.", o.operacao.sigla()));
+            }
+        }
         let n = db
             .execute("update acao set nome = :n, descricao = :d where id = :id and projeto_id = :p", &[("n", &acao.nome.trim()), ("d", &acao.descricao.trim()), ("id", &acao.id), ("p", &projeto)])
             .map_err(erro)?;

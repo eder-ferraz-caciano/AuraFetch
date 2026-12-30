@@ -319,3 +319,64 @@ mod testes {
         assert!(texto_para_operacoes("MERGE animal", &p).is_err());
     }
 }
+// #region Erros de JSON
+// O erro do serde em português (o MCP e a aba Propostas mostram ao usuário)
+pub fn erro_json(e: &serde_json::Error) -> String {
+    use serde_json::error::Category;
+    let onde = format!("linha {}, coluna {}", e.line(), e.column());
+    let bruto = e.to_string();
+    let msg = bruto
+        .split(" at line ")
+        .next()
+        .unwrap_or(&bruto)
+        .to_string();
+    let traduzido = match e.classify() {
+        Category::Eof => return format!("JSON incompleto (acabou na {onde})."),
+        Category::Syntax => return format!("JSON com erro de sintaxe na {onde}."),
+        Category::Io => return format!("Não deu para ler o JSON: {msg}."),
+        Category::Data => {
+            let entre_crases = |t: &str| t.split('`').nth(1).unwrap_or("").to_string();
+            let lista = |t: &str| {
+                t.split("expected one of ")
+                    .nth(1)
+                    .map(|r| r.replace('`', ""))
+                    .unwrap_or_default()
+            };
+            if msg.starts_with("unknown variant") {
+                format!(
+                    "tipo desconhecido \"{}\" (use: {})",
+                    entre_crases(&msg),
+                    lista(&msg)
+                )
+            } else if msg.starts_with("unknown field") {
+                format!(
+                    "chave desconhecida \"{}\" (aceitas: {})",
+                    entre_crases(&msg),
+                    lista(&msg)
+                )
+            } else if msg.starts_with("missing field") {
+                format!("falta a chave \"{}\"", entre_crases(&msg))
+            } else if msg.contains("expected a sequence") {
+                "esperava uma lista [ ... ]".to_string()
+            } else if msg.contains("expected struct") || msg.contains("expected a map") {
+                "esperava um objeto { ... }".to_string()
+            } else if msg.starts_with("invalid type") {
+                let veio = msg
+                    .trim_start_matches("invalid type: ")
+                    .split(',')
+                    .next()
+                    .unwrap_or("")
+                    .replace("map", "objeto")
+                    .replace("sequence", "lista")
+                    .replace("string", "texto")
+                    .replace("integer", "número")
+                    .replace("boolean", "verdadeiro/falso");
+                format!("valor de tipo errado ({veio})")
+            } else {
+                msg
+            }
+        }
+    };
+    format!("{traduzido} na {onde}.")
+}
+// #endregion
