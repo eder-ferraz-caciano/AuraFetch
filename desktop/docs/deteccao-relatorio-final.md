@@ -37,6 +37,10 @@ Branch `feat/deteccao-objetos`, commits locais (sem push) de `c902aff` a `2b3954
 | No app, até 8 análises/s, 1080p | — | ~1,5 núcleo no total (vídeo + detecção) |
 
 **Memória (VmRSS):** só o vídeo, ~240 MB; com a detecção, ~345 a 370 MB no app.
+- **App real em 30/12/2026** (commit `a82a935`, detecção ligada, 1080p sintético, ~6 análises/s): 40 pontos,
+  um por minuto. Mediana de 373 MB, entre 373 e 383, sem crescimento (−0,03 MB/min). A medição foi
+  **interrompida aos 39 minutos, a pedido, antes dos 45 previstos**. O commit seguinte (`bdf0dde`) só mudou
+  a disposição de dois botões e não foi medido.
 - **Vazamento corrigido (era ALTO):** a detecção ligada subia ~5 a 6 MB/min. A bissecção, por um soak
   sem janela (`tests/deteccao_soak.rs`), descartou o motor, o trabalhador, o decodificador, as caixas
   e os alertas. A causa era o status da detecção reescrito a cada tique com números sempre novos

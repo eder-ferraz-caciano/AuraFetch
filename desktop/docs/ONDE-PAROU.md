@@ -6,14 +6,16 @@ Atualizado em 30/12/2026. Branch `feat/deteccao-objetos`; o app fica em `desktop
 - **Tela cinza do H.265:** a emenda dos quadros perdidos roda na ponte local (`rust/src/modulos/rtsp/ponte.rs`
   e `emenda_rtp.rs`), portada do myopsee (MIT, ver `NOTICE`). A ponte sem DESCRIBE da Yoosee 38.1.45 continua.
 - **Decodificador próprio** (`gstreamer.rs`): cancela a abertura e fecha sem travar.
-- **Rodadas 1 a 3 do QA às cegas:** corrigidas (última em `a82a935`). Suíte: 295 testes, 0 falhas, com e sem
-  `--features qa`.
+- **Rodadas 1 a 3 do QA às cegas:** corrigidas (última em `a82a935`).
 - **Teste instável `player_que_some_encerra_a_sessao`:** a câmera falsa dividia o processo com o GStreamer, e o
   carregamento dos plugins segurava a criação de threads dela. Os testes de sessão agora ficam em
   `rust/tests/rtsp_sessao.rs`, sem GStreamer. Teste novo que mede tempo de RTSP vai lá.
 
-## Em andamento
-- Rodada 4 do QA às cegas e a medição de memória do app real com a detecção ligada.
+- **Rodada 4 do QA, limitada aos 9 itens da rodada 3 (decisão do Eder):** os 9 estão ok. A ordem do Tab falhou,
+  foi corrigida em `bdf0dde` e conferida na janela. Suíte desse commit: 295 testes, 0 falhas. A exploração livre
+  da tela não foi refeita nesta rodada.
+- **Memória do app real com a detecção:** 373 MB de mediana (373 a 383), sem crescimento em 39 minutos. A medição
+  foi interrompida a pedido, antes dos 45 previstos.
 
 ## Falta
 - **Câmera real:** nada disto foi testado nela. Os passos são do Eder: `h265-roteiro-ao-vivo.md` e
