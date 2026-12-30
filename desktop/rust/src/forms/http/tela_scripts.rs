@@ -143,7 +143,7 @@ impl FrmHttp {
 
     // #region Envio
     // A ponte do pm.sendRequest: opções, cookies e segredos da requisição, e a produção
-    fn ponte_scripts(&mut self, id: &str) -> script_fila::Ponte {
+    fn ponte_scripts(&mut self, ui: &mut Ui, id: &str) -> script_fila::Ponte {
         let r = modelo::achar(&self.data.banco.collection, id).and_then(|n| n.request.clone());
         let opcoes = r
             .as_ref()
@@ -167,7 +167,23 @@ impl FrmHttp {
             .filter(|(a, _)| a.e_producao())
             .map(|(a, _)| a.name);
         let permitir_alterar = self.data.scripts_prod_ok.as_deref() == Some(id);
-        script_fila::Ponte { opcoes, cookies, segredos, producao, permitir_alterar, ..Default::default() }
+        // Em produção, o envio que muda dados pergunta na barra; o script espera a resposta
+        let pergunta = producao.as_ref().map(|_| {
+            let poster = ui.poster();
+            let dono = self.form.id();
+            script_fila::Pergunta(std::sync::Arc::new(move |desc: &str| {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let texto = format!("Um script quer enviar {desc} em PRODUÇÃO. Isso pode mudar dados reais. Permitir?");
+                poster.post(move |ui| {
+                    ui.with_form::<FrmHttp>(dono, move |form, ui| {
+                        form.confirmar(ui, Acao::ScriptPergunta(tx), &texto, "Permitir");
+                    });
+                });
+                // Cancelar (ou fechar a barra) solta o tx: vale como "não"
+                rx.recv_timeout(crate::modulos::http::script::PRAZO_SCRIPT).unwrap_or(false)
+            }))
+        });
+        script_fila::Ponte { opcoes, cookies, segredos, producao, permitir_alterar, pergunta, ..Default::default() }
     }
 
     // As chamadas do pm.sendRequest: console, histórico ("via script") e cookies
@@ -220,7 +236,7 @@ impl FrmHttp {
         let ctx = script_fila::contexto(&self.data.banco, id);
         let ambiente_id = ctx.ambiente.as_ref().map(|a| a.id.clone());
         let pedido = script_fila::pedido_de(r);
-        let mut ponte = self.ponte_scripts(id);
+        let mut ponte = self.ponte_scripts(ui, id);
         let nome = modelo::achar(&self.data.banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
         self.log(ui, &format!("Scripts antes do envio: {}", itens.len()));
         self.lblStatus.set_text(ui, "Rodando os scripts de antes do envio…");
@@ -282,7 +298,7 @@ impl FrmHttp {
         let nome = modelo::achar(&self.data.banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
         self.data.resposta_scripts = Some((id.to_string(), resposta.clone()));
         let resposta = script_fila::resposta_de(resposta);
-        let mut ponte = self.ponte_scripts(id);
+        let mut ponte = self.ponte_scripts(ui, id);
         let dono = self.form.id();
         let id = id.to_string();
         ui.background(

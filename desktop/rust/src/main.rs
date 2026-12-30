@@ -10,7 +10,12 @@ fn main() -> Result<(), aylis::Error> {
     }
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
-    let fim = aura_fetch::app()?.run();
+    #[cfg(unix)]
+    aura_fetch::compartilhado::sinais::bloquear();
+    let app = aura_fetch::app()?;
+    #[cfg(unix)]
+    aura_fetch::compartilhado::sinais::vigiar(app.ui.poster());
+    let fim = app.run();
     // A última gravação da coleção corre noutra thread: termina antes de sair
     aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
     fim

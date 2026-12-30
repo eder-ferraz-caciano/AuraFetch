@@ -551,11 +551,18 @@ pub fn montar_com(
     for (k, valor) in &headers {
         faltando.extend(sem_valor(k).into_iter().chain(sem_valor(valor)));
     }
+    // O corpo de texto também (o binário não se lê como variável)
+    if r.body_type != "binary"
+        && let Ok(texto) = std::str::from_utf8(&corpo)
+    {
+        faltando.extend(sem_valor(texto));
+    }
+    faltando.sort();
     faltando.dedup();
-    // Variável que tem valor mas não se resolve: aponta para ela mesma (a -> b -> a)
+    // Variável que tem valor mas não se resolve: forma um ciclo (a -> b -> a)
     if let Some(nome) = faltando.iter().find(|n| escopo.valor(n).is_some()) {
         return Err(format!(
-            "A variável {} aponta para ela mesma (ciclo entre variáveis): troque o valor por um texto.",
+            "A variável {} forma um ciclo com outra variável (ou com ela mesma): troque um dos valores por um texto.",
             crate::compartilhado::texto::valor(&format!("{{{{{nome}}}}}"))
         ));
     }
@@ -1153,7 +1160,7 @@ mod testes {
         let e = Escopo { globais: vec![var("a", "{{b}}"), var("b", "{{a}}")], ..Default::default() };
         r.url = "http://h/{{a}}".into();
         let erro = montar_com(&r, &e, &Auth::default(), &[]).unwrap_err();
-        assert!(erro.contains("aponta para ela mesma"), "{erro}");
+        assert!(erro.contains("forma um ciclo"), "{erro}");
         r.url = "http://h/{{nada}}".into();
         assert_eq!(montar_com(&r, &e, &Auth::default(), &[]).unwrap().sem_valor, ["nada"]);
     }

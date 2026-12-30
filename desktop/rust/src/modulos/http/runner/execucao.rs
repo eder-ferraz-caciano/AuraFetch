@@ -564,7 +564,10 @@ pub(super) fn rodar_passo(
     // Scripts de antes (ligados no workspace): rodam aqui, como no envio pela tela
     let com_scripts = script_fila::ligados(banco, &pronto.id);
     if com_scripts {
-        match rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Antes, None, &mut resultado) {
+        let antes = resultado.gravacoes.len();
+        let r = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Antes, None, &mut resultado);
+        gravacoes.extend(resultado.gravacoes[antes..].iter().cloned());
+        match r {
             Err(e) => {
                 resultado.erro = Some(e);
                 return Some(resultado);
@@ -628,10 +631,13 @@ pub(super) fn rodar_passo(
         }
     }
     // Scripts de depois: os pm.test entram como asserções do passo
-    if com_scripts
-        && let Err(e) = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Depois, Some(&resposta), &mut resultado)
-    {
-        resultado.assercoes.push(ResultadoAssercao { assercao: "script de depois".into(), passou: false, detalhe: e });
+    if com_scripts {
+        let antes = resultado.gravacoes.len();
+        let r = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Depois, Some(&resposta), &mut resultado);
+        gravacoes.extend(resultado.gravacoes[antes..].iter().cloned());
+        if let Err(e) = r {
+            resultado.assercoes.push(ResultadoAssercao { assercao: "script de depois".into(), passou: false, detalhe: e });
+        }
     }
     resultado.passou = resultado.assercoes.iter().all(|a| a.passou);
     // 4xx/5xx sem "espera status": falha (como na tela da requisição), dizendo como aceitar
@@ -680,6 +686,22 @@ fn rodar_scripts_do_passo(
         &mut ponte,
     );
     script_fila::gravar(banco, id, ambiente_id.as_deref(), &feitos);
+    // O que o script gravou volta como gravação do passo (o fim do Runner grava no banco real)
+    for f in &feitos {
+        let s = &f.saida;
+        for (lista, escopo) in [(&s.ambiente, Escopo::Ambiente), (&s.globais, Escopo::Global), (&s.pasta, Escopo::Pasta), (&s.colecao, Escopo::Pasta)] {
+            for (chave, valor) in lista {
+                if let Some(valor) = valor {
+                    resultado.gravacoes.push(Gravacao { variavel: chave.clone(), valor: valor.clone(), escopo, onde: format!("script ({})", f.origem) });
+                }
+            }
+        }
+        for l in &s.logs {
+            if l.tipo != "error" && l.tipo != "warn" {
+                resultado.avisos.push(format!("[{}] console: {}", f.origem, montagem::mascarar(&l.texto, &segredos)));
+            }
+        }
+    }
     for c in &ponte.chamadas {
         resultado.avisos.push(format!("via script: {} {} {}", c.metodo, c.url, c.erro.clone().unwrap_or_else(|| c.status.to_string())));
     }

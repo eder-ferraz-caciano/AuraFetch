@@ -80,10 +80,14 @@ fn digitar(h: &mut Headless, id: aylis::prelude::ComponentId, valor: &str) {
 }
 // #endregion
 
+// Os testes deste arquivo dividem a pasta de dados: um de cada vez
+static VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 // #region Teste
 // Ligar, exemplo de antes (header) e de depois (extrair id), e o erro que não envia
 #[test]
 fn scripts_antes_e_depois() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     aura_fetch::modulos::http::script::usar_executavel(env!("CARGO_BIN_EXE_aura_fetch"));
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
@@ -210,6 +214,7 @@ fn servidor_api() -> u16 {
 // pm.sendRequest: em produção pergunta; depois envia pelo app, mascara o segredo e marca "via script"
 #[test]
 fn send_request_producao_segredo_e_prazo() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     aura_fetch::modulos::http::script::usar_executavel(env!("CARGO_BIN_EXE_aura_fetch"));
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
@@ -295,6 +300,7 @@ fn send_request_producao_segredo_e_prazo() {
 // O Runner roda os scripts: o pm.test de depois conta como asserção do passo
 #[test]
 fn runner_roda_os_scripts() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     aura_fetch::modulos::http::script::usar_executavel(env!("CARGO_BIN_EXE_aura_fetch"));
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);

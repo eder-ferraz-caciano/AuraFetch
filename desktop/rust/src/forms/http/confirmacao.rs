@@ -87,6 +87,9 @@ impl FrmHttp {
                     self.enviar_requisicao(ui);
                 }
             }
+            Acao::ScriptPergunta(tx) => {
+                let _ = tx.send(true);
+            }
             Acao::ScriptsEmProducao(id, antes) => self.repetir_scripts_em_producao(ui, id, antes),
             Acao::RodarRunnerEmProducao(dono) => {
                 if self.data.atual.as_deref() == Some(dono.as_str()) {

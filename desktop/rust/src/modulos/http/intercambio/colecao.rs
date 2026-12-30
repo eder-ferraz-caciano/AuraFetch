@@ -175,7 +175,7 @@ pub fn exportar(
 // O teste de pasta/coleção do Postman (roda depois de cada requisição): fica como comentário
 pub(super) fn comentar_teste(onde: &str, codigo: &str, avisos: &mut Vec<String>) -> String {
     avisos.push(format!(
-        "Script de teste de \"{onde}\" guardado como comentário no Runner (sem executar): o script precisa ser refeito como passos do Runner."
+        "Script de teste de \"{onde}\" também ficou como comentário no Runner; o original está na aba Scripts e roda com os scripts ligados."
     ));
     let mut texto = String::from("# Script de teste da pasta (Postman), guardado sem executar:\n");
     for linha in codigo.lines() {
@@ -262,7 +262,7 @@ pub(super) fn scripts_para_runner(
             avisos.push(if nao.is_empty() {
                 format!("Script da pasta \"{caminho}\" convertido em {} no Runner (guardado sem executar).", crate::compartilhado::texto::plural(definir.len(), "linha", "linhas"))
             } else {
-                format!("Script da pasta \"{caminho}\": {} de {} linhas convertidas; o script precisa ser refeito como passos do Runner (o resto ficou comentado e guardado, sem executar).", definir.len(), definir.len() + nao.len())
+                format!("Script da pasta \"{caminho}\": {} de {} linhas convertidas; o resto ficou comentado no Runner; o original está na aba Scripts e roda com os scripts ligados.", definir.len(), definir.len() + nao.len())
             });
         }
         // Eventos das requisições diretas: um passo por requisição, na ordem
@@ -306,7 +306,7 @@ pub(super) fn scripts_para_runner(
                     avisos.push(if nao.is_empty() {
                         format!("Script de {titulo} de \"{onde}\" convertido em passos do Runner ({}).", crate::compartilhado::texto::plural(validas.len(), "linha", "linhas"))
                     } else {
-                        format!("Script de {titulo} de \"{onde}\": {} de {} linhas convertidas; o script precisa ser refeito como passos do Runner (o resto ficou comentado, sem executar).", validas.len(), validas.len() + nao.len())
+                        format!("Script de {titulo} de \"{onde}\": {} de {} linhas convertidas; o resto ficou comentado no Runner; o original está na aba Scripts e roda com os scripts ligados.", validas.len(), validas.len() + nao.len())
                     });
                 }
             }

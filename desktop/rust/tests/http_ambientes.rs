@@ -81,10 +81,14 @@ fn digitar(h: &mut Headless, id: aylis::prelude::ComponentId, valor: &str) {
 }
 // #endregion
 
+// Os testes deste arquivo dividem a pasta de dados: um de cada vez
+static VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 // #region Teste
 // Ambiente + pasta: {{base_url}} do ambiente, bearer e header herdados da pasta
 #[test]
 fn ambiente_e_pasta_valem_no_envio() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
@@ -205,6 +209,7 @@ fn ambiente_e_pasta_valem_no_envio() {
 // Ambiente por requisição: escolher Produção mostra a faixa e o POST pede confirmação
 #[test]
 fn producao_por_requisicao_confirma() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
@@ -293,6 +298,7 @@ fn producao_por_requisicao_confirma() {
 // Formulário de variáveis: + Variável, chave/valor/descrição/secreta na grade, e o texto igual
 #[test]
 fn grade_de_variaveis() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     use aylis::prelude::{data_set, view};
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
@@ -367,6 +373,7 @@ fn grade_de_variaveis() {
 // {{ sugere as variáveis (valor e nível) e a dica da URL diz o valor de cada uma
 #[test]
 fn autocompletar_e_dica_de_variaveis() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
@@ -413,6 +420,7 @@ fn autocompletar_e_dica_de_variaveis() {
 // Runner com POST em produção: pergunta antes; Cancelar não roda
 #[test]
 fn runner_em_producao_confirma() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
@@ -457,6 +465,7 @@ fn runner_em_producao_confirma() {
 // Fechar o app logo depois de mudar: a mudança que esperava a pausa do timer é gravada
 #[test]
 fn fechar_grava_o_pendente() {
+    let _vez = VEZ.lock().unwrap_or_else(|e| e.into_inner());
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();

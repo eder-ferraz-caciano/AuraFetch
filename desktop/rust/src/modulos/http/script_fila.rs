@@ -59,6 +59,19 @@ pub struct Ponte {
     pub bloqueado: Option<String>,
     /// Os cookies mudaram com as respostas.
     pub cookies_mudaram: bool,
+    /// Pergunta ao usuário no meio do script (a tela responde): o script espera e segue de onde parou.
+    pub pergunta: Option<Pergunta>,
+}
+
+/// Pergunta "pode mudar dados em produção?" com a descrição do envio; true = permitiu.
+#[derive(Clone)]
+pub struct Pergunta(pub std::sync::Arc<dyn Fn(&str) -> bool + Send + Sync>);
+
+impl std::fmt::Debug for Pergunta {
+    // Só o nome: a função não se mostra
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pergunta")
+    }
 }
 
 impl Ponte {
@@ -70,6 +83,16 @@ impl Ponte {
             && !self.permitir_alterar
         {
             let desc = format!("{} {url_vista}", p.method);
+            // Com quem perguntar: espera a resposta e segue (sem refazer o que veio antes)
+            let permitiu = self.pergunta.as_ref().is_some_and(|q| (q.0)(&desc));
+            if permitiu {
+                self.permitir_alterar = true;
+                return self.atender(p, prazo);
+            }
+            if self.pergunta.is_some() {
+                self.chamadas.push(Chamada { metodo: p.method, url: url_vista, status: 0, erro: Some("cancelado (produção)".into()) });
+                return Err(format!("{desc} em PRODUÇÃO ({amb}) foi cancelado"));
+            }
             self.bloqueado = Some(desc.clone());
             self.chamadas.push(Chamada { metodo: p.method, url: url_vista, status: 0, erro: Some("aguardando confirmação".into()) });
             return Err(format!("{desc} muda dados em PRODUÇÃO ({amb}) e precisa de confirmação"));

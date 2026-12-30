@@ -66,10 +66,9 @@ impl FrmHttp {
             Estado::Erro(&format!("Não enviado: {erro}")),
         );
         // O motivo curto no status (a primeira frase, até 70 letras)
-        let curto: String = erro
-            .split(": ")
-            .next()
-            .unwrap_or(erro)
+        // "Script da requisição: motivo": o motivo é o que importa
+        let sem_origem = erro.strip_prefix("Script ").and_then(|r| r.split_once(": ")).map_or(erro, |(_, m)| m);
+        let curto: String = sem_origem
             .trim_end_matches('.')
             .chars()
             .take(70)

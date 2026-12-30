@@ -124,6 +124,8 @@ enum Acao {
     EnviarEmProducao(String),
     /// Deixar os scripts (da requisição; true = fase de antes) mudarem dados em produção.
     ScriptsEmProducao(String, bool),
+    /// Um script parado num envio em produção espera o sim (true) ou o não.
+    ScriptPergunta(std::sync::mpsc::Sender<bool>),
     /// Rodar o Runner (dono) com passos que mudam dados em produção.
     RodarRunnerEmProducao(String),
 }

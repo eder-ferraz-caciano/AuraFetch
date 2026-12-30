@@ -38,7 +38,7 @@ impl FrmHttp {
         self.lblRunnerAviso.set_text(
             ui,
             if antigo {
-                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), guardado sem executar: o que ficou como \"# não convertido\" precisa ser refeito como passos do Runner."
+                "⚠ Há script JavaScript antigo aqui (da pasta ou das requisições), comentado aqui; o original está na aba Scripts e roda com os scripts ligados."
             } else {
                 ""
             },
@@ -280,7 +280,8 @@ impl FrmHttp {
         if !texto.lines().any(|l| l.trim_start().to_lowercase().starts_with("passo ")) {
             let nomes = runner::nomes_de_requisicoes(&self.data.banco, &dono);
             if !nomes.is_empty() {
-                self.log(ui, &format!("Runner sem passos: rodando as {} requisições da pasta, na ordem.", nomes.len()));
+                self.log(ui, &format!("Runner sem passos: rodando as {} requisições da pasta, na ordem, sem parar nas falhas (como o Postman).", nomes.len()));
+                texto.push_str("\ncontinuar");
                 for n in nomes {
                     texto.push_str(&format!("\npasso {n}"));
                 }

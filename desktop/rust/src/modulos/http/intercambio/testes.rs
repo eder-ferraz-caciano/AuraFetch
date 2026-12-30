@@ -187,7 +187,7 @@ fn scripts_viram_passos_do_runner() {
         crate::modulos::http::runner::analisar(&runner)
     );
     let avisos = i.avisos.join("\n");
-    assert!(avisos.contains("Script de teste de \"Login\": 2 de 3 linhas convertidas; o script precisa ser refeito como passos do Runner"), "{avisos}");
+    assert!(avisos.contains("Script de teste de \"Login\": 2 de 3 linhas convertidas; o resto ficou comentado no Runner"), "{avisos}");
     // O texto original continua guardado na requisição (sem executar)
     let login = &i.workspaces[0].children.as_ref().unwrap()[0];
     assert!(
@@ -298,11 +298,11 @@ fn postman_avisa_o_que_fica_de_fora() {
         "{avisos}"
     );
     assert!(
-        avisos.contains("Script de teste de \"C\" guardado como comentário no Runner"),
+        avisos.contains("Script de teste de \"C\" também ficou como comentário no Runner"),
         "{avisos}"
     );
     assert!(
-        avisos.contains("Script de teste de \"C / Pasta A / Digest\": 0 de 1 linhas convertidas; o script precisa ser refeito como passos do Runner"),
+        avisos.contains("Script de teste de \"C / Pasta A / Digest\": 0 de 1 linhas convertidas; o resto ficou comentado no Runner"),
         "{avisos}"
     );
     // Workspace JSON com auth hawk: Nenhuma com aviso
