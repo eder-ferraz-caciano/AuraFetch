@@ -7,6 +7,7 @@ pub mod fluxos;
 pub mod geradores;
 pub mod http;
 pub mod ingest;
+pub mod mcp;
 pub mod rede;
 pub mod rtsp;
 pub mod texto;

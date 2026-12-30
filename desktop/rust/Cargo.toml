@@ -68,6 +68,8 @@ rust_xlsxwriter = "0.107.0"
 rmcp = { version = "=3.17.1", default-features = false, features = ["server", "macros", "transport-io"] }
 tokio = { version = "1", features = ["rt", "io-std", "io-util", "macros", "sync"] }
 schemars = "1"
+# NFKC para comparar nomes sem homóglifos (já vinha pelo rmcp; MIT/Apache-2.0)
+unicode-normalization = "0.1"
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,

@@ -2635,6 +2635,67 @@
                         "text": ""
                       }
                     ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabAssistente",
+                    "caption": "Assistente",
+                    "children": [
+                      {
+                        "class": "CheckBox",
+                        "name": "chkMcp",
+                        "text": "Permitir que um assistente de IA leia a coleção (MCP)",
+                        "checked": false,
+                        "on_change": "chkMcp_change",
+                        "align": "top",
+                        "height": 36,
+                        "margins": [
+                          8,
+                          8,
+                          8,
+                          0
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblMcpInfo",
+                        "align": "top",
+                        "wrap": true,
+                        "margins": [
+                          8,
+                          4,
+                          8,
+                          4
+                        ],
+                        "text": "Desligado. Ligado, o assistente lê workspaces, requisições, ambientes e histórico, com os segredos ocultos, e só PROPÕE envios: cada proposta aparece aqui para você confirmar, e em produção ele nem propõe. Configure no cliente MCP: {\"command\": \"aura_fetch\", \"args\": [\"--mcp\"]} (só stdio, sem porta)."
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblMcpRegistroTitulo",
+                        "align": "top",
+                        "margins": [
+                          8,
+                          8,
+                          8,
+                          0
+                        ],
+                        "text": "Registro de auditoria (as últimas 50 chamadas)",
+                        "font_weight": "bold",
+                        "height": 24
+                      },
+                      {
+                        "class": "Memo",
+                        "name": "memMcpRegistro",
+                        "align": "client",
+                        "read_only": true,
+                        "margins": [
+                          8,
+                          4,
+                          8,
+                          8
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -2914,6 +2975,14 @@
         "class": "DataSource",
         "name": "dsVarPasta",
         "data_set": "cdsVarPasta"
+      },
+      {
+        "class": "Timer",
+        "name": "tmrMcp",
+        "interval": 2000,
+        "enabled": true,
+        "run_hidden": true,
+        "on_timer": "tmrMcp_timer"
       }
     ]
   }

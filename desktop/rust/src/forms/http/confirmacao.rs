@@ -19,6 +19,10 @@ impl FrmHttp {
         if matches!(self.data.confirmar, Some(Acao::EnviarEmProducao(_)) | Some(Acao::ScriptsEmProducao(..))) {
             self.lblStatus.set_text(ui, "Cancelado: nada foi enviado.");
         }
+        if let Some(Acao::PropostaMcp(id, _)) = &self.data.confirmar {
+            let id = id.clone();
+            self.recusar_proposta(&id);
+        }
         self.data.confirmar = None;
         self.pnlConfirma.set_visible(ui, false);
     }
@@ -94,6 +98,7 @@ impl FrmHttp {
             Acao::ScriptPergunta(tx) => {
                 let _ = tx.send(true);
             }
+            Acao::PropostaMcp(id, requisicao) => self.aceitar_proposta(ui, id, requisicao),
             Acao::ScriptsEmProducao(id, antes) => self.repetir_scripts_em_producao(ui, id, antes),
             Acao::RodarRunnerEmProducao(dono) => {
                 if self.data.atual.as_deref() == Some(dono.as_str()) {

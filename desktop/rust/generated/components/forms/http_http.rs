@@ -252,6 +252,11 @@ pub struct FrmHttp {
     pub lblResumoHistoricoTitulo: Label,
     pub lblResumoHistorico: Label,
     pub lblResumoAmbiente: Label,
+    pub tabAssistente: TabItem,
+    pub chkMcp: CheckBox,
+    pub lblMcpInfo: Label,
+    pub lblMcpRegistroTitulo: Label,
+    pub memMcpRegistro: Memo,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
     pub dlgBaixar: SaveDialog,
@@ -288,6 +293,7 @@ pub struct FrmHttp {
     pub cdsVarPastaDescricao: Field,
     pub cdsVarPastaSecreto: Field,
     pub dsVarPasta: DataSource,
+    pub tmrMcp: Timer,
     pub data: super::http_http::Data,
 }
 
@@ -544,6 +550,11 @@ pub struct FrmHttpComponents {
     pub lblResumoHistoricoTitulo: Label,
     pub lblResumoHistorico: Label,
     pub lblResumoAmbiente: Label,
+    pub tabAssistente: TabItem,
+    pub chkMcp: CheckBox,
+    pub lblMcpInfo: Label,
+    pub lblMcpRegistroTitulo: Label,
+    pub memMcpRegistro: Memo,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
     pub dlgBaixar: SaveDialog,
@@ -580,6 +591,7 @@ pub struct FrmHttpComponents {
     pub cdsVarPastaDescricao: Field,
     pub cdsVarPastaSecreto: Field,
     pub dsVarPasta: DataSource,
+    pub tmrMcp: Timer,
 }
 
 impl std::ops::Deref for FrmHttp {
@@ -845,6 +857,11 @@ impl FrmHttp {
             lblResumoHistoricoTitulo: Label { id: handles::resolve(ui, root, "lblResumoHistoricoTitulo", "Label", &mut problems) },
             lblResumoHistorico: Label { id: handles::resolve(ui, root, "lblResumoHistorico", "Label", &mut problems) },
             lblResumoAmbiente: Label { id: handles::resolve(ui, root, "lblResumoAmbiente", "Label", &mut problems) },
+            tabAssistente: TabItem { id: handles::resolve(ui, root, "tabAssistente", "TabItem", &mut problems) },
+            chkMcp: CheckBox { id: handles::resolve(ui, root, "chkMcp", "CheckBox", &mut problems) },
+            lblMcpInfo: Label { id: handles::resolve(ui, root, "lblMcpInfo", "Label", &mut problems) },
+            lblMcpRegistroTitulo: Label { id: handles::resolve(ui, root, "lblMcpRegistroTitulo", "Label", &mut problems) },
+            memMcpRegistro: Memo { id: handles::resolve(ui, root, "memMcpRegistro", "Memo", &mut problems) },
             tmrRunner: Timer { id: handles::resolve(ui, root, "tmrRunner", "Timer", &mut problems) },
             dlgRelatorio: SaveDialog { id: handles::resolve(ui, root, "dlgRelatorio", "SaveDialog", &mut problems) },
             dlgBaixar: SaveDialog { id: handles::resolve(ui, root, "dlgBaixar", "SaveDialog", &mut problems) },
@@ -881,6 +898,7 @@ impl FrmHttp {
             cdsVarPastaDescricao: Field { id: handles::resolve(ui, root, "cdsVarPastaDescricao", "Field", &mut problems) },
             cdsVarPastaSecreto: Field { id: handles::resolve(ui, root, "cdsVarPastaSecreto", "Field", &mut problems) },
             dsVarPasta: DataSource { id: handles::resolve(ui, root, "dsVarPasta", "DataSource", &mut problems) },
+            tmrMcp: Timer { id: handles::resolve(ui, root, "tmrMcp", "Timer", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -1136,6 +1154,11 @@ impl FrmHttp {
             lblResumoHistoricoTitulo: instance.lblResumoHistoricoTitulo,
             lblResumoHistorico: instance.lblResumoHistorico,
             lblResumoAmbiente: instance.lblResumoAmbiente,
+            tabAssistente: instance.tabAssistente,
+            chkMcp: instance.chkMcp,
+            lblMcpInfo: instance.lblMcpInfo,
+            lblMcpRegistroTitulo: instance.lblMcpRegistroTitulo,
+            memMcpRegistro: instance.memMcpRegistro,
             tmrRunner: instance.tmrRunner,
             dlgRelatorio: instance.dlgRelatorio,
             dlgBaixar: instance.dlgBaixar,
@@ -1172,6 +1195,7 @@ impl FrmHttp {
             cdsVarPastaDescricao: instance.cdsVarPastaDescricao,
             cdsVarPastaSecreto: instance.cdsVarPastaSecreto,
             dsVarPasta: instance.dsVarPasta,
+            tmrMcp: instance.tmrMcp,
         }));
         Ok(Box::new(instance))
     }
@@ -1288,6 +1312,7 @@ impl FrmHttp {
             "chkProducao" => Some(self.chkProducao),
             "chkVarTextoAmbiente" => Some(self.chkVarTextoAmbiente),
             "chkVarTextoGlobais" => Some(self.chkVarTextoGlobais),
+            "chkMcp" => Some(self.chkMcp),
             _ => None,
         }
     }
@@ -1581,6 +1606,8 @@ impl FrmHttp {
             "lblResumoHistoricoTitulo" => Some(self.lblResumoHistoricoTitulo),
             "lblResumoHistorico" => Some(self.lblResumoHistorico),
             "lblResumoAmbiente" => Some(self.lblResumoAmbiente),
+            "lblMcpInfo" => Some(self.lblMcpInfo),
+            "lblMcpRegistroTitulo" => Some(self.lblMcpRegistroTitulo),
             _ => None,
         }
     }
@@ -1609,6 +1636,7 @@ impl FrmHttp {
             "memHeadersResposta" => Some(self.memHeadersResposta),
             "memConsole" => Some(self.memConsole),
             "memCookies" => Some(self.memCookies),
+            "memMcpRegistro" => Some(self.memMcpRegistro),
             _ => None,
         }
     }
@@ -1807,6 +1835,7 @@ impl FrmHttp {
             "tabCookies" => Some(self.tabCookies),
             "tabRunnerWorkspace" => Some(self.tabRunnerWorkspace),
             "tabResumo" => Some(self.tabResumo),
+            "tabAssistente" => Some(self.tabAssistente),
             _ => None,
         }
     }
@@ -1824,6 +1853,7 @@ impl FrmHttp {
             "tmrRunner" => Some(self.tmrRunner),
             "tmrBaixar" => Some(self.tmrBaixar),
             "tmrRepetir" => Some(self.tmrRepetir),
+            "tmrMcp" => Some(self.tmrMcp),
             _ => None,
         }
     }

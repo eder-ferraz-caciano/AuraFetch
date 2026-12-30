@@ -205,6 +205,7 @@
     "frmHttp.cdsVarPasta_afterPost": 1,
     "frmHttp.cdsVarPasta_afterScroll": 1,
     "frmHttp.chkCookies_change": 1,
+    "frmHttp.chkMcp_change": 1,
     "frmHttp.chkProducao_change": 1,
     "frmHttp.chkRedirecionar_change": 1,
     "frmHttp.chkTlsInseguro_change": 1,
@@ -296,6 +297,7 @@
     "frmHttp.tabResposta_change": 1,
     "frmHttp.tmrBaixar_timer": 1,
     "frmHttp.tmrGravar_timer": 1,
+    "frmHttp.tmrMcp_timer": 1,
     "frmHttp.tmrRepetir_timer": 1,
     "frmHttp.tmrRunner_timer": 5,
     "frmHttp.tmrWs_timer": 3,
@@ -631,6 +633,7 @@
         "frmHttp/cdsVarPasta.after_post": "cdsVarPasta_afterPost",
         "frmHttp/cdsVarPasta.after_scroll": "cdsVarPasta_afterScroll",
         "frmHttp/chkCookies.on_change": "chkCookies_change",
+        "frmHttp/chkMcp.on_change": "chkMcp_change",
         "frmHttp/chkProducao.on_change": "chkProducao_change",
         "frmHttp/chkRedirecionar.on_change": "chkRedirecionar_change",
         "frmHttp/chkTlsInseguro.on_change": "chkTlsInseguro_change",
@@ -722,6 +725,7 @@
         "frmHttp/tabResposta.on_change": "tabResposta_change",
         "frmHttp/tmrBaixar.on_timer": "tmrBaixar_timer",
         "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
+        "frmHttp/tmrMcp.on_timer": "tmrMcp_timer",
         "frmHttp/tmrRepetir.on_timer": "tmrRepetir_timer",
         "frmHttp/tmrRunner.on_timer": "tmrRunner_timer",
         "frmHttp/tmrWs.on_timer": "tmrWs_timer",
@@ -1682,6 +1686,10 @@
           "hash": "v2:552b83dfbeb0ebf1",
           "seen": 1
         },
+        "frmHttp.chkMcp_change": {
+          "hash": "v2:2ae6bdacce4e5c3e",
+          "seen": 1
+        },
         "frmHttp.chkProducao_change": {
           "hash": "v2:97e924f3731ec73d",
           "seen": 1
@@ -2044,6 +2052,10 @@
         },
         "frmHttp.tmrGravar_timer": {
           "hash": "v2:b004da631dc80695",
+          "seen": 1
+        },
+        "frmHttp.tmrMcp_timer": {
+          "hash": "v2:2b234e5ed41245c4",
           "seen": 1
         },
         "frmHttp.tmrRepetir_timer": {
@@ -2877,6 +2889,8 @@
     "lblLegendaProposta",
     "lblMaxRedir",
     "lblMcp",
+    "lblMcpInfo",
+    "lblMcpRegistroTitulo",
     "lblNomeTabela",
     "lblNovaProposta",
     "lblOrigem",
@@ -2973,6 +2987,7 @@
     "memIndices",
     "memLote",
     "memMcpConfig",
+    "memMcpRegistro",
     "memNovaProposta",
     "memNovo",
     "memOcorrencias",
@@ -3158,6 +3173,7 @@
     "svgPrevia",
     "tabAcoes",
     "tabAmbientes",
+    "tabAssistente",
     "tabAuth",
     "tabAuthPasta",
     "tabBody",
@@ -3219,6 +3235,7 @@
     "tmrGravar",
     "tmrJanela",
     "tmrLeitura",
+    "tmrMcp",
     "tmrPasso",
     "tmrProgresso",
     "tmrRepetir",

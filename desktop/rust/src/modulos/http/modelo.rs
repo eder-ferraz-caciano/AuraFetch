@@ -47,8 +47,9 @@ impl Ambiente {
     // É produção? A marca vence; sem ela, o nome decide
     pub fn e_producao(&self) -> bool {
         self.production.unwrap_or_else(|| {
-            let n = self.name.to_lowercase();
-            n.contains("prod") || n == "prd"
+            // Sem invisíveis nem homóglifos: "prd" + U+200B e "prоd" cirílico ainda são produção
+            let n = crate::compartilhado::confusos::dobrar(&self.name).replace(char::is_whitespace, "");
+            n.contains("prod") || n.contains("prd") || n.contains("produ")
         })
     }
 }

@@ -571,6 +571,7 @@ dependencies = [
  "tiktoken-rs",
  "tokio",
  "tungstenite 0.28.0",
+ "unicode-normalization",
  "ureq 2.12.1",
  "ureq 3.6.1",
  "url",
