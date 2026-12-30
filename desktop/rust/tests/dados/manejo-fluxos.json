@@ -2544,8 +2544,8 @@
  ],
  "fluxos": [
   {
-   "nome": "Compra / IATF?",
-   "descricao": "(A CONFIRMAR: o nome original era Compra / ATF; ATF não aparece no manejo, só IATF.) Compra completa: ordem de compra, conclusão, entrada PEPS no estoque, custo médio, conta a pagar e patrimônio",
+   "nome": "Compra / IATF",
+   "descricao": "Compra completa: ordem de compra, conclusão, entrada PEPS no estoque, custo médio, conta a pagar e patrimônio",
    "passos": [
     {
      "nome": "Criar ordem de compra",

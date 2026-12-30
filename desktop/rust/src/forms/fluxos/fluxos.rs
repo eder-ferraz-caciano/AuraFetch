@@ -1319,7 +1319,7 @@ impl FrmFluxos {
             })
             .collect();
         self.ir_para(ui, None);
-        // A descrição do fluxo (com avisos como "A CONFIRMAR") aparece no status
+        // A descrição do fluxo aparece no status
         if !f.descricao.trim().is_empty() {
             self.avisar(ui, format!("{}: {}", f.nome, f.descricao.trim()));
         }

@@ -76,7 +76,7 @@ atualiza).
 ### Caso real: "Manejo Animal"
 O projeto do `manejo-animais`: as 45 migrações aplicadas num PostgreSQL descartável (tmpfs, sem
 fsync, só 127.0.0.1, senha aleatória, removido no fim), lido pelo catálogo — 41 tabelas — e o
-JSON com 4 áreas (Cadastros, Estoque, Financeiro, Manejo), 41 ações e 12 fluxos (Compra / IATF? (nome a confirmar),
+JSON com 4 áreas (Cadastros, Estoque, Financeiro, Manejo), 41 ações e 12 fluxos (Compra / IATF,
 Trato, Remédio, Estoque, Ordem de compra, Precificação, Rateio, Fechamento mensal, Venda de
 animais, Reprodução IATF, Leite, Rebanho). Teste: `rust/tests/fluxos_manejo.rs`.
 
