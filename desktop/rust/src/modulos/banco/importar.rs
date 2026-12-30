@@ -2966,9 +2966,15 @@ fn tokens(sql: &str, mysql: bool) -> Result<Vec<Pedaco>, String> {
                 ch.to_ascii_uppercase()
             )));
             i = fim;
-        } else if ch.is_alphanumeric() || ch == '_' {
+        } else if ch.is_alphanumeric() || ch == '_' || (!ch.is_ascii() && !ch.is_whitespace()) {
             let inicio = i;
-            while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '$') {
+            // (o Postgres aceita sem aspas qualquer letra fora do ASCII, emoji inclusive)
+            while i < c.len()
+                && (c[i].is_alphanumeric()
+                    || c[i] == '_'
+                    || c[i] == '$'
+                    || (!c[i].is_ascii() && !c[i].is_whitespace()))
+            {
                 i += 1;
             }
             saida.push(Pedaco::Palavra(c[inicio..i].iter().collect()));
@@ -3115,6 +3121,14 @@ mod testes {
             "CREATE TABLE {c1} (id serial PRIMARY KEY);\nCREATE TABLE f (r int REFERENCES {c1}(id));\n"
         );
         assert!(importar(&sql, "ok2").is_ok());
+    }
+
+    // QA r21: o nome com emoji sem aspas, que o Postgres aceita, importa
+    #[test]
+    fn nome_unicode_sem_aspas() {
+        let i = importar("CREATE TABLE café☕ (id int, 🚀x int);\n", "u").expect("importa");
+        assert_eq!(i.diagrama.tabelas[0].nome, "café☕");
+        assert_eq!(i.diagrama.tabelas[0].colunas[1].nome, "🚀x");
     }
 
     // Gerador r18: COMMENT ON e DO $$ dizem que é Postgres (a barra no texto não é escape)

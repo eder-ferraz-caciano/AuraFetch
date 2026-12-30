@@ -2518,11 +2518,27 @@ impl Contexto<'_> {
             // MySQL é a hora de cada gravação
             if dialeto == Dialeto::Mysql
                 && tirar_casts(padrao).trim().eq_ignore_ascii_case("'now'")
-                && matches!(&convertido, Ok(Some(p)) if p.starts_with("CURRENT_TIMESTAMP"))
+                && let Ok(Some(p)) = &convertido
+                && let Some(vira) = [
+                    "CURRENT_TIMESTAMP",
+                    "(CURRENT_DATE)",
+                    "CURRENT_DATE",
+                    "(CURRENT_TIME)",
+                    "CURRENT_TIME",
+                ]
+                .iter()
+                .find(|v| p.starts_with(*v))
             {
+                let quando = if vira.contains("DATE") {
+                    "o dia"
+                } else {
+                    "a hora"
+                };
                 self.perdas.borrow_mut().insert(format!(
-                    "{}.{}: o DEFAULT 'now' (que o Postgres fixa na criação da tabela) vira CURRENT_TIMESTAMP, a hora de cada gravação",
-                    tabela.nome, c.nome
+                    "{}.{}: o DEFAULT 'now' (que o Postgres fixa na criação da tabela) vira {}, {quando} de cada gravação",
+                    tabela.nome,
+                    c.nome,
+                    vira.trim_matches(['(', ')'])
                 ));
             }
             match convertido {
@@ -4935,8 +4951,20 @@ mod testes {
             padrao: "'now'::timestamp without time zone".into(),
             ..Default::default()
         });
+        d.tabelas[0].colunas.push(Coluna {
+            nome: "dia".into(),
+            tipo: "date".into(),
+            nulo: true,
+            padrao: "'now'::date".into(),
+            ..Default::default()
+        });
         let my = gerar(&d, Dialeto::Mysql);
         assert!(my.contains("hoje") && my.contains("sem default"), "{my}");
+        assert!(
+            my.contains("dia: o DEFAULT 'now'")
+                && my.contains("vira CURRENT_DATE, o dia de cada gravação"),
+            "{my}"
+        );
         assert!(
             my.contains("DEFAULT CURRENT_TIMESTAMP") && my.contains("a hora de cada gravação"),
             "{my}"
