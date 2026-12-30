@@ -125,6 +125,7 @@ fn enviar_para(
     } else {
         crate::compartilhado::tls::config_ureq()
     };
+    let proxy_digitado = pedido.opcoes.proxy.as_deref().map(str::trim).filter(|p| !p.is_empty());
     let proxy = match pedido.opcoes.proxy.as_deref().map(str::trim) {
         Some(p) if !p.is_empty() => Some(ler_proxy(p)?),
         _ => ureq3::Proxy::try_from_env(),
@@ -165,6 +166,11 @@ fn enviar_para(
         // Qualquer erro depois do Cancelar é o próprio Cancelar (socket fechado)
         match resultado {
             Err(_) if cancelar.load(Ordering::SeqCst) => Err(CANCELADO.into()),
+            // Com proxy digitado, a falha de conexão é com o proxy
+            Err(e) if e.starts_with("Sem conexão") && proxy_digitado.is_some() => Err(format!(
+                "O proxy {} não aceitou a conexão ({e}).",
+                crate::compartilhado::texto::valor(proxy_digitado.unwrap_or_default())
+            )),
             r => r,
         }
     })
@@ -246,11 +252,14 @@ fn enviar_com(
         url = novo.to_string();
     };
     let status = resposta.status().as_u16();
-    let status_texto = resposta
+    let mut status_texto = resposta
         .status()
         .canonical_reason()
         .unwrap_or("")
         .to_string();
+    if seguir && saltos >= maximo && (300..400).contains(&status) && resposta.headers().contains_key("location") {
+        status_texto = format!("{status_texto} (parou no máximo de {maximo} redirecionamentos)");
+    }
     let headers: Vec<(String, String)> = resposta
         .headers()
         .iter()
@@ -295,10 +304,7 @@ fn enviar_com(
     loop {
         let lidos = leitor.read(&mut pedaco).map_err(|e| {
             if e.kind() == std::io::ErrorKind::TimedOut {
-                return format!(
-                    "Sem resposta em {} s (prazo da requisição).",
-                    prazo.as_secs()
-                );
+                return format!("Sem resposta em {} (prazo da requisição).", segundos(prazo));
             }
             format!(
                 "A resposta foi interrompida: {}",
@@ -363,7 +369,7 @@ fn ler_proxy(texto: &str) -> Result<ureq3::Proxy, String> {
     let minusculo = com_esquema.to_ascii_lowercase();
     if !(minusculo.starts_with("http://") || minusculo.starts_with("https://")) {
         return Err(format!(
-            "Proxy {} não suportado: use http://host:porta (SOCKS não é suportado).",
+            "Proxy {} não suportado: use http:// ou https://host:porta (SOCKS e outros esquemas não são suportados).",
             crate::compartilhado::texto::valor(texto)
         ));
     }
@@ -502,15 +508,22 @@ pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
 // #endregion
 
 // #region Auxiliares
+// O prazo em segundos, com a fração quando há (1500 ms → "1,5 s")
+fn segundos(prazo: Duration) -> String {
+    let ms = prazo.as_millis();
+    if ms % 1000 == 0 {
+        format!("{} s", ms / 1000)
+    } else {
+        format!("{:.1} s", ms as f64 / 1000.0).replace('.', ",")
+    }
+}
+
 // Falha de rede em português (sem a URL: uma URL de 120 KB virava a mensagem)
 fn erro_envio(e: &ureq3::Error, prazo: Duration) -> String {
     use ureq3::Error as E;
     let texto = crate::compartilhado::texto::encurtar(&texto_do_erro(e), 300);
     let prazo_esgotado = || {
-        format!(
-            "Sem resposta em {} s (prazo da requisição).",
-            prazo.as_secs()
-        )
+        format!("Sem resposta em {} (prazo da requisição).", segundos(prazo))
     };
     let rede = || crate::compartilhado::rede::erro_pt(&texto);
     if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {

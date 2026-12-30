@@ -43,6 +43,8 @@ pub(super) fn mostrar_auth_em(ui: &mut Ui, c: ControlesAuth, a: &Auth, dica: &st
     c.rotulo1.set_text(ui, um.unwrap_or(""));
     c.rotulo2.set_text(ui, dois.unwrap_or(""));
     c.campo1.set_text(ui, valor1);
+    // Token é segredo: fica mascarado como a senha
+    c.campo1.set_password(ui, matches!(a.tipo.as_str(), "bearer" | "oauth2"));
     c.campo2.set_text(ui, valor2);
     c.onde.set_visible(ui, a.tipo == "apikey");
     c.onde.set_item_index(

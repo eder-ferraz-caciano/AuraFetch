@@ -260,6 +260,12 @@ pub fn montar_com(
             "A URL está vazia: digite o endereço, como https://api.exemplo.com/users.".into(),
         );
     }
+    // Só a query (?q=1) sem endereço: a URL está vazia
+    if url.starts_with('?') || url.starts_with('#') {
+        return Err(
+            "A URL está vazia: digite o endereço, como https://api.exemplo.com/users.".into(),
+        );
+    }
     if !url.contains("://") {
         return Err(if url.starts_with("{{") {
             // Só o nome da variável ({{x}}), não o resto da URL
@@ -432,7 +438,7 @@ fn aplicar_auth(
             if !texto(&auth.api_key_key).is_empty() && !texto(&auth.api_key_value).is_empty() =>
         {
             let (chave, valor) = (v(&texto(&auth.api_key_key)), v(&texto(&auth.api_key_value)));
-            if auth.api_key_in.as_deref() == Some("header") {
+            if auth.api_key_in.as_deref() != Some("query") {
                 definir(headers, &chave, &valor);
             } else {
                 juntar_query(
@@ -463,6 +469,14 @@ pub fn avisos(r: &Requisicao, pedido: &Pedido) -> Vec<String> {
             e.line(),
             e.column()
         ));
+    }
+    for p in r.params.iter().filter(|p| p.enabled && !p.key.trim().is_empty()) {
+        if p.value.trim().is_empty() {
+            lista.push(format!(
+                "O parâmetro de caminho :{} está vazio: o trecho dele sai vazio na URL.",
+                p.key.trim()
+            ));
+        }
     }
     for h in r.headers.iter().filter(|h| h.enabled) {
         if !h.key.trim().is_empty() && h.value.trim().is_empty() {
@@ -857,6 +871,26 @@ mod testes {
     }
 
     // JSON inválido e header sem ":" avisam (sem impedir o envio)
+    #[test]
+    fn api_key_sem_lugar_vai_no_header_e_url_so_com_query() {
+        let mut r = Requisicao::default();
+        r.method = "GET".into();
+        r.url = "http://h/x".into();
+        let auth = Auth {
+            tipo: "apikey".into(),
+            api_key_key: Some("x-api-key".into()),
+            api_key_value: Some("k".into()),
+            api_key_in: None,
+            ..Default::default()
+        };
+        let p = montar_com(&r, &Escopo::default(), &auth, &[]).unwrap();
+        assert!(p.headers.iter().any(|(k, v)| k == "x-api-key" && v == "k"));
+        assert_eq!(p.url, "http://h/x");
+        r.url = "?q=1".into();
+        let erro = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(erro.starts_with("A URL está vazia"), "{erro}");
+    }
+
     #[test]
     fn avisos_de_json_invalido_e_header_sem_dois_pontos() {
         let mut r = Requisicao::default();

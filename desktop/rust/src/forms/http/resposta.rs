@@ -6,7 +6,15 @@ use super::*;
 impl FrmHttp {
     // Mostra status, corpo (ou imagem) e headers
     pub(super) fn mostrar_resposta(&mut self, ui: &mut Ui, resposta: Resposta) {
-        self.lblStatus.set_text(ui, exibicao::status(&resposta));
+        // Teste falhando aparece no status, não só no console e na aba Testes
+        let falhou = match (&self.data.testes, &self.data.atual) {
+            (Some((id, titulo, linhas)), Some(atual)) if id == atual && linhas.contains('✖') => {
+                format!(" · ✖ {titulo}")
+            }
+            _ => String::new(),
+        };
+        self.lblStatus
+            .set_text(ui, format!("{}{falhou}", exibicao::status(&resposta)));
         let imagem = resposta.tipo == "image";
         self.estResposta.set_visible(ui, false);
         self.imgResposta.set_visible(ui, imagem);

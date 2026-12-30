@@ -99,14 +99,10 @@ impl FrmHttp {
             return;
         };
         let (texto, sintaxe) = match montagem::montar(&self.data.banco, &id, &r) {
-            Ok(p) => match self.cmbCodigo.item_index(ui) {
-                1 => (intercambio::para_fetch(&p), "javascript"),
-                2 => (intercambio::para_python(&p), "python"),
-                3 => (intercambio::para_axios(&p), "javascript"),
-                4 => (intercambio::para_go(&p), "go"),
-                5 => (intercambio::para_reqwest(&p), "rust"),
-                _ => (intercambio::para_curl(&p), "shell"),
-            },
+            Ok(p) => {
+                let fonte = intercambio::fonte(&r, &montagem::escopo(&self.data.banco, &id));
+                intercambio::codigo(self.cmbCodigo.item_index(ui), &p, &fonte)
+            }
             Err(erro) => (format!("# {erro}"), "shell"),
         };
         crate::compartilhado::realce::sintaxe_segura(

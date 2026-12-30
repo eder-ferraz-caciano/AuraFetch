@@ -402,3 +402,53 @@ fn react_ida_e_volta() {
     assert!(importar("{").is_err());
     assert!(importar("[]").is_err());
 }
+
+// Snippets com arquivo: form-data com campos e arquivos de verdade, corpo binário pelo caminho
+#[test]
+fn snippets_com_arquivo() {
+    let p = Pedido {
+        metodo: "POST".into(),
+        url: "http://127.0.0.1/eco".into(),
+        headers: vec![
+            ("Content-Type".into(), "multipart/form-data; boundary=x".into()),
+            ("X-A".into(), "1".into()),
+        ],
+        corpo: vec![0xff, 0x00],
+        sem_valor: vec![],
+        opcoes: Default::default(),
+        cookies: None,
+    };
+    let form = Fonte::Multipart(vec![
+        ("nome".into(), Campo::Texto("Ana".into())),
+        ("foto".into(), Campo::Arquivo("/tmp/a b.png".into(), "a b.png".into())),
+        ("foto".into(), Campo::Arquivo("/tmp/c.png".into(), "c.png".into())),
+    ]);
+    let (curl, _) = codigo(0, &p, &form);
+    assert!(curl.contains("--form-string 'nome=Ana'"), "{curl}");
+    assert!(curl.contains("--form 'foto=@\"/tmp/a b.png\"'"), "{curl}");
+    assert!(!curl.contains("boundary"), "{curl}");
+    for lingua in 1..=5 {
+        let (t, _) = codigo(lingua, &p, &form);
+        assert!(t.contains("/tmp/c.png") && t.contains("Ana"), "{lingua}: {t}");
+        assert!(!t.contains("boundary=x"), "{lingua}: {t}");
+    }
+    let (go, _) = codigo(4, &p, &form);
+    assert!(go.contains("multipart.NewWriter") && go.contains("FormDataContentType"));
+    let (py, _) = codigo(2, &p, &form);
+    assert!(py.contains("files=arquivos"), "{py}");
+
+    let bin = Fonte::Arquivo("/tmp/dados.bin".into());
+    let (go, _) = codigo(4, &p, &bin);
+    assert!(go.contains("os.Open(\"/tmp/dados.bin\")") && !go.contains("// corpo"), "{go}");
+    let (axios, _) = codigo(3, &p, &bin);
+    assert!(axios.contains("import fs from \"node:fs\"") && axios.contains("/tmp/dados.bin"));
+    let (curl, _) = codigo(0, &p, &bin);
+    assert!(curl.contains("--data-binary '@/tmp/dados.bin'"), "{curl}");
+}
+
+// cURL com -k liga o TLS inseguro da requisição
+#[test]
+fn curl_k_vira_tls_inseguro() {
+    let r = de_curl("curl -k https://127.0.0.1/x").unwrap();
+    assert_eq!(r.options.insecure_tls, Some(true));
+}

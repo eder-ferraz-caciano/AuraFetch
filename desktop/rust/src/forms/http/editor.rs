@@ -69,6 +69,7 @@ impl FrmHttp {
         self.mostrar_corpo(ui, r);
         self.mostrar_opcoes(ui, &r.options);
         self.mostrar_testes(ui, r);
+        self.mostrar_botao_baixar(ui);
         self.aviso(ui, "");
         self.modo_ws(ui, r.method == "WS");
     }
@@ -129,7 +130,7 @@ impl FrmHttp {
             "form-data" => (
                 pares::escrever_form(&r.form_data),
                 "",
-                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo (o botão Arquivo… acrescenta). Repita a chave para vários arquivos. # desliga a linha.",
+                "Uma linha por campo: chave = valor, ou arquivo = @/caminho/do/arquivo (o botão Escolher… acrescenta). Repita a chave para vários arquivos. # desliga a linha.",
                 true,
             ),
             "text" => (

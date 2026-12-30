@@ -90,7 +90,7 @@ pub fn para_axios(p: &Pedido) -> String {
     if !p.corpo.is_empty() {
         match std::str::from_utf8(&p.corpo) {
             Ok(texto) => s.push_str(&format!(",\n  data: {}", Value::String(texto.to_string()))),
-            Err(_) => s.push_str(",\n  data: fs.readFileSync(\"arquivo\") // corpo binário"),
+            Err(_) => s.push_str(",\n  data: undefined // corpo binário: use fs.readFileSync no arquivo"),
         }
     }
     s.push_str("\n});\nconsole.log(resposta.status, resposta.data);");
@@ -104,7 +104,7 @@ pub fn para_go(p: &Pedido) -> String {
     } else {
         match std::str::from_utf8(&p.corpo) {
             Ok(texto) => format!("strings.NewReader({})", py(texto)),
-            Err(_) => "arquivo // corpo binário: os.Open(\"arquivo\")".to_string(),
+            Err(_) => "nil /* corpo binário: abra o arquivo com os.Open */".to_string(),
         }
     };
     let mut s = format!(

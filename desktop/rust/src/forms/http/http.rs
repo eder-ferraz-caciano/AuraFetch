@@ -750,6 +750,17 @@ impl FrmHttp {
 
     // Abre o diálogo para salvar a resposta, com a extensão do tipo
     pub fn btnSalvarResposta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.resposta.is_none() {
+            return;
+        }
+        // No modo QA, pelo campo de caminho
+        match self.caminho_qa(ui) {
+            Some(Some(caminho)) => {
+                return self.dlgSalvarResposta_select(ui, self.dlgSalvarResposta, vec![caminho]);
+            }
+            Some(None) => return,
+            None => {}
+        }
         let Some(r) = self.data.resposta.as_ref() else {
             return;
         };
@@ -1138,8 +1149,17 @@ impl FrmHttp {
 
     // Baixar para arquivo (ou cancelar o download em andamento); no modo QA, pelo campo de caminho
     pub fn btnBaixar_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
-        if self.data.download.is_some() {
-            return self.cancelar_download(ui);
+        if let Some(d) = self.data.download.as_ref() {
+            // Cancelar só na requisição do download; noutra, avisa qual está baixando
+            if self.data.atual.as_deref() == Some(d.requisicao.as_str()) {
+                return self.cancelar_download(ui);
+            }
+            let nome = modelo::achar(&self.data.banco.collection, &d.requisicao)
+                .map_or(String::new(), |n| n.name.clone());
+            return self.aviso(
+                ui,
+                &format!("⚠ \"{nome}\" ainda está baixando: espere ou cancele nela."),
+            );
         }
         match self.caminho_qa(ui) {
             Some(Some(caminho)) => return self.baixar_para(ui, caminho),

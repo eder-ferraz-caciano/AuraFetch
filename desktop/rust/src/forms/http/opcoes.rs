@@ -15,6 +15,8 @@ pub struct Download {
     pub progresso: Arc<envio::Progresso>,
     pub cancelar: Arc<AtomicBool>,
     pub destino: String,
+    /// A requisição do download (o botão só vira Cancelar nela).
+    pub requisicao: String,
 }
 
 impl FrmHttp {
@@ -33,6 +35,26 @@ impl FrmHttp {
         self.chkCookies.set_checked(ui, o.cookies.unwrap_or(true));
         self.edtProxy
             .set_text(ui, o.proxy.clone().unwrap_or_default());
+    }
+
+    // Antes de enviar: o que foi digitado nos números sem Enter também vale
+    pub(super) fn confirmar_numeros(&mut self, ui: &mut Ui) {
+        let ler = |ui: &Ui, id| {
+            ui.get::<aylis::prelude::NumberBox>(id)
+                .and_then(|n| n.edit.text.trim().replace(',', ".").parse::<f64>().ok())
+        };
+        if let Some(ms) = ler(ui, self.nbxTimeout.id()) {
+            let ms = ms.clamp(0.0, 600_000.0);
+            self.nbxTimeout.set_value(ui, ms);
+            let valor = (ms > 0.0).then(|| ms.round() as u64);
+            self.alterar_opcoes(ui, |o| o.timeout_ms = valor);
+        }
+        if let Some(max) = ler(ui, self.nbxMaxRedir.id()) {
+            let max = max.clamp(0.0, 50.0).round();
+            self.nbxMaxRedir.set_value(ui, max);
+            let valor = max as u32;
+            self.alterar_opcoes(ui, |o| o.max_redirects = (valor != 5).then_some(valor));
+        }
     }
 
     // Muda as opções da requisição aberta e agenda a gravação
@@ -127,6 +149,9 @@ impl FrmHttp {
                                 .map(|s| format!(" (vale {s} s)"))
                                 .unwrap_or_default();
                             form.log(ui, &format!("✔ Token recebido{validade}."));
+                            if form.data.atual.as_deref() == Some(id.as_str()) {
+                                form.aviso(ui, &format!("✔ Token recebido{validade}."));
+                            }
                             crate::compartilhado::avisos::sucesso(
                                 ui,
                                 "Token obtido",
@@ -135,6 +160,9 @@ impl FrmHttp {
                         }
                         Err(erro) => {
                             form.log(ui, &format!("✖ Token: {erro}"));
+                            if form.data.atual.as_deref() == Some(id.as_str()) {
+                                form.aviso(ui, &format!("✖ Token: {erro}"));
+                            }
                             crate::compartilhado::avisos::erro(ui, "Não obteve o token", &erro);
                         }
                     }
@@ -184,6 +212,7 @@ impl FrmHttp {
         if self.data.download.is_some() {
             return self.cancelar_download(ui);
         }
+        self.confirmar_numeros(ui);
         let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned())
         else {
             return;
@@ -206,11 +235,13 @@ impl FrmHttp {
         let arquivo = match std::fs::File::create(&destino) {
             Ok(a) => a,
             Err(e) => {
-                return crate::compartilhado::avisos::erro(
-                    ui,
-                    "Não criou o arquivo",
-                    &crate::compartilhado::rede::erro_pt(&e.to_string()),
+                let erro = format!(
+                    "Não criou {destino}: {}",
+                    crate::compartilhado::rede::erro_pt(&e.to_string())
                 );
+                self.aviso(ui, &format!("✖ {erro}"));
+                self.lblStatus.set_text(ui, format!("✖ {erro}"));
+                return crate::compartilhado::avisos::erro(ui, "Não baixou", &erro);
             }
         };
         let progresso = Arc::new(envio::Progresso::default());
@@ -219,7 +250,9 @@ impl FrmHttp {
             progresso: progresso.clone(),
             cancelar: cancelar.clone(),
             destino: destino.clone(),
+            requisicao: id.clone(),
         });
+        self.lblStatus.set_text(ui, "Baixando…");
         self.btnBaixar.set_text(ui, "Cancelar");
         self.tmrBaixar.set_enabled(ui, true);
         self.log(
@@ -254,29 +287,45 @@ impl FrmHttp {
         };
         self.tmrBaixar.set_enabled(ui, false);
         self.btnBaixar.set_text(ui, "Baixar…");
+        let aqui = self.data.atual.as_deref() == Some(id);
         let baixados = d.progresso.baixados.load(Ordering::Relaxed);
         match resultado {
             Ok(resposta) => {
                 self.guardar_cookies(id, &resposta);
+                // Só o status e o tamanho do download (o tempo do envio anterior não entra)
                 let texto = format!(
-                    "{} · {} gravados em {}",
-                    exibicao::status(&resposta),
+                    "✔ {} · {} gravados em {}",
+                    resposta.status,
                     tamanho(baixados),
                     d.destino
                 );
                 self.log(ui, &format!("◀ {texto}"));
-                self.lblStatus.set_text(ui, texto);
+                if aqui {
+                    self.lblStatus.set_text(ui, texto);
+                }
                 crate::compartilhado::avisos::sucesso(ui, "Download concluído", &d.destino);
             }
             Err(erro) => {
                 // O arquivo parcial não fica parecendo completo
                 let _ = std::fs::remove_file(&d.destino);
                 self.log(ui, &format!("✖ Download: {erro}"));
-                self.lblStatus.set_text(ui, format!("✖ Download: {erro}"));
+                if aqui {
+                    self.lblStatus.set_text(ui, format!("✖ Download: {erro}"));
+                }
                 crate::compartilhado::avisos::erro(ui, "Download interrompido", &erro);
             }
         }
         self.agendar_gravacao(ui);
+    }
+
+    // O botão Baixar na requisição aberta: Cancelar só na do download em andamento
+    pub(super) fn mostrar_botao_baixar(&self, ui: &mut Ui) {
+        let nesta = self
+            .data
+            .download
+            .as_ref()
+            .is_some_and(|d| self.data.atual.as_deref() == Some(d.requisicao.as_str()));
+        self.btnBaixar.set_text(ui, if nesta { "Cancelar" } else { "Baixar…" });
     }
 
     // Liga o sinal de cancelar o download
@@ -293,6 +342,9 @@ impl FrmHttp {
             self.tmrBaixar.set_enabled(ui, false);
             return;
         };
+        if self.data.atual.as_deref() != Some(d.requisicao.as_str()) {
+            return;
+        }
         let baixados = d.progresso.baixados.load(Ordering::Relaxed);
         let total = d.progresso.total.load(Ordering::Relaxed);
         let texto = if total > 0 {

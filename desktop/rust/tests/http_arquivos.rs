@@ -493,7 +493,7 @@ fn proxy_socks_e_recusado() {
     r.options.proxy = Some("socks5://127.0.0.1:1080".into());
     let pedido = montar_com(&r, &Escopo::default(), &r.auth, &[]).unwrap();
     let erro = envio::enviar(&pedido, Duration::from_secs(5)).unwrap_err();
-    assert!(erro.contains("SOCKS não é suportado"), "{erro}");
+    assert!(erro.contains("SOCKS e outros esquemas não são suportados"), "{erro}");
 }
 
 #[test]

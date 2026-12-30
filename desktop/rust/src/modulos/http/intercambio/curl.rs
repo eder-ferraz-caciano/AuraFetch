@@ -27,6 +27,8 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
         };
         match p.as_str() {
             "-X" | "--request" => r.method = valor(&p)?.to_uppercase(),
+            // -k: aceitar certificado inválido vira a opção TLS inseguro da requisição
+            "-k" | "--insecure" => r.options.insecure_tls = Some(true),
             "-H" | "--header" => {
                 let h = valor(&p)?;
                 let (k, v) = h.split_once(':').unwrap_or((&h, ""));

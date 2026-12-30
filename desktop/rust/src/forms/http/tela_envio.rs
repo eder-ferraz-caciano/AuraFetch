@@ -207,6 +207,10 @@ impl FrmHttp {
         if r.method == "WS" || (self.data.ws.is_some() && self.ws_aberto()) {
             return self.alternar_ws(ui, id, r);
         }
+        self.confirmar_numeros(ui);
+        let Some(r) = self.requisicao_atual().cloned() else {
+            return;
+        };
         // Os "definir" da aba Testes rodam antes de montar (pré-requisição)
         let testes = match runner::ler_testes(r.test_script.as_deref().unwrap_or("")) {
             Ok(t) => t,
