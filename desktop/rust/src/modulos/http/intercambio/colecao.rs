@@ -26,10 +26,49 @@ pub fn importar(texto: &str) -> Result<Importado, String> {
             tinha = true;
         }
     }
+    // Arquivo do disco no corpo: o caminho vindo de fora não é usado (o usuário escolhe de novo)
+    let mut arquivos = Vec::new();
+    for w in &mut i.workspaces {
+        tirar_caminhos(w, &mut arquivos);
+    }
+    if !arquivos.is_empty() {
+        i.avisos.push(format!(
+            "{} no corpo veio com caminho do disco e ficou sem arquivo: escolha de novo antes de enviar ({}).",
+            crate::compartilhado::texto::plural(arquivos.len(), "arquivo", "arquivos"),
+            arquivos.join(", ")
+        ));
+    }
+    if !i.globais.is_empty() {
+        let nomes: Vec<&str> = i.globais.iter().map(|v| v.key.as_str()).collect();
+        i.avisos.push(format!("Variáveis globais do arquivo (valem em todos os workspaces): {}.", nomes.join(", ")));
+    }
     if tinha {
         i.avisos.push("Os scripts do arquivo vieram desligados: leia o que eles fazem antes de ligar (podem enviar variáveis para outros endereços).".into());
     }
     Ok(i)
+}
+
+// Apaga os caminhos de arquivo (binary e form-data) da árvore, guardando os nomes
+fn tirar_caminhos(no: &mut No, nomes: &mut Vec<String>) {
+    if let Some(r) = no.request.as_mut() {
+        if let Some(a) = r.binary_file.as_mut()
+            && !a.path.is_empty()
+        {
+            nomes.push(a.name.clone());
+            a.path.clear();
+        }
+        for c in &mut r.form_data {
+            if let Some(a) = c.file_info.as_mut()
+                && !a.path.is_empty()
+            {
+                nomes.push(a.name.clone());
+                a.path.clear();
+            }
+        }
+    }
+    for f in no.children.as_deref_mut().unwrap_or(&mut []) {
+        tirar_caminhos(f, nomes);
+    }
 }
 
 // Lê o arquivo no formato que ele for (AuraFetch, Postman, Insomnia, OpenAPI)

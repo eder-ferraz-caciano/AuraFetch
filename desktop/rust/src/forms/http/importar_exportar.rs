@@ -105,6 +105,9 @@ impl FrmHttp {
             }
             Err(erro) => (format!("# {erro}"), "shell"),
         };
+        // Na tela, os segredos vão mascarados (como no resto do app)
+        let segredos = montagem::segredos_do_envio(&self.data.banco, &id, &r);
+        let texto = montagem::mascarar(&texto, &segredos);
         crate::compartilhado::realce::sintaxe_segura(
             ui,
             self.memCodigoGerado.id(),

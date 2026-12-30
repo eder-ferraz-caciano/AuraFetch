@@ -491,3 +491,16 @@ fn import_nunca_liga_scripts() {
     assert_eq!(i.workspaces[0].workspace_config.as_ref().and_then(|c| c.scripts_enabled), None);
     assert!(i.avisos.iter().any(|a| a.contains("vieram desligados")), "{:?}", i.avisos);
 }
+
+#[test]
+fn import_tira_caminho_de_arquivo() {
+    let mut r = modelo::nova_requisicao("Sobe");
+    r.request.as_mut().unwrap().binary_file = Some(ArquivoEscolhido { name: "segredo.txt".into(), path: "/home/x/segredo.txt".into() });
+    let mut w = modelo::novo_workspace("W");
+    w.children = Some(vec![r]);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let i = importar(&exportar(&banco, None, true).unwrap()).unwrap();
+    let r = &i.workspaces[0].children.as_ref().unwrap()[0];
+    assert_eq!(r.request.as_ref().unwrap().binary_file.as_ref().unwrap().path, "");
+    assert!(i.avisos.iter().any(|a| a.contains("segredo.txt")), "{:?}", i.avisos);
+}

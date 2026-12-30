@@ -164,9 +164,26 @@ impl FrmHttp {
     // Move o nó arrastado; a recusa vira aviso e nada muda
     fn soltar_no(&mut self, ui: &mut Ui, arrastado: &str, alvo: &str, fracao: f32) {
         let (posicao, _) = self.posicao_de(alvo, fracao);
+        // Scripts que estavam desligados não passam a rodar só por mudar de workspace
+        let banco = &self.data.banco;
+        let ws = |id: &str| modelo::caminho(&banco.collection, id).first().map(|n| n.id.clone());
+        if ws(arrastado) != ws(alvo)
+            && modelo::achar(&banco.collection, arrastado).is_some_and(tem_script)
+            && !crate::modulos::http::script_fila::ligados(banco, arrastado)
+            && crate::modulos::http::script_fila::ligados(banco, alvo)
+        {
+            self.redesenhar_arvore(ui);
+            self.aviso_colecao(
+                ui,
+                "⚠ Este item tem scripts e vem de um workspace com scripts desligados: leia os scripts e ligue-os no workspace de origem antes de mover para um com scripts ligados.",
+            );
+            return;
+        }
         match modelo::mover(&mut self.data.banco.collection, arrastado, alvo, posicao) {
             Ok(()) => {
                 self.redesenhar_arvore(ui);
+                // Ligado/desligado agora é o do workspace novo
+                self.mostrar_chave_scripts(ui);
                 self.agendar_gravacao(ui);
             }
             Err(erro) => {
@@ -278,4 +295,12 @@ impl FrmHttp {
         }
     }
     // #endregion
+}
+
+// O nó (ou algo dentro dele) tem script de antes ou de depois?
+fn tem_script(no: &No) -> bool {
+    let cheio = |t: &Option<String>| t.as_deref().is_some_and(|t| !t.trim().is_empty());
+    no.request.as_ref().is_some_and(|r| cheio(&r.pre_request_script) || cheio(&r.post_response_script))
+        || no.folder_config.as_ref().is_some_and(|c| cheio(&c.pre_request_script) || cheio(&c.post_response_script))
+        || no.children.as_deref().unwrap_or(&[]).iter().any(tem_script)
 }
