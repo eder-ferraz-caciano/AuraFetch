@@ -940,13 +940,28 @@ const PRELUDIO: &str = r#"
     if (Array.isArray(hs)) { for (const x of hs) { if (x && x.key !== undefined && !x.disabled) h[x.key] = String(x.value); } }
     else { for (const k of Object.keys(hs)) h[k] = String(hs[k]); }
     let body = o.body;
+    // Content-Type automático como no Postman (se o script não pôs um)
+    const temTipo = () => Object.keys(h).some((k) => k.toLowerCase() === 'content-type');
+    const tipo = (t) => { if (!temTipo()) h['Content-Type'] = t; };
     if (body != null && typeof body === 'object') {
-      if (body.mode === 'raw') body = body.raw;
-      else if (body.mode === 'urlencoded') body = (body.urlencoded || []).filter((x) => !x.disabled).map((x) => encodeURIComponent(x.key) + '=' + encodeURIComponent(x.value)).join('&');
-      else body = JSON.stringify(body);
+      if (body.mode === 'raw') {
+        const lang = body.options && body.options.raw && body.options.raw.language;
+        if (lang === 'json') tipo('application/json');
+        else if (lang === 'xml') tipo('application/xml');
+        else tipo('text/plain');
+        body = body.raw;
+      } else if (body.mode === 'urlencoded') {
+        tipo('application/x-www-form-urlencoded');
+        body = (body.urlencoded || []).filter((x) => !x.disabled).map((x) => encodeURIComponent(x.key) + '=' + encodeURIComponent(x.value)).join('&');
+      } else if (body.mode === 'file' || body.mode === 'formdata') {
+        const e = new Error('o corpo ' + body.mode + ' (arquivos) não vai pelo pm.sendRequest: use raw ou urlencoded'); e.name = 'ErroDeEnvio'; throw e;
+      } else {
+        tipo('application/json');
+        body = JSON.stringify(body);
+      }
     }
     const r = JSON.parse(__af_enviar(JSON.stringify({ url: String(url || ''), method: String(o.method || 'GET'), headers: h, body: body == null ? '' : String(body) })));
-    if (r.erro) { const e = new Error(r.erro); e.name = 'ErroDeEnvio'; throw e; }
+    if (r.erro) { const e = new Error(String(r.erro || 'falha no envio')); e.name = 'ErroDeEnvio'; throw e; }
     return respostaDe(r.ok);
   };
   const sendRequest = (req, cb) => {
@@ -1104,6 +1119,17 @@ mod testes {
         assert_eq!(s.erro, None);
         let s = executar(&entrada("if (typeof process !== 'undefined' || typeof XMLHttpRequest !== 'undefined') throw new Error('vazou');"));
         assert_eq!(s.erro, None);
+    }
+
+    #[test]
+    fn send_request_poe_content_type() {
+        let transporte: Transporte = Box::new(move |p| {
+            let ct = p.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-type")).map(|(_, v)| v.clone()).unwrap_or_default();
+            Ok(RespostaJs { code: 200, body: ct, ..Default::default() })
+        });
+        let s = executar_com(&entrada("const r = await pm.sendRequest({ url: 'http://h/x', method: 'POST', body: { mode: 'urlencoded', urlencoded: [{ key: 'a', value: '1' }] } });\npm.test('ct', () => pm.expect(r.text()).to.equal('application/x-www-form-urlencoded'));\nconst j = await pm.sendRequest({ url: 'http://h/x', method: 'POST', body: { mode: 'raw', raw: '{}', options: { raw: { language: 'json' } } } });\npm.test('json', () => pm.expect(j.text()).to.equal('application/json'));"), transporte);
+        assert_eq!(s.erro, None);
+        assert!(s.testes.iter().all(|t| t.ok), "{:?}", s.testes);
     }
 
     #[test]

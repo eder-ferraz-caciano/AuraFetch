@@ -96,7 +96,8 @@ pub fn ambiente_efetivo(banco: &Banco, id: &str) -> Option<(Ambiente, OrigemAmbi
 
 // O método muda dados (pede confirmação em produção)?
 pub fn metodo_altera(metodo: &str) -> bool {
-    matches!(metodo.to_uppercase().as_str(), "POST" | "PUT" | "PATCH" | "DELETE")
+    // Só os seguros passam (GET, HEAD, OPTIONS, TRACE); qualquer outro (PURGE, MOVE...) pode mudar dados
+    !matches!(metodo.trim().to_uppercase().as_str(), "GET" | "HEAD" | "OPTIONS" | "TRACE")
 }
 
 /// Uma variável que o nó enxerga: o valor (secreta: mascarado) e de onde vem.
