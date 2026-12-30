@@ -16,6 +16,24 @@ pub const AUTHS_SUPORTADAS: [&str; 6] = ["inherit", "none", "bearer", "basic", "
 
 // Lê um arquivo de coleção: o JSON do AuraFetch (React ou desktop) ou do Postman
 pub fn importar(texto: &str) -> Result<Importado, String> {
+    let mut i = importar_bruto(texto)?;
+    // Scripts vindos de arquivo nunca chegam ligados: o usuário liga depois de ler
+    let mut tinha = false;
+    for w in &mut i.workspaces {
+        if let Some(c) = w.workspace_config.as_mut()
+            && c.scripts_enabled.take() == Some(true)
+        {
+            tinha = true;
+        }
+    }
+    if tinha {
+        i.avisos.push("Os scripts do arquivo vieram desligados: leia o que eles fazem antes de ligar (podem enviar variáveis para outros endereços).".into());
+    }
+    Ok(i)
+}
+
+// Lê o arquivo no formato que ele for (AuraFetch, Postman, Insomnia, OpenAPI)
+fn importar_bruto(texto: &str) -> Result<Importado, String> {
     // Editores no Windows salvam com BOM: não faz parte do JSON
     let texto = texto.strip_prefix('\u{feff}').unwrap_or(texto);
     let valor: Value = match serde_json::from_str(texto) {

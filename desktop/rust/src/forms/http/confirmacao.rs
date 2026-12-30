@@ -15,6 +15,10 @@ impl FrmHttp {
 
     // Esconde a barra e esquece o pedido
     pub(super) fn fechar_confirmacao(&mut self, ui: &mut Ui) {
+        // Envio em produção recusado: o status diz isso (e não o do envio anterior)
+        if matches!(self.data.confirmar, Some(Acao::EnviarEmProducao(_)) | Some(Acao::ScriptsEmProducao(..))) {
+            self.lblStatus.set_text(ui, "Cancelado: nada foi enviado.");
+        }
         self.data.confirmar = None;
         self.pnlConfirma.set_visible(ui, false);
     }

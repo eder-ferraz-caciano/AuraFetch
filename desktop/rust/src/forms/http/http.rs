@@ -323,6 +323,10 @@ impl FrmHttp {
     // Muda a URL
     pub fn edtUrl_change(&mut self, ui: &mut Ui, _sender: crate::generated::Edit, value: String) {
         if self.alterar(|r| troca(&mut r.url, value.clone())) {
+            // O erro do envio anterior não vale mais para a URL nova
+            if self.lblAviso.text(ui).starts_with('✖') {
+                self.aviso(ui, "");
+            }
             self.agendar_gravacao(ui);
         }
         self.atualizar_dica_url(ui);

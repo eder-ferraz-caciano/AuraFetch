@@ -576,6 +576,18 @@ pub(super) fn rodar_passo(
             Ok(None) => {}
         }
     }
+    // A aba Testes da requisição vale também no Runner (como no Postman)
+    let testes_req = match ler_testes(requisicao.test_script.as_deref().unwrap_or("")) {
+        Ok(t) => t,
+        Err(e) => {
+            resultado.erro = Some(format!("Testes da requisição: {}", e.join(" ")));
+            return Some(resultado);
+        }
+    };
+    for g in definir_antes(&testes_req, banco, &pronto.id) {
+        resultado.gravacoes.push(g.clone());
+        gravacoes.push(g);
+    }
     if requisicao.method.eq_ignore_ascii_case("WS") {
         resultado.erro = Some("o Runner não roda WebSocket".into());
         return Some(resultado);
@@ -630,6 +642,18 @@ pub(super) fn rodar_passo(
             )),
         }
     }
+    if !testes_req.assercoes.is_empty() || !testes_req.extracoes.is_empty() {
+        let t = testar_resposta(&testes_req, &resposta, banco, &pronto.id);
+        for mut a in t.assercoes {
+            a.assercao = format!("{} [Testes]", a.assercao);
+            resultado.assercoes.push(a);
+        }
+        resultado.avisos.extend(t.avisos);
+        for g in t.gravacoes {
+            resultado.gravacoes.push(g.clone());
+            gravacoes.push(g);
+        }
+    }
     // Scripts de depois: os pm.test entram como asserções do passo
     if com_scripts {
         let antes = resultado.gravacoes.len();
@@ -641,7 +665,7 @@ pub(super) fn rodar_passo(
     }
     resultado.passou = resultado.assercoes.iter().all(|a| a.passou);
     // 4xx/5xx sem "espera status": falha (como na tela da requisição), dizendo como aceitar
-    let confere_status = p.assercoes.iter().any(|a| a.alvo == Alvo::Status);
+    let confere_status = p.assercoes.iter().chain(&testes_req.assercoes).any(|a| a.alvo == Alvo::Status);
     if resposta.status >= 400 && !confere_status {
         resultado.passou = false;
         resultado.avisos.push(format!(

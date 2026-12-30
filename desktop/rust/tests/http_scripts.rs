@@ -319,6 +319,8 @@ fn runner_roda_os_scripts() {
     h.settle();
     digitar(&mut h, f.edtNome.id(), "Eco");
     digitar(&mut h, f.edtUrl.id(), &format!("http://127.0.0.1:{porta}/eco"));
+    // A aba Testes da requisição também conta no Runner
+    digitar(&mut h, f.memTestes.id(), "espera status = 500");
     assert!(h.ui.click(f.btnLigarScripts.id()));
     h.settle();
     digitar(&mut h, f.memPre.id(), "pm.request.headers.upsert({ key: 'X-Runner', value: 'sim' });");
@@ -339,7 +341,7 @@ fn runner_roda_os_scripts() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let resumo = texto(&h, f.lblRunner.id());
-    assert!(resumo.contains("1 de 2 asserções"), "{resumo}");
+    assert!(resumo.contains("1 de 3 asserções"), "{resumo}");
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }

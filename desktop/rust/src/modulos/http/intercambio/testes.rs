@@ -480,3 +480,14 @@ fn insomnia_na_ordem_do_metasortkey() {
     nomes(&i.workspaces, &mut v);
     assert_eq!(v, ["Primeiro", "Segundo"]);
 }
+
+#[test]
+fn import_nunca_liga_scripts() {
+    let mut w = modelo::novo_workspace("W");
+    w.workspace_config.get_or_insert_with(Default::default).scripts_enabled = Some(true);
+    let banco = Banco { collection: vec![w], globals: Vec::new() };
+    let json = exportar(&banco, None, true).unwrap();
+    let i = importar(&json).unwrap();
+    assert_eq!(i.workspaces[0].workspace_config.as_ref().and_then(|c| c.scripts_enabled), None);
+    assert!(i.avisos.iter().any(|a| a.contains("vieram desligados")), "{:?}", i.avisos);
+}
