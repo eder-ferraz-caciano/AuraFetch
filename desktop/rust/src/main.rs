@@ -4,6 +4,10 @@
 
 // Abre o app
 fn main() -> Result<(), aylis::Error> {
+    // Aberto para rodar um script (processo isolado): roda e sai, sem janela
+    if aura_fetch::modulos::http::script::e_filho() {
+        std::process::exit(aura_fetch::modulos::http::script::filho());
+    }
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
     let fim = aura_fetch::app()?.run();

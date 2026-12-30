@@ -246,7 +246,7 @@ fn producao_por_requisicao_confirma() {
         PropValue::String(t) => t,
         outro => panic!("{outro:?}"),
     };
-    assert!(itens.starts_with("Herdar (Padrão do workspace)"), "{itens}");
+    assert!(itens.starts_with("Herdar: Padrão"), "{itens}");
     assert!(itens.contains("Produção ● produção"), "{itens}");
     f.cmbAmbienteReq.set_item_index(&mut h.ui, 2);
     h.settle();
@@ -287,5 +287,125 @@ fn producao_por_requisicao_confirma() {
     assert!(!visivel(&h, f.pnlFaixaProd.id()));
     let arquivo =
         aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}
+
+// Formulário de variáveis: + Variável, chave/valor/descrição/secreta na grade, e o texto igual
+#[test]
+fn grade_de_variaveis() {
+    use aylis::prelude::{data_set, view};
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+
+    // A grade do ambiente começa com o que o texto tem; o editor de texto fica escondido
+    digitar(&mut h, f.memVariaveisAmbiente.id(), "base_url = http://127.0.0.1:1\n!senha = s3gr3d0");
+    let cds = f.cdsVarAmbiente.id();
+    assert_eq!(view(&h.ui, cds).record_count(), 2);
+    assert_eq!(view(&h.ui, cds).text_at(1, "valor").unwrap(), "••••••");
+    assert_eq!(h.ui.get_prop(f.memVariaveisAmbiente.id(), "visible").unwrap(), PropValue::Bool(false));
+
+    // + Variável e preencher: vira linha do texto, com a descrição guardada na coleção
+    assert!(h.ui.click(f.btnNovaVarAmbiente.id()));
+    h.settle();
+    {
+        let mut ds = data_set(&mut h.ui, cds);
+        ds.set_text("chave", "token").unwrap();
+        ds.set_text("valor", "abc").unwrap();
+        ds.set_text("descricao", "Bearer do login").unwrap();
+        ds.post().unwrap();
+    }
+    h.settle();
+    let texto_amb = texto(&h, f.memVariaveisAmbiente.id());
+    assert_eq!(texto_amb, "base_url = http://127.0.0.1:1\n!senha = s3gr3d0\ntoken = abc", "{texto_amb}");
+
+    // Mexer em outra coluna da secreta não troca o valor guardado pela máscara
+    {
+        let mut ds = data_set(&mut h.ui, cds);
+        ds.first().unwrap();
+        ds.next().unwrap();
+        ds.edit().unwrap();
+        ds.set_text("descricao", "Senha da API").unwrap();
+        ds.post().unwrap();
+    }
+    h.settle();
+    assert!(texto(&h, f.memVariaveisAmbiente.id()).contains("!senha = s3gr3d0"));
+
+    // Editar como texto troca a grade pelo editor; e o texto mantém as descrições
+    f.chkVarTextoAmbiente.set_checked(&mut h.ui, true);
+    h.settle();
+    assert_eq!(h.ui.get_prop(f.memVariaveisAmbiente.id(), "visible").unwrap(), PropValue::Bool(true));
+    digitar(&mut h, f.memVariaveisAmbiente.id(), "base_url = http://127.0.0.1:2\n!senha = s3gr3d0\ntoken = abc");
+    f.chkVarTextoAmbiente.set_checked(&mut h.ui, false);
+    h.settle();
+    assert_eq!(view(&h.ui, cds).text_at(0, "valor").unwrap(), "http://127.0.0.1:2");
+    assert_eq!(view(&h.ui, cds).text_at(2, "descricao").unwrap(), "Bearer do login");
+    assert_eq!(view(&h.ui, cds).text_at(1, "descricao").unwrap(), "Senha da API");
+
+    if let Ok(etapa) = std::env::var("AURAFETCH_FOTOS") {
+        let _ = h.render_rgba();
+        let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/design/desktop").join(etapa);
+        std::fs::create_dir_all(&pasta).unwrap();
+        h.save_png(pasta.join("http-variaveis.png")).unwrap();
+    }
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}
+
+// {{ sugere as variáveis (valor e nível) e a dica da URL diz o valor de cada uma
+#[test]
+fn autocompletar_e_dica_de_variaveis() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    digitar(&mut h, f.memVariaveisAmbiente.id(), "base_url = http://127.0.0.1:9\n!token = t0k3n");
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtUrl.id(), "{{base_url}}/x/{{falta}}");
+    let dica = match h.ui.get_prop(f.edtUrl.id(), "hint").unwrap() {
+        PropValue::String(t) => t,
+        outro => panic!("{outro:?}"),
+    };
+    assert!(dica.contains("{{base_url}} = http://127.0.0.1:9 (ambiente Padrão)"), "{dica}");
+    assert!(dica.contains("{{falta}}: sem valor"), "{dica}");
+
+    digitar(&mut h, f.memHeaders.id(), "Authorization: Bearer {{to");
+    let n = "Authorization: Bearer {{to".chars().count() as i64;
+    h.ui.fire(f.memHeaders.id(), "on_complete_request", &aylis::prelude::EventArgs::Value(n.into()));
+    h.settle();
+    assert!(f.memHeaders.suggestions_open(&h.ui));
+    if let Ok(etapa) = std::env::var("AURAFETCH_FOTOS") {
+        f.tabRequisicao.set_tab_index(&mut h.ui, 1);
+        h.settle();
+        let _ = h.render_rgba();
+        let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/design/desktop").join(etapa);
+        std::fs::create_dir_all(&pasta).unwrap();
+        h.save_png(pasta.join("http-autocompletar.png")).unwrap();
+    }
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }

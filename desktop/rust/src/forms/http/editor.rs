@@ -63,6 +63,13 @@ impl FrmHttp {
             .unwrap_or(0);
         self.cmbMetodo.set_item_index(ui, metodo as i64);
         self.mostrar_ambiente_req(ui);
+        self.atualizar_dica_url(ui);
+        self.mostrar_scripts(
+            ui,
+            false,
+            r.pre_request_script.as_deref().unwrap_or(""),
+            r.post_response_script.as_deref().unwrap_or(""),
+        );
         // Dado antigo ou importado com a query só nas linhas: a URL passa a mostrá-la (espelho)
         let na_url = pares::query_da_url(&r.url);
         let falta = r.query_params.iter().any(|q| {

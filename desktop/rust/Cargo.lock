@@ -580,6 +580,7 @@ dependencies = [
  "aylis-controls-system",
  "aylis-core",
  "aylis-data",
+ "aylis-dbcontrols",
  "aylis-devlink",
  "aylis-json",
  "aylis-media",

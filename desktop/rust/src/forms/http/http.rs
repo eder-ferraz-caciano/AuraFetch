@@ -16,6 +16,7 @@ use crate::modulos::http::envio::{self, Resposta};
 use crate::modulos::http::exibicao::{self, Caminhos};
 use crate::modulos::http::modelo::{
     self, Ambiente, ArquivoEscolhido, Auth, Banco, ConfigPasta, Historico, No, OAuth2, Requisicao,
+    Variavel,
 };
 use crate::modulos::http::{armazenamento, intercambio, montagem, pares, runner, websocket};
 
@@ -36,6 +37,8 @@ mod tela_runner;
 mod confirmacao;
 mod opcoes;
 mod ambientes_req;
+mod tela_scripts;
+mod grade_variaveis;
 mod funcoes;
 use funcoes::*;
 // #endregion
@@ -79,6 +82,10 @@ pub struct Data {
     testes: Option<(String, String, String)>,
     /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
     arrastando: Option<(String, (f32, f32), bool)>,
+    /// Os scripts de antes já rodaram para esta requisição (e a requisição que deixaram).
+    scripts_prontos: Option<(String, Option<crate::modulos::http::script::PedidoJs>)>,
+    /// A grade de variáveis está sendo enchida (os eventos dela não gravam).
+    sincronizando_grade: bool,
     /// A requisição já confirmada para enviar em produção (vale um envio).
     producao_confirmada: Option<String>,
     /// O status do último download (requisição, texto), para mostrar ao voltar a ela.
@@ -308,6 +315,7 @@ impl FrmHttp {
         if self.alterar(|r| troca(&mut r.url, value.clone())) {
             self.agendar_gravacao(ui);
         }
+        self.atualizar_dica_url(ui);
         // A query da URL vira as linhas de Params; :id ou {id} novo aparece para preencher
         let mut novos = false;
         self.alterar(|r| {
@@ -654,6 +662,7 @@ impl FrmHttp {
         });
         if mudou {
             self.agendar_gravacao(ui);
+            self.encher_grade(ui, grade_variaveis::Nivel::Ambiente);
         }
     }
 
@@ -687,6 +696,7 @@ impl FrmHttp {
         let novas = pares::ler_variaveis(&value, &self.data.banco.globals);
         if troca(&mut self.data.banco.globals, novas) {
             self.agendar_gravacao(ui);
+            self.encher_grade(ui, grade_variaveis::Nivel::Globais);
         }
     }
 
@@ -1335,6 +1345,9 @@ impl FrmHttp {
         _sender: crate::generated::CodeEditor,
         value: i64,
     ) -> Result<(), String> {
+        if self.completar_variaveis(ui, self.memHeaders, value)? {
+            return Ok(());
+        }
         let texto = self.memHeaders.text(ui);
         let Some((lista, inicio)) = pares::sugestoes_header(&texto, value.max(0) as usize) else {
             return self.memHeaders.hide_suggestions(ui);
@@ -1445,6 +1458,7 @@ impl FrmHttp {
             self.agendar_gravacao(ui);
         }
         self.atualizar_faixa_producao(ui);
+        self.atualizar_dica_url(ui);
     }
 
     // Escolheu o ambiente padrão da pasta
@@ -1469,4 +1483,166 @@ impl FrmHttp {
         }
     }
     // #endregion
+
+    // #region Scripts
+    // Escolheu um exemplo de script da requisição
+    pub fn cmbExemplo_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.inserir_exemplo(ui, false);
+    }
+
+    // Liga ou desliga os scripts no workspace (o botão das duas abas)
+    pub fn btnLigarScripts_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.alternar_scripts(ui);
+    }
+
+    // Mudou o script de antes da requisição
+    pub fn memPre_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, false, crate::modulos::http::script_fila::Fase::Antes, value);
+    }
+
+    // Mudou o script de depois da requisição
+    pub fn memPos_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, false, crate::modulos::http::script_fila::Fase::Depois, value);
+    }
+
+    // Escolheu um exemplo de script da pasta
+    pub fn cmbExemploPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.inserir_exemplo(ui, true);
+    }
+
+    // Mudou o script de antes da pasta
+    pub fn memPrePasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, true, crate::modulos::http::script_fila::Fase::Antes, value);
+    }
+
+    // Mudou o script de depois da pasta
+    pub fn memPosPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: String) {
+        self.gravar_script(ui, true, crate::modulos::http::script_fila::Fase::Depois, value);
+    }
+    // #endregion
+
+    // #region Formulário de variáveis
+    // + Variável (globais)
+    pub fn btnNovaVarGlobais_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Excluir a variável da linha atual (globais)
+    pub fn btnExcluirVarGlobais_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Editar como texto (globais)
+    pub fn chkVarTextoGlobais_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Globais, value);
+    }
+
+    // Gravou uma linha da grade (globais)
+    pub fn cdsVarGlobais_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // Mudou de linha (cobre a exclusão) (globais)
+    pub fn cdsVarGlobais_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Globais);
+    }
+
+    // + Variável (ambiente)
+    pub fn btnNovaVarAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Excluir a variável da linha atual (ambiente)
+    pub fn btnExcluirVarAmbiente_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Editar como texto (ambiente)
+    pub fn chkVarTextoAmbiente_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Ambiente, value);
+    }
+
+    // Gravou uma linha da grade (ambiente)
+    pub fn cdsVarAmbiente_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // Mudou de linha (cobre a exclusão) (ambiente)
+    pub fn cdsVarAmbiente_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Ambiente);
+    }
+
+    // + Variável (pasta)
+    pub fn btnNovaVarPasta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.nova_variavel(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Excluir a variável da linha atual (pasta)
+    pub fn btnExcluirVarPasta_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.excluir_variavel(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Editar como texto (pasta)
+    pub fn chkVarTextoPasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        self.alternar_texto_variaveis(ui, grade_variaveis::Nivel::Pasta, value);
+    }
+
+    // Gravou uma linha da grade (pasta)
+    pub fn cdsVarPasta_afterPost(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Pasta);
+    }
+
+    // Mudou de linha (cobre a exclusão) (pasta)
+    pub fn cdsVarPasta_afterScroll(&mut self, ui: &mut Ui, _sender: crate::generated::ClientDataSet) {
+        self.grade_mudou(ui, grade_variaveis::Nivel::Pasta);
+    }
+    // #endregion
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memParams_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memParams, value)? {
+            self.memParams.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memGraphqlVariaveis_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memGraphqlVariaveis, value)? {
+            self.memGraphqlVariaveis.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memCorpo_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memCorpo, value)? {
+            self.memCorpo.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memTestes_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memTestes, value)? {
+            self.memTestes.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memHeadersPasta_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memHeadersPasta, value)? {
+            self.memHeadersPasta.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
+
+    // Pediu sugestão: as variáveis depois de {{
+    pub fn memRunner_completeRequest(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: i64) -> Result<(), String> {
+        if !self.completar_variaveis(ui, self.memRunner, value)? {
+            self.memRunner.hide_suggestions(ui)?;
+        }
+        Ok(())
+    }
 }

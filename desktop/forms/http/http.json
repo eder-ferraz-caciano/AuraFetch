@@ -451,6 +451,21 @@
             "height": 36,
             "children": [
               {
+                "class": "ComboBox",
+                "name": "cmbAmbienteReq",
+                "align": "right",
+                "width": 220,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "hint": "Ambiente desta requisição (Herdar usa o da pasta ou do workspace)",
+                "on_change": "cmbAmbienteReq_change",
+                "visible": false
+              },
+              {
                 "class": "Edit",
                 "name": "edtNome",
                 "align": "client",
@@ -532,20 +547,6 @@
                     "on_change": "cmbMetodo_change"
                   },
                   {
-                    "class": "ComboBox",
-                    "name": "cmbAmbienteReq",
-                    "align": "left",
-                    "width": 190,
-                    "margins": [
-                      6,
-                      0,
-                      0,
-                      0
-                    ],
-                    "hint": "Ambiente desta requisição (Herdar usa o da pasta ou do workspace)",
-                    "on_change": "cmbAmbienteReq_change"
-                  },
-                  {
                     "class": "Edit",
                     "name": "edtUrl",
                     "align": "client",
@@ -615,7 +616,9 @@
                         "placeholder": "Uma linha por parâmetro: chave = valor (query) ou :id = 7 (caminho). # desliga a linha.",
                         "line_numbers": true,
                         "minimap": false,
-                        "on_change": "memParams_change"
+                        "on_change": "memParams_change",
+                        "on_complete_request": "memParams_completeRequest",
+                        "suggest_triggers": "{"
                       }
                     ]
                   },
@@ -632,7 +635,8 @@
                         "line_numbers": true,
                         "minimap": false,
                         "on_change": "memHeaders_change",
-                        "on_complete_request": "memHeaders_completeRequest"
+                        "on_complete_request": "memHeaders_completeRequest",
+                        "suggest_triggers": "{"
                       }
                     ]
                   },
@@ -918,7 +922,9 @@
                             "line_numbers": false,
                             "minimap": false,
                             "placeholder": "{ \"id\": 1 }",
-                            "on_change": "memGraphqlVariaveis_change"
+                            "on_change": "memGraphqlVariaveis_change",
+                            "on_complete_request": "memGraphqlVariaveis_completeRequest",
+                            "suggest_triggers": "{"
                           }
                         ],
                         "width": 240
@@ -937,7 +943,9 @@
                           0
                         ],
                         "on_change": "memCorpo_change",
-                        "syntax": "json"
+                        "syntax": "json",
+                        "on_complete_request": "memCorpo_completeRequest",
+                        "suggest_triggers": "{"
                       }
                     ]
                   },
@@ -969,7 +977,98 @@
                         "line_numbers": true,
                         "minimap": false,
                         "on_change": "memTestes_change",
-                        "placeholder": "Asserções sobre a resposta, uma por linha (como no Runner):\nespera status = 200\nespera json id = 7\nespera header Content-Type contém json\ntoken = json access_token -> ambiente\ndefinir lote = 7   (roda antes do envio)"
+                        "placeholder": "Asserções sobre a resposta, uma por linha (como no Runner):\nespera status = 200\nespera json id = 7\nespera header Content-Type contém json\ntoken = json access_token -> ambiente\ndefinir lote = 7   (roda antes do envio)",
+                        "on_complete_request": "memTestes_completeRequest",
+                        "suggest_triggers": "{"
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabScripts",
+                    "caption": "Scripts",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlScriptsTopo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbExemplo",
+                            "width": 260,
+                            "height": 36,
+                            "hint": "Insere um exemplo pronto no script aberto (Antes ou Depois)",
+                            "on_change": "cmbExemplo_change"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnLigarScripts",
+                            "text": "Ligar scripts no workspace",
+                            "width": 220,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnLigarScripts_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblScriptsAviso",
+                            "text": "",
+                            "show_mnemonic": false,
+                            "wrap": true,
+                            "width": 520
+                          }
+                        ]
+                      },
+                      {
+                        "class": "TabControl",
+                        "name": "tabScriptsFase",
+                        "align": "client",
+                        "children": [
+                          {
+                            "class": "TabItem",
+                            "name": "tabPre",
+                            "caption": "Antes do envio",
+                            "children": [
+                              {
+                                "class": "CodeEditor",
+                                "name": "memPre",
+                                "align": "client",
+                                "line_numbers": true,
+                                "minimap": false,
+                                "syntax": "javascript",
+                                "on_change": "memPre_change",
+                                "placeholder": "JavaScript antes do envio (pm.request, pm.environment, pm.variables…).\nEx.: pm.request.headers.upsert({ key: 'X-Hora', value: String(Date.now()) });"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "TabItem",
+                            "name": "tabPos",
+                            "caption": "Depois da resposta",
+                            "children": [
+                              {
+                                "class": "CodeEditor",
+                                "name": "memPos",
+                                "align": "client",
+                                "line_numbers": true,
+                                "minimap": false,
+                                "syntax": "javascript",
+                                "on_change": "memPos_change",
+                                "placeholder": "JavaScript depois da resposta (pm.response, pm.test, pm.expect…).\nEx.: pm.test('ok', () => pm.response.to.have.status(200));"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
@@ -1689,7 +1788,9 @@
                         "placeholder": "Headers que todas as requisições da pasta recebem: Nome: valor. # desliga a linha.",
                         "line_numbers": true,
                         "minimap": false,
-                        "on_change": "memHeadersPasta_change"
+                        "on_change": "memHeadersPasta_change",
+                        "on_complete_request": "memHeadersPasta_completeRequest",
+                        "suggest_triggers": "{"
                       }
                     ]
                   },
@@ -1728,13 +1829,164 @@
                         ]
                       },
                       {
+                        "class": "FlowLayout",
+                        "name": "pnlVarPastaAcoes",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaVarPasta",
+                            "text": "Variável",
+                            "icon": "material:add",
+                            "width": 120,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnNovaVarPasta_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluirVarPasta",
+                            "text": "Excluir",
+                            "icon": "material:delete",
+                            "width": 110,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnExcluirVarPasta_click"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkVarTextoPasta",
+                            "text": "Editar como texto",
+                            "width": 180,
+                            "height": 36,
+                            "on_change": "chkVarTextoPasta_change"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblVarDicaPasta",
+                            "text": "Use {{chave}} na URL, headers e corpo (digite {{ para ver a lista). Secreta: guardada no chaveiro, mostrada como ••••••.",
+                            "show_mnemonic": false,
+                            "wrap": true,
+                            "width": 700
+                          }
+                        ]
+                      },
+                      {
+                        "class": "DataGrid",
+                        "name": "grdVarPasta",
+                        "data_source": "dsVarPasta",
+                        "align": "client",
+                        "indicator": false,
+                        "confirm_delete": false,
+                        "empty_text": "Sem variáveis: clique em + Variável"
+                      },
+                      {
                         "class": "CodeEditor",
                         "name": "memVariaveisPasta",
                         "align": "client",
                         "placeholder": "Variáveis da pasta (valem antes das do ambiente): chave = valor · !chave = valor guarda no chaveiro do sistema",
                         "line_numbers": true,
                         "minimap": false,
-                        "on_change": "memVariaveisPasta_change"
+                        "on_change": "memVariaveisPasta_change",
+                        "visible": false
+                      }
+                    ]
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabScriptsPasta",
+                    "caption": "Scripts",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlScriptsTopoPasta",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbExemploPasta",
+                            "width": 260,
+                            "height": 36,
+                            "hint": "Insere um exemplo pronto no script aberto (Antes ou Depois)",
+                            "on_change": "cmbExemploPasta_change"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnLigarScriptsPasta",
+                            "text": "Ligar scripts no workspace",
+                            "width": 220,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnLigarScripts_click"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblScriptsAvisoPasta",
+                            "text": "",
+                            "show_mnemonic": false,
+                            "wrap": true,
+                            "width": 520
+                          }
+                        ]
+                      },
+                      {
+                        "class": "TabControl",
+                        "name": "tabScriptsFasePasta",
+                        "align": "client",
+                        "children": [
+                          {
+                            "class": "TabItem",
+                            "name": "tabPrePasta",
+                            "caption": "Antes do envio",
+                            "children": [
+                              {
+                                "class": "CodeEditor",
+                                "name": "memPrePasta",
+                                "align": "client",
+                                "line_numbers": true,
+                                "minimap": false,
+                                "syntax": "javascript",
+                                "on_change": "memPrePasta_change",
+                                "placeholder": "JavaScript antes do envio (pm.request, pm.environment, pm.variables…).\nEx.: pm.request.headers.upsert({ key: 'X-Hora', value: String(Date.now()) });"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "TabItem",
+                            "name": "tabPosPasta",
+                            "caption": "Depois da resposta",
+                            "children": [
+                              {
+                                "class": "CodeEditor",
+                                "name": "memPosPasta",
+                                "align": "client",
+                                "line_numbers": true,
+                                "minimap": false,
+                                "syntax": "javascript",
+                                "on_change": "memPosPasta_change",
+                                "placeholder": "JavaScript depois da resposta (pm.response, pm.test, pm.expect…).\nEx.: pm.test('ok', () => pm.response.to.have.status(200));"
+                              }
+                            ]
+                          }
+                        ]
                       }
                     ]
                   },
@@ -1858,7 +2110,9 @@
                             ],
                             "placeholder": "# Um passo por requisição desta pasta, na ordem\nrepetir 1\nintervalo 0ms\nparar na falha\n\npasso Login\n  token = json $.token -> ambiente\n  espera status = 200\n  espera tempo < 800ms\n\npasso Listar pedidos\n  espera json data.items[0].id = 7",
                             "on_change": "memRunner_change",
-                            "font_family": "Liberation Mono"
+                            "font_family": "Liberation Mono",
+                            "on_complete_request": "memRunner_completeRequest",
+                            "suggest_triggers": "{"
                           }
                         ]
                       }
@@ -1953,6 +2207,67 @@
                         ]
                       },
                       {
+                        "class": "FlowLayout",
+                        "name": "pnlVarAmbienteAcoes",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaVarAmbiente",
+                            "text": "Variável",
+                            "icon": "material:add",
+                            "width": 120,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnNovaVarAmbiente_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluirVarAmbiente",
+                            "text": "Excluir",
+                            "icon": "material:delete",
+                            "width": 110,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnExcluirVarAmbiente_click"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkVarTextoAmbiente",
+                            "text": "Editar como texto",
+                            "width": 180,
+                            "height": 36,
+                            "on_change": "chkVarTextoAmbiente_change"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblVarDicaAmbiente",
+                            "text": "Use {{chave}} na URL, headers e corpo (digite {{ para ver a lista). Secreta: guardada no chaveiro, mostrada como ••••••.",
+                            "show_mnemonic": false,
+                            "wrap": true,
+                            "width": 700
+                          }
+                        ]
+                      },
+                      {
+                        "class": "DataGrid",
+                        "name": "grdVarAmbiente",
+                        "data_source": "dsVarAmbiente",
+                        "align": "client",
+                        "indicator": false,
+                        "confirm_delete": false,
+                        "empty_text": "Sem variáveis: clique em + Variável"
+                      },
+                      {
                         "class": "CodeEditor",
                         "name": "memVariaveisAmbiente",
                         "align": "client",
@@ -1965,7 +2280,8 @@
                           0,
                           0
                         ],
-                        "on_change": "memVariaveisAmbiente_change"
+                        "on_change": "memVariaveisAmbiente_change",
+                        "visible": false
                       }
                     ]
                   },
@@ -1975,13 +2291,75 @@
                     "caption": "Globais",
                     "children": [
                       {
+                        "class": "FlowLayout",
+                        "name": "pnlVarGlobaisAcoes",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaVarGlobais",
+                            "text": "Variável",
+                            "icon": "material:add",
+                            "width": 120,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnNovaVarGlobais_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExcluirVarGlobais",
+                            "text": "Excluir",
+                            "icon": "material:delete",
+                            "width": 110,
+                            "height": 36,
+                            "style": "secondary",
+                            "on_click": "btnExcluirVarGlobais_click"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkVarTextoGlobais",
+                            "text": "Editar como texto",
+                            "width": 180,
+                            "height": 36,
+                            "on_change": "chkVarTextoGlobais_change"
+                          },
+                          {
+                            "class": "Label",
+                            "name": "lblVarDicaGlobais",
+                            "text": "Use {{chave}} na URL, headers e corpo (digite {{ para ver a lista). Secreta: guardada no chaveiro, mostrada como ••••••.",
+                            "show_mnemonic": false,
+                            "wrap": true,
+                            "width": 700
+                          }
+                        ]
+                      },
+                      {
+                        "class": "DataGrid",
+                        "name": "grdVarGlobais",
+                        "data_source": "dsVarGlobais",
+                        "align": "client",
+                        "indicator": false,
+                        "confirm_delete": false,
+                        "empty_text": "Sem variáveis: clique em + Variável"
+                      },
+                      {
                         "class": "CodeEditor",
                         "name": "memGlobais",
                         "align": "client",
                         "placeholder": "Variáveis globais (valem em todos os workspaces, depois da pasta e do ambiente): chave = valor · !chave = valor é secreta (chaveiro do sistema)",
                         "line_numbers": true,
                         "minimap": false,
-                        "on_change": "memGlobais_change"
+                        "on_change": "memGlobais_change",
+                        "visible": false
                       }
                     ]
                   },
@@ -2355,6 +2733,177 @@
             "on_click": "mniExcluir_click"
           }
         ]
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsVarGlobais",
+        "after_post": "cdsVarGlobais_afterPost",
+        "after_scroll": "cdsVarGlobais_afterScroll",
+        "children": [
+          {
+            "class": "Field",
+            "name": "cdsVarGlobaisId",
+            "field_name": "id",
+            "type": "string",
+            "display_label": "id",
+            "visible": false
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarGlobaisChave",
+            "field_name": "chave",
+            "type": "string",
+            "display_label": "Chave",
+            "visible": true,
+            "display_width": 180
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarGlobaisValor",
+            "field_name": "valor",
+            "type": "string",
+            "display_label": "Valor",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarGlobaisDescricao",
+            "field_name": "descricao",
+            "type": "string",
+            "display_label": "Descrição",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarGlobaisSecreto",
+            "field_name": "secreto",
+            "type": "boolean",
+            "display_label": "Secreta",
+            "visible": true,
+            "display_width": 80
+          }
+        ]
+      },
+      {
+        "class": "DataSource",
+        "name": "dsVarGlobais",
+        "data_set": "cdsVarGlobais"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsVarAmbiente",
+        "after_post": "cdsVarAmbiente_afterPost",
+        "after_scroll": "cdsVarAmbiente_afterScroll",
+        "children": [
+          {
+            "class": "Field",
+            "name": "cdsVarAmbienteId",
+            "field_name": "id",
+            "type": "string",
+            "display_label": "id",
+            "visible": false
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarAmbienteChave",
+            "field_name": "chave",
+            "type": "string",
+            "display_label": "Chave",
+            "visible": true,
+            "display_width": 180
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarAmbienteValor",
+            "field_name": "valor",
+            "type": "string",
+            "display_label": "Valor",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarAmbienteDescricao",
+            "field_name": "descricao",
+            "type": "string",
+            "display_label": "Descrição",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarAmbienteSecreto",
+            "field_name": "secreto",
+            "type": "boolean",
+            "display_label": "Secreta",
+            "visible": true,
+            "display_width": 80
+          }
+        ]
+      },
+      {
+        "class": "DataSource",
+        "name": "dsVarAmbiente",
+        "data_set": "cdsVarAmbiente"
+      },
+      {
+        "class": "ClientDataSet",
+        "name": "cdsVarPasta",
+        "after_post": "cdsVarPasta_afterPost",
+        "after_scroll": "cdsVarPasta_afterScroll",
+        "children": [
+          {
+            "class": "Field",
+            "name": "cdsVarPastaId",
+            "field_name": "id",
+            "type": "string",
+            "display_label": "id",
+            "visible": false
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarPastaChave",
+            "field_name": "chave",
+            "type": "string",
+            "display_label": "Chave",
+            "visible": true,
+            "display_width": 180
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarPastaValor",
+            "field_name": "valor",
+            "type": "string",
+            "display_label": "Valor",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarPastaDescricao",
+            "field_name": "descricao",
+            "type": "string",
+            "display_label": "Descrição",
+            "visible": true,
+            "display_width": 260
+          },
+          {
+            "class": "Field",
+            "name": "cdsVarPastaSecreto",
+            "field_name": "secreto",
+            "type": "boolean",
+            "display_label": "Secreta",
+            "visible": true,
+            "display_width": 80
+          }
+        ]
+      },
+      {
+        "class": "DataSource",
+        "name": "dsVarPasta",
+        "data_set": "cdsVarPasta"
       }
     ]
   }

@@ -9,14 +9,9 @@ impl FrmHttp {
     // O texto do "Herdar" com o ambiente que viria e de onde
     fn rotulo_herdar(&self, id_herdado_de: &str) -> String {
         match montagem::ambiente_efetivo(&self.data.banco, id_herdado_de) {
-            Some((a, origem)) => {
-                let de = match origem {
-                    montagem::OrigemAmbiente::Pasta => "da pasta",
-                    _ => "do workspace",
-                };
-                format!("Herdar ({} {de})", a.name)
-            }
-            None => "Herdar (sem ambiente)".into(),
+            // Curto para caber no combo; de onde vem fica no hint
+            Some((a, _)) => format!("Herdar: {}", a.name),
+            None => "Herdar: nenhum".into(),
         }
     }
 
@@ -104,19 +99,18 @@ impl FrmHttp {
         (i > 0).then(|| self.ambientes().get(i as usize - 1).cloned()).flatten()
     }
 
-    // As variáveis da pasta no editor: as gerais ou as só de um ambiente
-    pub(super) fn mostrar_variaveis_pasta(&mut self, ui: &mut Ui) {
+    // As variáveis da pasta que o editor mostra: as gerais ou as só de um ambiente
+    pub(super) fn variaveis_pasta_mostradas(&self, ui: &Ui) -> Vec<Variavel> {
         let Some(no) = self
             .data
             .atual
             .as_deref()
             .and_then(|id| modelo::achar(&self.data.banco.collection, id))
-            .cloned()
         else {
-            return;
+            return Vec::new();
         };
-        let c = no.folder_config.unwrap_or_default();
-        let lista = match self.ambiente_das_variaveis_pasta(ui) {
+        let c = no.folder_config.clone().unwrap_or_default();
+        match self.ambiente_das_variaveis_pasta(ui) {
             None => c.variables.unwrap_or_default(),
             Some(a) => c
                 .environment_overrides
@@ -125,19 +119,33 @@ impl FrmHttp {
                 .find(|o| o.id == a.id || o.name == a.name)
                 .map(|o| o.variables)
                 .unwrap_or_default(),
-        };
+        }
+    }
+
+    // As variáveis da pasta no editor e na grade
+    pub(super) fn mostrar_variaveis_pasta(&mut self, ui: &mut Ui) {
+        let lista = self.variaveis_pasta_mostradas(ui);
         self.memVariaveisPasta
             .set_text(ui, pares::escrever_variaveis(&lista));
+        self.encher_grade(ui, grade_variaveis::Nivel::Pasta);
     }
 
     // Gravou o editor de variáveis da pasta: na lista certa (geral ou do ambiente)
     pub(super) fn gravar_variaveis_pasta(&mut self, ui: &mut Ui, texto: &str) -> bool {
+        let antigas = self.variaveis_pasta_mostradas(ui);
+        let novas = pares::ler_variaveis(texto, &antigas);
+        let mudou = self.gravar_lista_pasta(ui, novas);
+        if mudou {
+            self.encher_grade(ui, grade_variaveis::Nivel::Pasta);
+        }
+        mudou
+    }
+
+    // Grava uma lista nas variáveis da pasta (gerais ou do ambiente do "Valores para")
+    pub(super) fn gravar_lista_pasta(&mut self, ui: &mut Ui, novas: Vec<Variavel>) -> bool {
         let ambiente = self.ambiente_das_variaveis_pasta(ui);
         self.alterar_pasta(|c| match &ambiente {
-            None => {
-                let novas = pares::ler_variaveis(texto, c.variables.as_deref().unwrap_or_default());
-                troca(&mut c.variables, Some(novas))
-            }
+            None => troca(&mut c.variables, Some(novas)),
             Some(a) => {
                 let sobre = c.environment_overrides.get_or_insert_with(Vec::new);
                 let pos = match sobre.iter().position(|o| o.id == a.id || o.name == a.name) {
@@ -152,7 +160,6 @@ impl FrmHttp {
                         sobre.len() - 1
                     }
                 };
-                let novas = pares::ler_variaveis(texto, &sobre[pos].variables);
                 let mudou = troca(&mut sobre[pos].variables, novas);
                 sobre.retain(|o| !o.variables.is_empty());
                 if sobre.is_empty() {
@@ -174,6 +181,10 @@ impl FrmHttp {
         else {
             return false;
         };
+        // Volta dos scripts de antes: já foi confirmado na primeira passada
+        if self.data.scripts_prontos.as_ref().is_some_and(|(i, _)| i == id) {
+            return false;
+        }
         if self.data.producao_confirmada.as_deref() == Some(id) {
             self.data.producao_confirmada = None;
             return false;

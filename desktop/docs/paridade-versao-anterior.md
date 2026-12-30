@@ -128,8 +128,10 @@ Na coluna "Anterior", "bug" quer dizer que o recurso existia mas quebrava (detal
 | Mover na árvore | ✅ arrastar | 🟡 | ver seção 4 |
 | Buscar na árvore | ✅ | ❌ | falta |
 | Persistência | localStorage, a cada tecla | arquivo JSON 0600 com pausa; segredos no chaveiro | melhor |
-| Ambientes e ambiente ativo | ✅ | ✅ | paridade |
-| Globais e variáveis de pasta | ✅ | ✅ | paridade |
+| Ambientes e ambiente ativo | ✅ | ✅ + **ambiente por requisição** (combo ao lado do método, "Herdar: X") e **padrão por pasta**; valores da pasta só para um ambiente ("Valores para") | paridade + novo |
+| Produção | ❌ | ✅ caixa "Produção" no ambiente (ou nome com prod): faixa vermelha na requisição e confirmação antes de POST/PUT/PATCH/DELETE | novo |
+| Globais e variáveis de pasta | ✅ | ✅ **formulário** (grade chave/valor/descrição/secreta, + Variável, Excluir) em globais, ambiente e pasta; "Editar como texto" como alternativa | paridade + novo |
+| Autocompletar e valor resolvido | ❌ | ✅ `{{` abre a lista com valor (secretas mascaradas) e nível; a dica da URL mostra o valor de cada `{{}}` e de onde vem | novo |
 | `{{var}}` aninhada e precedência | ✅ pasta > ambiente | ✅ ambiente > pasta, como no Postman | paridade (ordem documentada) |
 | Variável secreta | ❌ | ✅ (`!chave` vai para o chaveiro) | novo |
 
@@ -186,7 +188,8 @@ Na coluna "Anterior", "bug" quer dizer que o recurso existia mas quebrava (detal
 
 | Recurso | Anterior | Nova | Status |
 |---|---|---|---|
-| Setup script da pasta (JS) | ✅ manual, sem sandbox | 🟡 virou o **Runner declarativo** (commit 08789d4, sem registro de decisão escrita); os scripts são convertidos em parte | substituído |
+| Setup script da pasta (JS) | ✅ manual, sem sandbox | ✅ **scripts JavaScript opcionais** (aba Scripts da pasta e da requisição, Antes do envio / Depois da resposta), desligados por padrão em cada workspace; processo isolado sem rede, arquivo nem processo, até 30 s, 512 MB e 10 s de CPU; API `pm.*` e `aurafetch.*`. O Runner declarativo continua | paridade (mais seguro) |
+| Exemplos prontos | ❌ | ✅ "Inserir exemplo…": login → token, renovar token (validade e aviso), HMAC, paginação, extrair id, header com hora | novo |
 | Pré e pós-scripts por requisição, testes e asserts | ❌ (só na `refactor/web`) | ✅ **aba Testes (novo)**: `definir` antes; `espera …` e `x = json …` depois | novo |
 | Runner de coleção | ❌ (só na `refactor/web`) | ✅ repetir, intervalo, parar na falha, relatório JSON | novo |
 
@@ -322,7 +325,7 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Pasta | Auth da pasta | App.tsx:1278-1307 (main) | `cmbAuthPasta` | ✅ |
 | Pasta | Headers da pasta | App.tsx:1310 (main) | `memHeadersPasta` | ✅ |
 | Pasta | Variáveis da pasta | App.tsx:1320 (main) | `memVariaveisPasta` (`!chave` = secreta) | ✅ |
-| Pasta | Script (setup) | App.tsx:1330-1418; useRequest.ts:621 `runFolderScript` (main) | Runner (passos, extrações, asserções) + variáveis dinâmicas; o script antigo é guardado sem rodar. Trocado no commit 08789d4 (fase 7 refeita), sem registro de decisão escrita | 🟡 sem JS arbitrário |
+| Pasta | Script (setup) | App.tsx:1330-1418; useRequest.ts:621 `runFolderScript` (main) | Aba Scripts da pasta (antes/depois de cada requisição dela), com os scripts ligados no workspace; e o Runner | ✅ (roda a cada envio, não por botão) |
 | Variáveis | Sintaxe `{{chave}}` | useEnvironment.ts:49 `applyVariables` (main) | `Escopo::aplicar`, 5 voltas | ✅ |
 | Variáveis | Precedência | useEnvironment.ts:76-95 (main); ambiente/variaveis.ts:22 `criarBuscaDeVariavel` (refactor/web) | `Escopo::valor`: pastas > ambiente > globais | ✅ (corrigido nesta branch) |
 | Variáveis | Variável indefinida | useEnvironment.ts:97 (main) | Aviso "Sem valor: {{x}}" na tela e no console | ✅ melhor |
@@ -354,9 +357,9 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Body | Só envia corpo em | useRequest.ts:373 (main) | Qualquer método com corpo | ✅ |
 | Envio | Transporte | safeFetch.ts:8 (main) | ureq 3 (rustls) | ✅ |
 | Envio | Validação de URL | useRequest.ts:447 (main) | Mensagens específicas | ✅ |
-| Scripts | API aurafetch (pasta) | useRequest.ts:632-688 (main) | `x = json campo -> ambiente/global/pasta` no Runner e nos Testes (setEnv/setVar); log no console | 🟡 sem JS arbitrário |
-| Scripts | fetch/tauriFetch no script | useRequest.ts:690 (main) | Passos do Runner fazem as chamadas | 🟡 sem JS arbitrário |
-| Scripts | API ampliada | script/script.api.ts:167 `rodarCodigo` (refactor/web) | Asserções declarativas (status, json, header, tempo) e `{{$…}}` | 🟡 sem JS arbitrário |
+| Scripts | API aurafetch (pasta) | useRequest.ts:632-688 (main) | `modulos/http/script.rs`: `aurafetch.setEnv/getEnv/setVar/getVar/setGlobal/getGlobal/log/test/expect`, logs no console | ✅ |
+| Scripts | fetch/tauriFetch no script | useRequest.ts:690 (main) | Sem rede no script (`fetch`/`pm.sendRequest` explicam o motivo); a chamada fica numa requisição da coleção ou num passo do Runner | 🟡 sem rede, por segurança |
+| Scripts | API ampliada | script/script.api.ts:167 `rodarCodigo` (refactor/web) | `pm.environment/globals/variables/collectionVariables`, `pm.request` (method, url, headers add/upsert/remove/get, body), `pm.response` (code, status, headers, json, text, responseTime, to.have.status), `pm.test`, `pm.expect` (Chai básico), `pm.info` | ✅ |
 | Testes | Script de testes por requisição | RequestModel.testScript; TestesEditor.tsx; useExecucao.ts:92 (refactor/web) | Aba Testes | ✅ |
 | Runner | Executar pasta/workspace | runner/*.ts, RunnerModal.tsx (refactor/web) | Runner com relatório | ✅ |
 | Resposta | Abas | App.tsx:1974-1987 (main) | Corpo, Headers, Console, Código; placar dos testes na aba Testes da requisição | ✅ |
@@ -406,11 +409,13 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Hash e assinatura | `{{$sha256 x}}`, `{{$sha1 x}}`, `{{$md5 x}}`, `{{$hmacSha256 chave\|texto}}`, `{{$base64 x}}` (aceitam `{{var}}` dentro) | ✅ |
 | Asserções (`expect`, `pm.test`) | `espera status = 200`, `espera json x = 7`, `espera header H contém y`, `espera tempo < 500` | ✅ |
 | `aurafetch.log` | Console (cada passo e extração) | ✅ |
-| Lógica condicional, laços, cálculo arbitrário, `fetch` livre dentro do script | — | ❌ sem motor de JS (decisão pendente com o Eder) |
+| Lógica condicional, laços, cálculo arbitrário | Aba Scripts (JS opcional, ligado por workspace) | ✅ |
+| `fetch` livre dentro do script | — (o script não tem rede: a chamada fica numa requisição ou no Runner) | 🟡 de propósito |
+| Scripts dentro do Runner | O Runner roda os passos declarativos; os scripts JS rodam no envio pela tela | 🟡 |
 
 ## 8. Limites do Aylis 0.26 que pesam aqui
 
-- Não há visualizador de PDF nem navegador embutido: o HTML aparece como código ou texto renderizado (sem CSS nem script) e abre no navegador; o PDF mostra o resumo e abre no visualizador do sistema. A miniatura da 1ª página precisa de um crate de render de PDF, que depende do ok para baixar.
+- O Aylis tem `DocViewer` (PDF pelo HayroPdf) e `WebView`, mas aqui não dá para ligar sem baixar nada: o pacote `aylis-docview` não está no cache local, e o `WebView` precisa das bibliotecas de desenvolvimento do WebKitGTK, que não estão instaladas. Por isso o HTML aparece como código ou texto renderizado (sem CSS nem script) e abre no navegador, e o PDF mostra o resumo e abre no visualizador do sistema.
 - O TreeView não tem edição no próprio item nem botão por linha: o renomear é um campo logo acima da árvore e o "⋯" fica na barra da coleção (mais o botão direito).
 - O arrastar é feito por eventos de ponteiro, porque o Aylis não solta no próprio controle de origem.
 

@@ -59,15 +59,22 @@
     "frmHttp.btnDuplicar_click": 5,
     "frmHttp.btnEnviar_click": 10,
     "frmHttp.btnExcluirAmbiente_click": 4,
+    "frmHttp.btnExcluirVarAmbiente_click": 1,
+    "frmHttp.btnExcluirVarGlobais_click": 1,
+    "frmHttp.btnExcluirVarPasta_click": 1,
     "frmHttp.btnExcluir_click": 5,
     "frmHttp.btnExportar_click": 5,
     "frmHttp.btnImportar_click": 3,
+    "frmHttp.btnLigarScripts_click": 1,
     "frmHttp.btnLimparConsole_click": 1,
     "frmHttp.btnLimparCookies_click": 1,
     "frmHttp.btnLimparHistorico_click": 2,
     "frmHttp.btnMenuItem_click": 1,
     "frmHttp.btnNovaPasta_click": 1,
     "frmHttp.btnNovaRequisicao_click": 1,
+    "frmHttp.btnNovaVarAmbiente_click": 1,
+    "frmHttp.btnNovaVarGlobais_click": 1,
+    "frmHttp.btnNovaVarPasta_click": 1,
     "frmHttp.btnNovoAmbiente_click": 3,
     "frmHttp.btnObterToken_click": 1,
     "frmHttp.btnRelatorio_click": 3,
@@ -77,10 +84,22 @@
     "frmHttp.btnTemplateCrud_click": 1,
     "frmHttp.btnWsEnviar_click": 2,
     "frmHttp.btnWsLimpar_click": 1,
+    "frmHttp.cdsVarAmbiente_afterPost": 1,
+    "frmHttp.cdsVarAmbiente_afterScroll": 1,
+    "frmHttp.cdsVarGlobais_afterPost": 1,
+    "frmHttp.cdsVarGlobais_afterScroll": 1,
+    "frmHttp.cdsVarPasta_afterPost": 1,
+    "frmHttp.cdsVarPasta_afterScroll": 1,
     "frmHttp.chkCookies_change": 1,
+    "frmHttp.chkProducao_change": 1,
     "frmHttp.chkRedirecionar_change": 1,
     "frmHttp.chkTlsInseguro_change": 1,
+    "frmHttp.chkVarTextoAmbiente_change": 1,
+    "frmHttp.chkVarTextoGlobais_change": 1,
+    "frmHttp.chkVarTextoPasta_change": 1,
     "frmHttp.cmbAmbienteEditar_change": 1,
+    "frmHttp.cmbAmbientePasta_change": 1,
+    "frmHttp.cmbAmbienteReq_change": 2,
     "frmHttp.cmbAmbiente_change": 3,
     "frmHttp.cmbApiKeyOndePasta_change": 1,
     "frmHttp.cmbApiKeyOnde_change": 1,
@@ -88,8 +107,11 @@
     "frmHttp.cmbAuth_change": 2,
     "frmHttp.cmbCodigo_change": 1,
     "frmHttp.cmbCorpo_change": 2,
+    "frmHttp.cmbExemploPasta_change": 1,
+    "frmHttp.cmbExemplo_change": 1,
     "frmHttp.cmbMetodo_change": 4,
     "frmHttp.cmbRunnerPasso_change": 2,
+    "frmHttp.cmbVarPastaAmbiente_change": 1,
     "frmHttp.cmbVisao_change": 1,
     "frmHttp.dlgArquivo_select": 5,
     "frmHttp.dlgBaixar_select": 1,
@@ -111,7 +133,7 @@
     "frmHttp.edtProxy_change": 1,
     "frmHttp.edtRenomear_exit": 1,
     "frmHttp.edtRenomear_keyDown": 1,
-    "frmHttp.edtUrl_change": 3,
+    "frmHttp.edtUrl_change": 4,
     "frmHttp.edtUrl_keyDown": 3,
     "frmHttp.edtWsMensagem_keyDown": 1,
     "frmHttp.estResposta_action": 1,
@@ -119,16 +141,26 @@
     "frmHttp.frmHttp_show": 5,
     "frmHttp.lstHistorico_change": 2,
     "frmHttp.memCorpo_change": 3,
-    "frmHttp.memGlobais_change": 1,
+    "frmHttp.memCorpo_completeRequest": 1,
+    "frmHttp.memGlobais_change": 2,
     "frmHttp.memGraphqlVariaveis_change": 1,
+    "frmHttp.memGraphqlVariaveis_completeRequest": 1,
     "frmHttp.memHeadersPasta_change": 1,
+    "frmHttp.memHeadersPasta_completeRequest": 1,
     "frmHttp.memHeaders_change": 1,
-    "frmHttp.memHeaders_completeRequest": 1,
+    "frmHttp.memHeaders_completeRequest": 2,
     "frmHttp.memParams_change": 2,
+    "frmHttp.memParams_completeRequest": 1,
+    "frmHttp.memPosPasta_change": 1,
+    "frmHttp.memPos_change": 1,
+    "frmHttp.memPrePasta_change": 1,
+    "frmHttp.memPre_change": 1,
     "frmHttp.memRunner_change": 2,
+    "frmHttp.memRunner_completeRequest": 1,
     "frmHttp.memTestes_change": 1,
-    "frmHttp.memVariaveisAmbiente_change": 1,
-    "frmHttp.memVariaveisPasta_change": 1,
+    "frmHttp.memTestes_completeRequest": 1,
+    "frmHttp.memVariaveisAmbiente_change": 2,
+    "frmHttp.memVariaveisPasta_change": 2,
     "frmHttp.mniCopiarCurl_click": 1,
     "frmHttp.mniDuplicar_click": 1,
     "frmHttp.mniExcluir_click": 1,
@@ -314,14 +346,22 @@
         "frmHttp/btnEnviar.on_click": "btnEnviar_click",
         "frmHttp/btnExcluir.on_click": "btnExcluir_click",
         "frmHttp/btnExcluirAmbiente.on_click": "btnExcluirAmbiente_click",
+        "frmHttp/btnExcluirVarAmbiente.on_click": "btnExcluirVarAmbiente_click",
+        "frmHttp/btnExcluirVarGlobais.on_click": "btnExcluirVarGlobais_click",
+        "frmHttp/btnExcluirVarPasta.on_click": "btnExcluirVarPasta_click",
         "frmHttp/btnExportar.on_click": "btnExportar_click",
         "frmHttp/btnImportar.on_click": "btnImportar_click",
+        "frmHttp/btnLigarScripts.on_click": "btnLigarScripts_click",
+        "frmHttp/btnLigarScriptsPasta.on_click": "btnLigarScripts_click",
         "frmHttp/btnLimparConsole.on_click": "btnLimparConsole_click",
         "frmHttp/btnLimparCookies.on_click": "btnLimparCookies_click",
         "frmHttp/btnLimparHistorico.on_click": "btnLimparHistorico_click",
         "frmHttp/btnMenuItem.on_click": "btnMenuItem_click",
         "frmHttp/btnNovaPasta.on_click": "btnNovaPasta_click",
         "frmHttp/btnNovaRequisicao.on_click": "btnNovaRequisicao_click",
+        "frmHttp/btnNovaVarAmbiente.on_click": "btnNovaVarAmbiente_click",
+        "frmHttp/btnNovaVarGlobais.on_click": "btnNovaVarGlobais_click",
+        "frmHttp/btnNovaVarPasta.on_click": "btnNovaVarPasta_click",
         "frmHttp/btnNovoAmbiente.on_click": "btnNovoAmbiente_click",
         "frmHttp/btnObterToken.on_click": "btnObterToken_click",
         "frmHttp/btnRelatorio.on_click": "btnRelatorio_click",
@@ -331,10 +371,19 @@
         "frmHttp/btnTemplateCrud.on_click": "btnTemplateCrud_click",
         "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
         "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
+        "frmHttp/cdsVarAmbiente.after_post": "cdsVarAmbiente_afterPost",
+        "frmHttp/cdsVarAmbiente.after_scroll": "cdsVarAmbiente_afterScroll",
+        "frmHttp/cdsVarGlobais.after_post": "cdsVarGlobais_afterPost",
+        "frmHttp/cdsVarGlobais.after_scroll": "cdsVarGlobais_afterScroll",
+        "frmHttp/cdsVarPasta.after_post": "cdsVarPasta_afterPost",
+        "frmHttp/cdsVarPasta.after_scroll": "cdsVarPasta_afterScroll",
         "frmHttp/chkCookies.on_change": "chkCookies_change",
         "frmHttp/chkProducao.on_change": "chkProducao_change",
         "frmHttp/chkRedirecionar.on_change": "chkRedirecionar_change",
         "frmHttp/chkTlsInseguro.on_change": "chkTlsInseguro_change",
+        "frmHttp/chkVarTextoAmbiente.on_change": "chkVarTextoAmbiente_change",
+        "frmHttp/chkVarTextoGlobais.on_change": "chkVarTextoGlobais_change",
+        "frmHttp/chkVarTextoPasta.on_change": "chkVarTextoPasta_change",
         "frmHttp/cmbAmbiente.on_change": "cmbAmbiente_change",
         "frmHttp/cmbAmbienteEditar.on_change": "cmbAmbienteEditar_change",
         "frmHttp/cmbAmbientePasta.on_change": "cmbAmbientePasta_change",
@@ -345,6 +394,8 @@
         "frmHttp/cmbAuthPasta.on_change": "cmbAuthPasta_change",
         "frmHttp/cmbCodigo.on_change": "cmbCodigo_change",
         "frmHttp/cmbCorpo.on_change": "cmbCorpo_change",
+        "frmHttp/cmbExemplo.on_change": "cmbExemplo_change",
+        "frmHttp/cmbExemploPasta.on_change": "cmbExemploPasta_change",
         "frmHttp/cmbMetodo.on_change": "cmbMetodo_change",
         "frmHttp/cmbRunnerPasso.on_change": "cmbRunnerPasso_change",
         "frmHttp/cmbVarPastaAmbiente.on_change": "cmbVarPastaAmbiente_change",
@@ -377,14 +428,24 @@
         "frmHttp/frmHttp.on_show": "frmHttp_show",
         "frmHttp/lstHistorico.on_change": "lstHistorico_change",
         "frmHttp/memCorpo.on_change": "memCorpo_change",
+        "frmHttp/memCorpo.on_complete_request": "memCorpo_completeRequest",
         "frmHttp/memGlobais.on_change": "memGlobais_change",
         "frmHttp/memGraphqlVariaveis.on_change": "memGraphqlVariaveis_change",
+        "frmHttp/memGraphqlVariaveis.on_complete_request": "memGraphqlVariaveis_completeRequest",
         "frmHttp/memHeaders.on_change": "memHeaders_change",
         "frmHttp/memHeaders.on_complete_request": "memHeaders_completeRequest",
         "frmHttp/memHeadersPasta.on_change": "memHeadersPasta_change",
+        "frmHttp/memHeadersPasta.on_complete_request": "memHeadersPasta_completeRequest",
         "frmHttp/memParams.on_change": "memParams_change",
+        "frmHttp/memParams.on_complete_request": "memParams_completeRequest",
+        "frmHttp/memPos.on_change": "memPos_change",
+        "frmHttp/memPosPasta.on_change": "memPosPasta_change",
+        "frmHttp/memPre.on_change": "memPre_change",
+        "frmHttp/memPrePasta.on_change": "memPrePasta_change",
         "frmHttp/memRunner.on_change": "memRunner_change",
+        "frmHttp/memRunner.on_complete_request": "memRunner_completeRequest",
         "frmHttp/memTestes.on_change": "memTestes_change",
+        "frmHttp/memTestes.on_complete_request": "memTestes_completeRequest",
         "frmHttp/memVariaveisAmbiente.on_change": "memVariaveisAmbiente_change",
         "frmHttp/memVariaveisPasta.on_change": "memVariaveisPasta_change",
         "frmHttp/mniCopiarCurl.on_click": "mniCopiarCurl_click",
@@ -771,6 +832,18 @@
           "hash": "v2:00b3cf1d896c19ba",
           "seen": 4
         },
+        "frmHttp.btnExcluirVarAmbiente_click": {
+          "hash": "v2:7025d97195fd97a9",
+          "seen": 1
+        },
+        "frmHttp.btnExcluirVarGlobais_click": {
+          "hash": "v2:7f126a229ff1d283",
+          "seen": 1
+        },
+        "frmHttp.btnExcluirVarPasta_click": {
+          "hash": "v2:f889fb82a3fcb071",
+          "seen": 1
+        },
         "frmHttp.btnExcluir_click": {
           "hash": "v2:ba67635fb5a00724",
           "seen": 5
@@ -782,6 +855,10 @@
         "frmHttp.btnImportar_click": {
           "hash": "v2:e11e900766ffbab8",
           "seen": 3
+        },
+        "frmHttp.btnLigarScripts_click": {
+          "hash": "v2:71244db32c054649",
+          "seen": 1
         },
         "frmHttp.btnLimparConsole_click": {
           "hash": "v2:219731972badf859",
@@ -805,6 +882,18 @@
         },
         "frmHttp.btnNovaRequisicao_click": {
           "hash": "v2:d1c426c9d3d85e70",
+          "seen": 1
+        },
+        "frmHttp.btnNovaVarAmbiente_click": {
+          "hash": "v2:03a42514bf457997",
+          "seen": 1
+        },
+        "frmHttp.btnNovaVarGlobais_click": {
+          "hash": "v2:fbf4358c012dd50d",
+          "seen": 1
+        },
+        "frmHttp.btnNovaVarPasta_click": {
+          "hash": "v2:9ab8835cbf0bd847",
           "seen": 1
         },
         "frmHttp.btnNovoAmbiente_click": {
@@ -843,13 +932,37 @@
           "hash": "v2:80f70cd6ab48094f",
           "seen": 1
         },
+        "frmHttp.cdsVarAmbiente_afterPost": {
+          "hash": "v2:221870a354e3268c",
+          "seen": 1
+        },
+        "frmHttp.cdsVarAmbiente_afterScroll": {
+          "hash": "v2:221870a354e3268c",
+          "seen": 1
+        },
+        "frmHttp.cdsVarGlobais_afterPost": {
+          "hash": "v2:51bf1607f9f9bb40",
+          "seen": 1
+        },
+        "frmHttp.cdsVarGlobais_afterScroll": {
+          "hash": "v2:51bf1607f9f9bb40",
+          "seen": 1
+        },
+        "frmHttp.cdsVarPasta_afterPost": {
+          "hash": "v2:294bdb0f1642d68a",
+          "seen": 1
+        },
+        "frmHttp.cdsVarPasta_afterScroll": {
+          "hash": "v2:294bdb0f1642d68a",
+          "seen": 1
+        },
         "frmHttp.chkCookies_change": {
           "hash": "v2:552b83dfbeb0ebf1",
           "seen": 1
         },
         "frmHttp.chkProducao_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:97e924f3731ec73d",
+          "seen": 1
         },
         "frmHttp.chkRedirecionar_change": {
           "hash": "v2:ab3d440a4d7b7166",
@@ -859,17 +972,29 @@
           "hash": "v2:d6bc67b4f9db73a3",
           "seen": 1
         },
+        "frmHttp.chkVarTextoAmbiente_change": {
+          "hash": "v2:0b3e4f6b325bde9e",
+          "seen": 1
+        },
+        "frmHttp.chkVarTextoGlobais_change": {
+          "hash": "v2:aa31fee7df7948f0",
+          "seen": 1
+        },
+        "frmHttp.chkVarTextoPasta_change": {
+          "hash": "v2:059b6713d35fe28e",
+          "seen": 1
+        },
         "frmHttp.cmbAmbienteEditar_change": {
           "hash": "v2:bb9478c00883be65",
           "seen": 1
         },
         "frmHttp.cmbAmbientePasta_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:0bd282f9c444d9fa",
+          "seen": 1
         },
         "frmHttp.cmbAmbienteReq_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:28884aabcec1ed7f",
+          "seen": 2
         },
         "frmHttp.cmbAmbiente_change": {
           "hash": "v2:33baac6a0247131c",
@@ -899,6 +1024,14 @@
           "hash": "v2:9bf467d0a99d8ece",
           "seen": 2
         },
+        "frmHttp.cmbExemploPasta_change": {
+          "hash": "v2:2c4fd582b15486a0",
+          "seen": 1
+        },
+        "frmHttp.cmbExemplo_change": {
+          "hash": "v2:406eaf77ed10c467",
+          "seen": 1
+        },
         "frmHttp.cmbMetodo_change": {
           "hash": "v2:a775fe04e8146217",
           "seen": 4
@@ -908,8 +1041,8 @@
           "seen": 2
         },
         "frmHttp.cmbVarPastaAmbiente_change": {
-          "hash": "v2:5ce21ce49b938ae4",
-          "seen": 0
+          "hash": "v2:08787c4f27b28096",
+          "seen": 1
         },
         "frmHttp.cmbVisao_change": {
           "hash": "v2:7aaf768b11344a1a",
@@ -996,8 +1129,8 @@
           "seen": 1
         },
         "frmHttp.edtUrl_change": {
-          "hash": "v2:92752a9a3b7bd944",
-          "seen": 3
+          "hash": "v2:cd7a5636ba505155",
+          "seen": 4
         },
         "frmHttp.edtUrl_keyDown": {
           "hash": "v2:ad21e8df616784ca",
@@ -1027,16 +1160,28 @@
           "hash": "v2:70371e093e060baf",
           "seen": 3
         },
-        "frmHttp.memGlobais_change": {
-          "hash": "v2:cb3df579eda96a11",
+        "frmHttp.memCorpo_completeRequest": {
+          "hash": "v2:b4b38bd9f4eca40b",
           "seen": 1
+        },
+        "frmHttp.memGlobais_change": {
+          "hash": "v2:b87ab9d65d3dc67d",
+          "seen": 2
         },
         "frmHttp.memGraphqlVariaveis_change": {
           "hash": "v2:e44a3a9558f96c5c",
           "seen": 1
         },
+        "frmHttp.memGraphqlVariaveis_completeRequest": {
+          "hash": "v2:c4bdedd1e7c4a02b",
+          "seen": 1
+        },
         "frmHttp.memHeadersPasta_change": {
           "hash": "v2:c5527b94e0fece6f",
+          "seen": 1
+        },
+        "frmHttp.memHeadersPasta_completeRequest": {
+          "hash": "v2:c5a4c8e63107bc83",
           "seen": 1
         },
         "frmHttp.memHeaders_change": {
@@ -1044,28 +1189,56 @@
           "seen": 1
         },
         "frmHttp.memHeaders_completeRequest": {
-          "hash": "v2:bef373c5742addbc",
-          "seen": 1
+          "hash": "v2:5f2a213bb9857450",
+          "seen": 2
         },
         "frmHttp.memParams_change": {
           "hash": "v2:ab9285d343f4cc86",
           "seen": 2
         },
+        "frmHttp.memParams_completeRequest": {
+          "hash": "v2:5dbb794469555289",
+          "seen": 1
+        },
+        "frmHttp.memPosPasta_change": {
+          "hash": "v2:d91f5b0416812f24",
+          "seen": 1
+        },
+        "frmHttp.memPos_change": {
+          "hash": "v2:4a9d48482c30a557",
+          "seen": 1
+        },
+        "frmHttp.memPrePasta_change": {
+          "hash": "v2:8afbf096797b17c1",
+          "seen": 1
+        },
+        "frmHttp.memPre_change": {
+          "hash": "v2:f9fd565006444ef4",
+          "seen": 1
+        },
         "frmHttp.memRunner_change": {
           "hash": "v2:0145793d44ab8ec9",
           "seen": 2
+        },
+        "frmHttp.memRunner_completeRequest": {
+          "hash": "v2:561399b5e4d35905",
+          "seen": 1
         },
         "frmHttp.memTestes_change": {
           "hash": "v2:08251c5e8aaf3f1d",
           "seen": 1
         },
-        "frmHttp.memVariaveisAmbiente_change": {
-          "hash": "v2:705dd8851c4b09ed",
+        "frmHttp.memTestes_completeRequest": {
+          "hash": "v2:c519ada7c3195225",
           "seen": 1
         },
+        "frmHttp.memVariaveisAmbiente_change": {
+          "hash": "v2:89b3aae46c8ccec1",
+          "seen": 2
+        },
         "frmHttp.memVariaveisPasta_change": {
-          "hash": "v2:e4eb9ea638bc6748",
-          "seen": 1
+          "hash": "v2:85bf0c47fd189bb5",
+          "seen": 2
         },
         "frmHttp.mniCopiarCurl_click": {
           "hash": "v2:4fa5085d8f001ccf",
@@ -1579,6 +1752,9 @@
     "btnEsquerda",
     "btnExcluir",
     "btnExcluirAmbiente",
+    "btnExcluirVarAmbiente",
+    "btnExcluirVarGlobais",
+    "btnExcluirVarPasta",
     "btnExportar",
     "btnFecharAjuda",
     "btnFoto",
@@ -1589,6 +1765,8 @@
     "btnImprimir",
     "btnInverter",
     "btnLabelary",
+    "btnLigarScripts",
+    "btnLigarScriptsPasta",
     "btnLimparConsole",
     "btnLimparCookies",
     "btnLimparHistorico",
@@ -1598,6 +1776,9 @@
     "btnModelo",
     "btnNovaPasta",
     "btnNovaRequisicao",
+    "btnNovaVarAmbiente",
+    "btnNovaVarGlobais",
+    "btnNovaVarPasta",
     "btnNovoAmbiente",
     "btnObterToken",
     "btnPing",
@@ -1628,6 +1809,24 @@
     "btnVisaoGeral",
     "btnWsEnviar",
     "btnWsLimpar",
+    "cdsVarAmbiente",
+    "cdsVarAmbienteChave",
+    "cdsVarAmbienteDescricao",
+    "cdsVarAmbienteId",
+    "cdsVarAmbienteSecreto",
+    "cdsVarAmbienteValor",
+    "cdsVarGlobais",
+    "cdsVarGlobaisChave",
+    "cdsVarGlobaisDescricao",
+    "cdsVarGlobaisId",
+    "cdsVarGlobaisSecreto",
+    "cdsVarGlobaisValor",
+    "cdsVarPasta",
+    "cdsVarPastaChave",
+    "cdsVarPastaDescricao",
+    "cdsVarPastaId",
+    "cdsVarPastaSecreto",
+    "cdsVarPastaValor",
     "chkCaixa",
     "chkCookies",
     "chkEspacos",
@@ -1645,6 +1844,9 @@
     "chkSimbolos",
     "chkSom",
     "chkTlsInseguro",
+    "chkVarTextoAmbiente",
+    "chkVarTextoGlobais",
+    "chkVarTextoPasta",
     "clpArea",
     "cmbAlgoritmo",
     "cmbAmbiente",
@@ -1659,6 +1861,8 @@
     "cmbCodigo",
     "cmbCorpo",
     "cmbCorrecao",
+    "cmbExemplo",
+    "cmbExemploPasta",
     "cmbFormato",
     "cmbLinguagem",
     "cmbMetodo",
@@ -1684,6 +1888,9 @@
     "dlgSalvarResposta",
     "dlgSalvarResumo",
     "dlgSalvarTexto",
+    "dsVarAmbiente",
+    "dsVarGlobais",
+    "dsVarPasta",
     "edtArquivo",
     "edtAuth1",
     "edtAuth2",
@@ -1750,6 +1957,9 @@
     "frmZplDplQuadro",
     "grdOAuth",
     "grdPtz",
+    "grdVarAmbiente",
+    "grdVarGlobais",
+    "grdVarPasta",
     "grfDiagrama",
     "imgFoto",
     "imgLabelary",
@@ -1809,6 +2019,8 @@
     "lblRunner",
     "lblRunnerAviso",
     "lblScript",
+    "lblScriptsAviso",
+    "lblScriptsAvisoPasta",
     "lblSituacao",
     "lblStatus",
     "lblTamanho",
@@ -1817,6 +2029,9 @@
     "lblTitulo",
     "lblTituloFerramenta",
     "lblTotal",
+    "lblVarDicaAmbiente",
+    "lblVarDicaGlobais",
+    "lblVarDicaPasta",
     "lblVarPastaAmbiente",
     "lblZoom",
     "lstElementos",
@@ -1848,6 +2063,10 @@
     "memOcorrencias",
     "memParams",
     "memPayload",
+    "memPos",
+    "memPosPasta",
+    "memPre",
+    "memPrePasta",
     "memProximas",
     "memReferencia",
     "memRelatorio",
@@ -1959,6 +2178,8 @@
     "pnlRunnerTopo",
     "pnlSalvas",
     "pnlScriptTopo",
+    "pnlScriptsTopo",
+    "pnlScriptsTopoPasta",
     "pnlSegredo",
     "pnlSenha",
     "pnlStatus",
@@ -1970,6 +2191,9 @@
     "pnlTopo",
     "pnlTroca",
     "pnlUrl",
+    "pnlVarAmbienteAcoes",
+    "pnlVarGlobaisAcoes",
+    "pnlVarPastaAcoes",
     "pnlVarPastaTopo",
     "pnlVideo",
     "pnlWorkspace",
@@ -2007,6 +2231,10 @@
     "tabOpcoes",
     "tabParams",
     "tabPasta",
+    "tabPos",
+    "tabPosPasta",
+    "tabPre",
+    "tabPrePasta",
     "tabRegex",
     "tabRequisicao",
     "tabResposta",
@@ -2014,6 +2242,10 @@
     "tabRunnerPasta",
     "tabRunnerWorkspace",
     "tabScriptPasta",
+    "tabScripts",
+    "tabScriptsFase",
+    "tabScriptsFasePasta",
+    "tabScriptsPasta",
     "tabSenha",
     "tabTestes",
     "tabUuid",

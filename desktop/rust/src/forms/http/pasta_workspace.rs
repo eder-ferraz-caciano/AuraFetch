@@ -19,6 +19,12 @@ impl FrmHttp {
         );
         self.abrir_runner(ui, no);
         self.mostrar_ambiente_pasta(ui, no);
+        self.mostrar_scripts(
+            ui,
+            true,
+            config.pre_request_script.as_deref().unwrap_or(""),
+            config.post_response_script.as_deref().unwrap_or(""),
+        );
     }
 
     // Os campos da auth da pasta (herdar = o que a pasta de cima passa)
@@ -39,6 +45,7 @@ impl FrmHttp {
         self.mostrar_ambiente_editado(ui, editar);
         self.memGlobais
             .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
+        self.encher_grade(ui, grade_variaveis::Nivel::Globais);
         self.mostrar_historico(ui);
         self.mostrar_cookies(ui);
         self.mostrar_resumo(ui, no);
@@ -114,6 +121,10 @@ impl FrmHttp {
                 .map(|a| pares::escrever_variaveis(&a.variables))
                 .unwrap_or_default(),
         );
+        self.encher_grade(ui, grade_variaveis::Nivel::Ambiente);
+        self.btnNovaVarAmbiente.set_enabled(ui, tem);
+        self.btnExcluirVarAmbiente.set_enabled(ui, tem);
+        self.grdVarAmbiente.set_enabled(ui, tem);
     }
 
     // Os ambientes do workspace do nó aberto

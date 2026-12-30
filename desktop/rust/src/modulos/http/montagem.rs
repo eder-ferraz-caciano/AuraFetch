@@ -99,6 +99,74 @@ pub fn metodo_altera(metodo: &str) -> bool {
     matches!(metodo.to_uppercase().as_str(), "POST" | "PUT" | "PATCH" | "DELETE")
 }
 
+/// Uma variável que o nó enxerga: o valor (secreta: mascarado) e de onde vem.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Visivel {
+    pub chave: String,
+    pub valor: String,
+    pub origem: String,
+    pub descricao: Option<String>,
+}
+
+// As variáveis que valem no nó, uma por chave, na precedência do envio (pasta > ambiente > global)
+pub fn variaveis_visiveis(banco: &Banco, id: &str) -> Vec<Visivel> {
+    let trilha = caminho(&banco.collection, id);
+    let ambiente = ambiente_efetivo(banco, id).map(|(a, _)| a);
+    let mut grupos: Vec<(String, Vec<Variavel>)> = Vec::new();
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        let Some(c) = no.folder_config.as_ref() else { continue };
+        if let (Some(a), Some(sobre)) = (&ambiente, &c.environment_overrides)
+            && let Some(o) = sobre.iter().find(|o| o.name == a.name || o.id == a.id)
+        {
+            grupos.push((format!("pasta \"{}\" · só em {}", no.name, a.name), o.variables.clone()));
+        }
+        if let Some(v) = &c.variables {
+            grupos.push((format!("pasta \"{}\"", no.name), v.clone()));
+        }
+    }
+    if let Some(a) = &ambiente {
+        grupos.push((format!("ambiente {}", a.name), a.variables.clone()));
+    }
+    grupos.push(("global".into(), banco.globals.clone()));
+    let mut saida: Vec<Visivel> = Vec::new();
+    for (origem, lista) in grupos {
+        for v in lista {
+            if v.key.is_empty() || saida.iter().any(|x| x.chave == v.key) {
+                continue;
+            }
+            saida.push(Visivel {
+                valor: if v.secret && !v.value.is_empty() { "••••••".into() } else { v.value.clone() },
+                chave: v.key,
+                origem: origem.clone(),
+                descricao: v.description,
+            });
+        }
+    }
+    saida
+}
+
+// As variáveis usadas num texto, com o valor e a origem (as que faltam: "sem valor")
+pub fn explicar_variaveis(banco: &Banco, id: &str, texto: &str) -> Vec<String> {
+    let visiveis = variaveis_visiveis(banco, id);
+    let mut vistas = Vec::new();
+    let mut resto = texto;
+    while let Some(i) = resto.find("{{") {
+        let depois = &resto[i + 2..];
+        let Some(f) = depois.find("}}") else { break };
+        let chave = depois[..f].trim().to_string();
+        resto = &depois[f + 2..];
+        if chave.is_empty() || chave.starts_with('$') || chave.contains('{') || vistas.iter().any(|(c, _)| c == &chave) {
+            continue;
+        }
+        let linha = match visiveis.iter().find(|v| v.chave == chave) {
+            Some(v) => format!("{{{{{chave}}}}} = {} ({})", crate::compartilhado::texto::valor(&v.valor), v.origem),
+            None => format!("{{{{{chave}}}}}: sem valor (defina no ambiente, na pasta ou nas globais)"),
+        };
+        vistas.push((chave, linha));
+    }
+    vistas.into_iter().map(|(_, l)| l).collect()
+}
+
 // O ambiente ativo de um workspace
 pub fn ambiente_ativo(workspace: &No) -> Option<Ambiente> {
     let config = workspace.workspace_config.as_ref()?;
@@ -1103,6 +1171,13 @@ mod testes {
         assert_eq!(ambiente_efetivo(&banco, &i2).unwrap().1, OrigemAmbiente::Workspace);
         assert_eq!(escopo(&banco, &i2).aplicar("{{base}}"), "http://pasta");
         assert!(metodo_altera("delete") && !metodo_altera("GET"));
+        // O que cada {{}} vale e de onde vem
+        let vis = variaveis_visiveis(&banco, &i2);
+        assert_eq!(vis.iter().find(|v| v.chave == "base").unwrap().origem, "pasta \"P\"");
+        let linhas = explicar_variaveis(&banco, &i2, "{{base}}/x/{{nada}}/{{base}}/{{$uuid}}");
+        assert_eq!(linhas.len(), 2, "{linhas:?}");
+        assert!(linhas[0].starts_with("{{base}} = http://pasta (pasta"), "{linhas:?}");
+        assert!(linhas[1].starts_with("{{nada}}: sem valor"), "{linhas:?}");
     }
 
     #[test]

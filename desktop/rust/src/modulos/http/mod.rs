@@ -4,6 +4,7 @@
 pub mod armazenamento;
 pub mod cookies;
 pub mod envio;
+pub mod exemplos_script;
 pub mod exibicao;
 pub mod intercambio;
 pub mod mime;
@@ -12,5 +13,7 @@ pub mod montagem;
 pub mod oauth2;
 pub mod pares;
 pub mod runner;
+pub mod script;
+pub mod script_fila;
 pub mod segredos;
 pub mod websocket;

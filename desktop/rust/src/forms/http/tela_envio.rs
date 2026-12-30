@@ -215,6 +215,18 @@ impl FrmHttp {
         if self.pedir_confirmacao_producao(ui, &id, &r) {
             return;
         }
+        // Scripts de antes (ligados no workspace): rodam e o envio volta aqui depois
+        if self.rodar_scripts_antes(ui, &id, &r) {
+            return;
+        }
+        let mut r = r;
+        if let Some((pronto, pedido)) = self.data.scripts_prontos.take()
+            && pronto == id
+            && let Some(p) = pedido
+        {
+            crate::modulos::http::script_fila::aplicar_pedido(&mut r, &p);
+            self.log(ui, &format!("  scripts mudaram a requisição: {} {}", p.method, p.url));
+        }
         // Os "definir" da aba Testes rodam antes de montar (pré-requisição)
         let testes = match runner::ler_testes(r.test_script.as_deref().unwrap_or("")) {
             Ok(t) => t,
@@ -314,6 +326,7 @@ impl FrmHttp {
                             form.log(ui, &format!("◀ {}", exibicao::status(resposta)));
                             form.guardar_cookies(&id, resposta);
                             form.rodar_testes(ui, &id, &testes, resposta);
+                            form.rodar_scripts_depois(ui, &id, resposta);
                         }
                         Err(erro) => form.log(ui, &format!("✖ {erro}")),
                     }

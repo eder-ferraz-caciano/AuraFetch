@@ -125,11 +125,11 @@ pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
                 Some(c) => (c.trim().to_string(), true),
                 None => (chave, false),
             };
-            Variavel { description: None,
-                id: antigas
-                    .iter()
-                    .find(|v| v.key == chave)
-                    .map_or_else(novo_id, |v| v.id.clone()),
+            // A descrição (do formulário) fica com a chave
+            let antiga = antigas.iter().find(|v| v.key == chave);
+            Variavel {
+                description: antiga.and_then(|v| v.description.clone()),
+                id: antiga.map_or_else(novo_id, |v| v.id.clone()),
                 key: chave,
                 value: valor,
                 secret,
@@ -207,6 +207,18 @@ pub const TIPOS_CONTEUDO: &[&str] = &[
     "text/plain", "text/html", "application/xml", "application/octet-stream",
     "application/graphql", "*/*",
 ];
+
+// Dentro de "{{…" antes do cursor (em caracteres): o digitado e onde ele começa
+pub fn chave_em_digitacao(texto: &str, cursor: usize) -> Option<(String, usize)> {
+    let chars: Vec<char> = texto.chars().collect();
+    let cursor = cursor.min(chars.len());
+    let mut i = cursor;
+    while i > 0 && (chars[i - 1].is_alphanumeric() || matches!(chars[i - 1], '_' | '-' | '.' | '$')) {
+        i -= 1;
+    }
+    (i >= 2 && chars[i - 1] == '{' && chars[i - 2] == '{')
+        .then(|| (chars[i..cursor].iter().collect(), i))
+}
 
 // O que sugerir no cursor (índice em caracteres): (sugestões, início do trecho a trocar)
 pub fn sugestoes_header(texto: &str, cursor: usize) -> Option<(Vec<String>, usize)> {
@@ -407,6 +419,15 @@ pub fn incluir_path_params(url: &str, params: &mut Vec<Par>) -> bool {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn chave_digitada_depois_de_chaves() {
+        assert_eq!(chave_em_digitacao("Bearer {{to", 11), Some(("to".into(), 9)));
+        assert_eq!(chave_em_digitacao("{{", 2), Some((String::new(), 2)));
+        assert_eq!(chave_em_digitacao("café {{ab", 9), Some(("ab".into(), 7)));
+        assert_eq!(chave_em_digitacao("{x", 2), None);
+        assert_eq!(chave_em_digitacao("{{a}} b", 7), None);
+    }
 
     #[test]
     fn ida_e_volta() {
