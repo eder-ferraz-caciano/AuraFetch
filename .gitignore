@@ -47,3 +47,6 @@ src/components/devtools/tools/JWTGenerator.tsx
 # Test data
 test-*.json
 test_output.txt
+
+# Relatórios de QA locais (caminhos do scratchpad e capturas fora do repo)
+docs/qa/QA-testes-api-*.md
