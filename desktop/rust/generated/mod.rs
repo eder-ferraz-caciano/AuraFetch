@@ -119,8 +119,8 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmRtsp.dlgSalvarFoto_select", aylis::prelude::instances::form_handler(FrmRtsp::dlgSalvarFoto_select));
     ui.register_handler("frmRtsp.edtUrl_change", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_change));
     ui.register_handler("frmRtsp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmRtsp::edtUrl_keyDown));
-    ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.btnAoVivo_click", aylis::prelude::instances::form_handler(FrmRtsp::btnAoVivo_click));
+    ui.register_handler("frmRtsp.btnTestar_click", aylis::prelude::instances::form_handler(FrmRtsp::btnTestar_click));
     ui.register_handler("frmRtsp.chkDetectar_change", aylis::prelude::instances::form_handler(FrmRtsp::chkDetectar_change));
     ui.register_handler("frmRtsp.filtroDeteccao_change", aylis::prelude::instances::form_handler(FrmRtsp::filtroDeteccao_change));
     ui.register_handler("frmRtsp.trkConfianca_change", aylis::prelude::instances::form_handler(FrmRtsp::trkConfianca_change));

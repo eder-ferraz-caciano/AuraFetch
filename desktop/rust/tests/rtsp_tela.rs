@@ -327,19 +327,33 @@ fn senha_recusada_diz_o_motivo() {
     assert!(!diagnostico.contains("Unhandled"), "{diagnostico}");
 }
 
-// O Tab segue a tela: endereço, Ver ao vivo, Testar
+// O Tab segue a tela: endereço, Ver ao vivo, Testar. No app inteiro: a ordem vale a partir da
+// janela principal, e não do form embutido
 #[test]
 fn tab_na_ordem_da_tela() {
+    use aura_fetch::generated::FrmPrincipal;
     let _vez = vez();
-    let mut app = aura_fetch::app_de_teste().expect("app");
-    FrmRtsp::create(&mut app.ui).expect("rtsp");
+    let app = aura_fetch::app_de_teste().expect("app");
     let mut h = app.headless();
+    h.resize(1280.0, 800.0);
     h.settle();
-    let f = FrmRtsp::components(&h.ui).expect("rtsp");
-    let ordem = h.ui.tab_order(f.form.id());
-    assert_eq!(
-        ordem[..3],
-        [f.edtUrl.id(), f.btnAoVivo.id(), f.btnTestar.id()]
-    );
+    let principal = FrmPrincipal::components(&h.ui).expect("principal");
+    principal.navFerramentas.set_item_index(&mut h.ui, 2);
+    // A pilha cria a tela num timer
+    h.advance(0.5);
+    h.settle();
+    let pilha = principal.pilhaFerramentas.id();
+    let tela = h.ui.hosted_forms(pilha, 2)[0];
+    let f = FrmRtsp::components_of(&h.ui, tela).expect("rtsp");
+    let raiz = h.ui.root_of(f.edtUrl.id());
+    assert_ne!(raiz, tela, "a tela não está embutida");
+    assert!(h.ui.set_focus(f.edtUrl.id()));
+    for (nome, id) in [
+        ("Ver ao vivo", f.btnAoVivo.id()),
+        ("Testar", f.btnTestar.id()),
+    ] {
+        h.press(aylis::prelude::Key::Tab);
+        assert_eq!(h.ui.focused(raiz), Some(id), "{nome}");
+    }
 }
 // #endregion

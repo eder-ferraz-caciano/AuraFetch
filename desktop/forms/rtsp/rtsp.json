@@ -7,7 +7,6 @@
     "width": 1000,
     "height": 700,
     "padding": 8,
-    "tab_order": "edtUrl;btnAoVivo;btnTestar",
     "on_show": "frmRtsp_show",
     "on_resize": "frmRtsp_resize",
     "children": [
@@ -56,33 +55,41 @@
             "on_key_down": "edtUrl_keyDown"
           },
           {
-            "class": "Button",
-            "name": "btnTestar",
-            "text": "Testar",
+            "class": "Panel",
+            "name": "pnlBotoesVideo",
             "align": "right",
-            "width": 100,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnTestar_click",
-            "style": "secondary"
-          },
-          {
-            "class": "Button",
-            "name": "btnAoVivo",
-            "text": "Ver ao vivo",
-            "align": "right",
-            "width": 130,
-            "margins": [
-              8,
-              0,
-              0,
-              0
-            ],
-            "on_click": "btnAoVivo_click"
+            "width": 246,
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnAoVivo",
+                "text": "Ver ao vivo",
+                "align": "left",
+                "width": 130,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnAoVivo_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnTestar",
+                "text": "Testar",
+                "align": "left",
+                "width": 100,
+                "margins": [
+                  8,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnTestar_click",
+                "style": "secondary"
+              }
+            ]
           }
         ]
       },
@@ -773,11 +780,16 @@
           {
             "class": "Label",
             "name": "lblNoAr",
-        "show_mnemonic": false,
+            "show_mnemonic": false,
             "text": "No ar",
             "align": "top",
             "height": 24,
-            "margins": [0, 4, 0, 0],
+            "margins": [
+              0,
+              4,
+              0,
+              0
+            ],
             "visible": false
           },
           {
