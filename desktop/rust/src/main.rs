@@ -6,5 +6,8 @@
 fn main() -> Result<(), aylis::Error> {
     aura_fetch::compartilhado::tls::instalar_provedor();
     aura_fetch::compartilhado::janela::vigiar_abertura();
-    aura_fetch::app()?.run()
+    let fim = aura_fetch::app()?.run();
+    // A última gravação da coleção corre noutra thread: termina antes de sair
+    aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
+    fim
 }

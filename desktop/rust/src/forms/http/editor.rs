@@ -10,6 +10,8 @@ impl FrmHttp {
         // requisição deles, e a resposta (ou a conversa) volta quando ela é reaberta
         self.data.atual = id.clone();
         self.fechar_confirmacao(ui);
+        // Aviso da coleção é do que acabou de acontecer: não fica para o próximo item
+        self.aviso_colecao(ui, "");
         self.edtQaCaminho.set_visible(ui, modo_qa());
         self.mostrar_sem_resposta(ui);
         let no = id
@@ -34,6 +36,10 @@ impl FrmHttp {
                     if r.method != "WS" {
                         self.restaurar_resposta(ui);
                     }
+                    // O último download desta requisição vence o status do envio antigo
+                    if let Some((_, texto)) = self.data.ultimo_download.as_ref().filter(|(d, _)| d == &no.id) {
+                        self.lblStatus.set_text(ui, texto.clone());
+                    }
                 }
             }
         }
@@ -56,7 +62,17 @@ impl FrmHttp {
             .position(|m| *m == r.method.to_uppercase())
             .unwrap_or(0);
         self.cmbMetodo.set_item_index(ui, metodo as i64);
-        self.edtUrl.set_text(ui, r.url.clone());
+        // Dado antigo ou importado com a query só nas linhas: a URL passa a mostrá-la (espelho)
+        let na_url = pares::query_da_url(&r.url);
+        let falta = r.query_params.iter().any(|q| {
+            q.enabled && !q.key.trim().is_empty() && !na_url.iter().any(|(_, k, v)| *k == q.key && *v == q.value)
+        });
+        let url = if falta { pares::url_pela_query(&r.url, &r.query_params) } else { r.url.clone() };
+        if url != r.url {
+            let nova = url.clone();
+            self.alterar(|x| troca(&mut x.url, nova));
+        }
+        self.edtUrl.set_text(ui, url);
         self.memParams
             .set_text(ui, pares::escrever_params(&r.query_params, &r.params));
         self.memHeaders

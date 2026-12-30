@@ -26,9 +26,18 @@ impl FrmHttp {
             self.aviso(ui, &format!("⚠ {aviso}"));
             self.log(ui, &format!("⚠ {aviso}"));
         }
-        if let Err(erro) = armazenamento::gravar(&self.data.arquivo, &copia) {
-            self.aviso(ui, &format!("✖ {erro}"));
-            self.log(ui, &format!("✖ {erro}"));
-        }
+        // Grava noutra thread: o erro volta à tela pelo poster
+        let poster = ui.poster();
+        let dono = self.form.id();
+        armazenamento::gravar_em_segundo_plano(self.data.arquivo.clone(), copia, move |r| {
+            if let Err(erro) = r {
+                poster.post(move |ui| {
+                    ui.with_form::<FrmHttp>(dono, move |form, ui| {
+                        form.aviso(ui, &format!("✖ {erro}"));
+                        form.log(ui, &format!("✖ {erro}"));
+                    });
+                });
+            }
+        });
     }
 }

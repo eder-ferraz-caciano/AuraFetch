@@ -118,6 +118,17 @@
               },
               {
                 "class": "Button",
+                "name": "btnMenuItem",
+                "text": "",
+                "icon": "material:more_horiz",
+                "width": 40,
+                "height": 36,
+                "style": "secondary",
+                "hint": "Ações do item: renomear, duplicar, mover, copiar como cURL, excluir (botão direito na árvore também)",
+                "on_click": "btnMenuItem_click"
+              },
+              {
+                "class": "Button",
                 "name": "btnColarCurl",
                 "text": "",
                 "icon": "material:terminal",
@@ -153,7 +164,7 @@
                 "class": "Button",
                 "name": "btnTemplateCrud",
                 "text": "",
-                "icon": "material:auto_awesome",
+                "icon": "material:auto_stories",
                 "width": 40,
                 "height": 36,
                 "style": "secondary",
@@ -202,15 +213,38 @@
             "icon": "material:search"
           },
           {
+            "class": "Panel",
+            "name": "pnlRenomear",
+            "align": "top",
+            "height": 40,
+            "visible": false,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "Edit",
+                "name": "edtRenomear",
+                "align": "client",
+                "placeholder": "Novo nome (Enter confirma, Esc cancela)",
+                "on_key_down": "edtRenomear_keyDown",
+                "on_exit": "edtRenomear_exit"
+              }
+            ]
+          },
+          {
             "class": "Label",
             "name": "lblColecaoAviso",
-            "align": "top",
+            "align": "bottom",
             "height": 44,
             "visible": false,
             "wrap": true,
             "margins": [
               0,
-              6,
+              8,
               0,
               0
             ],
@@ -234,7 +268,9 @@
             "on_key_down": "trvColecao_keyDown",
             "on_pointer_down": "trvColecao_pointerDown",
             "on_pointer_move": "trvColecao_pointerMove",
-            "on_pointer_up": "trvColecao_pointerUp"
+            "on_pointer_up": "trvColecao_pointerUp",
+            "on_dbl_click": "trvColecao_dblClick",
+            "popup_menu": "mnuItem"
           },
           {
             "class": "Edit",
@@ -542,10 +578,11 @@
                         "class": "CodeEditor",
                         "name": "memHeaders",
                         "align": "client",
-                        "placeholder": "Uma linha por header: Nome: valor. # desliga a linha.",
+                        "placeholder": "Uma linha por header: Nome: valor. # desliga a linha. Ctrl+Espaço sugere.",
                         "line_numbers": true,
                         "minimap": false,
-                        "on_change": "memHeaders_change"
+                        "on_change": "memHeaders_change",
+                        "on_complete_request": "memHeaders_completeRequest"
                       }
                     ]
                   },
@@ -1164,7 +1201,7 @@
                         "text": "Abrir",
                         "icon": "material:open_in_new",
                         "align": "right",
-                        "width": 100,
+                        "width": 128,
                         "margins": [
                           8,
                           0,
@@ -1175,6 +1212,24 @@
                         "enabled": false,
                         "on_click": "btnAbrirResposta_click",
                         "hint": "Abre o corpo (PDF, áudio, vídeo...) no programa padrão do sistema"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cmbVisao",
+                        "align": "right",
+                        "width": 180,
+                        "height": 36,
+                        "visible": false,
+                        "items": "Código HTML;Texto renderizado",
+                        "item_index": 0,
+                        "margins": [
+                          0,
+                          0,
+                          8,
+                          0
+                        ],
+                        "hint": "HTML como código ou como texto (sem rodar script)",
+                        "on_change": "cmbVisao_change"
                       }
                     ]
                   },
@@ -1916,6 +1971,167 @@
                     "name": "tabRunnerWorkspace",
                     "caption": "Runner",
                     "children": []
+                  },
+                  {
+                    "class": "TabItem",
+                    "name": "tabResumo",
+                    "caption": "Resumo",
+                    "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlResumo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 12,
+                        "line_gap": 12,
+                        "margins": [
+                          8,
+                          8,
+                          8,
+                          8
+                        ],
+                        "children": [
+                          {
+                            "class": "Panel",
+                            "name": "pnlResumoRaiz",
+                            "width": 170,
+                            "height": 96,
+                            "style": "card",
+                            "padding": 12,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblResumoRaizTitulo",
+                                "align": "top",
+                                "text": "Itens na raiz",
+                                "height": 22
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblResumoRaiz",
+                                "align": "client",
+                                "text": "0",
+                                "font_size": 30,
+                                "font_weight": "bold"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Panel",
+                            "name": "pnlResumoPastas",
+                            "width": 170,
+                            "height": 96,
+                            "style": "card",
+                            "padding": 12,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblResumoPastasTitulo",
+                                "align": "top",
+                                "text": "Pastas",
+                                "height": 22
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblResumoPastas",
+                                "align": "client",
+                                "text": "0",
+                                "font_size": 30,
+                                "font_weight": "bold"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Panel",
+                            "name": "pnlResumoRequisicoes",
+                            "width": 170,
+                            "height": 96,
+                            "style": "card",
+                            "padding": 12,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblResumoRequisicoesTitulo",
+                                "align": "top",
+                                "text": "Requisições",
+                                "height": 22
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblResumoRequisicoes",
+                                "align": "client",
+                                "text": "0",
+                                "font_size": 30,
+                                "font_weight": "bold"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Panel",
+                            "name": "pnlResumoAmbientes",
+                            "width": 170,
+                            "height": 96,
+                            "style": "card",
+                            "padding": 12,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblResumoAmbientesTitulo",
+                                "align": "top",
+                                "text": "Ambientes",
+                                "height": 22
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblResumoAmbientes",
+                                "align": "client",
+                                "text": "0",
+                                "font_size": 30,
+                                "font_weight": "bold"
+                              }
+                            ]
+                          },
+                          {
+                            "class": "Panel",
+                            "name": "pnlResumoHistorico",
+                            "width": 170,
+                            "height": 96,
+                            "style": "card",
+                            "padding": 12,
+                            "children": [
+                              {
+                                "class": "Label",
+                                "name": "lblResumoHistoricoTitulo",
+                                "align": "top",
+                                "text": "No histórico",
+                                "height": 22
+                              },
+                              {
+                                "class": "Label",
+                                "name": "lblResumoHistorico",
+                                "align": "client",
+                                "text": "0",
+                                "font_size": 30,
+                                "font_weight": "bold"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblResumoAmbiente",
+                        "align": "top",
+                        "wrap": true,
+                        "margins": [
+                          8,
+                          4,
+                          8,
+                          0
+                        ],
+                        "text": ""
+                      }
+                    ]
                   }
                 ]
               }
@@ -1958,6 +2174,72 @@
         "interval": 5000,
         "enabled": false,
         "on_timer": "tmrRepetir_timer"
+      },
+      {
+        "class": "PopupMenu",
+        "name": "mnuItem",
+        "on_popup": "mnuItem_popup",
+        "children": [
+          {
+            "class": "MenuItem",
+            "name": "mniRenomear",
+            "text": "Renomear",
+            "icon": "material:edit",
+            "on_click": "mniRenomear_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniDuplicar",
+            "text": "Duplicar",
+            "icon": "material:content_copy",
+            "on_click": "mniDuplicar_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniCopiarCurl",
+            "text": "Copiar como cURL",
+            "icon": "material:terminal",
+            "on_click": "mniCopiarCurl_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniSep1",
+            "text": "-"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniMoverCima",
+            "text": "Mover para cima",
+            "icon": "material:arrow_upward",
+            "on_click": "mniMoverCima_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniMoverBaixo",
+            "text": "Mover para baixo",
+            "icon": "material:arrow_downward",
+            "on_click": "mniMoverBaixo_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniMoverFora",
+            "text": "Mover para fora da pasta",
+            "icon": "material:drive_file_move",
+            "on_click": "mniMoverFora_click"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniSep2",
+            "text": "-"
+          },
+          {
+            "class": "MenuItem",
+            "name": "mniExcluir",
+            "text": "Excluir",
+            "icon": "material:delete",
+            "on_click": "mniExcluir_click"
+          }
+        ]
       }
     ]
   }

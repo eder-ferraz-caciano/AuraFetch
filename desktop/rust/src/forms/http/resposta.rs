@@ -22,14 +22,7 @@ impl FrmHttp {
         if imagem {
             self.imgResposta.set_image_bytes(ui, &resposta.corpo);
         }
-        let texto = exibicao::corpo(&resposta);
-        crate::compartilhado::realce::sintaxe_segura(
-            ui,
-            self.memResposta.id(),
-            exibicao::sintaxe(&resposta),
-            &texto,
-        );
-        self.memResposta.set_text(ui, texto);
+        self.mostrar_corpo_resposta(ui, &resposta);
         self.memHeadersResposta
             .set_text(ui, exibicao::headers(&resposta));
         self.btnCopiarResposta
@@ -38,7 +31,25 @@ impl FrmHttp {
             .set_enabled(ui, !resposta.corpo.is_empty());
         self.btnAbrirResposta
             .set_enabled(ui, Self::pode_abrir(&resposta));
+        self.btnAbrirResposta.set_text(ui, match resposta.tipo {
+            "html" => "Navegador",
+            "pdf" => "Visualizador",
+            _ => "Abrir",
+        });
         self.data.resposta = Some(resposta);
+    }
+
+    // O corpo na aba Corpo; HTML como código ou como texto renderizado (o combo só aparece em HTML)
+    pub(super) fn mostrar_corpo_resposta(&mut self, ui: &mut Ui, resposta: &Resposta) {
+        let html = resposta.tipo == "html" && !resposta.corpo.is_empty();
+        self.cmbVisao.set_visible(ui, html);
+        let (texto, sintaxe) = if html && self.cmbVisao.item_index(ui) == 1 {
+            (exibicao::html_texto(&exibicao::texto_do_corpo(resposta)), "text")
+        } else {
+            (exibicao::corpo(resposta), exibicao::sintaxe(resposta))
+        };
+        crate::compartilhado::realce::sintaxe_segura(ui, self.memResposta.id(), sintaxe, &texto);
+        self.memResposta.set_text(ui, texto);
     }
 
     // Volta ao estado "sem resposta"
@@ -70,12 +81,15 @@ impl FrmHttp {
 
     // Retorno de importar/exportar: fica à vista no painel da coleção (e vai para o Console)
     pub(super) fn aviso_colecao(&mut self, ui: &mut Ui, texto: &str) {
-        self.log(ui, texto);
+        if !texto.is_empty() {
+            self.log(ui, texto);
+        }
         self.lblColecaoAviso.set_text(ui, texto);
         self.lblColecaoAviso.set_visible(ui, !texto.is_empty());
     }
 
     pub(super) fn mostrar_sem_resposta(&mut self, ui: &mut Ui) {
+        self.cmbVisao.set_visible(ui, false);
         self.data.resposta = None;
         estados::mostrar(
             ui,

@@ -78,6 +78,18 @@ fn servidor() -> u16 {
                     br#"{"access_token":"tok-ficticio","token_type":"Bearer","expires_in":60}"#,
                 ),
                 "/pdf" => responder(&mut c, "application/pdf", "", b"%PDF-1.4\n%%EOF\n"),
+                "/pdf2" => responder(
+                    &mut c,
+                    "application/pdf",
+                    "",
+                    b"%PDF-1.7\n<< /Type /Page >>\n<< /Title (Fatura ficticia) >>\n%%EOF\n",
+                ),
+                "/html" => responder(
+                    &mut c,
+                    "text/html; charset=utf-8",
+                    "",
+                    "<html><head><script>alert(1)</script></head><body><h1>Olá</h1><p>Texto <a href=\"/x\">aqui</a></p></body></html>".as_bytes(),
+                ),
                 "/grande" => responder(&mut c, "application/octet-stream", "", &vec![7u8; 300_000]),
                 _ => {
                     let json = serde_json::json!({ "linha": linha, "cabecalhos": cabecalhos })
@@ -258,7 +270,7 @@ fn abas_novas_da_requisicao() {
     assert_eq!(oauth.client_id, "cliente-ficticio");
     // Segredo e token vão para o chaveiro, nunca para o workspace.json
     assert!(!oauth.access_token.contains("tok-ficticio"));
-    assert!(!std::fs::read_to_string(&arquivo).unwrap().contains("segredo-ficticio"));
+    assert!(!{ aura_fetch::modulos::http::armazenamento::esperar_gravacoes(); std::fs::read_to_string(&arquivo) }.unwrap().contains("segredo-ficticio"));
 
     // Cookies do workspace: a aba lista o da sessão e o Limpar apaga
     let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
@@ -273,4 +285,116 @@ fn abas_novas_da_requisicao() {
     assert_eq!(texto(&h, f.memCookies.id()), "Nenhum cookie guardado.");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// URL ↔ query, sugestões de header, renomear, menu do item, Resumo e prévia de HTML/PDF
+#[test]
+fn paridade_da_tela() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 860.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let porta = servidor();
+    let base = format!("http://127.0.0.1:{porta}");
+
+    // URL -> Params: a query aparece decodificada; Params -> URL: ordem e encoding mantidos
+    digitar(&mut h, f.edtUrl.id(), &format!("{base}/eco?b=2&a=caf%C3%A9+x"));
+    let params = texto(&h, f.memParams.id());
+    assert!(params.contains("b = 2") && params.contains("a = café x"), "{params}");
+    digitar(&mut h, f.memParams.id(), &format!("{params}\nnovo = a b&c"));
+    assert_eq!(
+        texto(&h, f.edtUrl.id()),
+        format!("{base}/eco?b=2&a=caf%C3%A9+x&novo=a%20b%26c")
+    );
+    // Sai uma vez só (não duplica pela linha de Params)
+    enviar(&mut h, &f);
+    let corpo: serde_json::Value = serde_json::from_str(&texto(&h, f.memResposta.id())).unwrap();
+    assert!(
+        corpo["linha"].as_str().unwrap().contains("/eco?b=2&a=caf%C3%A9+x&novo=a%20b%26c HTTP"),
+        "{corpo}"
+    );
+
+    // Sugestões de header: o pedido de sugestão no fim de "cont" não falha
+    digitar(&mut h, f.memHeaders.id(), "cont");
+    h.ui.fire(f.memHeaders.id(), "on_complete_request", &EventArgs::Value(4i64.into()));
+    h.settle();
+
+    // Resumo do workspace e menu do item: abre o workspace, conta, renomeia pelo duplo clique
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    f.tabWorkspace.set_tab_index(&mut h.ui, 5);
+    h.settle();
+    assert_eq!(texto(&h, f.lblResumoRequisicoes.id()), "1");
+    assert_eq!(texto(&h, f.lblResumoHistorico.id()), "1");
+    foto(&mut h, "http-resumo.png");
+    h.ui.fire(f.trvColecao.id(), "on_dbl_click", &EventArgs::Text(String::new()));
+    h.settle();
+    assert!(booleano(&h, f.pnlRenomear.id(), "visible"));
+    h.ui.set_prop(f.edtRenomear.id(), "text", "Meu workspace").unwrap();
+    h.ui.set_focus(f.edtRenomear.id());
+    h.press(Key::Enter);
+    h.settle();
+    assert!(!booleano(&h, f.pnlRenomear.id(), "visible"));
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().unwrap();
+    let banco = aura_fetch::modulos::http::armazenamento::carregar(&arquivo).unwrap();
+    assert_eq!(banco.collection[0].name, "Meu workspace");
+    // Esc cancela
+    h.ui.fire(f.trvColecao.id(), "on_dbl_click", &EventArgs::Text(String::new()));
+    h.settle();
+    h.ui.set_prop(f.edtRenomear.id(), "text", "Não vale").unwrap();
+    h.ui.set_focus(f.edtRenomear.id());
+    h.press(Key::Escape);
+    h.settle();
+    assert!(texto(&h, f.edtNome.id()) != "Não vale");
+
+    // Menu: duplicar uma requisição, subir a cópia, copiar como cURL
+    h.click_at(arvore.x + 120.0, arvore.y + 46.0);
+    h.settle();
+    assert!(h.ui.click(f.btnMenuItem.id()));
+    h.settle();
+    h.ui.fire(f.mniDuplicar.id(), "on_click", &EventArgs::None);
+    h.settle();
+    h.ui.fire(f.mniMoverCima.id(), "on_click", &EventArgs::None);
+    h.settle();
+    let banco = aura_fetch::modulos::http::armazenamento::carregar(&arquivo).unwrap();
+    let filhos = banco.collection[0].children.as_ref().unwrap();
+    assert_eq!(filhos.len(), 2);
+    assert!(filhos[0].name.ends_with("(cópia)") || filhos[0].name.ends_with("(Cópia)"), "{:?}", filhos[0].name);
+    h.ui.fire(f.mniMoverCima.id(), "on_click", &EventArgs::None);
+    h.settle();
+    assert!(texto(&h, f.lblColecaoAviso.id()).contains("primeiro"));
+    h.ui.fire(f.mniCopiarCurl.id(), "on_click", &EventArgs::None);
+    h.settle();
+
+    // HTML: código, texto renderizado sem script e "Navegador" ligado
+    digitar(&mut h, f.edtUrl.id(), &format!("{base}/html"));
+    enviar(&mut h, &f);
+    assert!(booleano(&h, f.cmbVisao.id(), "visible"));
+    assert!(texto(&h, f.memResposta.id()).contains("<h1>"));
+    f.cmbVisao.set_item_index(&mut h.ui, 1);
+    h.settle();
+    let render = texto(&h, f.memResposta.id());
+    assert_eq!(render, "# Olá\n\nTexto aqui (/x)");
+    assert!(booleano(&h, f.btnAbrirResposta.id(), "enabled"));
+    assert_eq!(texto(&h, f.btnAbrirResposta.id()), "Navegador");
+    foto(&mut h, "http-html.png");
+
+    // PDF: resumo com páginas e título, e o Visualizador
+    digitar(&mut h, f.edtUrl.id(), &format!("{base}/pdf2"));
+    enviar(&mut h, &f);
+    assert!(!booleano(&h, f.cmbVisao.id(), "visible"));
+    let corpo = texto(&h, f.memResposta.id());
+    assert!(corpo.starts_with("(PDF 1.7 · 1 página · título \"Fatura ficticia\""), "{corpo}");
+    assert_eq!(texto(&h, f.btnAbrirResposta.id()), "Visualizador");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}
 // #endregion
+

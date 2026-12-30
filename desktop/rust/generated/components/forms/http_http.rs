@@ -17,6 +17,7 @@ pub struct FrmHttp {
     pub btnNovaPasta: Button,
     pub btnDuplicar: Button,
     pub btnExcluir: Button,
+    pub btnMenuItem: Button,
     pub btnColarCurl: Button,
     pub btnImportar: Button,
     pub btnExportar: Button,
@@ -24,6 +25,8 @@ pub struct FrmHttp {
     pub pnlAmbiente: Panel,
     pub cmbAmbiente: ComboBox,
     pub edtBusca: Edit,
+    pub pnlRenomear: Panel,
+    pub edtRenomear: Edit,
     pub lblColecaoAviso: Label,
     pub trvColecao: TreeView,
     pub edtQaCaminho: Edit,
@@ -110,6 +113,7 @@ pub struct FrmHttp {
     pub btnCopiarResposta: Button,
     pub btnBaixar: Button,
     pub btnAbrirResposta: Button,
+    pub cmbVisao: ComboBox,
     pub tabResposta: TabControl,
     pub tabCorpoResposta: TabItem,
     pub estResposta: EmptyState,
@@ -182,11 +186,39 @@ pub struct FrmHttp {
     pub btnLimparCookies: Button,
     pub memCookies: Memo,
     pub tabRunnerWorkspace: TabItem,
+    pub tabResumo: TabItem,
+    pub pnlResumo: FlowLayout,
+    pub pnlResumoRaiz: Panel,
+    pub lblResumoRaizTitulo: Label,
+    pub lblResumoRaiz: Label,
+    pub pnlResumoPastas: Panel,
+    pub lblResumoPastasTitulo: Label,
+    pub lblResumoPastas: Label,
+    pub pnlResumoRequisicoes: Panel,
+    pub lblResumoRequisicoesTitulo: Label,
+    pub lblResumoRequisicoes: Label,
+    pub pnlResumoAmbientes: Panel,
+    pub lblResumoAmbientesTitulo: Label,
+    pub lblResumoAmbientes: Label,
+    pub pnlResumoHistorico: Panel,
+    pub lblResumoHistoricoTitulo: Label,
+    pub lblResumoHistorico: Label,
+    pub lblResumoAmbiente: Label,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
     pub dlgBaixar: SaveDialog,
     pub tmrBaixar: Timer,
     pub tmrRepetir: Timer,
+    pub mnuItem: PopupMenu,
+    pub mniRenomear: MenuItem,
+    pub mniDuplicar: MenuItem,
+    pub mniCopiarCurl: MenuItem,
+    pub mniSep1: MenuItem,
+    pub mniMoverCima: MenuItem,
+    pub mniMoverBaixo: MenuItem,
+    pub mniMoverFora: MenuItem,
+    pub mniSep2: MenuItem,
+    pub mniExcluir: MenuItem,
     pub data: super::http_http::Data,
 }
 
@@ -208,6 +240,7 @@ pub struct FrmHttpComponents {
     pub btnNovaPasta: Button,
     pub btnDuplicar: Button,
     pub btnExcluir: Button,
+    pub btnMenuItem: Button,
     pub btnColarCurl: Button,
     pub btnImportar: Button,
     pub btnExportar: Button,
@@ -215,6 +248,8 @@ pub struct FrmHttpComponents {
     pub pnlAmbiente: Panel,
     pub cmbAmbiente: ComboBox,
     pub edtBusca: Edit,
+    pub pnlRenomear: Panel,
+    pub edtRenomear: Edit,
     pub lblColecaoAviso: Label,
     pub trvColecao: TreeView,
     pub edtQaCaminho: Edit,
@@ -301,6 +336,7 @@ pub struct FrmHttpComponents {
     pub btnCopiarResposta: Button,
     pub btnBaixar: Button,
     pub btnAbrirResposta: Button,
+    pub cmbVisao: ComboBox,
     pub tabResposta: TabControl,
     pub tabCorpoResposta: TabItem,
     pub estResposta: EmptyState,
@@ -373,11 +409,39 @@ pub struct FrmHttpComponents {
     pub btnLimparCookies: Button,
     pub memCookies: Memo,
     pub tabRunnerWorkspace: TabItem,
+    pub tabResumo: TabItem,
+    pub pnlResumo: FlowLayout,
+    pub pnlResumoRaiz: Panel,
+    pub lblResumoRaizTitulo: Label,
+    pub lblResumoRaiz: Label,
+    pub pnlResumoPastas: Panel,
+    pub lblResumoPastasTitulo: Label,
+    pub lblResumoPastas: Label,
+    pub pnlResumoRequisicoes: Panel,
+    pub lblResumoRequisicoesTitulo: Label,
+    pub lblResumoRequisicoes: Label,
+    pub pnlResumoAmbientes: Panel,
+    pub lblResumoAmbientesTitulo: Label,
+    pub lblResumoAmbientes: Label,
+    pub pnlResumoHistorico: Panel,
+    pub lblResumoHistoricoTitulo: Label,
+    pub lblResumoHistorico: Label,
+    pub lblResumoAmbiente: Label,
     pub tmrRunner: Timer,
     pub dlgRelatorio: SaveDialog,
     pub dlgBaixar: SaveDialog,
     pub tmrBaixar: Timer,
     pub tmrRepetir: Timer,
+    pub mnuItem: PopupMenu,
+    pub mniRenomear: MenuItem,
+    pub mniDuplicar: MenuItem,
+    pub mniCopiarCurl: MenuItem,
+    pub mniSep1: MenuItem,
+    pub mniMoverCima: MenuItem,
+    pub mniMoverBaixo: MenuItem,
+    pub mniMoverFora: MenuItem,
+    pub mniSep2: MenuItem,
+    pub mniExcluir: MenuItem,
 }
 
 impl std::ops::Deref for FrmHttp {
@@ -408,6 +472,7 @@ impl FrmHttp {
             btnNovaPasta: Button { id: handles::resolve(ui, root, "btnNovaPasta", "Button", &mut problems) },
             btnDuplicar: Button { id: handles::resolve(ui, root, "btnDuplicar", "Button", &mut problems) },
             btnExcluir: Button { id: handles::resolve(ui, root, "btnExcluir", "Button", &mut problems) },
+            btnMenuItem: Button { id: handles::resolve(ui, root, "btnMenuItem", "Button", &mut problems) },
             btnColarCurl: Button { id: handles::resolve(ui, root, "btnColarCurl", "Button", &mut problems) },
             btnImportar: Button { id: handles::resolve(ui, root, "btnImportar", "Button", &mut problems) },
             btnExportar: Button { id: handles::resolve(ui, root, "btnExportar", "Button", &mut problems) },
@@ -415,6 +480,8 @@ impl FrmHttp {
             pnlAmbiente: Panel { id: handles::resolve(ui, root, "pnlAmbiente", "Panel", &mut problems) },
             cmbAmbiente: ComboBox { id: handles::resolve(ui, root, "cmbAmbiente", "ComboBox", &mut problems) },
             edtBusca: Edit { id: handles::resolve(ui, root, "edtBusca", "Edit", &mut problems) },
+            pnlRenomear: Panel { id: handles::resolve(ui, root, "pnlRenomear", "Panel", &mut problems) },
+            edtRenomear: Edit { id: handles::resolve(ui, root, "edtRenomear", "Edit", &mut problems) },
             lblColecaoAviso: Label { id: handles::resolve(ui, root, "lblColecaoAviso", "Label", &mut problems) },
             trvColecao: TreeView { id: handles::resolve(ui, root, "trvColecao", "TreeView", &mut problems) },
             edtQaCaminho: Edit { id: handles::resolve(ui, root, "edtQaCaminho", "Edit", &mut problems) },
@@ -501,6 +568,7 @@ impl FrmHttp {
             btnCopiarResposta: Button { id: handles::resolve(ui, root, "btnCopiarResposta", "Button", &mut problems) },
             btnBaixar: Button { id: handles::resolve(ui, root, "btnBaixar", "Button", &mut problems) },
             btnAbrirResposta: Button { id: handles::resolve(ui, root, "btnAbrirResposta", "Button", &mut problems) },
+            cmbVisao: ComboBox { id: handles::resolve(ui, root, "cmbVisao", "ComboBox", &mut problems) },
             tabResposta: TabControl { id: handles::resolve(ui, root, "tabResposta", "TabControl", &mut problems) },
             tabCorpoResposta: TabItem { id: handles::resolve(ui, root, "tabCorpoResposta", "TabItem", &mut problems) },
             estResposta: EmptyState { id: handles::resolve(ui, root, "estResposta", "EmptyState", &mut problems) },
@@ -573,11 +641,39 @@ impl FrmHttp {
             btnLimparCookies: Button { id: handles::resolve(ui, root, "btnLimparCookies", "Button", &mut problems) },
             memCookies: Memo { id: handles::resolve(ui, root, "memCookies", "Memo", &mut problems) },
             tabRunnerWorkspace: TabItem { id: handles::resolve(ui, root, "tabRunnerWorkspace", "TabItem", &mut problems) },
+            tabResumo: TabItem { id: handles::resolve(ui, root, "tabResumo", "TabItem", &mut problems) },
+            pnlResumo: FlowLayout { id: handles::resolve(ui, root, "pnlResumo", "FlowLayout", &mut problems) },
+            pnlResumoRaiz: Panel { id: handles::resolve(ui, root, "pnlResumoRaiz", "Panel", &mut problems) },
+            lblResumoRaizTitulo: Label { id: handles::resolve(ui, root, "lblResumoRaizTitulo", "Label", &mut problems) },
+            lblResumoRaiz: Label { id: handles::resolve(ui, root, "lblResumoRaiz", "Label", &mut problems) },
+            pnlResumoPastas: Panel { id: handles::resolve(ui, root, "pnlResumoPastas", "Panel", &mut problems) },
+            lblResumoPastasTitulo: Label { id: handles::resolve(ui, root, "lblResumoPastasTitulo", "Label", &mut problems) },
+            lblResumoPastas: Label { id: handles::resolve(ui, root, "lblResumoPastas", "Label", &mut problems) },
+            pnlResumoRequisicoes: Panel { id: handles::resolve(ui, root, "pnlResumoRequisicoes", "Panel", &mut problems) },
+            lblResumoRequisicoesTitulo: Label { id: handles::resolve(ui, root, "lblResumoRequisicoesTitulo", "Label", &mut problems) },
+            lblResumoRequisicoes: Label { id: handles::resolve(ui, root, "lblResumoRequisicoes", "Label", &mut problems) },
+            pnlResumoAmbientes: Panel { id: handles::resolve(ui, root, "pnlResumoAmbientes", "Panel", &mut problems) },
+            lblResumoAmbientesTitulo: Label { id: handles::resolve(ui, root, "lblResumoAmbientesTitulo", "Label", &mut problems) },
+            lblResumoAmbientes: Label { id: handles::resolve(ui, root, "lblResumoAmbientes", "Label", &mut problems) },
+            pnlResumoHistorico: Panel { id: handles::resolve(ui, root, "pnlResumoHistorico", "Panel", &mut problems) },
+            lblResumoHistoricoTitulo: Label { id: handles::resolve(ui, root, "lblResumoHistoricoTitulo", "Label", &mut problems) },
+            lblResumoHistorico: Label { id: handles::resolve(ui, root, "lblResumoHistorico", "Label", &mut problems) },
+            lblResumoAmbiente: Label { id: handles::resolve(ui, root, "lblResumoAmbiente", "Label", &mut problems) },
             tmrRunner: Timer { id: handles::resolve(ui, root, "tmrRunner", "Timer", &mut problems) },
             dlgRelatorio: SaveDialog { id: handles::resolve(ui, root, "dlgRelatorio", "SaveDialog", &mut problems) },
             dlgBaixar: SaveDialog { id: handles::resolve(ui, root, "dlgBaixar", "SaveDialog", &mut problems) },
             tmrBaixar: Timer { id: handles::resolve(ui, root, "tmrBaixar", "Timer", &mut problems) },
             tmrRepetir: Timer { id: handles::resolve(ui, root, "tmrRepetir", "Timer", &mut problems) },
+            mnuItem: PopupMenu { id: handles::resolve(ui, root, "mnuItem", "PopupMenu", &mut problems) },
+            mniRenomear: MenuItem { id: handles::resolve(ui, root, "mniRenomear", "MenuItem", &mut problems) },
+            mniDuplicar: MenuItem { id: handles::resolve(ui, root, "mniDuplicar", "MenuItem", &mut problems) },
+            mniCopiarCurl: MenuItem { id: handles::resolve(ui, root, "mniCopiarCurl", "MenuItem", &mut problems) },
+            mniSep1: MenuItem { id: handles::resolve(ui, root, "mniSep1", "MenuItem", &mut problems) },
+            mniMoverCima: MenuItem { id: handles::resolve(ui, root, "mniMoverCima", "MenuItem", &mut problems) },
+            mniMoverBaixo: MenuItem { id: handles::resolve(ui, root, "mniMoverBaixo", "MenuItem", &mut problems) },
+            mniMoverFora: MenuItem { id: handles::resolve(ui, root, "mniMoverFora", "MenuItem", &mut problems) },
+            mniSep2: MenuItem { id: handles::resolve(ui, root, "mniSep2", "MenuItem", &mut problems) },
+            mniExcluir: MenuItem { id: handles::resolve(ui, root, "mniExcluir", "MenuItem", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -598,6 +694,7 @@ impl FrmHttp {
             btnNovaPasta: instance.btnNovaPasta,
             btnDuplicar: instance.btnDuplicar,
             btnExcluir: instance.btnExcluir,
+            btnMenuItem: instance.btnMenuItem,
             btnColarCurl: instance.btnColarCurl,
             btnImportar: instance.btnImportar,
             btnExportar: instance.btnExportar,
@@ -605,6 +702,8 @@ impl FrmHttp {
             pnlAmbiente: instance.pnlAmbiente,
             cmbAmbiente: instance.cmbAmbiente,
             edtBusca: instance.edtBusca,
+            pnlRenomear: instance.pnlRenomear,
+            edtRenomear: instance.edtRenomear,
             lblColecaoAviso: instance.lblColecaoAviso,
             trvColecao: instance.trvColecao,
             edtQaCaminho: instance.edtQaCaminho,
@@ -691,6 +790,7 @@ impl FrmHttp {
             btnCopiarResposta: instance.btnCopiarResposta,
             btnBaixar: instance.btnBaixar,
             btnAbrirResposta: instance.btnAbrirResposta,
+            cmbVisao: instance.cmbVisao,
             tabResposta: instance.tabResposta,
             tabCorpoResposta: instance.tabCorpoResposta,
             estResposta: instance.estResposta,
@@ -763,11 +863,39 @@ impl FrmHttp {
             btnLimparCookies: instance.btnLimparCookies,
             memCookies: instance.memCookies,
             tabRunnerWorkspace: instance.tabRunnerWorkspace,
+            tabResumo: instance.tabResumo,
+            pnlResumo: instance.pnlResumo,
+            pnlResumoRaiz: instance.pnlResumoRaiz,
+            lblResumoRaizTitulo: instance.lblResumoRaizTitulo,
+            lblResumoRaiz: instance.lblResumoRaiz,
+            pnlResumoPastas: instance.pnlResumoPastas,
+            lblResumoPastasTitulo: instance.lblResumoPastasTitulo,
+            lblResumoPastas: instance.lblResumoPastas,
+            pnlResumoRequisicoes: instance.pnlResumoRequisicoes,
+            lblResumoRequisicoesTitulo: instance.lblResumoRequisicoesTitulo,
+            lblResumoRequisicoes: instance.lblResumoRequisicoes,
+            pnlResumoAmbientes: instance.pnlResumoAmbientes,
+            lblResumoAmbientesTitulo: instance.lblResumoAmbientesTitulo,
+            lblResumoAmbientes: instance.lblResumoAmbientes,
+            pnlResumoHistorico: instance.pnlResumoHistorico,
+            lblResumoHistoricoTitulo: instance.lblResumoHistoricoTitulo,
+            lblResumoHistorico: instance.lblResumoHistorico,
+            lblResumoAmbiente: instance.lblResumoAmbiente,
             tmrRunner: instance.tmrRunner,
             dlgRelatorio: instance.dlgRelatorio,
             dlgBaixar: instance.dlgBaixar,
             tmrBaixar: instance.tmrBaixar,
             tmrRepetir: instance.tmrRepetir,
+            mnuItem: instance.mnuItem,
+            mniRenomear: instance.mniRenomear,
+            mniDuplicar: instance.mniDuplicar,
+            mniCopiarCurl: instance.mniCopiarCurl,
+            mniSep1: instance.mniSep1,
+            mniMoverCima: instance.mniMoverCima,
+            mniMoverBaixo: instance.mniMoverBaixo,
+            mniMoverFora: instance.mniMoverFora,
+            mniSep2: instance.mniSep2,
+            mniExcluir: instance.mniExcluir,
         }));
         Ok(Box::new(instance))
     }
@@ -829,6 +957,7 @@ impl FrmHttp {
             "btnNovaPasta" => Some(self.btnNovaPasta),
             "btnDuplicar" => Some(self.btnDuplicar),
             "btnExcluir" => Some(self.btnExcluir),
+            "btnMenuItem" => Some(self.btnMenuItem),
             "btnColarCurl" => Some(self.btnColarCurl),
             "btnImportar" => Some(self.btnImportar),
             "btnExportar" => Some(self.btnExportar),
@@ -927,6 +1056,7 @@ impl FrmHttp {
             "cmbAuth" => Some(self.cmbAuth),
             "cmbApiKeyOnde" => Some(self.cmbApiKeyOnde),
             "cmbCorpo" => Some(self.cmbCorpo),
+            "cmbVisao" => Some(self.cmbVisao),
             "cmbCodigo" => Some(self.cmbCodigo),
             "cmbAuthPasta" => Some(self.cmbAuthPasta),
             "cmbApiKeyOndePasta" => Some(self.cmbApiKeyOndePasta),
@@ -945,6 +1075,7 @@ impl FrmHttp {
     pub fn find_edit(&self, name: &str) -> Option<Edit> {
         match name {
             "edtBusca" => Some(self.edtBusca),
+            "edtRenomear" => Some(self.edtRenomear),
             "edtQaCaminho" => Some(self.edtQaCaminho),
             "edtNome" => Some(self.edtNome),
             "edtUrl" => Some(self.edtUrl),
@@ -993,6 +1124,7 @@ impl FrmHttp {
             "pnlRepetir" => Some(self.pnlRepetir),
             "pnlAuthPastaTipo" => Some(self.pnlAuthPastaTipo),
             "pnlAmbientesTopo" => Some(self.pnlAmbientesTopo),
+            "pnlResumo" => Some(self.pnlResumo),
             _ => None,
         }
     }
@@ -1054,6 +1186,17 @@ impl FrmHttp {
             "lblRunnerAviso" => Some(self.lblRunnerAviso),
             "lblHistorico" => Some(self.lblHistorico),
             "lblCookies" => Some(self.lblCookies),
+            "lblResumoRaizTitulo" => Some(self.lblResumoRaizTitulo),
+            "lblResumoRaiz" => Some(self.lblResumoRaiz),
+            "lblResumoPastasTitulo" => Some(self.lblResumoPastasTitulo),
+            "lblResumoPastas" => Some(self.lblResumoPastas),
+            "lblResumoRequisicoesTitulo" => Some(self.lblResumoRequisicoesTitulo),
+            "lblResumoRequisicoes" => Some(self.lblResumoRequisicoes),
+            "lblResumoAmbientesTitulo" => Some(self.lblResumoAmbientesTitulo),
+            "lblResumoAmbientes" => Some(self.lblResumoAmbientes),
+            "lblResumoHistoricoTitulo" => Some(self.lblResumoHistoricoTitulo),
+            "lblResumoHistorico" => Some(self.lblResumoHistorico),
+            "lblResumoAmbiente" => Some(self.lblResumoAmbiente),
             _ => None,
         }
     }
@@ -1091,6 +1234,27 @@ impl FrmHttp {
         self.find_memo(ui.name(sender)?)
     }
 
+    /// O MenuItem deste form com o nome (`None` se não há um MenuItem com ele).
+    pub fn find_menu_item(&self, name: &str) -> Option<MenuItem> {
+        match name {
+            "mniRenomear" => Some(self.mniRenomear),
+            "mniDuplicar" => Some(self.mniDuplicar),
+            "mniCopiarCurl" => Some(self.mniCopiarCurl),
+            "mniSep1" => Some(self.mniSep1),
+            "mniMoverCima" => Some(self.mniMoverCima),
+            "mniMoverBaixo" => Some(self.mniMoverBaixo),
+            "mniMoverFora" => Some(self.mniMoverFora),
+            "mniSep2" => Some(self.mniSep2),
+            "mniExcluir" => Some(self.mniExcluir),
+            _ => None,
+        }
+    }
+
+    /// O MenuItem que disparou o evento (`None` se o `sender` não é um MenuItem deste form).
+    pub fn sender_as_menu_item(&self, ui: &Ui, sender: ComponentId) -> Option<MenuItem> {
+        self.find_menu_item(ui.name(sender)?)
+    }
+
     /// O NumberBox deste form com o nome (`None` se não há um NumberBox com ele).
     pub fn find_number_box(&self, name: &str) -> Option<NumberBox> {
         match name {
@@ -1125,6 +1289,7 @@ impl FrmHttp {
         match name {
             "pnlColecao" => Some(self.pnlColecao),
             "pnlAmbiente" => Some(self.pnlAmbiente),
+            "pnlRenomear" => Some(self.pnlRenomear),
             "pnlEditor" => Some(self.pnlEditor),
             "pnlConfirma" => Some(self.pnlConfirma),
             "pnlCurl" => Some(self.pnlCurl),
@@ -1153,6 +1318,11 @@ impl FrmHttp {
             "pnlWorkspace" => Some(self.pnlWorkspace),
             "pnlHistoricoTopo" => Some(self.pnlHistoricoTopo),
             "pnlCookiesTopo" => Some(self.pnlCookiesTopo),
+            "pnlResumoRaiz" => Some(self.pnlResumoRaiz),
+            "pnlResumoPastas" => Some(self.pnlResumoPastas),
+            "pnlResumoRequisicoes" => Some(self.pnlResumoRequisicoes),
+            "pnlResumoAmbientes" => Some(self.pnlResumoAmbientes),
+            "pnlResumoHistorico" => Some(self.pnlResumoHistorico),
             _ => None,
         }
     }
@@ -1160,6 +1330,19 @@ impl FrmHttp {
     /// O Panel que disparou o evento (`None` se o `sender` não é um Panel deste form).
     pub fn sender_as_panel(&self, ui: &Ui, sender: ComponentId) -> Option<Panel> {
         self.find_panel(ui.name(sender)?)
+    }
+
+    /// O PopupMenu deste form com o nome (`None` se não há um PopupMenu com ele).
+    pub fn find_popup_menu(&self, name: &str) -> Option<PopupMenu> {
+        match name {
+            "mnuItem" => Some(self.mnuItem),
+            _ => None,
+        }
+    }
+
+    /// O PopupMenu que disparou o evento (`None` se o `sender` não é um PopupMenu deste form).
+    pub fn sender_as_popup_menu(&self, ui: &Ui, sender: ComponentId) -> Option<PopupMenu> {
+        self.find_popup_menu(ui.name(sender)?)
     }
 
     /// O SaveDialog deste form com o nome (`None` se não há um SaveDialog com ele).
@@ -1230,6 +1413,7 @@ impl FrmHttp {
             "tabHistorico" => Some(self.tabHistorico),
             "tabCookies" => Some(self.tabCookies),
             "tabRunnerWorkspace" => Some(self.tabRunnerWorkspace),
+            "tabResumo" => Some(self.tabResumo),
             _ => None,
         }
     }

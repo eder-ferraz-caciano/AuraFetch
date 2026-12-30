@@ -62,7 +62,7 @@ fn curl_codigo_exportar_e_importar() {
         PropValue::Bool(false)
     );
     assert_eq!(texto(&h, f.edtNome.id()), "v1/itens");
-    assert_eq!(texto(&h, f.edtUrl.id()), "http://h/v1/itens");
+    assert_eq!(texto(&h, f.edtUrl.id()), "http://h/v1/itens?a=1");
     assert_eq!(
         h.ui.get_prop(f.cmbAuth.id(), "item_index").unwrap(),
         PropValue::Int(2)

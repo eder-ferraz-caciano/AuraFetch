@@ -247,9 +247,29 @@ fn axios_com(p: &Pedido, fonte: &Fonte) -> String {
 
 // Go: os.Open no binário, mime/multipart no form-data
 fn go_com(p: &Pedido, fonte: &Fonte) -> String {
-    let mut s = String::from(
-        "package main\n\nimport (\n\t\"bytes\"\n\t\"fmt\"\n\t\"io\"\n\t\"mime/multipart\"\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n",
-    );
+    // Só os imports usados (Go recusa import sobrando)
+    let (bytes, multipart, os) = match fonte {
+        Fonte::Arquivo(_) => (false, false, true),
+        Fonte::Multipart(_) => (true, true, true),
+        Fonte::Bytes => (true, false, false),
+    };
+    let mut imports = Vec::new();
+    if bytes {
+        imports.push("bytes");
+    }
+    imports.extend(["fmt", "io"]);
+    if multipart {
+        imports.push("mime/multipart");
+    }
+    imports.push("net/http");
+    if os {
+        imports.push("os");
+    }
+    let mut s = String::from("package main\n\nimport (\n");
+    for i in imports {
+        s.push_str(&format!("\t\"{i}\"\n"));
+    }
+    s.push_str(")\n\nfunc main() {\n");
     match fonte {
         Fonte::Arquivo(caminho) => s.push_str(&format!(
             "\tcorpo, err := os.Open({})\n\tif err != nil {{\n\t\tpanic(err)\n\t}}\n\tdefer corpo.Close()\n",
@@ -285,7 +305,7 @@ fn go_com(p: &Pedido, fonte: &Fonte) -> String {
     if matches!(fonte, Fonte::Multipart(_)) {
         s.push_str("\treq.Header.Set(\"Content-Type\", form.FormDataContentType())\n");
     }
-    s.push_str("\tresp, err := http.DefaultClient.Do(req)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tdefer resp.Body.Close()\n\tresposta, _ := io.ReadAll(resp.Body)\n\tfmt.Println(resp.StatusCode, string(resposta))\n}\n\n// Para compilar mesmo sem form-data\nvar _ = multipart.NewWriter\nvar _ = os.Open\n");
+    s.push_str("\tresp, err := http.DefaultClient.Do(req)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tdefer resp.Body.Close()\n\tresposta, _ := io.ReadAll(resp.Body)\n\tfmt.Println(resp.StatusCode, string(resposta))\n}\n");
     s
 }
 

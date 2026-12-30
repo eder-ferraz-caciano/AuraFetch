@@ -596,3 +596,31 @@ fn download_grande_em_arquivo_com_progresso_e_cancelar() {
     assert!(progresso.baixados.load(Ordering::SeqCst) < GRANDE);
 }
 // #endregion
+
+// Proxy HTTP com URL http://: vai direto ao proxy com a URL inteira (sem CONNECT)
+#[test]
+fn proxy_http_sem_connect() {
+    use std::io::{Read, Write};
+    let ouvinte = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        if let Ok((mut c, _)) = ouvinte.accept() {
+            let mut buf = [0u8; 4096];
+            let n = c.read(&mut buf).unwrap_or(0);
+            let linha = String::from_utf8_lossy(&buf[..n]).lines().next().unwrap_or("").to_string();
+            let _ = write!(c, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{linha}", linha.len());
+        }
+    });
+    let mut r = Requisicao {
+        method: "GET".into(),
+        url: "http://exemplo.invalid:8080/x?y=1".into(),
+        ..Requisicao::default()
+    };
+    r.options.proxy = Some(format!("127.0.0.1:{porta}"));
+    let pedido = montar_com(&r, &Escopo::default(), &r.auth, &[]).unwrap();
+    let resposta = envio::enviar(&pedido, Duration::from_secs(5)).unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&resposta.corpo),
+        "GET http://exemplo.invalid:8080/x?y=1 HTTP/1.1"
+    );
+}

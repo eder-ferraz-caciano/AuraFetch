@@ -76,6 +76,8 @@ fn arrastar_e_precedencia() {
     h.click_at(x, linha(0.0));
     assert!(h.ui.click(f.btnNovaPasta.id()));
     h.settle();
+    // Um segundo depois: dois cliques seguidos no mesmo lugar seriam um duplo clique (renomear)
+    h.advance(1.0);
     h.click_at(x, linha(0.0));
     assert!(h.ui.click(f.btnNovaRequisicao.id()));
     h.settle();

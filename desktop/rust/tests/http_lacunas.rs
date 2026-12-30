@@ -81,3 +81,49 @@ fn busca_path_params_template_e_copiar() {
         aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// Variável secreta na URL: nem histórico, nem console, nem workspace.json a guardam resolvida
+#[test]
+fn segredo_fora_do_historico() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    h.ui.set_prop(f.memGlobais.id(), "text", "!tok = s3gr3do-ficticio-77").unwrap();
+    h.settle();
+    h.advance(1.0);
+    h.click_at(arvore.x + 120.0, arvore.y + 46.0);
+    h.settle();
+    h.ui.set_prop(f.edtUrl.id(), "text", "http://127.0.0.1:9/x?t={{tok}}").unwrap();
+    h.settle();
+    assert!(h.ui.click(f.btnEnviar.id()));
+    for _ in 0..200 {
+        h.advance(0.05);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        if texto(&h, f.lblStatus.id()).starts_with('✖') {
+            break;
+        }
+    }
+    h.ui.with_form::<FrmHttp>(f.form.id(), |form, ui| form.tmrGravar_timer(ui, form.tmrGravar));
+    h.settle();
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().unwrap();
+    let banco = aura_fetch::modulos::http::armazenamento::carregar(&arquivo).unwrap();
+    let historico = &banco.collection[0].workspace_config.as_ref().unwrap().history;
+    assert!(!historico.is_empty());
+    assert!(historico[0].url.contains("t=••••"), "{}", historico[0].url);
+    let gravado = std::fs::read_to_string(&arquivo).unwrap();
+    assert!(!gravado.contains("s3gr3do-ficticio-77"));
+    assert!(!texto(&h, f.memConsole.id()).contains("s3gr3do-ficticio-77"));
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}
+

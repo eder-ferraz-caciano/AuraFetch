@@ -44,6 +44,25 @@ impl FrmHttp {
             .set_text(ui, pares::escrever_variaveis(&self.data.banco.globals));
         self.mostrar_historico(ui);
         self.mostrar_cookies(ui);
+        self.mostrar_resumo(ui, no);
+    }
+
+    // Os cartões do Resumo: itens na raiz, pastas, requisições, ambientes e histórico
+    pub(super) fn mostrar_resumo(&mut self, ui: &mut Ui, no: &No) {
+        let (raiz, pastas, reqs) = modelo::contar(no);
+        let config = no.workspace_config.clone().unwrap_or_default();
+        let historico = config.history.len();
+        self.lblResumoRaiz.set_text(ui, raiz.to_string());
+        self.lblResumoPastas.set_text(ui, pastas.to_string());
+        self.lblResumoRequisicoes.set_text(ui, reqs.to_string());
+        self.lblResumoAmbientes.set_text(ui, config.environments.len().to_string());
+        self.lblResumoHistorico.set_text(ui, historico.to_string());
+        let ativo = config
+            .active_environment_id
+            .as_ref()
+            .and_then(|id| config.environments.iter().find(|a| &a.id == id))
+            .map_or("nenhum".to_string(), |a| format!("\"{}\"", a.name));
+        self.lblResumoAmbiente.set_text(ui, format!("Ambiente ativo: {ativo}."));
     }
 
     // O combo de cima: os ambientes do workspace do nó aberto e o ativo

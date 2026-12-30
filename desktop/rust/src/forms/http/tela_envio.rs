@@ -263,14 +263,21 @@ impl FrmHttp {
             self.log(ui, &aviso);
             self.aviso(ui, &aviso);
         }
+        // Segredo nunca aparece em tela, console nem histórico
+        let segredos = montagem::segredos_do_envio(&self.data.banco, &id, &r);
+        let url_vista = montagem::mascarar(&pedido.url, &segredos);
         self.log(
             ui,
             &format!(
                 "▶ {} {}",
                 pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
+                crate::compartilhado::texto::valor(&url_vista)
             ),
         );
+        // Envio novo: o status do download antigo desta requisição sai
+        if self.data.ultimo_download.as_ref().is_some_and(|(d, _)| d == &id) {
+            self.data.ultimo_download = None;
+        }
         self.data.geracao += 1;
         let geracao = self.data.geracao;
         self.enviando(ui, Some(id.clone()));
@@ -279,11 +286,11 @@ impl FrmHttp {
             format!(
                 "Enviando {} {}…",
                 pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
+                crate::compartilhado::texto::valor(&url_vista)
             ),
         );
         let dono = self.form.id();
-        let (metodo, url) = (pedido.metodo.clone(), pedido.url.clone());
+        let (metodo, url) = (pedido.metodo.clone(), url_vista.clone());
         // O Cancelar liga este sinal: o download do corpo para no pedaço seguinte
         let cancelar = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.data.cancelar_envio = Some(cancelar.clone());

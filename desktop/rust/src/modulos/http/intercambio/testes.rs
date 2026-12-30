@@ -440,6 +440,8 @@ fn snippets_com_arquivo() {
     let bin = Fonte::Arquivo("/tmp/dados.bin".into());
     let (go, _) = codigo(4, &p, &bin);
     assert!(go.contains("os.Open(\"/tmp/dados.bin\")") && !go.contains("// corpo"), "{go}");
+    // Go recusa import sem uso: binário não importa bytes nem multipart
+    assert!(!go.contains("\"bytes\"") && !go.contains("mime/multipart") && !go.contains("var _"), "{go}");
     let (axios, _) = codigo(3, &p, &bin);
     assert!(axios.contains("import fs from \"node:fs\"") && axios.contains("/tmp/dados.bin"));
     let (curl, _) = codigo(0, &p, &bin);

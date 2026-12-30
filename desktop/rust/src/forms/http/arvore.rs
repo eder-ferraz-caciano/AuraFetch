@@ -172,4 +172,106 @@ impl FrmHttp {
         }
     }
     // #endregion
+
+    // #region Menu do item e renomear
+    // Liga só o que vale para o item aberto (cURL só em requisição; sair da pasta só dentro de pasta)
+    pub(super) fn preparar_menu_item(&mut self, ui: &mut Ui) {
+        let nos = &self.data.banco.collection;
+        let atual = self.data.atual.as_deref().and_then(|id| modelo::achar(nos, id));
+        let tipo = atual.map(|n| n.tipo.clone()).unwrap_or_default();
+        let dentro_de_pasta = atual
+            .and_then(|n| modelo::pai(nos, &n.id))
+            .is_some_and(|p| p.tipo == "folder");
+        let tem = atual.is_some();
+        for item in [self.mniRenomear, self.mniDuplicar, self.mniMoverCima, self.mniMoverBaixo, self.mniExcluir] {
+            item.set_enabled(ui, tem);
+        }
+        self.mniCopiarCurl.set_enabled(ui, tipo == "request");
+        self.mniMoverFora.set_enabled(ui, dentro_de_pasta);
+    }
+
+    // Abre o campo de renomear com o nome do item aberto
+    pub(super) fn comecar_renomear(&mut self, ui: &mut Ui) {
+        let Some(nome) = self
+            .data
+            .atual
+            .as_deref()
+            .and_then(|id| modelo::achar(&self.data.banco.collection, id))
+            .map(|n| n.name.clone())
+        else {
+            return;
+        };
+        self.data.renomeando = true;
+        self.pnlRenomear.set_visible(ui, true);
+        self.edtRenomear.set_auto_select(ui, true);
+        self.edtRenomear.set_text(ui, nome);
+        ui.set_focus(self.edtRenomear.id());
+    }
+
+    // Fecha o campo de renomear; com `gravar`, troca o nome (vazio não troca, como antes)
+    pub(super) fn terminar_renomear(&mut self, ui: &mut Ui, gravar: bool) {
+        if !std::mem::take(&mut self.data.renomeando) {
+            return;
+        }
+        self.pnlRenomear.set_visible(ui, false);
+        let nome = self.edtRenomear.text(ui).trim().to_string();
+        if !gravar || nome.is_empty() {
+            return;
+        }
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        if let Some(no) = modelo::achar_mut(&mut self.data.banco.collection, &id) {
+            no.name = nome.clone();
+            if let Some(r) = no.request.as_mut() {
+                r.name = nome.clone();
+            }
+        }
+        self.edtNome.set_text(ui, nome);
+        self.depois_de_mudar(ui, Some(id));
+    }
+
+    // Sobe, desce ou tira da pasta o item aberto
+    pub(super) fn mover_item(&mut self, ui: &mut Ui, passo: i32) {
+        let Some(id) = self.data.atual.clone() else {
+            return;
+        };
+        let nos = &mut self.data.banco.collection;
+        let resultado = if passo == 0 {
+            match modelo::pai(nos, &id).map(|p| (p.id.clone(), p.tipo.clone())) {
+                Some((pasta, tipo)) if tipo == "folder" => {
+                    modelo::mover(nos, &id, &pasta, modelo::Posicao::Depois)
+                }
+                _ => Err("O item já está fora de pasta.".into()),
+            }
+        } else {
+            modelo::mover_irmao(nos, &id, passo)
+        };
+        match resultado {
+            Ok(()) => {
+                self.aviso_colecao(ui, "");
+                self.depois_de_mudar(ui, Some(id));
+            }
+            Err(e) => self.aviso_colecao(ui, &format!("⚠ {e}")),
+        }
+    }
+
+    // Copia o item aberto como cURL (com variáveis e auth herdada resolvidas)
+    pub(super) fn copiar_como_curl(&mut self, ui: &mut Ui) {
+        let (Some(id), Some(r)) = (self.data.atual.clone(), self.requisicao_atual().cloned()) else {
+            return;
+        };
+        let texto = match montagem::montar(&self.data.banco, &id, &r) {
+            Ok(p) => {
+                let fonte = intercambio::fonte(&r, &montagem::escopo(&self.data.banco, &id));
+                intercambio::codigo(0, &p, &fonte).0
+            }
+            Err(e) => return crate::compartilhado::avisos::erro(ui, "Não gerou o cURL", &e),
+        };
+        match self.clpArea.copy_text(ui, &texto) {
+            Ok(_) => crate::compartilhado::avisos::copiado(ui, &texto),
+            Err(e) => crate::compartilhado::avisos::erro(ui, "Não copiou", &e.to_string()),
+        }
+    }
+    // #endregion
 }

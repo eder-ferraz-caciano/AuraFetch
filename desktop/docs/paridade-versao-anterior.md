@@ -186,7 +186,7 @@ Na coluna "Anterior", "bug" quer dizer que o recurso existia mas quebrava (detal
 
 | Recurso | Anterior | Nova | Status |
 |---|---|---|---|
-| Setup script da pasta (JS) | ✅ manual, sem sandbox | 🟡 virou o **Runner declarativo** (decisão do Eder); os scripts são convertidos em parte | substituído |
+| Setup script da pasta (JS) | ✅ manual, sem sandbox | 🟡 virou o **Runner declarativo** (commit 08789d4, sem registro de decisão escrita); os scripts são convertidos em parte | substituído |
 | Pré e pós-scripts por requisição, testes e asserts | ❌ (só na `refactor/web`) | ✅ **aba Testes (novo)**: `definir` antes; `espera …` e `x = json …` depois | novo |
 | Runner de coleção | ❌ (só na `refactor/web`) | ✅ repetir, intervalo, parar na falha, relatório JSON | novo |
 
@@ -289,8 +289,8 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Layout | Logo "AuraFetch" clicável | CollectionTree.tsx:236 (main) | — | ➖ não necessário |
 | Layout | Divisor arrastável entre requisição e resposta | App.tsx:239-263, 1961 `.resizer` (main) | `splResposta` (e o da coleção `splColecao`) | ✅ |
 | Layout | Overlay "carregando" | App.tsx:2116; useRequest.ts:279 (main) | Estado "Carregando" na resposta e Enviar vira Cancelar | ✅ |
-| Boas-vindas | Tela sem nó selecionado | App.tsx:974-990 (main) | `estVazio`; o template fica no botão ✨ da coleção | ✅ |
-| Boas-vindas | Template CRUD | useRequest.ts:83 `generateCrudExample` (main) | `btnTemplateCrud` (✨): workspace DEV/PROD, Login que guarda o token, pasta Bearer com o CRUD | ✅ |
+| Boas-vindas | Tela sem nó selecionado | App.tsx:974-990 (main) | `estVazio`; o template fica no botão de livro da coleção | ✅ |
+| Boas-vindas | Template CRUD | useRequest.ts:83 `generateCrudExample` (main) | `btnTemplateCrud` (ícone de livro): workspace DEV/PROD, Login que guarda o token, pasta Bearer com o CRUD | ✅ |
 | Árvore | Busca/filtro | CollectionTree.tsx:243-250, 343-363 (main) | `edtBusca`: nome ou URL, mantém os pais abertos | ✅ |
 | Árvore | Abas Coleções / Histórico com contadores | CollectionTree.tsx:255-288 (main) | Histórico na tela do workspace | 🟡 sem contadores |
 | Árvore | Novo Workspace | CollectionTree.tsx:295, 303-318; useCollection.ts:134 (main) | Cria ao incluir sem workspace; importar cria outro | 🟡 sem botão próprio |
@@ -298,8 +298,8 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Árvore | Ícones e etiquetas | CollectionTree.tsx:133-152 (main) | Ícones na árvore e método na linha | ✅ |
 | Árvore | Expandir/recolher | CollectionTree.tsx:122-131; useCollection.ts:162 `toggleFolder` (main) | `on_expand`/`on_collapse` guardam `expanded` | ✅ |
 | Árvore | Selecionar nó | CollectionTree.tsx:117; App.tsx:204 `switchActiveNode` (main) | A resposta fica guardada por requisição | ✅ melhor |
-| Árvore | Renomear inline | CollectionTree.tsx:154-175; useCollection.ts:388-422 (main) | Campo de nome `edtNome` acima do editor | 🟡 sem duplo clique na árvore |
-| Árvore | Menu de ações "⋯" (não é botão direito) | CollectionTree.tsx:178-220 (main) | Botões no topo da coleção (Requisição, Pasta, Duplicar, Excluir) | 🟡 sem menu por item |
+| Árvore | Renomear inline | CollectionTree.tsx:154-175; useCollection.ts:388-422 (main) | Duplo clique na árvore ou menu → campo de renomear (Enter/saída confirma, Esc cancela, vazio não troca) | ✅ |
+| Árvore | Menu de ações "⋯" (não é botão direito) | CollectionTree.tsx:178-220 (main) | Botão ⋯ e botão direito na árvore: Renomear, Duplicar, Copiar como cURL, Mover para cima/baixo/fora da pasta, Excluir | ✅ melhor |
 | Árvore | Nova Requisição | useCollection.ts:200 `addRequestToFolder` (main) | `btnNovaRequisicao` | ✅ |
 | Árvore | Nova Conexão WS | useCollection.ts:220 (main) | Método WS no combo | ✅ |
 | Árvore | Nova Pasta | useCollection.ts:175 (main) | `btnNovaPasta` | ✅ |
@@ -312,17 +312,17 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Árvore | Soltar na área vazia = raiz | CollectionTree.tsx:322-341 (main) | Ignorado (pasta/requisição não vão para fora de workspace) | ✅ de propósito |
 | Árvore | Proteção contra ciclo | useCollection.ts:313-325 (main) | `modelo::mover` recusa com aviso | ✅ |
 | Árvore | Arrastar e soltar (reescrito) | colecao/ArvoreNo.tsx `posicaoNoItem`; arvore.ts:85 `moverNo` (refactor/web) | Mesmas regras | ✅ |
-| Árvore | Esc fecha o menu "⋯" | ColecaoSidebar.tsx:51 (refactor/web) | — | ➖ sem menu |
+| Árvore | Esc fecha o menu "⋯" | ColecaoSidebar.tsx:51 (refactor/web) | Esc fecha o menu | ✅ |
 | Workspace | Tela do workspace | App.tsx:991-1215 (main) | `pnlWorkspace`: Ambientes, Globais, Histórico, Cookies, Runner | ✅ |
 | Workspace | Ambientes: lista e editor | App.tsx:1042-1150 (main) | Combo de ambientes, nome, Novo/Excluir, variáveis | ✅ |
-| Workspace | Resumo | App.tsx:1171-1213 (main) | — | ❌ falta (cartões de contagem) |
+| Workspace | Resumo | App.tsx:1171-1213 (main) | Aba Resumo: itens na raiz, pastas, requisições, ambientes, histórico e o ambiente ativo | ✅ |
 | Opções | Timeout de requisições | App.tsx:221, 1202 (main) | Por requisição na aba Opções (salvo) | ✅ melhor |
 | Opções | Runner (botão Executar) | WorkspaceTela.tsx:57; PastaTela.tsx:82 (refactor/web) | Aba Runner da pasta e do workspace | ✅ |
 | Pasta | Tela da pasta | App.tsx:1216-1420 (main) | `pnlPasta`: Auth, Headers, Variáveis, Runner | ✅ |
 | Pasta | Auth da pasta | App.tsx:1278-1307 (main) | `cmbAuthPasta` | ✅ |
 | Pasta | Headers da pasta | App.tsx:1310 (main) | `memHeadersPasta` | ✅ |
 | Pasta | Variáveis da pasta | App.tsx:1320 (main) | `memVariaveisPasta` (`!chave` = secreta) | ✅ |
-| Pasta | Script (setup) | App.tsx:1330-1418; useRequest.ts:621 `runFolderScript` (main) | Substituído pelo Runner declarativo (decisão do Eder); o script antigo é guardado | 🟡 por decisão |
+| Pasta | Script (setup) | App.tsx:1330-1418; useRequest.ts:621 `runFolderScript` (main) | Runner (passos, extrações, asserções) + variáveis dinâmicas; o script antigo é guardado sem rodar. Trocado no commit 08789d4 (fase 7 refeita), sem registro de decisão escrita | 🟡 sem JS arbitrário |
 | Variáveis | Sintaxe `{{chave}}` | useEnvironment.ts:49 `applyVariables` (main) | `Escopo::aplicar`, 5 voltas | ✅ |
 | Variáveis | Precedência | useEnvironment.ts:76-95 (main); ambiente/variaveis.ts:22 `criarBuscaDeVariavel` (refactor/web) | `Escopo::valor`: pastas > ambiente > globais | ✅ (corrigido nesta branch) |
 | Variáveis | Variável indefinida | useEnvironment.ts:97 (main) | Aviso "Sem valor: {{x}}" na tela e no console | ✅ melhor |
@@ -333,10 +333,10 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Requisição | Barra de URL | App.tsx:1424-1503 (main) | Método (com HEAD/OPTIONS/WS), URL, Enviar/Cancelar | ✅ |
 | Requisição | Loop automático | App.tsx:234, 266-285, 1484-1500 (main) | Opções → "Repetir o envio a cada (ms)", Iniciar/Parar; para ao trocar de item | ✅ |
 | Requisição | Cancelar | useRequest.ts:75 `cancelReq` (main) | Cancelar fecha o socket | ✅ |
-| Requisição | Sincronização URL ↔ Query | App.tsx:74-114, 363-367 (main) | A query digitada na URL vai como está; Params soma as linhas ativas | 🟡 sem espelhar nos dois sentidos |
+| Requisição | Sincronização URL ↔ Query | App.tsx:74-114, 363-367 (main) | Espelhadas nos dois sentidos (`pares::query_pela_url`/`url_pela_query`): ordem, encoding digitado e linhas desligadas mantidos; sai uma vez só | ✅ |
 | Requisição | Path params automáticos | App.tsx:116 `syncUrlToPathParams` (main) | `:id` e `{id}` digitados na URL aparecem em Params (valores mantidos) | ✅ |
 | Requisição | Abas | App.tsx:1563-1567 (main) | Params, Headers, Auth, Body, Testes, Opções | ✅ |
-| Requisição | Headers | App.tsx:1617-1688 (main) | Editor de linhas `Nome: valor` | 🟡 sem lista de sugestões |
+| Requisição | Headers | App.tsx:1617-1688 (main) | Editor de linhas com sugestões (Ctrl+Espaço ou ao digitar): nomes comuns e tipos de Content-Type/Accept | ✅ |
 | Auth | Tipos da requisição | App.tsx:1596-1601 (main) | `cmbAuth` | ✅ |
 | Auth | Bearer | App.tsx:585; useRequest.ts:343 (main) | ✅ | ✅ |
 | Auth | Basic | App.tsx:600; useRequest.ts:349 (main) | Senha mascarada | ✅ melhor |
@@ -354,9 +354,9 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Body | Só envia corpo em | useRequest.ts:373 (main) | Qualquer método com corpo | ✅ |
 | Envio | Transporte | safeFetch.ts:8 (main) | ureq 3 (rustls) | ✅ |
 | Envio | Validação de URL | useRequest.ts:447 (main) | Mensagens específicas | ✅ |
-| Scripts | API aurafetch (pasta) | useRequest.ts:632-688 (main) | Substituída por `definir`/`-> ambiente` no Runner e nos Testes | 🟡 por decisão |
-| Scripts | fetch/tauriFetch no script | useRequest.ts:690 (main) | — | 🟡 por decisão (sem JS) |
-| Scripts | API ampliada | script/script.api.ts:167 `rodarCodigo` (refactor/web) | Asserções declarativas | 🟡 por decisão |
+| Scripts | API aurafetch (pasta) | useRequest.ts:632-688 (main) | `x = json campo -> ambiente/global/pasta` no Runner e nos Testes (setEnv/setVar); log no console | 🟡 sem JS arbitrário |
+| Scripts | fetch/tauriFetch no script | useRequest.ts:690 (main) | Passos do Runner fazem as chamadas | 🟡 sem JS arbitrário |
+| Scripts | API ampliada | script/script.api.ts:167 `rodarCodigo` (refactor/web) | Asserções declarativas (status, json, header, tempo) e `{{$…}}` | 🟡 sem JS arbitrário |
 | Testes | Script de testes por requisição | RequestModel.testScript; TestesEditor.tsx; useExecucao.ts:92 (refactor/web) | Aba Testes | ✅ |
 | Runner | Executar pasta/workspace | runner/*.ts, RunnerModal.tsx (refactor/web) | Runner com relatório | ✅ |
 | Resposta | Abas | App.tsx:1974-1987 (main) | Corpo, Headers, Console, Código; placar dos testes na aba Testes da requisição | ✅ |
@@ -364,8 +364,8 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Resposta | Tamanho | RespostaPainel.tsx:22, 153 (refactor/web) | ✅ | ✅ |
 | Resposta | Prévia JSON/texto | App.tsx:2045 (main) | CodeEditor com realce | ✅ |
 | Resposta | Prévia imagem | App.tsx:2022 (main) | `imgResposta` com zoom | ✅ |
-| Resposta | Prévia PDF | App.tsx:2026 (main) | Hex + Abrir no app do sistema | 🟡 |
-| Resposta | Prévia HTML | App.tsx:2030 (main) | Código HTML com realce | 🟡 sem renderizar |
+| Resposta | Prévia PDF | App.tsx:2026 (main) | Resumo (versão, páginas, título) + hex + "Visualizador" (app padrão). Miniatura depende de crate de render (aguardando o ok) | 🟡 limite do Aylis |
+| Resposta | Prévia HTML | App.tsx:2030 (main) | "Texto renderizado" (sem script) no combo da resposta + "Navegador" | ✅ |
 | Resposta | Binário | App.tsx:2032-2043 (main) | Hex + Salvar/Abrir | ✅ |
 | Resposta | Classificação | useRequest.ts:476-525 (main) | + áudio/vídeo e assinatura | ✅ melhor |
 | Resposta | Salvar/baixar | useRequest.ts:765 `downloadResponse` (main) | Tabela MIME | ✅ |
@@ -376,7 +376,7 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | Snippet | Modal "Code Snippet Generator" | App.tsx:784-823, 424 (main) | Aba Código: cURL, fetch, Python, axios, Go, Rust | ✅ melhor |
 | Atalhos | Ctrl/Cmd+Enter | App.tsx:288-300 (main); RequisicaoTela.tsx:109 (refactor/web) | Ctrl+Enter global | ✅ |
 | Atalhos | Enter na URL | App.tsx:1454 (main) | ✅ | ✅ |
-| Atalhos | Enter/Esc no renomear e no novo workspace | CollectionTree.tsx:161, 311 (main) | — | ➖ sem renomear inline |
+| Atalhos | Enter/Esc no renomear e no novo workspace | CollectionTree.tsx:161, 311 (main) | Enter/Esc no renomear | ✅ |
 | Atalhos | Enter no WS | App.tsx:1545 (main) | ✅ | ✅ |
 | Atalhos | Esc fecha modal | componentes/Modal.tsx:17 (refactor/web) | Esc global fecha o que está aberto | ✅ |
 | WebSocket | Conexão WS | useWebSocket.ts (main) | ws/wss, mensagens guardadas | ✅ |
@@ -393,3 +393,24 @@ Fonte: o código no git (`main` = v1.4.0, `refactor/web`), item por item. Legend
 | localStorage | Gravação com atraso | http.estado.tsx:43-93 (refactor/web) | `tmrGravar` 800 ms | ✅ |
 | Coleção inicial | Primeira execução | RequestContext.tsx:28 (main) | Workspace de exemplo com `base_url` | ✅ |
 | Fora do escopo | DevTools | src/components/devtools/* (main) | As 14 ferramentas portadas (fora do HTTP) | ➖ |
+
+## 7. Scripts da versão anterior × Runner
+
+| Caso de uso do script antigo | Equivalente na versão nova | Status |
+|---|---|---|
+| Login e guardar o token (`aurafetch.setEnv('token', r.token)`) | Passo `Login` + `token = json access_token -> ambiente` (Runner e aba Testes) | ✅ |
+| Guardar na pasta (`setVar`) | `x = json campo -> pasta` | ✅ |
+| Header dinâmico com o token | `Authorization: Bearer {{token}}` ou auth Bearer herdada da pasta | ✅ |
+| Timestamp / data ISO | `{{$timestamp}}`, `{{$timestampMs}}`, `{{$isoTimestamp}}` | ✅ |
+| Id e número aleatórios | `{{$uuid}}`, `{{$randomInt}}` | ✅ |
+| Hash e assinatura | `{{$sha256 x}}`, `{{$sha1 x}}`, `{{$md5 x}}`, `{{$hmacSha256 chave\|texto}}`, `{{$base64 x}}` (aceitam `{{var}}` dentro) | ✅ |
+| Asserções (`expect`, `pm.test`) | `espera status = 200`, `espera json x = 7`, `espera header H contém y`, `espera tempo < 500` | ✅ |
+| `aurafetch.log` | Console (cada passo e extração) | ✅ |
+| Lógica condicional, laços, cálculo arbitrário, `fetch` livre dentro do script | — | ❌ sem motor de JS (decisão pendente com o Eder) |
+
+## 8. Limites do Aylis 0.26 que pesam aqui
+
+- Não há visualizador de PDF nem navegador embutido: o HTML aparece como código ou texto renderizado (sem CSS nem script) e abre no navegador; o PDF mostra o resumo e abre no visualizador do sistema. A miniatura da 1ª página precisa de um crate de render de PDF, que depende do ok para baixar.
+- O TreeView não tem edição no próprio item nem botão por linha: o renomear é um campo logo acima da árvore e o "⋯" fica na barra da coleção (mais o botão direito).
+- O arrastar é feito por eventos de ponteiro, porque o Aylis não solta no próprio controle de origem.
+

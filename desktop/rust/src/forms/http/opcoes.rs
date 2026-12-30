@@ -267,7 +267,10 @@ impl FrmHttp {
             &format!(
                 "▼ {} {} → {destino}",
                 pedido.metodo,
-                crate::compartilhado::texto::valor(&pedido.url)
+                crate::compartilhado::texto::valor(&montagem::mascarar(
+                    &pedido.url,
+                    &montagem::segredos_do_envio(&self.data.banco, &id, &r)
+                ))
             ),
         );
         let dono = self.form.id();
@@ -308,8 +311,9 @@ impl FrmHttp {
                 );
                 self.log(ui, &format!("◀ {texto}"));
                 if aqui {
-                    self.lblStatus.set_text(ui, texto);
+                    self.lblStatus.set_text(ui, texto.clone());
                 }
+                self.data.ultimo_download = Some((id.to_string(), texto));
                 crate::compartilhado::avisos::sucesso(ui, "Download concluído", &d.destino);
             }
             Err(erro) => {
@@ -319,6 +323,7 @@ impl FrmHttp {
                 if aqui {
                     self.lblStatus.set_text(ui, format!("✖ Download: {erro}"));
                 }
+                self.data.ultimo_download = Some((id.to_string(), format!("✖ Download: {erro}")));
                 crate::compartilhado::avisos::erro(ui, "Download interrompido", &erro);
             }
         }
@@ -371,7 +376,7 @@ impl FrmHttp {
     // #region Abrir
     // O corpo pode ser aberto num programa do sistema (PDF, áudio, vídeo, binário)
     pub(super) fn pode_abrir(resposta: &Resposta) -> bool {
-        !resposta.corpo.is_empty() && !matches!(resposta.tipo, "json" | "text" | "html" | "xml")
+        !resposta.corpo.is_empty() && !matches!(resposta.tipo, "json" | "text" | "xml")
     }
 
     // Grava o corpo num arquivo temporário só do usuário e abre no programa padrão

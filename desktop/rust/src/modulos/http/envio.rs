@@ -166,6 +166,17 @@ fn enviar_para(
         // Qualquer erro depois do Cancelar é o próprio Cancelar (socket fechado)
         match resultado {
             Err(_) if cancelar.load(Ordering::SeqCst) => Err(CANCELADO.into()),
+            // Proxy que recusa o túnel CONNECT (https:// passa por túnel; http:// vai direto)
+            Err(e) if proxy_digitado.is_some() && e.contains("CONNECT") => Err(format!(
+                "O proxy {} recusou o túnel CONNECT para a porta {} (URL https:// passa por túnel): confira se o proxy libera essa porta e se pede usuário e senha.",
+                crate::compartilhado::texto::valor(proxy_digitado.unwrap_or_default()),
+                porta_da_url(&pedido.url)
+            )),
+            // Proxy com nome que não existe
+            Err(e) if e.starts_with("Não achei o servidor") && proxy_digitado.is_some() => Err(format!(
+                "Não achei o proxy {} nem o servidor (DNS): confira o endereço do proxy.",
+                crate::compartilhado::texto::valor(proxy_digitado.unwrap_or_default())
+            )),
             // Com proxy digitado, a falha de conexão é com o proxy
             Err(e) if e.starts_with("Sem conexão") && proxy_digitado.is_some() => Err(format!(
                 "O proxy {} não aceitou a conexão ({e}).",
@@ -174,6 +185,11 @@ fn enviar_para(
             r => r,
         }
     })
+}
+
+// A porta da URL (a explícita ou a padrão do esquema)
+fn porta_da_url(url: &str) -> u16 {
+    url::Url::parse(url).ok().and_then(|u| u.port_or_known_default()).unwrap_or(80)
 }
 
 // O envio em si: segue os redirecionamentos e baixa o corpo em pedaços

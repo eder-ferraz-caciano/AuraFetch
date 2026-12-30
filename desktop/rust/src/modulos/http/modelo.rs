@@ -559,6 +559,50 @@ pub fn mover(nos: &mut Vec<No>, id: &str, alvo: &str, posicao: Posicao) -> Resul
     colocado.map_err(|_| "Não achou o destino.".to_string())
 }
 
+// Os números do Resumo do workspace: itens na raiz, pastas e requisições (em toda a árvore)
+pub fn contar(no: &No) -> (usize, usize, usize) {
+    fn andar(nos: &[No], pastas: &mut usize, reqs: &mut usize) {
+        for n in nos {
+            match n.tipo.as_str() {
+                "folder" => *pastas += 1,
+                "request" => *reqs += 1,
+                _ => {}
+            }
+            andar(n.children.as_deref().unwrap_or_default(), pastas, reqs);
+        }
+    }
+    let filhos = no.children.as_deref().unwrap_or_default();
+    let (mut pastas, mut reqs) = (0, 0);
+    andar(filhos, &mut pastas, &mut reqs);
+    (filhos.len(), pastas, reqs)
+}
+
+// O pai do nó (None na raiz)
+pub fn pai<'a>(nos: &'a [No], id: &str) -> Option<&'a No> {
+    let trilha = caminho(nos, id);
+    (trilha.len() >= 2).then(|| trilha[trilha.len() - 2])
+}
+
+// Troca o nó de lugar com o vizinho de cima (-1) ou de baixo (+1), na mesma lista
+pub fn mover_irmao(nos: &mut Vec<No>, id: &str, passo: i32) -> Result<(), String> {
+    fn lista_de<'a>(nos: &'a mut Vec<No>, id: &str) -> Option<&'a mut Vec<No>> {
+        if nos.iter().any(|n| n.id == id) {
+            return Some(nos);
+        }
+        nos.iter_mut()
+            .filter_map(|n| n.children.as_mut())
+            .find_map(|f| lista_de(f, id))
+    }
+    let lista = lista_de(nos, id).ok_or("O item não existe mais.")?;
+    let i = lista.iter().position(|n| n.id == id).ok_or("O item não existe mais.")?;
+    let j = i as i64 + passo as i64;
+    if j < 0 || j >= lista.len() as i64 {
+        return Err(if passo < 0 { "Já é o primeiro da lista." } else { "Já é o último da lista." }.into());
+    }
+    lista.swap(i, j as usize);
+    Ok(())
+}
+
 /// O workspace de exemplo (como o "Gerar Template CRUD + Login" da versão anterior): ambientes
 /// DEV e PROD, uma pasta com Bearer {{token_acesso}}, o login que guarda o token e o CRUD.
 pub fn workspace_crud() -> No {
@@ -625,6 +669,21 @@ mod testes {
     use super::*;
 
     // A cópia entra logo abaixo do original, não no fim da pasta
+    #[test]
+    fn mover_irmao_e_pai() {
+        let mut w = novo_workspace("W");
+        let (a, b) = (nova_requisicao("A"), nova_requisicao("B"));
+        let (ia, ib, iw) = (a.id.clone(), b.id.clone(), w.id.clone());
+        w.children = Some(vec![a, b]);
+        let mut nos = vec![w];
+        assert_eq!(pai(&nos, &ib).map(|n| n.id.clone()), Some(iw.clone()));
+        assert!(pai(&nos, &iw).is_none());
+        mover_irmao(&mut nos, &ib, -1).unwrap();
+        assert_eq!(nos[0].children.as_ref().unwrap()[0].id, ib);
+        assert!(mover_irmao(&mut nos, &ib, -1).is_err());
+        assert!(mover_irmao(&mut nos, &ia, 1).is_err());
+    }
+
     #[test]
     fn duplicar_fica_abaixo_do_original() {
         let mut nos = vec![nova_pasta("P")];

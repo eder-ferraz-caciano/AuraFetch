@@ -78,6 +78,10 @@ pub struct Data {
     testes: Option<(String, String, String)>,
     /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
     arrastando: Option<(String, (f32, f32), bool)>,
+    /// O status do último download (requisição, texto), para mostrar ao voltar a ela.
+    ultimo_download: Option<(String, String)>,
+    /// O campo de renomear está aberto.
+    renomeando: bool,
     /// A requisição sendo reenviada pelo Repetir.
     repetindo: Option<String>,
     /// O download para arquivo em andamento (Baixar…).
@@ -299,10 +303,12 @@ impl FrmHttp {
         if self.alterar(|r| troca(&mut r.url, value.clone())) {
             self.agendar_gravacao(ui);
         }
-        // :id ou {id} novo na URL aparece em Params, para preencher
+        // A query da URL vira as linhas de Params; :id ou {id} novo aparece para preencher
         let mut novos = false;
         self.alterar(|r| {
-            novos = pares::incluir_path_params(&r.url, &mut r.params);
+            let query = pares::query_pela_url(&r.url, &r.query_params);
+            novos = troca(&mut r.query_params, query);
+            novos |= pares::incluir_path_params(&r.url, &mut r.params);
             novos
         });
         if novos && let Some(r) = self.requisicao_atual().cloned() {
@@ -334,10 +340,17 @@ impl FrmHttp {
     ) {
         let mudou = self.alterar(|r| {
             let (query, caminho) = pares::ler_params(&value, &r.query_params, &r.params);
-            troca(&mut r.query_params, query) | troca(&mut r.params, caminho)
+            let url = pares::url_pela_query(&r.url, &query);
+            troca(&mut r.query_params, query) | troca(&mut r.params, caminho) | troca(&mut r.url, url)
         });
         if mudou {
             self.agendar_gravacao(ui);
+            // A URL acompanha a query (sem mexer no cursor se nada mudou)
+            if let Some(url) = self.requisicao_atual().map(|r| r.url.clone())
+                && self.edtUrl.text(ui) != url
+            {
+                self.edtUrl.set_text(ui, url);
+            }
         }
     }
 
@@ -804,13 +817,22 @@ impl FrmHttp {
         let (Some(destino), Some(r)) = (value.first(), self.data.resposta.as_ref()) else {
             return;
         };
-        match std::fs::write(destino, &r.corpo) {
-            Ok(()) => crate::compartilhado::avisos::sucesso(ui, "Resposta salva", destino),
-            Err(e) => crate::compartilhado::avisos::erro(
-                ui,
-                "Não salvou a resposta",
-                &crate::compartilhado::rede::erro_pt(&e.to_string()),
-            ),
+        // O retorno fica no aviso e no console, além do toast
+        let destino = destino.clone();
+        match std::fs::write(&destino, &r.corpo) {
+            Ok(()) => {
+                let texto = format!("✔ Resposta salva em {destino} ({} B).", r.corpo.len());
+                self.aviso(ui, &texto);
+                self.log(ui, &texto);
+                crate::compartilhado::avisos::sucesso(ui, "Resposta salva", &destino);
+            }
+            Err(e) => {
+                let motivo = crate::compartilhado::rede::erro_pt(&e.to_string());
+                let texto = format!("✖ Não salvou a resposta em {destino}: {motivo}");
+                self.aviso(ui, &texto);
+                self.log(ui, &texto);
+                crate::compartilhado::avisos::erro(ui, "Não salvou a resposta", &motivo);
+            }
         }
     }
     // #endregion
@@ -1207,8 +1229,18 @@ impl FrmHttp {
     // #region Arrastar na árvore
     // Apertou na árvore: guarda o nó, que pode virar arrasto
     pub fn trvColecao_pointerDown(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, value: aylis::prelude::PointerEvent) {
-        if value.button == aylis::prelude::PointerButton::Primary {
-            self.comecar_arrasto(ui, value.position.x, value.position.y);
+        let (x, y) = (value.position.x, value.position.y);
+        match value.button {
+            aylis::prelude::PointerButton::Primary => self.comecar_arrasto(ui, x, y),
+            // Botão direito: o menu é do item embaixo do mouse
+            aylis::prelude::PointerButton::Secondary => {
+                if let Some((id, _)) = self.no_no_ponto(ui, x, y)
+                    && self.data.atual.as_deref() != Some(id.as_str())
+                {
+                    self.abrir(ui, Some(id));
+                }
+            }
+            _ => {}
         }
     }
 
@@ -1293,4 +1325,112 @@ impl FrmHttp {
         }
     }
     // #endregion
+
+    // Sugestões nos headers: nomes comuns e os tipos de Content-Type/Accept
+    pub fn memHeaders_completeRequest(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::CodeEditor,
+        value: i64,
+    ) -> Result<(), String> {
+        let texto = self.memHeaders.text(ui);
+        let Some((lista, inicio)) = pares::sugestoes_header(&texto, value.max(0) as usize) else {
+            return self.memHeaders.hide_suggestions(ui);
+        };
+        let itens = lista
+            .into_iter()
+            .map(|t| crate::generated::components::Suggestion {
+                label: t.trim_end().to_string(),
+                detail: String::new(),
+                insert: t,
+                kind: "keyword".into(),
+            })
+            .collect();
+        self.memHeaders.show_suggestions(ui, itens, inicio as i64)
+    }
+
+    // #region Menu do item
+    // O botão ⋯: abre o menu do item aberto, ao lado do botão
+    pub fn btnMenuItem_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        if self.data.atual.is_none() {
+            return self.aviso_colecao(ui, "⚠ Escolha um item na árvore.");
+        }
+        self.preparar_menu_item(ui);
+        if let Some(r) = ui.absolute_rect(self.btnMenuItem.id()) {
+            aylis::prelude::PopupMenu::popup_beside(ui, self.mnuItem.id(), r, self.btnMenuItem.id());
+        }
+    }
+
+    // Enter confirma e Esc cancela o novo nome
+    pub fn edtRenomear_keyDown(
+        &mut self,
+        ui: &mut Ui,
+        _sender: crate::generated::Edit,
+        value: aylis::prelude::KeyEvent,
+    ) -> Result<(), String> {
+        match value.key {
+            aylis::prelude::Key::Enter => self.terminar_renomear(ui, true),
+            aylis::prelude::Key::Escape => self.terminar_renomear(ui, false),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    // Saiu do campo: confirma, como na versão anterior
+    pub fn edtRenomear_exit(&mut self, ui: &mut Ui, _sender: crate::generated::Edit) {
+        self.terminar_renomear(ui, true);
+    }
+
+    // Duplo clique no item: renomear
+    pub fn trvColecao_dblClick(&mut self, ui: &mut Ui, _sender: crate::generated::TreeView, _value: String) {
+        self.comecar_renomear(ui);
+    }
+
+    // O menu vai abrir (botão direito na árvore): liga o que vale para o item
+    pub fn mnuItem_popup(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) {
+        self.preparar_menu_item(ui);
+    }
+
+    // Renomear
+    pub fn mniRenomear_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.comecar_renomear(ui);
+    }
+
+    // Duplicar
+    pub fn mniDuplicar_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.btnDuplicar_click(ui, self.btnDuplicar);
+    }
+
+    // Copiar como cURL
+    pub fn mniCopiarCurl_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.copiar_como_curl(ui);
+    }
+
+    // Mover para cima
+    pub fn mniMoverCima_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, -1);
+    }
+
+    // Mover para baixo
+    pub fn mniMoverBaixo_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, 1);
+    }
+
+    // Mover para fora da pasta (fica logo depois dela)
+    pub fn mniMoverFora_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.mover_item(ui, 0);
+    }
+
+    // Excluir (com a confirmação de sempre)
+    pub fn mniExcluir_click(&mut self, ui: &mut Ui, _sender: crate::generated::MenuItem) {
+        self.pedir_exclusao(ui);
+    }
+    // #endregion
+
+    // HTML como código ou como texto renderizado
+    pub fn cmbVisao_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        if let Some(r) = self.data.resposta.clone() {
+            self.mostrar_corpo_resposta(ui, &r);
+        }
+    }
 }

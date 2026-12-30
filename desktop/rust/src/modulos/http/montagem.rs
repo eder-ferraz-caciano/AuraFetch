@@ -74,6 +74,18 @@ impl Escopo {
             .or_else(|| procurar(&self.globais))
     }
 
+    // Os valores das variáveis secretas (!chave), já resolvidos, para mascarar em tela e histórico
+    pub fn segredos(&self) -> Vec<String> {
+        self.pastas
+            .iter()
+            .flatten()
+            .chain(self.ambiente.iter().flat_map(|a| a.variables.iter()))
+            .chain(&self.globais)
+            .filter(|v| v.secret && !v.value.is_empty())
+            .map(|v| self.aplicar(&v.value))
+            .collect()
+    }
+
     // Troca os {{x}} pelo valor (até 5 voltas, para variável que aponta para variável)
     pub fn aplicar(&self, texto: &str) -> String {
         let mut atual = texto.to_string();
@@ -98,9 +110,18 @@ impl Escopo {
             saida.push_str(&resto[..inicio]);
             let depois = &resto[inicio + 2..];
             match depois.find("}}") {
+                // {{$sha256 {{senha}}}}: resolve o de dentro nesta volta e o de fora na próxima
+                Some(fim) if depois[..fim].contains("{{") => {
+                    saida.push_str("{{");
+                    resto = depois;
+                }
                 Some(fim) if !depois[..fim].contains('}') => {
                     let chave = depois[..fim].trim();
-                    match self.valor(chave) {
+                    let achado = match chave.strip_prefix('$') {
+                        Some(dinamica) => valor_dinamico(dinamica),
+                        None => self.valor(chave),
+                    };
+                    match achado {
                         Some(v) => saida.push_str(&v),
                         None => saida.push_str(&resto[inicio..inicio + 4 + fim]),
                     }
@@ -115,6 +136,73 @@ impl Escopo {
         saida.push_str(resto);
         saida
     }
+}
+
+// As variáveis dinâmicas (o que os scripts da versão anterior faziam): $timestamp, $isoTimestamp,
+// $uuid, $randomInt, $sha256 x, $sha1 x, $md5 x, $base64 x, $hmacSha256 chave|texto
+pub fn valor_dinamico(texto: &str) -> Option<String> {
+    use base64::Engine;
+    use hmac::Mac;
+    use sha2::Digest;
+    let (nome, argumento) = match texto.split_once(' ') {
+        Some((n, a)) => (n, Some(a.trim())),
+        None => (texto.trim(), None),
+    };
+    let hex = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    Some(match (nome, argumento) {
+        ("timestamp", None) => chrono::Utc::now().timestamp().to_string(),
+        ("timestampMs", None) => chrono::Utc::now().timestamp_millis().to_string(),
+        ("isoTimestamp", None) => chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+        ("uuid", None) => uuid::Uuid::new_v4().to_string(),
+        ("randomInt", None) => (uuid::Uuid::new_v4().as_u128() % 1001).to_string(),
+        ("sha256", Some(a)) => hex(&sha2::Sha256::digest(a.as_bytes())),
+        ("sha1", Some(a)) => hex(&sha1::Sha1::digest(a.as_bytes())),
+        ("md5", Some(a)) => hex(&md5::Md5::digest(a.as_bytes())),
+        ("base64", Some(a)) => base64::engine::general_purpose::STANDARD.encode(a),
+        ("hmacSha256", Some(a)) => {
+            let (chave, msg) = a.split_once('|')?;
+            let mut mac = hmac::Hmac::<sha2::Sha256>::new_from_slice(chave.as_bytes()).ok()?;
+            mac.update(msg.as_bytes());
+            hex(&mac.finalize().into_bytes())
+        }
+        _ => return None,
+    })
+}
+
+// Troca cada segredo (cru ou codificado para URL) por •••• (os maiores primeiro)
+pub fn mascarar(texto: &str, segredos: &[String]) -> String {
+    let mut lista: Vec<String> = segredos
+        .iter()
+        .filter(|s| s.chars().count() >= 3)
+        .flat_map(|s| [s.clone(), codificar(s), codificar_form(s)])
+        .collect();
+    lista.sort_by_key(|s| std::cmp::Reverse(s.len()));
+    lista.dedup();
+    let mut saida = texto.to_string();
+    for s in lista {
+        saida = saida.replace(&s, "••••");
+    }
+    saida
+}
+
+// Os segredos de um envio: variáveis secretas e os valores da auth (token, senha, API key)
+pub fn segredos_do_envio(banco: &Banco, id: &str, r: &Requisicao) -> Vec<String> {
+    let escopo = escopo(banco, id);
+    let auth = if r.auth.tipo == "inherit" { auth_efetiva(banco, id) } else { r.auth.clone() };
+    let mut lista = escopo.segredos();
+    for v in [&auth.token, &auth.password, &auth.api_key_value].into_iter().flatten() {
+        if !v.trim().is_empty() {
+            lista.push(escopo.aplicar(v.trim()));
+        }
+    }
+    if let Some(o) = &auth.oauth2_config {
+        for v in [&o.access_token, &o.client_secret] {
+            if !v.trim().is_empty() {
+                lista.push(escopo.aplicar(v.trim()));
+            }
+        }
+    }
+    lista
 }
 
 // Os nomes {{x}} que sobraram num texto já resolvido
@@ -220,10 +308,16 @@ pub fn montar_com(
             .replace(&format!(":{chave}"), &valor)
             .replace(&format!("{{{chave}}}"), &valor);
     }
+    // A URL e a query andam espelhadas: só soma o que não está na URL (dado antigo ou importado)
+    let na_url: Vec<(String, String)> = super::pares::query_da_url(&r.url)
+        .into_iter()
+        .map(|(_, k, v)| (k, v))
+        .collect();
     let query: Vec<String> = r
         .query_params
         .iter()
         .filter(|q| q.enabled && !q.key.trim().is_empty())
+        .filter(|q| !na_url.iter().any(|(k, v)| *k == q.key && *v == q.value))
         .map(|q| {
             format!(
                 "{}={}",
@@ -281,6 +375,22 @@ pub fn montar_com(
             )
         });
     }
+    // Porta fora de 1..65535 (http://h:99999): mensagem própria, não "URL inválida"
+    let autoridade = url
+        .split_once("://")
+        .map_or("", |(_, r)| r.split(['/', '?', '#']).next().unwrap_or(""));
+    let hospedeiro = autoridade.rsplit_once('@').map_or(autoridade, |(_, h)| h);
+    // IPv6 sem porta ([::1]) não conta: a porta vem depois do "]"
+    if let Some((_, porta)) = hospedeiro.rsplit_once(':').filter(|(h, _)| !h.contains('[') || h.ends_with(']'))
+        && !porta.is_empty()
+        && porta.chars().all(|c| c.is_ascii_digit())
+        && porta.parse::<u32>().map_or(true, |n| n == 0 || n > 65535)
+    {
+        return Err(format!(
+            "A porta {} não existe: use um número de 1 a 65535.",
+            crate::compartilhado::texto::valor(porta)
+        ));
+    }
     // Content-Type só vai quando há corpo (o GET sem corpo não declara tipo)
     if corpo.is_empty() {
         headers.retain(|(k, _)| !k.eq_ignore_ascii_case("content-type"));
@@ -292,6 +402,13 @@ pub fn montar_com(
         faltando.extend(sem_valor(k).into_iter().chain(sem_valor(valor)));
     }
     faltando.dedup();
+    // Variável que tem valor mas não se resolve: aponta para ela mesma (a -> b -> a)
+    if let Some(nome) = faltando.iter().find(|n| escopo.valor(n).is_some()) {
+        return Err(format!(
+            "A variável {} aponta para ela mesma (ciclo entre variáveis): troque o valor por um texto.",
+            crate::compartilhado::texto::valor(&format!("{{{{{nome}}}}}"))
+        ));
+    }
     Ok(Pedido {
         metodo,
         url,
@@ -871,6 +988,61 @@ mod testes {
     }
 
     // JSON inválido e header sem ":" avisam (sem impedir o envio)
+    #[test]
+    fn porta_invalida_e_ciclo() {
+        let mut r = Requisicao::default();
+        r.method = "GET".into();
+        r.url = "http://h:99999/x".into();
+        let erro = montar_com(&r, &Escopo::default(), &Auth::default(), &[]).unwrap_err();
+        assert!(erro.starts_with("A porta \"99999\" não existe") || erro.starts_with("A porta 99999 não existe"), "{erro}");
+        r.url = "http://[::1]/x".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+        r.url = "http://u:p@h:8080/x".into();
+        assert!(montar_com(&r, &Escopo::default(), &Auth::default(), &[]).is_ok());
+        let var = |k: &str, v: &str| Variavel { key: k.into(), value: v.into(), ..Default::default() };
+        let e = Escopo { globais: vec![var("a", "{{b}}"), var("b", "{{a}}")], ..Default::default() };
+        r.url = "http://h/{{a}}".into();
+        let erro = montar_com(&r, &e, &Auth::default(), &[]).unwrap_err();
+        assert!(erro.contains("aponta para ela mesma"), "{erro}");
+        r.url = "http://h/{{nada}}".into();
+        assert_eq!(montar_com(&r, &e, &Auth::default(), &[]).unwrap().sem_valor, ["nada"]);
+    }
+
+    #[test]
+    fn segredo_mascarado() {
+        let e = Escopo {
+            globais: vec![Variavel { key: "tok".into(), value: "s3gr3do x".into(), secret: true, ..Default::default() }],
+            ..Default::default()
+        };
+        assert_eq!(e.segredos(), ["s3gr3do x"]);
+        assert_eq!(
+            mascarar("http://h/?t=s3gr3do%20x&u=s3gr3do+x", &e.segredos()),
+            "http://h/?t=••••&u=••••"
+        );
+    }
+
+    #[test]
+    fn variaveis_dinamicas() {
+        let e = Escopo {
+            globais: vec![Variavel { key: "senha".into(), value: "abc".into(), ..Default::default() }],
+            ..Default::default()
+        };
+        assert_eq!(
+            e.aplicar("{{$sha256 {{senha}}}}"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(e.aplicar("{{$md5 abc}}"), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(e.aplicar("{{$base64 {{senha}}}}"), "YWJj");
+        assert_eq!(
+            e.aplicar("{{$hmacSha256 key|The quick brown fox jumps over the lazy dog}}"),
+            "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8"
+        );
+        let ts: i64 = e.aplicar("{{$timestamp}}").parse().unwrap();
+        assert!(ts > 1_700_000_000);
+        assert_eq!(e.aplicar("{{$uuid}}").len(), 36);
+        assert_eq!(e.aplicar("{{$nada}}"), "{{$nada}}");
+    }
+
     #[test]
     fn api_key_sem_lugar_vai_no_header_e_url_so_com_query() {
         let mut r = Requisicao::default();
