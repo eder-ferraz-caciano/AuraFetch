@@ -47,3 +47,6 @@ src/components/devtools/tools/JWTGenerator.tsx
 # Test data
 test-*.json
 test_output.txt
+
+# Config local do MCP da IDE do Aylis (caminho da máquina)
+desktop/.mcp.json
