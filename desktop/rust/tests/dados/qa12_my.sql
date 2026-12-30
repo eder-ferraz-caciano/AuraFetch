@@ -1,0 +1,26 @@
+-- Fixture da QA r12 (mysrc.sql), sem banco, usuário nem DELIMITER
+CREATE TABLE sentinela(id int); INSERT INTO sentinela VALUES (1),(2);
+CREATE TABLE produto (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nome VARCHAR(80) NOT NULL DEFAULT '🐄 vaca \\ ''x''',
+  preco DECIMAL(10,2) NOT NULL DEFAULT 0 CHECK (preco >= 0),
+  qtd INT NOT NULL DEFAULT 1,
+  dados JSON,
+  emoji VARCHAR(10) DEFAULT (CONCAT('🐄','🐖')),
+  criado DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  `nm\ ' " ; 
+x` INT COMMENT 'col \\ '' "aspas" 🐄',
+  CONSTRAINT ck_qtd CHECK (qtd > 0 AND qtd < 1000),
+  INDEX ix_inv (qtd) INVISIBLE,
+  INDEX ix_func ((LOWER(nome))),
+  INDEX ix_func2 ((CAST(dados->>'$.k' AS CHAR(20))), qtd DESC),
+  UNIQUE INDEX ux_nome_inv (nome) INVISIBLE
+) COMMENT='tabela com \\ e '' e 🐄' ;
+CREATE TABLE produto_copia LIKE produto;
+CREATE TABLE `T;\` (k INT, FOREIGN KEY (k) REFERENCES produto(id) ON DELETE CASCADE);
+CREATE SQL SECURITY INVOKER VIEW v_inv AS SELECT id, nome FROM produto;
+CREATE SQL SECURITY DEFINER VIEW v_def AS SELECT id FROM produto WHERE qtd>0;
+CREATE PROCEDURE p_qa12(IN x INT) SQL SECURITY INVOKER SELECT x;
+CREATE FUNCTION f_qa12(x INT) RETURNS INT DETERMINISTIC SQL SECURITY DEFINER RETURN x*2;
+CREATE TRIGGER tg_prod BEFORE INSERT ON produto FOR EACH ROW SET NEW.qtd = GREATEST(NEW.qtd,1);
+CREATE EVENT ev_qa12 ON SCHEDULE EVERY 1 DAY DISABLE COMMENT 'ev \\ 🐄' DO DELETE FROM sentinela WHERE id<0;

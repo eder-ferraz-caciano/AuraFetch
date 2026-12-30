@@ -1,0 +1,1598 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmFluxos",
+    "caption": "Fluxos",
+    "width": 1200,
+    "height": 760,
+    "padding": 8,
+    "on_show": "frmFluxos_show",
+    "key_preview": true,
+    "on_key_down": "frmFluxos_keyDown",
+    "children": [
+      {
+        "class": "OpenDialog",
+        "name": "dlgJson",
+        "title": "Escolha o JSON do projeto",
+        "filter": "Projeto do Fluxos|*.json",
+        "on_select": "dlgJson_select"
+      },
+      {
+        "class": "Timer",
+        "name": "tmrPasso",
+        "interval": 900,
+        "enabled": false,
+        "on_timer": "tmrPasso_timer"
+      },
+      {
+        "class": "Timer",
+        "name": "tmrAnim",
+        "interval": 33,
+        "enabled": false,
+        "on_timer": "tmrAnim_timer"
+      },
+      {
+        "class": "FlowLayout",
+        "name": "pnlTopo",
+        "align": "top",
+        "auto_size": true,
+        "gap": 6,
+        "line_gap": 6,
+        "margins": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "v_align": "center",
+        "children": [
+          {
+            "class": "ComboBox",
+            "name": "cmbProjeto",
+            "width": 240,
+            "height": 34,
+            "on_change": "cmbProjeto_change",
+            "hint": "Projeto"
+          },
+          {
+            "class": "Button",
+            "name": "btnNovoProjeto",
+            "text": "Novo projeto",
+            "height": 34,
+            "width": 124,
+            "style": "secondary",
+            "on_click": "btnNovoProjeto_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnRenomearProjeto",
+            "text": "Renomear",
+            "height": 34,
+            "width": 96,
+            "style": "secondary",
+            "on_click": "btnRenomearProjeto_click"
+          },
+          {
+            "class": "Button",
+            "name": "btnApagarProjeto",
+            "text": "Apagar",
+            "height": 34,
+            "width": 84,
+            "style": "danger",
+            "on_click": "btnApagarProjeto_click",
+            "hint": "Apaga o projeto e tudo dele"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbVisao",
+            "width": 260,
+            "height": 34,
+            "on_change": "cmbVisao_change",
+            "hint": "Visão"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbArea",
+            "width": 200,
+            "height": 34,
+            "on_change": "cmbArea_change",
+            "hint": "Área"
+          },
+          {
+            "class": "Button",
+            "name": "btnOrganizar",
+            "text": "Organizar",
+            "height": 34,
+            "width": 100,
+            "style": "secondary",
+            "on_click": "btnOrganizar_click",
+            "hint": "Refaz o layout automático desta visão"
+          },
+          {
+            "class": "Button",
+            "name": "btnSalvarLayout",
+            "text": "Salvar layout",
+            "height": 34,
+            "width": 120,
+            "style": "secondary",
+            "on_click": "btnSalvarLayout_click",
+            "hint": "Grava as posições desta visão (o arrasto já grava ao soltar)"
+          },
+          {
+            "class": "Button",
+            "name": "btnEnquadrar",
+            "text": "Enquadrar",
+            "height": 34,
+            "width": 100,
+            "style": "secondary",
+            "on_click": "btnEnquadrar_click",
+            "hint": "Mostra o diagrama inteiro (tecla 0)"
+          },
+          {
+            "class": "Edit",
+            "name": "edtBusca",
+            "width": 200,
+            "height": 34,
+            "placeholder": "Buscar tabela ou campo",
+            "hint": "Enter: próximo resultado; Shift+Enter: anterior",
+            "on_change": "edtBusca_change",
+            "on_key_down": "edtBusca_keyDown"
+          },
+          {
+            "class": "Label",
+            "name": "lblZoom",
+            "text": "100%",
+            "width": 56,
+            "height": 34,
+            "v_align": "center"
+          }
+        ]
+      },
+      {
+        "class": "Edit",
+        "name": "edtQa",
+        "align": "top",
+        "height": 34,
+        "visible": false,
+        "placeholder": "QA: texto para os diálogos (nome do projeto)",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblStatus",
+        "align": "top",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "text": "Escolha um projeto ou crie um novo.",
+        "wrap": true,
+        "auto_size": true,
+        "min_height": 22
+      },
+      {
+        "class": "Panel",
+        "name": "pnlLateral",
+        "align": "right",
+        "width": 380,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "TabControl",
+            "name": "tabLateral",
+            "align": "client",
+            "children": [
+              {
+                "class": "TabItem",
+                "name": "tabDetalhes",
+                "caption": "Tabelas",
+                "children": [
+                  {
+                    "class": "ScrollBox",
+                    "name": "scrDetalhes",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
+                      0,
+                      0,
+                      8,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTituloAreas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "text": "Tabelas por área",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaAreas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          4,
+                          0,
+                          0
+                        ],
+                        "text": "Ctrl+clique escolhe várias. Arraste uma tabela para dentro ou para fora de uma área no diagrama, ou envie as escolhidas daqui.",
+                        "wrap": true,
+                        "auto_size": true
+                      },
+                      {
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "class": "ListBox",
+                        "name": "lstTabelas",
+                        "height": 200,
+                        "multi_select": true,
+                        "on_change": "lstTabelas_change"
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlEnviarArea",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAreaDestino",
+                            "width": 180,
+                            "height": 34,
+                            "hint": "Área de destino"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnEnviarArea",
+                            "text": "Enviar escolhidas",
+                            "height": 34,
+                            "width": 150,
+                            "style": "secondary",
+                            "on_click": "btnEnviarArea_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblEditarArea",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Área",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "class": "Edit",
+                        "name": "edtNomeArea",
+                        "placeholder": "Nome da área (ex.: Cadastros)",
+                        "height": 34
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlAreaCampos",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Edit",
+                            "name": "edtCorArea",
+                            "placeholder": "#2563EB (vazio: automática)",
+                            "width": 170,
+                            "height": 34
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbAreaMae",
+                            "width": 160,
+                            "height": 34,
+                            "hint": "Dentro de"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesArea",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaArea",
+                            "text": "Nova",
+                            "height": 34,
+                            "width": 72,
+                            "style": "secondary",
+                            "on_click": "btnNovaArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarArea",
+                            "text": "Salvar área",
+                            "height": 34,
+                            "width": 110,
+                            "on_click": "btnSalvarArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnRecolherArea",
+                            "text": "Recolher",
+                            "height": 34,
+                            "width": 96,
+                            "style": "secondary",
+                            "on_click": "btnRecolherArea_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarArea",
+                            "text": "Apagar",
+                            "height": 34,
+                            "width": 80,
+                            "style": "danger",
+                            "on_click": "btnApagarArea_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblDetalhe",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Clique numa tabela ou numa ação no diagrama.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblDetalheInfo",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstCampos",
+                        "align": "top",
+                        "height": 180,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstCampos_change"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblEditarTabela",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Editar tabela",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtNomeTabela",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "animal",
+                        "height": 34
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtDescTabela",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "Descrição da tabela",
+                        "height": 34
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaCampos",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Um campo por linha: nome tipo [pk] [null] [default=valor] [fk=tabela.campo] [-- descrição]",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memCampos",
+                        "align": "top",
+                        "height": 170,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "minimap": false
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaIndices",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Índices, um por linha: [unique] nome campo1,campo2",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memIndices",
+                        "align": "top",
+                        "height": 60,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "minimap": false
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesTabela",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaTabela",
+                            "text": "Nova",
+                            "height": 34,
+                            "width": 72,
+                            "style": "secondary",
+                            "on_click": "btnNovaTabela_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarTabela",
+                            "text": "Salvar tabela",
+                            "height": 34,
+                            "width": 120,
+                            "style": "primary",
+                            "on_click": "btnSalvarTabela_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarTabela",
+                            "text": "Apagar",
+                            "height": 34,
+                            "width": 84,
+                            "style": "danger",
+                            "on_click": "btnApagarTabela_click"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabAcoes",
+                "caption": "Ações",
+                "children": [
+                  {
+                    "class": "ScrollBox",
+                    "name": "scrAcoes",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
+                      0,
+                      0,
+                      8,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblTituloAcoes",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Ações",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstAcoes",
+                        "align": "top",
+                        "height": 130,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstAcoes_change"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTituloPasso",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Passo a passo",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblPasso",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Escolha uma ação ou um fluxo para ver o que cada passo faz.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "min_height": 40
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlPasso",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnAnterior",
+                            "text": "◀ Anterior",
+                            "height": 34,
+                            "width": 100,
+                            "style": "secondary",
+                            "on_click": "btnAnterior_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnProximo",
+                            "text": "Próximo ▶",
+                            "height": 34,
+                            "width": 100,
+                            "style": "secondary",
+                            "on_click": "btnProximo_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnTocar",
+                            "text": "Tocar",
+                            "height": 34,
+                            "width": 80,
+                            "style": "secondary",
+                            "on_click": "btnTocar_click",
+                            "hint": "Avança sozinho, um passo por segundo"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnLimparPasso",
+                            "text": "Limpar",
+                            "height": 34,
+                            "width": 80,
+                            "style": "secondary",
+                            "on_click": "btnLimparPasso_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblLegenda",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Cores: INSERT verde (I) · UPDATE âmbar (U) · SELECT azul (S) · DELETE vermelho (D)",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblEditarAcao",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Editar ação",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtNomeAcao",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "Cadastrar animal",
+                        "height": 34
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaOps",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Uma operação por linha: INSERT tabela.campo (ou só tabela)",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memOperacoes",
+                        "align": "top",
+                        "height": 140,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "minimap": false
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesAcao",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovaAcao",
+                            "text": "Nova",
+                            "height": 34,
+                            "width": 72,
+                            "style": "secondary",
+                            "on_click": "btnNovaAcao_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarAcao",
+                            "text": "Salvar ação",
+                            "height": 34,
+                            "width": 112,
+                            "style": "primary",
+                            "on_click": "btnSalvarAcao_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarAcao",
+                            "text": "Apagar",
+                            "height": 34,
+                            "width": 84,
+                            "style": "danger",
+                            "on_click": "btnApagarAcao_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTituloFluxos",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Fluxos",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstFluxos",
+                        "align": "top",
+                        "height": 100,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstFluxos_change"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtNomeFluxo",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "ATF",
+                        "height": 34
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaPassos",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Um passo por linha: o nome da ação",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memPassos",
+                        "align": "top",
+                        "height": 110,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "minimap": false
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesFluxo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnNovoFluxo",
+                            "text": "Novo",
+                            "height": 34,
+                            "width": 72,
+                            "style": "secondary",
+                            "on_click": "btnNovoFluxo_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnSalvarFluxo",
+                            "text": "Salvar fluxo",
+                            "height": 34,
+                            "width": 112,
+                            "style": "primary",
+                            "on_click": "btnSalvarFluxo_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnApagarFluxo",
+                            "text": "Apagar",
+                            "height": 34,
+                            "width": 84,
+                            "style": "danger",
+                            "on_click": "btnApagarFluxo_click"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabPropostas",
+                "caption": "Propostas",
+                "children": [
+                  {
+                    "class": "ScrollBox",
+                    "name": "scrPropostas",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
+                      0,
+                      0,
+                      8,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaPropostas",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Propostas de mudança (da IA pelo MCP ou daqui). Nada muda no schema até você aceitar.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstPropostas",
+                        "align": "top",
+                        "height": 150,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstPropostas_change"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblProposta",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Nenhuma proposta escolhida.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memProposta",
+                        "align": "top",
+                        "height": 150,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "read_only": true,
+                        "minimap": false
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cmbComparar",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "height": 34,
+                        "items": "Só o atual;Lado a lado (como está × como vai ficar);Sobreposta",
+                        "item_index": 0,
+                        "on_change": "cmbComparar_change"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblLegendaProposta",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Verde: tabela/campo novo · Vermelho riscado: sai · Amarelo: alterado",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesProposta",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnAceitar",
+                            "text": "Aceitar",
+                            "height": 34,
+                            "width": 96,
+                            "style": "primary",
+                            "on_click": "btnAceitar_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnRecusar",
+                            "text": "Recusar",
+                            "height": 34,
+                            "width": 96,
+                            "style": "danger",
+                            "on_click": "btnRecusar_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblNovaProposta",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Nova proposta (JSON)",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtTituloProposta",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "Título da proposta",
+                        "height": 34
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memNovaProposta",
+                        "align": "top",
+                        "height": 120,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "language": "json",
+                        "minimap": false
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesNovaProposta",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnCriarProposta",
+                            "text": "Criar e enviar",
+                            "height": 34,
+                            "width": 130,
+                            "style": "secondary",
+                            "on_click": "btnCriarProposta_click"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabImportar",
+                "caption": "Importar",
+                "children": [
+                  {
+                    "class": "ScrollBox",
+                    "name": "scrImportar",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
+                      0,
+                      0,
+                      8,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaImportar",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "Traz as tabelas reais de um PostgreSQL ou MySQL (só leitura) para o projeto escolhido. Tabela que já existe tem os campos atualizados.",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "ComboBox",
+                        "name": "cmbTipo",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "items": "PostgreSQL;MySQL / MariaDB",
+                        "item_index": 0,
+                        "height": 34,
+                        "on_change": "cmbTipo_change"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtHost",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "127.0.0.1",
+                        "height": 34,
+                        "text": "127.0.0.1"
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtPorta",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "5432",
+                        "height": 34,
+                        "allowed_chars": "0123456789",
+                        "max_length": 5
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtBanco",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "nome_do_banco",
+                        "height": 34
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtUsuario",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "admin",
+                        "height": 34
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtSenha",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "••••••",
+                        "height": 34,
+                        "password": true
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesImportar",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnImportar",
+                            "text": "Importar tabelas",
+                            "height": 34,
+                            "width": 150,
+                            "style": "primary",
+                            "on_click": "btnImportar_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnExemplo",
+                            "text": "Recriar exemplo",
+                            "height": 34,
+                            "width": 140,
+                            "style": "secondary",
+                            "on_click": "btnExemplo_click",
+                            "hint": "Grava de novo o projeto de exemplo (dados fictícios)"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblImportar",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "wrap": true,
+                        "auto_size": true
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTituloJson",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          18,
+                          0,
+                          0
+                        ],
+                        "text": "Projeto descrito em JSON",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblAjudaJson",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          4,
+                          0,
+                          0
+                        ],
+                        "wrap": true,
+                        "auto_size": true,
+                        "text": "Áreas, descrições, ações com as operações por campo e fluxos (formato aurafetch_fluxos: 1). Importe antes as tabelas do banco real: o JSON completa o schema. Com qualquer problema, nada muda."
+                      },
+                      {
+                        "class": "Edit",
+                        "name": "edtArquivoJson",
+                        "align": "top",
+                        "height": 34,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "placeholder": "Caminho do arquivo .json"
+                      },
+                      {
+                        "name": "pnlBotoesJson",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnEscolherJson",
+                            "text": "Escolher…",
+                            "height": 34,
+                            "width": 120,
+                            "style": "secondary",
+                            "on_click": "btnEscolherJson_click"
+                          },
+                          {
+                            "class": "Button",
+                            "name": "btnImportarJson",
+                            "text": "Importar JSON",
+                            "height": 34,
+                            "width": 150,
+                            "style": "primary",
+                            "on_click": "btnImportarJson_click"
+                          }
+                        ],
+                        "class": "FlowLayout",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "v_align": "center"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblImportarJson",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "wrap": true,
+                        "auto_size": true
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "class": "TabItem",
+                "name": "tabMcp",
+                "caption": "MCP",
+                "children": [
+                  {
+                    "class": "ScrollBox",
+                    "name": "scrMcp",
+                    "align": "client",
+                    "gutter": false,
+                    "padding": [
+                      0,
+                      0,
+                      8,
+                      0
+                    ],
+                    "children": [
+                      {
+                        "class": "CheckBox",
+                        "name": "chkMcp",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "height": 28,
+                        "text": "MCP ligado (nada é aplicado sem você)",
+                        "hint": "A IA lê e propõe pelo MCP; só a tela aceita uma proposta",
+                        "on_change": "chkMcp_change"
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblMcp",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "text": "",
+                        "wrap": true,
+                        "auto_size": true,
+                        "text_color": "text_muted"
+                      },
+                      {
+                        "class": "CodeEditor",
+                        "name": "memMcpConfig",
+                        "align": "top",
+                        "height": 110,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "language": "json",
+                        "read_only": true,
+                        "minimap": false
+                      },
+                      {
+                        "class": "Label",
+                        "name": "lblTituloAuditoria",
+                        "align": "top",
+                        "margins": [
+                          0,
+                          10,
+                          0,
+                          0
+                        ],
+                        "text": "Log de auditoria",
+                        "wrap": true,
+                        "auto_size": true,
+                        "font_size": 13,
+                        "font_weight": "semibold"
+                      },
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlBotoesAuditoria",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 6,
+                        "line_gap": 6,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "v_align": "center",
+                        "children": [
+                          {
+                            "class": "Button",
+                            "name": "btnAtualizarLog",
+                            "text": "Atualizar",
+                            "height": 34,
+                            "width": 96,
+                            "style": "secondary",
+                            "on_click": "btnAtualizarLog_click"
+                          }
+                        ]
+                      },
+                      {
+                        "class": "ListBox",
+                        "name": "lstAuditoria",
+                        "align": "top",
+                        "height": 260,
+                        "margins": [
+                          0,
+                          6,
+                          0,
+                          0
+                        ],
+                        "on_change": "lstAuditoria_change"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splLateral",
+        "align": "right",
+        "width": 6,
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlDesenho",
+        "align": "client",
+        "margins": [
+          0,
+          8,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlDepois",
+            "align": "right",
+            "width": 0,
+            "visible": false
+          },
+          {
+            "class": "Panel",
+            "name": "pnlAntes",
+            "align": "client"
+          }
+        ]
+      }
+    ]
+  }
+}

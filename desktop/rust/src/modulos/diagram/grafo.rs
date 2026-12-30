@@ -59,6 +59,63 @@ pub enum Alvo {
 
 const LARGURA_COLUNA: f64 = 360.0;
 const ALTURA_LINHA: f64 = 110.0;
+/// Pelo menos tantas linhas por coluna antes de abrir outra ao lado.
+const LINHAS_POR_COLUNA: usize = 12;
+
+// Quantas linhas por coluna para `n` nós: o desenho sai deitado (como a tela), e não uma
+// faixa larga demais que nem o zoom mínimo do grafo mostra inteira
+fn linhas_para(n: usize) -> usize {
+    ((n as f64 * LARGURA_COLUNA / ALTURA_LINHA / 1.7)
+        .sqrt()
+        .ceil() as usize)
+        .max(LINHAS_POR_COLUNA)
+}
+
+/// O que cabe no zoom mínimo do grafo (0.3) numa área de 1100 x 700: 9 colunas e 18 linhas.
+const COLUNAS_MAXIMAS: usize = 9;
+const LINHAS_MAXIMAS: usize = 18;
+
+// O lugar (x, y) de cada nó de cada grupo, em colunas da esquerda para a direita. Grupo alto
+// quebra em subcolunas; com `juntar`, grupos pequenos seguidos dividem a coluna (um embaixo
+// do outro, com uma linha de folga, e o resto segue na coluna ao lado). As linhas por coluna crescem até o desenho caber no zoom
+// mínimo (o Enquadrar mostra tudo)
+fn posicoes(grupos: &[usize], juntar: bool) -> Vec<Vec<(f64, f64)>> {
+    let montar = |linhas: usize| -> (Vec<Vec<(f64, f64)>>, usize) {
+        let mut saida = Vec::new();
+        let (mut coluna, mut linha) = (0usize, 0usize);
+        let mut usada = false;
+        for &n in grupos {
+            // Começa embaixo do grupo anterior (o que sobra segue na coluna ao lado); sem juntar,
+            // ou sem espaço, na próxima coluna
+            if usada && !(juntar && linha + 2 <= linhas) {
+                coluna += 1;
+                linha = 0;
+            } else if usada {
+                linha += 1;
+            }
+            let mut lugares = Vec::new();
+            for _ in 0..n {
+                if linha == linhas {
+                    coluna += 1;
+                    linha = 0;
+                }
+                lugares.push((coluna as f64 * LARGURA_COLUNA, linha as f64 * ALTURA_LINHA));
+                linha += 1;
+            }
+            usada = true;
+            saida.push(lugares);
+        }
+        (saida, if usada { coluna + 1 } else { 0 })
+    };
+    let inicio = linhas_para(grupos.iter().sum()).min(LINHAS_MAXIMAS);
+    for linhas in inicio..=LINHAS_MAXIMAS {
+        let (lugares, colunas) = montar(linhas);
+        if colunas <= COLUNAS_MAXIMAS {
+            return lugares;
+        }
+    }
+    montar(LINHAS_MAXIMAS).0
+}
 // #endregion
 
 // #region Análise
@@ -110,28 +167,37 @@ pub fn visao_pastas(projeto: &Projeto) -> Diagrama {
     for arquivo in &projeto.arquivos {
         *contagem.entry(pasta_de(arquivo)).or_default() += 1;
     }
-    let mut colunas: BTreeMap<usize, usize> = BTreeMap::new();
-    let mut nos = Vec::new();
+    // Colunas pela profundidade; coluna alta demais quebra em subcolunas (projetos grandes)
+    let mut por_profundidade: BTreeMap<usize, Vec<(&str, usize)>> = BTreeMap::new();
     for (pasta, quantidade) in &contagem {
         let profundidade = if *pasta == "." {
             0
         } else {
             pasta.split('/').count()
         };
-        let linha = colunas.entry(profundidade).or_default();
-        nos.push(No {
-            id: format!("pasta:{pasta}"),
-            titulo: if *pasta == "." {
-                projeto.nome.clone()
-            } else {
-                format!("{pasta}/")
-            },
-            subtitulo: plural(*quantidade, "arquivo", "arquivos"),
-            tipo: TipoNo::Pasta,
-            x: profundidade as f64 * LARGURA_COLUNA,
-            y: *linha as f64 * ALTURA_LINHA,
-        });
-        *linha += 1;
+        por_profundidade
+            .entry(profundidade)
+            .or_default()
+            .push((pasta, *quantidade));
+    }
+    let mut nos = Vec::new();
+    let tamanhos: Vec<usize> = por_profundidade.values().map(Vec::len).collect();
+    let lugares = posicoes(&tamanhos, true);
+    for (pastas, lugares) in por_profundidade.values().zip(&lugares) {
+        for ((pasta, quantidade), &(x, y)) in pastas.iter().zip(lugares) {
+            nos.push(No {
+                id: format!("pasta:{pasta}"),
+                titulo: if *pasta == "." {
+                    projeto.nome.clone()
+                } else {
+                    format!("{pasta}/")
+                },
+                subtitulo: plural(*quantidade, "arquivo", "arquivos"),
+                tipo: TipoNo::Pasta,
+                x,
+                y,
+            });
+        }
     }
     let mut somas: BTreeMap<(&str, &str), usize> = BTreeMap::new();
     for &(origem, destino) in &projeto.dependencias {
@@ -179,20 +245,25 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
             quantidade: 1,
         });
     }
+    // Quem usa a pasta e é usado por ela (um ciclo com fora) aparece uma vez só, à esquerda:
+    // dois nós com o mesmo id quebravam o clique e a seleção
+    usam.retain(|i| !usados_por.contains(i));
     let internos: Vec<usize> = (0..projeto.arquivos.len())
         .filter(|&i| de_dentro(i))
         .collect();
     let mut nos = Vec::new();
-    for (coluna, grupo, tipo) in [
-        (
-            0.0,
-            &usados_por.into_iter().collect::<Vec<_>>(),
-            TipoNo::Externo,
-        ),
-        (1.0, &internos, TipoNo::Arquivo),
-        (2.0, &usam.into_iter().collect::<Vec<_>>(), TipoNo::Externo),
-    ] {
-        for (linha, &indice) in grupo.iter().enumerate() {
+    let usados_por: Vec<usize> = usados_por.into_iter().collect();
+    let usam: Vec<usize> = usam.into_iter().collect();
+    // Cada lado na sua coluna (quem usa, os da pasta, o que usam), quebrando em subcolunas
+    let grupos = [
+        (&usados_por, TipoNo::Externo),
+        (&internos, TipoNo::Arquivo),
+        (&usam, TipoNo::Externo),
+    ];
+    let tamanhos: Vec<usize> = grupos.iter().map(|(g, _)| g.len().max(1)).collect();
+    let lugares = posicoes(&tamanhos, false);
+    for ((grupo, tipo), lugares) in grupos.into_iter().zip(&lugares) {
+        for (&indice, &(x, y)) in grupo.iter().zip(lugares) {
             let caminho = &projeto.arquivos[indice];
             nos.push(No {
                 id: id_arquivo(caminho),
@@ -203,8 +274,63 @@ pub fn visao_arquivos(projeto: &Projeto, pasta: &str) -> Diagrama {
                     String::new()
                 },
                 tipo,
+                x,
+                y,
+            });
+        }
+    }
+    Diagrama { nos, ligacoes }
+}
+// #endregion
+
+// #region Visão de um arquivo
+// O arquivo no meio, quem o importa à esquerda e o que ele importa à direita
+pub fn visao_arquivo(projeto: &Projeto, arquivo: &str) -> Diagrama {
+    let Some(indice) = projeto.arquivos.iter().position(|a| a == arquivo) else {
+        return Diagrama::default();
+    };
+    let mut antes: BTreeSet<usize> = BTreeSet::new();
+    let mut depois: BTreeSet<usize> = BTreeSet::new();
+    let mut ligacoes = Vec::new();
+    for &(origem, destino) in &projeto.dependencias {
+        if origem == indice && destino != indice {
+            depois.insert(destino);
+        } else if destino == indice && origem != indice {
+            antes.insert(origem);
+        } else {
+            continue;
+        }
+        ligacoes.push(Ligacao {
+            de: id_arquivo(&projeto.arquivos[origem]),
+            para: id_arquivo(&projeto.arquivos[destino]),
+            quantidade: 1,
+        });
+    }
+    let mut nos = Vec::new();
+    let meio = antes.len().max(depois.len()).saturating_sub(1) as f64 / 2.0;
+    for (coluna, grupo) in [
+        (0.0, antes.into_iter().collect::<Vec<_>>()),
+        (1.0, vec![indice]),
+        (2.0, depois.into_iter().collect()),
+    ] {
+        for (linha, &i) in grupo.iter().enumerate() {
+            let caminho = &projeto.arquivos[i];
+            let central = i == indice;
+            nos.push(No {
+                id: id_arquivo(caminho),
+                titulo: caminho.rsplit('/').next().unwrap_or(caminho).to_string(),
+                subtitulo: format!("{}/", pasta_de(caminho)),
+                tipo: if central {
+                    TipoNo::Arquivo
+                } else {
+                    TipoNo::Externo
+                },
                 x: coluna * LARGURA_COLUNA,
-                y: linha as f64 * ALTURA_LINHA,
+                y: if central {
+                    meio * ALTURA_LINHA
+                } else {
+                    linha as f64 * ALTURA_LINHA
+                },
             });
         }
     }
@@ -327,6 +453,86 @@ mod testes {
             d.ligacoes
                 .iter()
                 .any(|l| l.de == "pasta:src" && l.para == "pasta:src/util")
+        );
+    }
+
+    #[test]
+    fn projeto_grande_cabe_no_zoom_minimo() {
+        // 160 pastas e uma pasta com 120 arquivos: no zoom mínimo (0.3) de uma área de
+        // 1100 x 700, o desenho inteiro aparece
+        let mut arquivos: Vec<String> = (0..160).map(|i| format!("p{i}/a.rs")).collect();
+        arquivos.extend((0..120).map(|i| format!("grande/f{i}.rs")));
+        let p = Projeto {
+            nome: "x".into(),
+            arquivos,
+            dependencias: vec![],
+        };
+        for d in [visao_pastas(&p), visao_arquivos(&p, "grande")] {
+            let largura = d.nos.iter().map(|n| n.x + 300.0).fold(0.0, f64::max);
+            let altura = d.nos.iter().map(|n| n.y + 72.0).fold(0.0, f64::max);
+            assert!(
+                largura * 0.3 <= 1100.0 - 80.0 && altura * 0.3 <= 700.0 - 80.0,
+                "{largura} x {altura}"
+            );
+            let mut ids: Vec<&str> = d.nos.iter().map(|n| n.id.as_str()).collect();
+            ids.sort();
+            ids.dedup();
+            assert_eq!(ids.len(), d.nos.len());
+        }
+    }
+
+    #[test]
+    fn muitas_profundidades_cabem_no_zoom_minimo() {
+        // Como o projeto do QA: 106 pastas espalhadas em 11 níveis, a raiz à esquerda
+        let mut arquivos = vec!["main.rs".to_string()];
+        for i in 0..105 {
+            let nivel = 1 + i % 11;
+            let caminho: Vec<String> = (0..nivel)
+                .map(|k| format!("n{k}_{}", i % (3 + k)))
+                .collect();
+            arquivos.push(format!("{}/f.rs", caminho.join("/")));
+        }
+        let p = Projeto {
+            nome: "x".into(),
+            arquivos,
+            dependencias: vec![],
+        };
+        let d = visao_pastas(&p);
+        let largura = d.nos.iter().map(|n| n.x + 300.0).fold(0.0, f64::max);
+        let altura = d.nos.iter().map(|n| n.y + 84.0).fold(0.0, f64::max);
+        assert!(
+            largura * 0.3 <= 1100.0 - 40.0 && altura * 0.3 <= 700.0 - 40.0,
+            "{largura} x {altura}"
+        );
+        let raiz = d.nos.iter().find(|n| n.id == "pasta:.").unwrap();
+        assert_eq!((raiz.x, raiz.y), (0.0, 0.0), "a raiz na primeira coluna");
+        // Da esquerda para a direita pela profundidade
+        let x_de = |prof: usize| {
+            d.nos
+                .iter()
+                .filter(|n| n.id != "pasta:." && n.id.matches('/').count() + 1 == prof)
+                .map(|n| n.x)
+                .fold(f64::NAN, f64::min)
+        };
+        assert!(x_de(1) <= x_de(5) && x_de(5) <= x_de(11));
+    }
+
+    #[test]
+    fn arquivo_que_usa_e_e_usado_aparece_uma_vez() {
+        let mut p = exemplo();
+        p.dependencias.push((3, 1));
+        let d = visao_arquivos(&p, "src/util");
+        let mut ids: Vec<&str> = d.nos.iter().map(|n| n.id.as_str()).collect();
+        let total = ids.len();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), total, "sem id repetido: {ids:?}");
+        assert_eq!(
+            d.nos
+                .iter()
+                .filter(|n| n.id == "arquivo:src/App.tsx")
+                .count(),
+            1
         );
     }
 

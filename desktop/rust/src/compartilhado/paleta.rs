@@ -2,7 +2,7 @@
 
 // #region Comandos
 /// Título e descrição de cada destino do trilho, na ordem dos itens.
-pub const CABECALHOS: [(&str, &str); 9] = [
+pub const CABECALHOS: [(&str, &str); 11] = [
     (
         "Diagram",
         "Mapa da arquitetura de um projeto local: pastas, arquivos e dependências",
@@ -30,10 +30,18 @@ pub const CABECALHOS: [(&str, &str); 9] = [
         "HTTP",
         "Cliente de API: coleções, ambientes, autenticação e a resposta formatada",
     ),
+    (
+        "Banco de dados",
+        "Diagrama do banco (PostgreSQL, MySQL, SQL Server, SQLite) ou desenhado do zero, com DDL e dicionário",
+    ),
+    (
+        "Fluxos",
+        "Diagrama de banco por fluxo: ações, passos, o que cada uma insere/altera/consulta, propostas e MCP",
+    ),
 ];
 
 /// (id, nome, categoria, descrição, ícone, atalho)
-pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 19] = [
+pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 21] = [
     (
         "0",
         "Diagram",
@@ -162,6 +170,22 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 19] = [
         "Coleções de requisições, ambientes e respostas",
         "api",
         "Ctrl+9",
+    ),
+    (
+        "9",
+        "Banco de dados",
+        "Projeto",
+        "Diagrama de tabelas, FKs, DDL e dicionário de dados",
+        "schema",
+        "Ctrl+0",
+    ),
+    (
+        "10",
+        "Fluxos",
+        "Projeto",
+        "Fluxos e ações sobre as tabelas, passo a passo, propostas e MCP",
+        "route",
+        "",
     ),
     (
         "tema",

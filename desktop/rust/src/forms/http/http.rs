@@ -1720,4 +1720,14 @@ impl FrmHttp {
         }
         Ok(())
     }
+
+    // Esc no cURL colado: fecha o painel, como o botão Fechar
+    pub fn memCurl_keyDown(&mut self, ui: &mut Ui, _sender: crate::generated::CodeEditor, value: aylis::prelude::KeyEvent) -> Result<(), String> {
+        if value.key == Key::Escape {
+            self.pnlCurl.set_visible(ui, false);
+            self.frmHttp_resize(ui, self.form);
+            ui.suppress_key();
+        }
+        Ok(())
+    }
 }

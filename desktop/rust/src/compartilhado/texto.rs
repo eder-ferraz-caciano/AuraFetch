@@ -87,6 +87,95 @@ pub fn largura_normal(texto: &str) -> String {
 // #endregion
 
 // #region Testes
+// #region Listas
+/// O texto como item de lista: a lista do Aylis separa os itens em `;` e quebra de linha, então
+/// o `;` vira o `；` largo e a quebra vira espaço (o item não se parte em dois).
+pub fn item_de_lista(texto: &str) -> String {
+    texto
+        .chars()
+        .map(|c| match c {
+            ';' => '；',
+            '\n' | '\r' => ' ',
+            c => c,
+        })
+        .collect()
+}
+
+/// Ordem natural, sem diferenciar caixa: t2 antes de t10.
+pub fn ordem_natural(a: &str, b: &str) -> std::cmp::Ordering {
+    let (mut x, mut y) = (a.chars().peekable(), b.chars().peekable());
+    loop {
+        match (x.peek().copied(), y.peek().copied()) {
+            (None, None) => return a.cmp(b),
+            (None, Some(_)) => return std::cmp::Ordering::Less,
+            (Some(_), None) => return std::cmp::Ordering::Greater,
+            (Some(p), Some(q)) if p.is_ascii_digit() && q.is_ascii_digit() => {
+                let mut n = String::new();
+                while let Some(c) = x.peek().copied().filter(char::is_ascii_digit) {
+                    n.push(c);
+                    x.next();
+                }
+                let mut m = String::new();
+                while let Some(c) = y.peek().copied().filter(char::is_ascii_digit) {
+                    m.push(c);
+                    y.next();
+                }
+                let (n, m) = (n.trim_start_matches('0'), m.trim_start_matches('0'));
+                let o = n.len().cmp(&m.len()).then_with(|| n.cmp(m));
+                if o != std::cmp::Ordering::Equal {
+                    return o;
+                }
+            }
+            (Some(p), Some(q)) => {
+                let o = p.to_lowercase().cmp(q.to_lowercase());
+                if o != std::cmp::Ordering::Equal {
+                    return o;
+                }
+                x.next();
+                y.next();
+            }
+        }
+    }
+}
+// #endregion
+
+// #region Log do MCP de QA
+// O campo é de segredo (senha, token, chave) pelo nome do componente
+fn campo_secreto(alvo: &str) -> bool {
+    let a = alvo.to_lowercase();
+    [
+        "senha", "password", "passwd", "token", "segredo", "secret", "apikey", "api_key", "chave",
+    ]
+    .iter()
+    .any(|p| a.contains(p))
+}
+
+/// Os argumentos e a resposta de uma chamada do MCP de QA como vão para o log: quando o alvo é
+/// um campo de segredo, os valores saem trocados por `••••••`.
+pub fn mascarar_mcp(argumentos: &str, resposta: &str) -> (String, String) {
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(argumentos) else {
+        return (argumentos.to_string(), resposta.to_string());
+    };
+    let Some(mapa) = v.as_object_mut() else {
+        return (argumentos.to_string(), resposta.to_string());
+    };
+    let secreto = mapa.values().filter_map(|x| x.as_str()).any(campo_secreto);
+    if !secreto {
+        return (argumentos.to_string(), resposta.to_string());
+    }
+    for (k, x) in mapa.iter_mut() {
+        if !matches!(
+            k.as_str(),
+            "target" | "id" | "component" | "prop" | "property" | "name"
+        ) && x.is_string()
+        {
+            *x = serde_json::Value::String("••••••".into());
+        }
+    }
+    (v.to_string(), "••••••".to_string())
+}
+// #endregion
+
 #[cfg(test)]
 mod testes {
     // O separador de milhar
@@ -115,6 +204,31 @@ mod testes {
         assert_eq!(largura_normal("１２３ａＢ-x"), "123aB-x");
         assert_eq!(encurtar("abcdef", 4), "abc… (6 caracteres)");
         assert_eq!(encurtar("abc", 4), "abc");
+    }
+
+    // QA r18: t2 antes de t10; o `;` não parte o item da lista
+    #[test]
+    fn ordem_natural_e_item_de_lista() {
+        let mut v = vec!["t10", "t2", "T1", "t100", "a", "t01"];
+        v.sort_by(|a, b| ordem_natural(a, b));
+        assert_eq!(v, ["a", "T1", "t01", "t2", "t10", "t100"]);
+        let i = item_de_lista("public.<svg>&amp; (2)\nx");
+        assert!(!i.contains(';') && !i.contains('\n'), "{i}");
+        assert!(i.contains("&amp；"));
+    }
+
+    // QA r18: o valor do campo de senha não vai para o log do MCP
+    #[test]
+    fn log_do_mcp_mascara_senha() {
+        let (a, r) = mascarar_mcp(
+            r#"{"target":"edtSenha","prop":"text","value":"s3gr3d0!"}"#,
+            "ok s3gr3d0!",
+        );
+        assert!(!a.contains("s3gr3d0") && !r.contains("s3gr3d0"), "{a} {r}");
+        assert!(a.contains("edtSenha"));
+        let (a, r) = mascarar_mcp(r#"{"target":"edtHost","value":"localhost"}"#, "ok");
+        assert!(a.contains("localhost") && r == "ok");
+        assert_eq!(mascarar_mcp("x", "y").0, "x");
     }
 }
 // #endregion

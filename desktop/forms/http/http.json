@@ -442,7 +442,8 @@
                   0,
                   0
                 ],
-                "placeholder": "curl 'https://api.exemplo.com/users' -H 'Accept: application/json'"
+                "placeholder": "curl 'https://api.exemplo.com/users' -H 'Accept: application/json'",
+                "on_key_down": "memCurl_keyDown"
               }
             ]
           },
