@@ -291,3 +291,49 @@ fn send_request_producao_segredo_e_prazo() {
     assert!(antes.elapsed() < Duration::from_secs(10));
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// O Runner roda os scripts: o pm.test de depois conta como asserção do passo
+#[test]
+fn runner_roda_os_scripts() {
+    aura_fetch::modulos::http::script::usar_executavel(env!("CARGO_BIN_EXE_aura_fetch"));
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let porta = servidor_api();
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtNome.id(), "Eco");
+    digitar(&mut h, f.edtUrl.id(), &format!("http://127.0.0.1:{porta}/eco"));
+    assert!(h.ui.click(f.btnLigarScripts.id()));
+    h.settle();
+    digitar(&mut h, f.memPre.id(), "pm.request.headers.upsert({ key: 'X-Runner', value: 'sim' });");
+    digitar(&mut h, f.memPos.id(), "pm.test('header chegou', () => pm.expect(pm.response.json().cabecalhos).to.include('x-runner: sim'));\npm.test('falha de propósito', () => pm.expect(1).to.equal(2));");
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.advance(1.0);
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    f.tabWorkspace.set_tab_index(&mut h.ui, 4);
+    h.settle();
+    digitar(&mut h, f.memRunner.id(), "passo Eco\n");
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    let inicio = Instant::now();
+    while !(texto(&h, f.lblRunner.id()).starts_with('✔') || texto(&h, f.lblRunner.id()).starts_with('✖'))
+        && inicio.elapsed() < Duration::from_secs(20)
+    {
+        h.advance(0.05);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let resumo = texto(&h, f.lblRunner.id());
+    assert!(resumo.contains("1 de 2 asserções"), "{resumo}");
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}

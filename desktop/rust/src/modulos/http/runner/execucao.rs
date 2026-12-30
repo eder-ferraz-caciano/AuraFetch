@@ -1,4 +1,5 @@
 #[allow(unused_imports)]
+use crate::modulos::http::script_fila::{self, Fase};
 use super::*;
 
 // #region Execução
@@ -554,12 +555,24 @@ pub(super) fn rodar_passo(
         resultado.gravacoes.push(g.clone());
         gravacoes.push(g);
     }
-    let Some(requisicao) =
+    let Some(mut requisicao) =
         modelo::achar(&banco.collection, &pronto.id).and_then(|n| n.request.clone())
     else {
         resultado.erro = Some("a requisição não existe mais".into());
         return Some(resultado);
     };
+    // Scripts de antes (ligados no workspace): rodam aqui, como no envio pela tela
+    let com_scripts = script_fila::ligados(banco, &pronto.id);
+    if com_scripts {
+        match rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Antes, None, &mut resultado) {
+            Err(e) => {
+                resultado.erro = Some(e);
+                return Some(resultado);
+            }
+            Ok(Some(p)) => script_fila::aplicar_pedido(&mut requisicao, &p),
+            Ok(None) => {}
+        }
+    }
     if requisicao.method.eq_ignore_ascii_case("WS") {
         resultado.erro = Some("o Runner não roda WebSocket".into());
         return Some(resultado);
@@ -614,6 +627,12 @@ pub(super) fn rodar_passo(
             )),
         }
     }
+    // Scripts de depois: os pm.test entram como asserções do passo
+    if com_scripts
+        && let Err(e) = rodar_scripts_do_passo(banco, &pronto.id, &requisicao, Fase::Depois, Some(&resposta), &mut resultado)
+    {
+        resultado.assercoes.push(ResultadoAssercao { assercao: "script de depois".into(), passou: false, detalhe: e });
+    }
     resultado.passou = resultado.assercoes.iter().all(|a| a.passou);
     // 4xx/5xx sem "espera status": falha (como na tela da requisição), dizendo como aceitar
     let confere_status = p.assercoes.iter().any(|a| a.alvo == Alvo::Status);
@@ -625,6 +644,65 @@ pub(super) fn rodar_passo(
         ));
     }
     Some(resultado)
+}
+
+// Roda a fila de scripts de uma fase no passo: grava as variáveis, põe os pm.test e os logs
+// no resultado e devolve a requisição mudada (Antes) ou o erro que parou
+fn rodar_scripts_do_passo(
+    banco: &mut Banco,
+    id: &str,
+    requisicao: &modelo::Requisicao,
+    fase: Fase,
+    resposta: Option<&Resposta>,
+    resultado: &mut ResultadoPasso,
+) -> Result<Option<crate::modulos::http::script::PedidoJs>, String> {
+    let itens = script_fila::fila(banco, id, fase);
+    if itens.is_empty() {
+        return Ok(None);
+    }
+    let ctx = script_fila::contexto(banco, id);
+    let ambiente_id = ctx.ambiente.as_ref().map(|a| a.id.clone());
+    let segredos = montagem::segredos_do_envio(banco, id, requisicao);
+    let mut ponte = script_fila::Ponte {
+        opcoes: montagem::montar(banco, id, requisicao).map(|p| p.opcoes).unwrap_or_default(),
+        segredos: segredos.clone(),
+        producao: montagem::ambiente_efetivo(banco, id).filter(|(a, _)| a.e_producao()).map(|(a, _)| a.name),
+        ..Default::default()
+    };
+    let nome = modelo::achar(&banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
+    let (feitos, pedido) = script_fila::rodar(
+        ctx,
+        &itens,
+        fase,
+        &nome,
+        Some(script_fila::pedido_de(requisicao)),
+        resposta.map(script_fila::resposta_de),
+        &mut ponte,
+    );
+    script_fila::gravar(banco, id, ambiente_id.as_deref(), &feitos);
+    for c in &ponte.chamadas {
+        resultado.avisos.push(format!("via script: {} {} {}", c.metodo, c.url, c.erro.clone().unwrap_or_else(|| c.status.to_string())));
+    }
+    let mut erro = None;
+    for f in &feitos {
+        for l in f.saida.logs.iter().filter(|l| l.tipo == "error" || l.tipo == "warn") {
+            resultado.avisos.push(format!("[{}] {}", f.origem, montagem::mascarar(&l.texto, &segredos)));
+        }
+        for t in &f.saida.testes {
+            resultado.assercoes.push(ResultadoAssercao {
+                assercao: format!("pm.test {} [{}]", t.nome, f.origem),
+                passou: t.ok,
+                detalhe: t.erro.clone().unwrap_or_default(),
+            });
+        }
+        if let Some(e) = &f.saida.erro {
+            erro = Some(format!("script da {}: {e}", f.origem));
+        }
+    }
+    match erro {
+        Some(e) => Err(e),
+        None => Ok(pedido),
+    }
 }
 
 // O valor de uma extração na resposta (None: não há o que extrair)

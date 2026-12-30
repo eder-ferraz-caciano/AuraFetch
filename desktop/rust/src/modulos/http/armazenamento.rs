@@ -101,8 +101,10 @@ pub fn gravar_em_segundo_plano(
         static UMA_POR_VEZ: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let resultado = {
             let _vez = UMA_POR_VEZ.lock();
+            // Só a mais nova grava: com o disco lento, as antigas na fila não somam escritas
             let ja_gravada = FILA.lock().map(|f| f.1).unwrap_or(0);
-            if geracao < ja_gravada {
+            let mais_nova = GERACAO.load(std::sync::atomic::Ordering::SeqCst);
+            if geracao < ja_gravada || geracao < mais_nova {
                 Ok(())
             } else {
                 let r = gravar(&arquivo, &banco);
@@ -123,7 +125,8 @@ pub fn gravar_em_segundo_plano(
 // Espera as gravações pendentes (no máximo 30 s): ler, exportar e fechar veem o que foi gravado
 pub fn esperar_gravacoes() {
     let Ok(fila) = FILA.lock() else { return };
-    let _ = LIVRE.wait_timeout_while(fila, std::time::Duration::from_secs(30), |f| f.0 > 0);
+    // Com o disco muito lento, espera mais: sair antes deixaria só o .tmp
+    let _ = LIVRE.wait_timeout_while(fila, std::time::Duration::from_secs(180), |f| f.0 > 0);
 }
 // #endregion
 

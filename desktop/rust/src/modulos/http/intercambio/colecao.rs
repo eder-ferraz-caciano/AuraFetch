@@ -432,6 +432,8 @@ pub(super) fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, Stri
         pasta.children = Some(filhos);
         pasta.folder_config = Some(ConfigPasta {
             auth: auth.unwrap_or_default(),
+            pre_request_script: evento_postman(v, "prerequest"),
+            post_response_script: evento_postman(v, "test"),
             setup_script: script,
             runner: teste,
             ..Default::default()
@@ -443,7 +445,16 @@ pub(super) fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, Stri
             c.runner = teste;
         }
     }
+    if json_tem_eventos(v) {
+        avisos.push("Os scripts do Postman foram para a aba Scripts das pastas e requisições: ligue os scripts no workspace para eles rodarem.".into());
+    }
     Ok(w)
+}
+
+// A coleção tem algum script (em qualquer nível)?
+fn json_tem_eventos(v: &Value) -> bool {
+    v.get("event").and_then(Value::as_array).is_some_and(|e| !e.is_empty())
+        || v.get("item").and_then(Value::as_array).is_some_and(|i| i.iter().any(json_tem_eventos))
 }
 
 // Os itens (pastas e requisições) do Postman
@@ -470,6 +481,8 @@ pub(super) fn itens_postman(
                     tipo: "inherit".into(),
                     ..Default::default()
                 }),
+                pre_request_script: evento_postman(item, "prerequest"),
+                post_response_script: evento_postman(item, "test"),
                 setup_script: script_postman(item),
                 runner: teste,
                 variables: (!variaveis.is_empty()).then_some(variaveis),
@@ -613,7 +626,9 @@ pub(super) fn requisicao_postman(nome: &str, req: &Value, item: &Value) -> No {
     } else {
         r.body_type = "none".into();
     }
-    // Scripts por requisição ficam guardados (o AuraFetch roda os da pasta)
+    // Os scripts da requisição vão para a aba Scripts (e ficam guardados como vieram)
+    r.pre_request_script = evento_postman(item, "prerequest");
+    r.post_response_script = evento_postman(item, "test");
     if let Some(eventos) = item.get("event") {
         r.extra.insert("postmanEvent".into(), eventos.clone());
     }

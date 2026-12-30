@@ -20,6 +20,8 @@ pub struct Item {
     pub origem: String,
     pub codigo: String,
     pub pasta_id: Option<String>,
+    /// A pasta de fora do caminho (pm.collectionVariables).
+    pub colecao_id: Option<String>,
 }
 
 /// As variáveis que os scripts leem e mudam ao longo da fila.
@@ -104,6 +106,7 @@ impl Ponte {
 pub struct Feito {
     pub origem: String,
     pub pasta_id: Option<String>,
+    pub colecao_id: Option<String>,
     pub saida: Saida,
 }
 // #endregion
@@ -130,6 +133,7 @@ pub fn fila(banco: &Banco, id: &str, fase: Fase) -> Vec<Item> {
     };
     let mut itens = Vec::new();
     let mut pasta_perto = None;
+    let colecao = trilha.iter().find(|n| n.tipo == "folder").map(|n| n.id.clone());
     for no in trilha.iter().filter(|n| n.tipo == "folder") {
         pasta_perto = Some(no.id.clone());
         if let Some(c) = no.folder_config.as_ref()
@@ -139,6 +143,7 @@ pub fn fila(banco: &Banco, id: &str, fase: Fase) -> Vec<Item> {
                 origem: format!("pasta \"{}\"", no.name),
                 codigo,
                 pasta_id: Some(no.id.clone()),
+                colecao_id: colecao.clone(),
             });
         }
     }
@@ -149,6 +154,7 @@ pub fn fila(banco: &Banco, id: &str, fase: Fase) -> Vec<Item> {
             origem: "requisição".into(),
             codigo,
             pasta_id: pasta_perto,
+            colecao_id: colecao,
         });
     }
     itens
@@ -193,7 +199,14 @@ pub fn rodar(
             .pasta_id
             .as_ref()
             .and_then(|p| ctx.pastas.iter().position(|(id, _)| id == p));
+        let nivel_c = item
+            .colecao_id
+            .as_ref()
+            .and_then(|p| ctx.pastas.iter().position(|(id, _)| id == p))
+            .filter(|c| Some(*c) != nivel);
         let entrada = Entrada {
+            colecao: nivel_c.map(|i| ctx.pastas[i].1.clone()).unwrap_or_default(),
+            tem_colecao: nivel_c.is_some(),
             codigo: item.codigo.clone(),
             pasta: nivel.map(|i| ctx.pastas[i].1.clone()).unwrap_or_default(),
             pastas_acima: nivel
@@ -228,6 +241,9 @@ pub fn rodar(
         if let Some(i) = nivel {
             aplicar_lista(&mut ctx.pastas[i].1, &saida.pasta);
         }
+        if let Some(i) = nivel_c {
+            aplicar_lista(&mut ctx.pastas[i].1, &saida.colecao);
+        }
         match ctx.ambiente.as_mut() {
             Some(a) => aplicar_lista(&mut a.variables, &saida.ambiente),
             None => aplicar_lista(&mut ctx.globais, &saida.ambiente),
@@ -241,6 +257,7 @@ pub fn rodar(
         feitos.push(Feito {
             origem: item.origem.clone(),
             pasta_id: item.pasta_id.clone(),
+            colecao_id: item.colecao_id.clone(),
             saida,
         });
         if parou {
@@ -288,14 +305,15 @@ pub fn gravar(banco: &mut Banco, id: &str, ambiente_id: Option<&str>, feitos: &[
             }
         }
         aplicar_lista(&mut banco.globals, &f.saida.globais);
-        if !f.saida.pasta.is_empty()
-            && let Some(c) = f
-                .pasta_id
-                .as_deref()
-                .and_then(|p| modelo::achar_mut(&mut banco.collection, p))
-                .and_then(|n| n.folder_config.as_mut())
-        {
-            aplicar_lista(c.variables.get_or_insert_with(Vec::new), &f.saida.pasta);
+        for (alvo, mudancas) in [(&f.pasta_id, &f.saida.pasta), (&f.colecao_id, &f.saida.colecao)] {
+            if !mudancas.is_empty()
+                && let Some(c) = alvo
+                    .as_deref()
+                    .and_then(|p| modelo::achar_mut(&mut banco.collection, p))
+                    .and_then(|n| n.folder_config.as_mut())
+            {
+                aplicar_lista(c.variables.get_or_insert_with(Vec::new), mudancas);
+            }
         }
     }
 }
@@ -380,6 +398,7 @@ mod testes {
         assert_eq!(f[1].origem, "requisição");
         assert_eq!(f[1].pasta_id.as_deref(), Some(ip.as_str()));
         assert!(fila(&banco, &ir, Fase::Depois).is_empty());
+        assert_eq!(f[1].colecao_id.as_deref(), Some(ip.as_str()));
     }
 
     #[test]
@@ -397,7 +416,7 @@ mod testes {
             globais: vec![("g".into(), Some("2".into()))],
             ..Default::default()
         };
-        gravar(&mut banco, &ip, amb.as_deref(), &[Feito { origem: "p".into(), pasta_id: Some(ip.clone()), saida }]);
+        gravar(&mut banco, &ip, amb.as_deref(), &[Feito { origem: "p".into(), pasta_id: Some(ip.clone()), colecao_id: None, saida }]);
         let p = modelo::achar(&banco.collection, &ip).unwrap();
         assert_eq!(p.folder_config.as_ref().unwrap().variables.as_ref().unwrap()[0].value, "1");
         assert_eq!(banco.globals[0].key, "g");

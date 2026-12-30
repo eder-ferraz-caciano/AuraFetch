@@ -84,6 +84,12 @@ fn exportar_e_reimportar_nao_reconverte() {
     // O usuário reescreve o Runner da pasta; o da coleção fica como veio
     let fluxo = i.workspaces[0].children.as_ref().unwrap()[0].clone();
     assert_eq!(fluxo.name, "Fluxo");
+    // Os scripts vão para a aba Scripts da pasta e da requisição, com aviso
+    let cfg = fluxo.folder_config.as_ref().unwrap();
+    assert!(cfg.pre_request_script.as_deref().unwrap().contains("pm.environment.set('a'"));
+    let login = &fluxo.children.as_ref().unwrap()[0];
+    assert!(login.request.as_ref().unwrap().post_response_script.as_deref().unwrap().contains("pm.response.to.have.status(200)"));
+    assert!(i.avisos.iter().any(|a| a.contains("aba Scripts")), "{:?}", i.avisos);
     let mut banco = Banco {
         collection: i.workspaces.clone(),
         globals: Vec::new(),

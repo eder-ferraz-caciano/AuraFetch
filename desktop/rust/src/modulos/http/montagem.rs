@@ -205,52 +205,64 @@ impl Escopo {
 
     // Troca os {{x}} pelo valor (até 5 voltas, para variável que aponta para variável)
     pub fn aplicar(&self, texto: &str) -> String {
-        let mut atual = texto.to_string();
-        for _ in 0..5 {
-            if !atual.contains("{{") {
-                break;
-            }
-            let novo = self.uma_volta(&atual);
-            if novo == atual {
-                break;
-            }
-            atual = novo;
-        }
-        atual
+        self.resolver(texto, 0)
     }
 
-    // Uma passada de substituição
-    fn uma_volta(&self, texto: &str) -> String {
+    // Troca os {{}} com o aninhamento casado: o de dentro primeiro, e o valor de uma variável
+    // entra pronto (um "}" no fim dele não fecha o {{ de fora)
+    fn resolver(&self, texto: &str, profundidade: usize) -> String {
+        if profundidade > 5 || !texto.contains("{{") {
+            return texto.to_string();
+        }
+        let b = texto.as_bytes();
         let mut saida = String::with_capacity(texto.len());
-        let mut resto = texto;
-        while let Some(inicio) = resto.find("{{") {
-            saida.push_str(&resto[..inicio]);
-            let depois = &resto[inicio + 2..];
-            match depois.find("}}") {
-                // {{$sha256 {{senha}}}}: resolve o de dentro nesta volta e o de fora na próxima
-                Some(fim) if depois[..fim].contains("{{") => {
-                    saida.push_str("{{");
-                    resto = depois;
-                }
-                Some(fim) if !depois[..fim].contains('}') => {
-                    let chave = depois[..fim].trim();
-                    let achado = match chave.strip_prefix('$') {
-                        Some(dinamica) => valor_dinamico(dinamica),
-                        None => self.valor(chave),
-                    };
-                    match achado {
-                        Some(v) => saida.push_str(&v),
-                        None => saida.push_str(&resto[inicio..inicio + 4 + fim]),
+        let mut i = 0;
+        let mut copiado = 0;
+        while i + 1 < b.len() {
+            if !(b[i] == b'{' && b[i + 1] == b'{') {
+                i += 1;
+                continue;
+            }
+            // O "}}" que fecha este "{{", contando os de dentro
+            let mut nivel = 1;
+            let mut j = i + 2;
+            let mut fim = None;
+            while j + 1 < b.len() {
+                if b[j] == b'{' && b[j + 1] == b'{' {
+                    nivel += 1;
+                    j += 2;
+                } else if b[j] == b'}' && b[j + 1] == b'}' {
+                    nivel -= 1;
+                    if nivel == 0 {
+                        fim = Some(j);
+                        break;
                     }
-                    resto = &depois[fim + 2..];
-                }
-                _ => {
-                    saida.push_str("{{");
-                    resto = depois;
+                    j += 2;
+                } else {
+                    j += 1;
                 }
             }
+            let Some(fim) = fim else { break };
+            let dentro = self.resolver(&texto[i + 2..fim], profundidade + 1);
+            let chave = dentro.trim();
+            let achado = match chave.strip_prefix('$') {
+                Some(dinamica) => valor_dinamico(dinamica),
+                None if chave.contains(['{', '}', '\n']) || chave.is_empty() => None,
+                None => self.valor(chave).map(|v| self.resolver(&v, profundidade + 1)),
+            };
+            saida.push_str(&texto[copiado..i]);
+            match achado {
+                Some(v) => saida.push_str(&v),
+                None => {
+                    saida.push_str("{{");
+                    saida.push_str(&dentro);
+                    saida.push_str("}}");
+                }
+            }
+            i = fim + 2;
+            copiado = i;
         }
-        saida.push_str(resto);
+        saida.push_str(&texto[copiado..]);
         saida
     }
 }
@@ -1191,6 +1203,23 @@ mod testes {
             mascarar("http://h/?t=s3gr3do%20x&u=s3gr3do+x", &e.segredos()),
             "http://h/?t=••••&u=••••"
         );
+    }
+
+    #[test]
+    fn dinamica_com_valor_terminado_em_chave() {
+        let e = Escopo {
+            globais: vec![
+                Variavel { key: "segredo".into(), value: "k".into(), ..Default::default() },
+                Variavel { key: "assinar".into(), value: "POST\n{\"a\":{\"b\":1}}".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let feito = e.aplicar("X: {{$hmacSha256 {{segredo}}|{{assinar}}}}");
+        let esperado = format!("X: {}", valor_dinamico("hmacSha256 k|POST\n{\"a\":{\"b\":1}}").unwrap());
+        assert_eq!(feito, esperado);
+        assert!(!feito.ends_with('}'));
+        assert_eq!(e.aplicar("{\"x\": {{segredo}}}"), "{\"x\": k}");
+        assert_eq!(e.aplicar("{{nada}} e {{segredo}}"), "{{nada}} e k");
     }
 
     #[test]

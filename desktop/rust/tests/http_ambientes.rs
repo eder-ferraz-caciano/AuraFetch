@@ -453,3 +453,31 @@ fn runner_em_producao_confirma() {
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// Fechar o app logo depois de mudar: a mudança que esperava a pausa do timer é gravada
+#[test]
+fn fechar_grava_o_pendente() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtNome.id(), "Nome antes de fechar");
+    let principal = FrmPrincipal::components(&h.ui).expect("principal").form.id();
+    h.ui.fire(principal, "on_close", &aylis::prelude::EventArgs::None);
+    h.settle();
+    aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    let gravado = std::fs::read_to_string(&arquivo).unwrap_or_default();
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+    assert!(gravado.contains("Nome antes de fechar"), "não gravou ao fechar");
+}

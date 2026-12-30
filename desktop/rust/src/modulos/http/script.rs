@@ -31,6 +31,12 @@ pub struct Entrada {
     pub globais: Vec<Variavel>,
     /// Há pasta para o setVar (requisição solta no workspace: vai para as Globais).
     pub tem_pasta: bool,
+    /// As variáveis da pasta de fora (a "coleção" do Postman: pm.collectionVariables).
+    #[serde(default)]
+    pub colecao: Vec<Variavel>,
+    /// A pasta de fora é outra (false: é a mesma da pasta, ou não há).
+    #[serde(default)]
+    pub tem_colecao: bool,
     /// prerequest ou test (o pm.info.eventName).
     pub evento: String,
     /// O nome da requisição (pm.info.requestName).
@@ -108,6 +114,8 @@ pub struct Saida {
     pub ambiente: Vec<Mudanca>,
     pub globais: Vec<Mudanca>,
     pub pasta: Vec<Mudanca>,
+    #[serde(default)]
+    pub colecao: Vec<Mudanca>,
     /// A requisição depois do script de antes (None: não mexeu).
     pub pedido: Option<PedidoJs>,
     /// O erro que parou o script (em português).
@@ -578,6 +586,8 @@ fn nativo_get(
         let achar = |l: &[Variavel]| l.iter().find(|v| v.key == chave).map(|v| v.value.clone());
         match onde.as_str() {
             "pasta" => achar(&e.entrada.pasta),
+            "colecao" if e.entrada.tem_colecao => achar(&e.entrada.colecao),
+            "colecao" => achar(&e.entrada.pasta),
             "ambiente" => match &e.entrada.ambiente {
                 Some(a) => achar(&a.variables),
                 None => achar(&e.entrada.globais),
@@ -631,7 +641,7 @@ fn mudar(onde: &str, chave: &str, valor: Option<String>) {
     ESTADO.with(|e| {
         let mut e = e.borrow_mut();
         let e = &mut *e;
-        let sem_pasta = onde == "pasta" && !e.entrada.tem_pasta;
+        let sem_pasta = (onde == "pasta" || onde == "colecao") && !e.entrada.tem_pasta;
         if sem_pasta && e.saida.logs.len() < LIMITE_LOGS {
             e.saida.logs.push(Log {
                 tipo: "warn".into(),
@@ -639,7 +649,8 @@ fn mudar(onde: &str, chave: &str, valor: Option<String>) {
             });
         }
         let (lista, mudancas, nome) = match onde {
-            "pasta" if !sem_pasta => (&mut e.entrada.pasta, &mut e.saida.pasta, "da pasta"),
+            "colecao" if e.entrada.tem_colecao => (&mut e.entrada.colecao, &mut e.saida.colecao, "da coleção"),
+            "pasta" | "colecao" if !sem_pasta => (&mut e.entrada.pasta, &mut e.saida.pasta, "da pasta"),
             "ambiente" if e.entrada.ambiente.is_some() => (
                 &mut e.entrada.ambiente.as_mut().expect("ambiente").variables,
                 &mut e.saida.ambiente,
@@ -764,6 +775,11 @@ fn nativo_fim(
 fn escopo(e: &Entrada) -> Escopo {
     let mut pastas = vec![e.pasta.clone()];
     pastas.extend(e.pastas_acima.iter().cloned());
+    // A pasta de fora (a última) com o que o script já gravou nela
+    if e.tem_colecao && pastas.len() > 1 {
+        let ultima = pastas.len() - 1;
+        pastas[ultima] = e.colecao.clone();
+    }
     Escopo {
         pastas,
         ambiente: e.ambiente.clone(),
@@ -963,7 +979,7 @@ const PRELUDIO: &str = r#"
   globalThis.pm = {
     environment: variaveis('ambiente'),
     globals: variaveis('globais'),
-    collectionVariables: variaveis('pasta'),
+    collectionVariables: variaveis('colecao'),
     variables: { get: (k) => __af_get('qualquer', k), set: (k, v) => __af_set('pasta', k, v), has: (k) => __af_get('qualquer', k) !== undefined, replaceIn: (t) => String(t).replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (m, k) => { const v = __af_get('qualquer', k); return v === undefined ? m : v; }) },
     info: { eventName: __af_dados.evento || 'prerequest', requestName: __af_dados.requisicao || '' },
     request, response: resposta,
@@ -1116,6 +1132,18 @@ mod testes {
         assert_eq!(vistos.len(), LIMITE_CHAMADAS);
         assert_eq!(vistos[0], "POST http://x/login {\"u\":1}");
         assert!(s.logs.iter().any(|l| l.texto == "passou do limite de 5 chamadas por script"), "{:?}", s.logs);
+    }
+
+    #[test]
+    fn collection_variables_na_pasta_de_fora() {
+        let mut e = entrada("pm.collectionVariables.set('tok', 'c1'); pm.variables.set('v', 'p1'); pm.test('le', () => pm.expect(pm.variables.get('tok')).to.equal('c1'));");
+        e.tem_colecao = true;
+        e.pastas_acima = vec![vec![]];
+        let s = executar(&e);
+        assert_eq!(s.erro, None);
+        assert_eq!(s.colecao, vec![("tok".into(), Some("c1".into()))]);
+        assert_eq!(s.pasta, vec![("v".into(), Some("p1".into()))]);
+        assert!(s.testes.iter().all(|t| t.ok), "{:?}", s.testes);
     }
 
     #[test]

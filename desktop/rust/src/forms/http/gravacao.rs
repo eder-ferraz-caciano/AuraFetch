@@ -40,4 +40,11 @@ impl FrmHttp {
             }
         });
     }
+
+    // Ao fechar o app: grava o que ainda esperava a pausa do timer
+    pub fn gravar_pendente(&mut self, ui: &mut Ui) {
+        if self.tmrGravar.enabled(ui) {
+            self.gravar_agora(ui);
+        }
+    }
 }
