@@ -1,7 +1,7 @@
 //! A fila de scripts de um envio: os das pastas (da raiz para dentro) e o da requisição, em
 //! ordem, cada um vendo as variáveis que o anterior gravou; no fim, as mudanças voltam à coleção.
 
-use super::envio::Resposta;
+use super::envio::{self, Resposta};
 use super::modelo::{self, Ambiente, Banco, Par, Requisicao, Variavel};
 use super::script::{self, Entrada, HeaderJs, Mudanca, PedidoJs, RespostaJs, Saida};
 
@@ -29,6 +29,74 @@ pub struct Contexto {
     pub pastas: Vec<(String, Vec<Variavel>)>,
     pub ambiente: Option<Ambiente>,
     pub globais: Vec<Variavel>,
+}
+
+/// Uma chamada do pm.sendRequest (para o console e o histórico).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chamada {
+    pub metodo: String,
+    /// A URL com os segredos mascarados.
+    pub url: String,
+    /// 0: não houve resposta.
+    pub status: i64,
+    pub erro: Option<String>,
+}
+
+/// O pm.sendRequest no app: as opções e os cookies da requisição, a produção e o que foi feito.
+#[derive(Debug, Clone, Default)]
+pub struct Ponte {
+    pub opcoes: super::modelo::Opcoes,
+    pub cookies: Option<super::cookies::Pote>,
+    pub segredos: Vec<String>,
+    /// O nome do ambiente, quando é produção.
+    pub producao: Option<String>,
+    /// O usuário já confirmou métodos que mudam dados em produção nesta execução.
+    pub permitir_alterar: bool,
+    pub chamadas: Vec<Chamada>,
+    /// O envio recusado por falta de confirmação em produção.
+    pub bloqueado: Option<String>,
+    /// Os cookies mudaram com as respostas.
+    pub cookies_mudaram: bool,
+}
+
+impl Ponte {
+    // Atende um pm.sendRequest pelo envio do app (mesmo prazo, proxy, TLS e cookies)
+    pub fn atender(&mut self, p: script::EnvioJs, prazo: std::time::Duration) -> Result<RespostaJs, String> {
+        let url_vista = super::montagem::mascarar(&p.url, &self.segredos);
+        if let Some(amb) = &self.producao
+            && super::montagem::metodo_altera(&p.method)
+            && !self.permitir_alterar
+        {
+            let desc = format!("{} {url_vista}", p.method);
+            self.bloqueado = Some(desc.clone());
+            self.chamadas.push(Chamada { metodo: p.method, url: url_vista, status: 0, erro: Some("aguardando confirmação".into()) });
+            return Err(format!("{desc} muda dados em PRODUÇÃO ({amb}) e precisa de confirmação"));
+        }
+        let pedido = super::montagem::Pedido {
+            metodo: p.method.clone(),
+            url: p.url,
+            headers: p.headers,
+            corpo: p.body.into_bytes(),
+            sem_valor: Vec::new(),
+            opcoes: self.opcoes.clone(),
+            cookies: self.cookies.clone(),
+        };
+        match envio::enviar(&pedido, prazo) {
+            Ok(r) => {
+                if let Some(pote) = r.cookies.clone() {
+                    self.cookies = Some(pote);
+                    self.cookies_mudaram = true;
+                }
+                self.chamadas.push(Chamada { metodo: p.method, url: url_vista, status: i64::from(r.status), erro: None });
+                Ok(resposta_de(&r))
+            }
+            Err(e) => {
+                let e = super::montagem::mascarar(&e, &self.segredos);
+                self.chamadas.push(Chamada { metodo: p.method, url: url_vista, status: 0, erro: Some(e.clone()) });
+                Err(e)
+            }
+        }
+    }
 }
 
 /// O que um script da fila fez.
@@ -115,7 +183,9 @@ pub fn rodar(
     requisicao: &str,
     mut pedido: Option<PedidoJs>,
     resposta: Option<RespostaJs>,
+    ponte: &mut Ponte,
 ) -> (Vec<Feito>, Option<PedidoJs>) {
+    let inicio = std::time::Instant::now();
     let mut feitos = Vec::new();
     let mut mudou_pedido = false;
     for item in itens {
@@ -140,7 +210,20 @@ pub fn rodar(
             pedido: pedido.clone(),
             resposta: resposta.clone(),
         };
-        let saida = script::rodar(&entrada);
+        // Cada envio usa o prazo da requisição, sem passar do que resta ao script
+        let saida = script::rodar_com(&entrada, &mut |p| {
+            let resta = script::PRAZO_SCRIPT.saturating_sub(inicio.elapsed());
+            let prazo = ponte
+                .opcoes
+                .timeout_ms
+                .filter(|t| *t > 0)
+                .map_or(envio::PRAZO_PADRAO, |t| std::time::Duration::from_millis(t as u64))
+                .min(resta);
+            if prazo.is_zero() {
+                return Err("o script já passou do prazo".into());
+            }
+            ponte.atender(p, prazo)
+        });
         // O próximo script vê o que este gravou
         if let Some(i) = nivel {
             aplicar_lista(&mut ctx.pastas[i].1, &saida.pasta);

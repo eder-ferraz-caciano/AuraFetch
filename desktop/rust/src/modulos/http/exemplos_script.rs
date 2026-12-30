@@ -12,6 +12,29 @@ pub struct Exemplo {
 /// Os exemplos, na ordem do combo.
 pub const EXEMPLOS: &[Exemplo] = &[
     Exemplo {
+        nome: "Login antes do envio, com cache do token (antes)",
+        fase: Fase::Antes,
+        codigo: r#"// Na pasta das requisições autenticadas: faz login só quando o token falta ou venceu.
+// Usa {{base_url}}, {{usuario}} e {{senha}} do ambiente; guarda {{token}} e {{token_expira}}.
+// O login passa pelo envio do app (prazo, proxy, TLS, cookies) e aparece no console e no histórico.
+const expira = Number(pm.environment.get('token_expira') || 0);
+if (!pm.environment.get('token') || Date.now() > expira) {
+  const r = await pm.sendRequest({
+    url: '{{base_url}}/login',
+    method: 'POST',
+    header: { 'Content-Type': 'application/json' },
+    body: { mode: 'raw', raw: JSON.stringify({ usuario: pm.environment.get('usuario'), senha: pm.environment.get('senha') }) },
+  });
+  if (r.code >= 300) throw new Error('o login respondeu ' + r.code);
+  const d = r.json();
+  pm.environment.set('token', d.access_token || d.token);
+  const segundos = Number(d.expires_in || 3600);
+  pm.environment.set('token_expira', String(Date.now() + (segundos - 30) * 1000));
+  console.log('login feito; token vale por ' + segundos + ' s');
+}
+"#,
+    },
+    Exemplo {
         nome: "Login: guardar o token (depois)",
         fase: Fase::Depois,
         codigo: r#"// Na requisição de login: guarda o token da resposta no ambiente.
@@ -106,9 +129,17 @@ mod testes {
     #[test]
     fn exemplos_rodam() {
         for e in EXEMPLOS {
-            let s = script::executar(&Entrada {
+            let transporte: script::Transporte = Box::new(|_| {
+                Ok(RespostaJs { code: 200, status: "OK".into(), body: r#"{"access_token":"a","expires_in":60}"#.into(), ..Default::default() })
+            });
+            let s = script::executar_com(&Entrada {
                 codigo: e.codigo.into(),
                 tem_pasta: true,
+                ambiente: Some(crate::modulos::http::modelo::Ambiente {
+                    name: "DEV".into(),
+                    variables: vec![crate::modulos::http::modelo::Variavel { key: "base_url".into(), value: "http://127.0.0.1:1".into(), ..Default::default() }],
+                    ..Default::default()
+                }),
                 pedido: Some(PedidoJs { method: "POST".into(), url: "{{base}}/x".into(), ..Default::default() }),
                 resposta: (e.fase == Fase::Depois).then(|| RespostaJs {
                     code: 200,
@@ -117,7 +148,7 @@ mod testes {
                     ..Default::default()
                 }),
                 ..Default::default()
-            });
+            }, transporte);
             assert_eq!(s.erro, None, "{}: {:?}", e.nome, s.logs);
             assert!(s.testes.iter().all(|t| t.ok), "{}: {:?}", e.nome, s.testes);
         }

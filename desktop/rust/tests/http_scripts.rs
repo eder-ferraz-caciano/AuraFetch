@@ -178,3 +178,116 @@ fn scripts_antes_e_depois() {
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// Servidor de várias conexões: /login (POST) devolve token; /lento demora 2 s; o resto ecoa
+fn servidor_api() -> u16 {
+    let ouvinte = TcpListener::bind("127.0.0.1:0").unwrap();
+    let porta = ouvinte.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for c in ouvinte.incoming() {
+            let Ok(mut c) = c else { break };
+            std::thread::spawn(move || {
+                c.set_read_timeout(Some(Duration::from_millis(300))).ok();
+                let mut buf = [0u8; 8192];
+                let n = c.read(&mut buf).unwrap_or(0);
+                let texto = String::from_utf8_lossy(&buf[..n]).to_string();
+                let linha = texto.lines().next().unwrap_or("").to_string();
+                if linha.contains("/lento") {
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+                let corpo = if linha.starts_with("POST /login") {
+                    r#"{"access_token":"tok-1","expires_in":60}"#.to_string()
+                } else {
+                    serde_json::json!({ "linha": linha, "cabecalhos": texto.to_ascii_lowercase() }).to_string()
+                };
+                let _ = write!(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}", corpo.len());
+            });
+        }
+    });
+    porta
+}
+
+// pm.sendRequest: em produção pergunta; depois envia pelo app, mascara o segredo e marca "via script"
+#[test]
+fn send_request_producao_segredo_e_prazo() {
+    aura_fetch::modulos::http::script::usar_executavel(env!("CARGO_BIN_EXE_aura_fetch"));
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let porta = servidor_api();
+    let esperar = |h: &mut Headless, ate: &dyn Fn(&Headless) -> bool| {
+        let inicio = Instant::now();
+        while !ate(h) && inicio.elapsed() < Duration::from_secs(20) {
+            h.advance(0.05);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    };
+
+    // Ambiente "Padrão" vira produção, com um segredo
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    digitar(&mut h, f.memVariaveisAmbiente.id(), &format!("base_url = http://127.0.0.1:{porta}\n!chave = SEGREDO-XYZ"));
+    f.chkProducao.set_checked(&mut h.ui, true);
+    h.settle();
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtUrl.id(), "{{base_url}}/eu");
+    assert!(h.ui.click(f.btnLigarScripts.id()));
+    h.settle();
+    digitar(
+        &mut h,
+        f.memPre.id(),
+        "const r = await pm.sendRequest({ url: '{{base_url}}/login?k={{chave}}', method: 'POST' });\npm.environment.set('token', r.json().access_token);\nconsole.log('chave usada: ' + pm.environment.get('chave'));",
+    );
+
+    // O POST do script em produção espera a confirmação
+    assert!(h.ui.click(f.btnEnviar.id()));
+    esperar(&mut h, &|h| h.ui.get_prop(f.pnlConfirma.id(), "visible").unwrap() == PropValue::Bool(true));
+    let pergunta = texto(&h, f.lblConfirma.id());
+    assert!(pergunta.contains("PRODUÇÃO") && pergunta.contains("POST"), "{pergunta}");
+    assert!(!pergunta.contains("SEGREDO-XYZ"), "{pergunta}");
+    assert!(h.ui.click(f.btnConfirmaSim.id()));
+    esperar(&mut h, &|h| texto(h, f.lblStatus.id()).starts_with('✔'));
+    let console = texto(&h, f.memConsole.id());
+    assert!(console.contains("via script: POST"), "{console}");
+    assert!(!console.contains("SEGREDO-XYZ"), "{console}");
+    assert!(console.contains("chave usada: ••••") || console.contains("chave usada: ***") || !console.contains("chave usada: S"), "{console}");
+    let itens = match h.ui.get_prop(f.lstHistorico.id(), "items") {
+        Ok(PropValue::String(t)) => t,
+        _ => String::new(),
+    };
+    let _ = itens;
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    for _ in 0..40 {
+        h.advance(0.1);
+    }
+    aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
+    let gravado = std::fs::read_to_string(&arquivo).unwrap_or_default();
+    assert!(gravado.contains("(via script)"), "histórico sem a marca");
+    assert!(!gravado.contains("SEGREDO-XYZ"), "segredo no arquivo");
+
+    // Prazo: o envio do script herda o timeout da requisição (300 ms) e para em /lento
+    f.cmbMetodo.set_item_index(&mut h.ui, 0);
+    h.settle();
+    f.chkProducao.set_checked(&mut h.ui, false);
+    h.ui.set_prop(f.nbxTimeout.id(), "value", 300.0f64).ok();
+    h.settle();
+    digitar(&mut h, f.memPre.id(), "await pm.sendRequest('{{base_url}}/lento');");
+    let antes = Instant::now();
+    assert!(h.ui.click(f.btnEnviar.id()));
+    esperar(&mut h, &|h| texto(h, f.lblStatus.id()).contains("pm.sendRequest") || texto(h, f.lblAviso.id()).contains("pm.sendRequest"));
+    let visto = format!("{} | {}", texto(&h, f.lblStatus.id()), texto(&h, f.lblAviso.id()));
+    assert!(visto.contains("Script da requisição: pm.sendRequest:"), "{visto}");
+    assert!(antes.elapsed() < Duration::from_secs(10));
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}

@@ -409,3 +409,47 @@ fn autocompletar_e_dica_de_variaveis() {
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
+
+// Runner com POST em produção: pergunta antes; Cancelar não roda
+#[test]
+fn runner_em_producao_confirma() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers { ctrl: true, ..Default::default() },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    f.chkProducao.set_checked(&mut h.ui, true);
+    h.settle();
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    digitar(&mut h, f.edtNome.id(), "Apagar");
+    f.cmbMetodo.set_item_index(&mut h.ui, 4);
+    h.settle();
+    digitar(&mut h, f.edtUrl.id(), "http://127.0.0.1:1/x");
+    h.advance(1.0);
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    f.tabWorkspace.set_tab_index(&mut h.ui, 4);
+    h.settle();
+    digitar(&mut h, f.memRunner.id(), "passo Apagar\n  espera status = 200\n");
+    assert!(h.ui.click(f.btnRodarRunner.id()));
+    h.settle();
+    assert_eq!(h.ui.get_prop(f.pnlConfirma.id(), "visible").unwrap(), PropValue::Bool(true));
+    let pergunta = texto(&h, f.lblConfirma.id());
+    assert!(pergunta.contains("PRODUÇÃO (DELETE Apagar)"), "{pergunta}");
+    assert!(h.ui.click(f.btnConfirmaNao.id()));
+    h.settle();
+    assert!(!texto(&h, f.lblRunner.id()).contains("Rodando"), "{}", texto(&h, f.lblRunner.id()));
+    let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}

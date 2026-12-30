@@ -87,6 +87,13 @@ impl FrmHttp {
                     self.enviar_requisicao(ui);
                 }
             }
+            Acao::ScriptsEmProducao(id, antes) => self.repetir_scripts_em_producao(ui, id, antes),
+            Acao::RodarRunnerEmProducao(dono) => {
+                if self.data.atual.as_deref() == Some(dono.as_str()) {
+                    self.data.producao_confirmada = Some(dono);
+                    self.rodar_runner(ui);
+                }
+            }
             Acao::LimparHistorico => {
                 if let Some(config) = self
                     .workspace_atual_mut()

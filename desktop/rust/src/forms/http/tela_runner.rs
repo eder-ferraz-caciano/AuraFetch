@@ -284,6 +284,29 @@ impl FrmHttp {
             Ok(p) => p,
             Err(erros) => return self.runner_com_erros(ui, &erros),
         };
+        // Produção: passos que mudam dados só depois de confirmar (vale uma rodada)
+        if self.data.producao_confirmada.as_deref() == Some(dono.as_str()) {
+            self.data.producao_confirmada = None;
+        } else {
+            let em_producao: Vec<String> = passos
+                .iter()
+                .filter_map(|p| {
+                    let no = modelo::achar(&self.data.banco.collection, &p.id)?;
+                    let r = no.request.as_ref()?;
+                    let (a, _) = montagem::ambiente_efetivo(&self.data.banco, &p.id)?;
+                    (a.e_producao() && montagem::metodo_altera(&r.method))
+                        .then(|| format!("{} {}", r.method.to_uppercase(), no.name))
+                })
+                .collect();
+            if !em_producao.is_empty() {
+                let pergunta = format!(
+                    "O Runner vai mudar dados em PRODUÇÃO ({}). Rodar mesmo assim?",
+                    em_producao.join(", ")
+                );
+                self.confirmar(ui, Acao::RodarRunnerEmProducao(dono), &pergunta, "Rodar em produção");
+                return;
+            }
+        }
         let nome = modelo::achar(&self.data.banco.collection, &dono)
             .map(|n| n.name.clone())
             .unwrap_or_default();

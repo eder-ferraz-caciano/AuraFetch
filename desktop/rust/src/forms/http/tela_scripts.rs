@@ -142,6 +142,69 @@ impl FrmHttp {
     // #endregion
 
     // #region Envio
+    // A ponte do pm.sendRequest: opções, cookies e segredos da requisição, e a produção
+    fn ponte_scripts(&mut self, id: &str) -> script_fila::Ponte {
+        let r = modelo::achar(&self.data.banco.collection, id).and_then(|n| n.request.clone());
+        let opcoes = r
+            .as_ref()
+            .and_then(|r| montagem::montar(&self.data.banco, id, r).ok())
+            .map(|p| p.opcoes)
+            .unwrap_or_default();
+        let cookies = r
+            .as_ref()
+            .filter(|r| r.options.cookies != Some(false))
+            .map(|_| {
+                self.workspace_atual()
+                    .and_then(|w| w.workspace_config.as_ref())
+                    .and_then(|c| c.cookies.clone())
+                    .unwrap_or_default()
+            });
+        let segredos = r
+            .as_ref()
+            .map(|r| montagem::segredos_do_envio(&self.data.banco, id, r))
+            .unwrap_or_default();
+        let producao = montagem::ambiente_efetivo(&self.data.banco, id)
+            .filter(|(a, _)| a.e_producao())
+            .map(|(a, _)| a.name);
+        let permitir_alterar = self.data.scripts_prod_ok.as_deref() == Some(id);
+        script_fila::Ponte { opcoes, cookies, segredos, producao, permitir_alterar, ..Default::default() }
+    }
+
+    // As chamadas do pm.sendRequest: console, histórico ("via script") e cookies
+    fn registrar_ponte(&mut self, ui: &mut Ui, id: &str, ponte: &script_fila::Ponte) {
+        for c in &ponte.chamadas {
+            let fim = match (&c.erro, c.status) {
+                (Some(e), _) => format!("✖ {e}"),
+                (None, s) => format!("◀ {s}"),
+            };
+            self.log(ui, &format!("  ▶ via script: {} {} {fim}", c.metodo, crate::compartilhado::texto::valor(&c.url)));
+            self.registrar_historico(id, &c.metodo, &c.url, c.status);
+            if let Some(h) = self
+                .workspace_atual_mut()
+                .and_then(|w| w.workspace_config.as_mut())
+                .and_then(|cfg| cfg.history.first_mut())
+                && !h.request_name.ends_with("(via script)")
+            {
+                h.request_name = format!("{} (via script)", h.request_name);
+            }
+        }
+        if ponte.cookies_mudaram
+            && let Some(pote) = ponte.cookies.clone()
+            && let Some(cfg) = self.workspace_atual_mut().and_then(|w| w.workspace_config.as_mut())
+        {
+            cfg.cookies = (!pote.cookies.is_empty()).then_some(pote);
+        }
+        if !ponte.chamadas.is_empty() {
+            self.mostrar_historico(ui);
+        }
+    }
+
+    // Produção bloqueou um envio do script: pergunta; o sim roda a fase de novo
+    fn pedir_scripts_em_producao(&mut self, ui: &mut Ui, id: &str, fase: Fase, desc: &str) {
+        let pergunta = format!("Um script quer enviar {desc} em PRODUÇÃO. Isso pode mudar dados reais. Permitir nesta execução?");
+        self.confirmar(ui, Acao::ScriptsEmProducao(id.to_string(), fase == Fase::Antes), &pergunta, "Permitir");
+    }
+
     // Antes de montar: roda os scripts de antes em segundo plano e devolve true (o envio
     // continua sozinho quando terminarem); false: não há o que rodar
     pub(super) fn rodar_scripts_antes(&mut self, ui: &mut Ui, id: &str, r: &Requisicao) -> bool {
@@ -157,6 +220,7 @@ impl FrmHttp {
         let ctx = script_fila::contexto(&self.data.banco, id);
         let ambiente_id = ctx.ambiente.as_ref().map(|a| a.id.clone());
         let pedido = script_fila::pedido_de(r);
+        let mut ponte = self.ponte_scripts(id);
         let nome = modelo::achar(&self.data.banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
         self.log(ui, &format!("Scripts antes do envio: {}", itens.len()));
         self.lblStatus.set_text(ui, "Rodando os scripts de antes do envio…");
@@ -167,13 +231,25 @@ impl FrmHttp {
         let geracao = self.data.geracao;
         ui.background(
             dono,
-            move || script_fila::rodar(ctx, &itens, Fase::Antes, &nome, Some(pedido), None),
-            move |ui, (feitos, pedido)| {
+            move || {
+                let (feitos, pedido) = script_fila::rodar(ctx, &itens, Fase::Antes, &nome, Some(pedido), None, &mut ponte);
+                (feitos, pedido, ponte)
+            },
+            move |ui, (feitos, pedido, ponte)| {
                 ui.with_form::<FrmHttp>(dono, move |form, ui| {
                     if form.data.geracao != geracao {
                         return;
                     }
                     form.enviando(ui, None);
+                    form.registrar_ponte(ui, &id, &ponte);
+                    if let Some(desc) = &ponte.bloqueado {
+                        form.registrar_scripts(ui, &id, ambiente_id.as_deref(), &feitos);
+                        form.lblStatus.set_text(ui, "Esperando confirmação para produção…");
+                        return form.pedir_scripts_em_producao(ui, &id, Fase::Antes, desc);
+                    }
+                    if form.data.scripts_prod_ok.as_deref() == Some(id.as_str()) {
+                        form.data.scripts_prod_ok = None;
+                    }
                     let erro = form.registrar_scripts(ui, &id, ambiente_id.as_deref(), &feitos);
                     if let Some(erro) = erro {
                         return form.falha_antes_do_envio(ui, &erro);
@@ -204,14 +280,27 @@ impl FrmHttp {
             .and_then(|n| n.request.as_ref())
             .map(script_fila::pedido_de);
         let nome = modelo::achar(&self.data.banco.collection, id).map(|n| n.name.clone()).unwrap_or_default();
+        self.data.resposta_scripts = Some((id.to_string(), resposta.clone()));
         let resposta = script_fila::resposta_de(resposta);
+        let mut ponte = self.ponte_scripts(id);
         let dono = self.form.id();
         let id = id.to_string();
         ui.background(
             dono,
-            move || script_fila::rodar(ctx, &itens, Fase::Depois, &nome, pedido, Some(resposta)),
-            move |ui, (feitos, _)| {
+            move || {
+                let (feitos, _) = script_fila::rodar(ctx, &itens, Fase::Depois, &nome, pedido, Some(resposta), &mut ponte);
+                (feitos, ponte)
+            },
+            move |ui, (feitos, ponte)| {
                 ui.with_form::<FrmHttp>(dono, move |form, ui| {
+                    form.registrar_ponte(ui, &id, &ponte);
+                    if let Some(desc) = &ponte.bloqueado {
+                        form.registrar_scripts(ui, &id, ambiente_id.as_deref(), &feitos);
+                        return form.pedir_scripts_em_producao(ui, &id, Fase::Depois, desc);
+                    }
+                    if form.data.scripts_prod_ok.as_deref() == Some(id.as_str()) {
+                        form.data.scripts_prod_ok = None;
+                    }
                     if let Some(erro) = form.registrar_scripts(ui, &id, ambiente_id.as_deref(), &feitos) {
                         form.log(ui, &format!("✖ {erro}"));
                         if form.data.atual.as_deref() == Some(id.as_str()) {
@@ -222,6 +311,20 @@ impl FrmHttp {
                 });
             },
         );
+    }
+
+    // Confirmou produção: roda de novo a fase que foi bloqueada
+    pub(super) fn repetir_scripts_em_producao(&mut self, ui: &mut Ui, id: String, antes: bool) {
+        self.data.scripts_prod_ok = Some(id.clone());
+        if antes {
+            if self.data.atual.as_deref() == Some(id.as_str()) {
+                self.enviar_requisicao(ui);
+            }
+        } else if let Some((rid, resposta)) = self.data.resposta_scripts.clone()
+            && rid == id
+        {
+            self.rodar_scripts_depois(ui, &id, &resposta);
+        }
     }
 
     // Grava as variáveis, escreve os logs e os testes no console; devolve o erro, se parou

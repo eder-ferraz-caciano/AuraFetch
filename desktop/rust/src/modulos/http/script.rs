@@ -59,6 +59,18 @@ pub struct PedidoJs {
     pub body: String,
 }
 
+/// Um pedido do pm.sendRequest (já com as variáveis trocadas pelo script).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct EnvioJs {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+}
+
+/// Quem atende o pm.sendRequest: o envio do app, no processo pai.
+pub type Atender<'a> = &'a mut dyn FnMut(EnvioJs) -> Result<RespostaJs, String>;
+
 /// A resposta que o script de depois lê.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct RespostaJs {
@@ -111,12 +123,16 @@ pub const LIMITE_CPU_S: u64 = 10;
 pub const LIMITE_MEMORIA_MB: u64 = 512;
 /// Maior código aceito.
 const LIMITE_CODIGO: usize = 1024 * 1024;
+/// Quantos pm.sendRequest um script pode fazer.
+pub const LIMITE_CHAMADAS: usize = 5;
 /// Linhas de log guardadas (o resto é descartado com aviso).
 const LIMITE_LOGS: usize = 1000;
 /// Variável de ambiente que faz o executável rodar um script e sair.
 const MARCA_FILHO: &str = "AURAFETCH_SCRIPT";
 /// Começo da linha com o resultado na saída do filho.
 const MARCA_SAIDA: &str = "AURAFETCH-SCRIPT:";
+/// Começo da linha com um pm.sendRequest na saída do filho (o pai responde no stdin).
+const MARCA_ENVIO: &str = "AURAFETCH-ENVIO:";
 // #endregion
 
 // #region Processo pai
@@ -146,10 +162,15 @@ fn executavel() -> Result<PathBuf, String> {
     }
 }
 
-// Roda o script num processo filho isolado e devolve o que ele fez
+// Roda o script num processo filho isolado e devolve o que ele fez (sem rede)
 pub fn rodar(entrada: &Entrada) -> Saida {
+    rodar_com(entrada, &mut |_| Err("pm.sendRequest não está disponível aqui.".into()))
+}
+
+// Roda no filho; cada pm.sendRequest dele é atendido aqui, pelo envio do app
+pub fn rodar_com(entrada: &Entrada, atender: Atender) -> Saida {
     let inicio = Instant::now();
-    let mut saida = rodar_processo(entrada).unwrap_or_else(|erro| Saida {
+    let mut saida = rodar_processo(entrada, atender).unwrap_or_else(|erro| Saida {
         erro: Some(erro),
         ..Default::default()
     });
@@ -157,8 +178,8 @@ pub fn rodar(entrada: &Entrada) -> Saida {
     saida
 }
 
-// Abre o filho, manda a entrada, espera o prazo e lê o resultado
-fn rodar_processo(entrada: &Entrada) -> Result<Saida, String> {
+// Abre o filho, manda a entrada, atende os envios, espera o prazo e lê o resultado
+fn rodar_processo(entrada: &Entrada, atender: Atender) -> Result<Saida, String> {
     if entrada.codigo.len() > LIMITE_CODIGO {
         return Err("O script passa de 1 MB.".into());
     }
@@ -170,51 +191,61 @@ fn rodar_processo(entrada: &Entrada) -> Result<Saida, String> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| format!("Não abriu o processo do script: {e}."))?;
-    let texto = serde_json::to_vec(entrada).map_err(|e| e.to_string())?;
-    if let Some(mut stdin) = filho.stdin.take() {
-        let _ = stdin.write_all(&texto);
-    }
-    // A saída é lida numa thread, para o pai poder parar o filho no prazo
-    let mut stdout = filho
-        .stdout
-        .take()
-        .ok_or("Sem saída do processo do script.")?;
-    let leitor = std::thread::spawn(move || {
-        let mut tudo = Vec::new();
-        let _ = stdout
-            .by_ref()
-            .take(64 * 1024 * 1024)
-            .read_to_end(&mut tudo);
-        tudo
+    // A entrada vai numa linha; o stdin fica aberto para as respostas dos envios
+    let mut stdin = filho.stdin.take().ok_or("Sem entrada do processo do script.")?;
+    let mut texto = serde_json::to_vec(entrada).map_err(|e| e.to_string())?;
+    texto.push(b'\n');
+    let _ = stdin.write_all(&texto);
+    let _ = stdin.flush();
+    // As linhas da saída chegam por um canal, para o pai poder parar o filho no prazo
+    let stdout = filho.stdout.take().ok_or("Sem saída do processo do script.")?;
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        use std::io::BufRead;
+        let leitor = std::io::BufReader::new(stdout.take(64 * 1024 * 1024));
+        for linha in leitor.lines() {
+            let Ok(linha) = linha else { break };
+            if tx.send(linha).is_err() {
+                break;
+            }
+        }
     });
     let limite = Instant::now() + PRAZO_SCRIPT;
-    let status = loop {
-        match filho.try_wait() {
-            Ok(Some(s)) => break Some(s),
-            Ok(None) if Instant::now() >= limite => {
-                let _ = filho.kill();
-                let _ = filho.wait();
-                break None;
+    let mut resultado = None;
+    let parado = loop {
+        let resta = limite.saturating_duration_since(Instant::now());
+        if resta.is_zero() {
+            break true;
+        }
+        match rx.recv_timeout(resta.min(Duration::from_millis(50))) {
+            Ok(linha) => {
+                if let Some(pedido) = linha.strip_prefix(MARCA_ENVIO) {
+                    let resposta = match serde_json::from_str::<EnvioJs>(pedido) {
+                        Ok(p) => atender(p),
+                        Err(_) => Err("pedido ilegível".into()),
+                    };
+                    let json = match resposta {
+                        Ok(r) => serde_json::json!({ "ok": r }),
+                        Err(e) => serde_json::json!({ "erro": e }),
+                    };
+                    let _ = writeln!(stdin, "{json}");
+                    let _ = stdin.flush();
+                } else if let Some(r) = linha.strip_prefix(MARCA_SAIDA) {
+                    resultado = Some(r.to_string());
+                }
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(e) => return Err(format!("O processo do script falhou: {e}.")),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break false,
         }
     };
-    let bytes = leitor.join().unwrap_or_default();
-    let Some(status) = status else {
-        return Err(format!(
-            "O script passou de {} s e foi parado.",
-            PRAZO_SCRIPT.as_secs()
-        ));
-    };
-    let texto = String::from_utf8_lossy(&bytes);
-    if let Some(linha) = texto
-        .lines()
-        .rev()
-        .find_map(|l| l.strip_prefix(MARCA_SAIDA))
-    {
-        return serde_json::from_str(linha)
-            .map_err(|e| format!("Resultado do script ilegível: {e}."));
+    if parado {
+        let _ = filho.kill();
+        let _ = filho.wait();
+        return Err(format!("O script passou de {} s e foi parado.", PRAZO_SCRIPT.as_secs()));
+    }
+    let status = filho.wait().map_err(|e| format!("O processo do script falhou: {e}."))?;
+    if let Some(linha) = resultado {
+        return serde_json::from_str(&linha).map_err(|e| format!("Resultado do script ilegível: {e}."));
     }
     Err(motivo_da_parada(&status))
 }
@@ -251,20 +282,20 @@ pub fn e_filho() -> bool {
 // Lê a entrada, põe os limites, roda e escreve o resultado; devolve o código de saída
 pub fn filho() -> i32 {
     limitar_processo();
+    // A entrada é a primeira linha; as seguintes são as respostas dos envios
     let mut texto = String::new();
-    if std::io::stdin()
-        .take(LIMITE_CODIGO as u64 * 8)
-        .read_to_string(&mut texto)
-        .is_err()
     {
-        return 2;
+        use std::io::BufRead;
+        if std::io::stdin().lock().read_line(&mut texto).is_err() {
+            return 2;
+        }
     }
     let saida = match serde_json::from_str::<Entrada>(&texto) {
         Ok(entrada) => {
             // Pilha grande para o motor; a recursão do JS tem o próprio limite
             let tarefa = std::thread::Builder::new()
                 .stack_size(64 * 1024 * 1024)
-                .spawn(move || executar(&entrada));
+                .spawn(move || executar_com(&entrada, Box::new(envio_pelo_pai)));
             match tarefa.map(|t| t.join()) {
                 Ok(Ok(s)) => s,
                 _ => Saida {
@@ -283,6 +314,24 @@ pub fn filho() -> i32 {
     let _ = writeln!(out, "{MARCA_SAIDA}{json}");
     let _ = out.flush();
     0
+}
+
+// pm.sendRequest no filho: pede ao pai pela saída e espera a resposta na entrada
+fn envio_pelo_pai(pedido: EnvioJs) -> Result<RespostaJs, String> {
+    use std::io::BufRead;
+    let json = serde_json::to_string(&pedido).map_err(|e| e.to_string())?;
+    {
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "{MARCA_ENVIO}{json}").map_err(|e| e.to_string())?;
+        out.flush().map_err(|e| e.to_string())?;
+    }
+    let mut linha = String::new();
+    std::io::stdin().lock().read_line(&mut linha).map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&linha).map_err(|_| "o app não respondeu ao envio".to_string())?;
+    if let Some(e) = v["erro"].as_str() {
+        return Err(e.to_string());
+    }
+    serde_json::from_value(v["ok"].clone()).map_err(|e| e.to_string())
 }
 
 // Limites do sistema para este processo: memória e CPU
@@ -324,8 +373,29 @@ struct Estado {
     logs_cortados: bool,
 }
 
-// Roda o script aqui mesmo (o filho chama; os testes de unidade também)
+// Roda o script aqui mesmo, sem rede (os testes de unidade chamam)
 pub fn executar(entrada: &Entrada) -> Saida {
+    executar_com(entrada, Box::new(|_| Err("pm.sendRequest não está disponível aqui.".into())))
+}
+
+/// Quem atende o pm.sendRequest dentro do motor.
+pub type Transporte = Box<dyn FnMut(EnvioJs) -> Result<RespostaJs, String>>;
+
+thread_local! {
+    /// O transporte desta execução e quantas chamadas já foram.
+    static TRANSPORTE: RefCell<Option<(Transporte, usize)>> = RefCell::new(None);
+}
+
+// Roda o script aqui mesmo, com o pm.sendRequest atendido pelo transporte
+pub fn executar_com(entrada: &Entrada, transporte: Transporte) -> Saida {
+    TRANSPORTE.with(|t| *t.borrow_mut() = Some((transporte, 0)));
+    let saida = executar_motor(entrada);
+    TRANSPORTE.with(|t| *t.borrow_mut() = None);
+    saida
+}
+
+// O motor de verdade
+fn executar_motor(entrada: &Entrada) -> Saida {
     use boa_engine::{Context, Source};
 
     let inicio = Instant::now();
@@ -418,6 +488,11 @@ fn registrar(ctx: &mut boa_engine::Context) -> boa_engine::JsResult<()> {
         js_string!("__af_pedido"),
         1,
         NativeFunction::from_fn_ptr(nativo_pedido),
+    )?;
+    ctx.register_global_builtin_callable(
+        js_string!("__af_enviar"),
+        1,
+        NativeFunction::from_fn_ptr(nativo_enviar),
     )?;
     ctx.register_global_builtin_callable(
         js_string!("__af_fim"),
@@ -625,6 +700,52 @@ fn nativo_pedido(
     Ok(boa_engine::JsValue::undefined())
 }
 
+// __af_enviar(json) → json: troca as variáveis e pede o envio (com limite de chamadas)
+fn nativo_enviar(
+    _: &boa_engine::JsValue,
+    args: &[boa_engine::JsValue],
+    ctx: &mut boa_engine::Context,
+) -> boa_engine::JsResult<boa_engine::JsValue> {
+    let texto = arg(args, 0, ctx)?;
+    let resposta = (|| -> Result<RespostaJs, String> {
+        let v: serde_json::Value = serde_json::from_str(&texto).map_err(|_| "pedido inválido".to_string())?;
+        let escopo = ESTADO.with(|e| escopo(&e.borrow().entrada));
+        let url = escopo.aplicar(v["url"].as_str().unwrap_or("")).trim().to_string();
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            return Err(format!("a URL precisa começar com http:// ou https:// (veio \"{url}\")"));
+        }
+        let mut headers = Vec::new();
+        if let Some(h) = v["headers"].as_object() {
+            for (k, x) in h {
+                headers.push((escopo.aplicar(k), escopo.aplicar(x.as_str().unwrap_or(""))));
+            }
+        }
+        let pedido = EnvioJs {
+            method: v["method"].as_str().unwrap_or("GET").to_uppercase(),
+            url,
+            headers,
+            body: escopo.aplicar(v["body"].as_str().unwrap_or("")),
+        };
+        anotar("info", format!("pm.sendRequest {} {}", pedido.method, pedido.url));
+        TRANSPORTE.with(|t| {
+            let mut t = t.borrow_mut();
+            let Some((atender, feitas)) = t.as_mut() else {
+                return Err("pm.sendRequest não está disponível aqui.".into());
+            };
+            if *feitas >= LIMITE_CHAMADAS {
+                return Err(format!("passou do limite de {LIMITE_CHAMADAS} chamadas por script"));
+            }
+            *feitas += 1;
+            atender(pedido)
+        })
+    })();
+    let json = match resposta {
+        Ok(r) => serde_json::json!({ "ok": r }),
+        Err(e) => serde_json::json!({ "erro": e }),
+    };
+    Ok(texto_js(&json.to_string()))
+}
+
 // __af_fim(estado, erro): o fim da função async do script
 fn nativo_fim(
     _: &boa_engine::JsValue,
@@ -675,6 +796,7 @@ fn traduzir(erro: &str) -> String {
         "TypeError" => format!("Erro de tipo: {resto}"),
         "RangeError" => format!("Erro de intervalo: {resto}"),
         "SemRede" => format!("Sem rede no script: {resto}"),
+        "ErroDeEnvio" => format!("pm.sendRequest: {resto}"),
         "RuntimeLimit" => format!("Limite do script: {resto}"),
         "Error" => format!("Erro: {resto}"),
         "" => format!("Erro no script: {resto}"),
@@ -754,7 +876,7 @@ const PRELUDIO: &str = r#"
   globalThis.__af_pendentes = pendentes;
 
   // Sem rede: fetch e pm.sendRequest explicam e param
-  const semRede = () => { const e = new Error('os scripts não acessam a rede. Use uma requisição da coleção antes (ex.: login) e guarde o valor numa variável.'); e.name = 'SemRede'; throw e; };
+  const semRede = () => { const e = new Error('o script não abre conexões direto: use pm.sendRequest, que passa pelo envio do app.'); e.name = 'SemRede'; throw e; };
   globalThis.fetch = async () => semRede();
 
   // pm.request: método, URL, headers e corpo que o script de antes pode mudar
@@ -782,9 +904,8 @@ const PRELUDIO: &str = r#"
     headers: lista, body: corpo,
   }));
 
-  // pm.response: só no script de depois
-  const r = __af_dados.resposta;
-  const resposta = r ? (() => {
+  // pm.sendRequest: pelo envio do app (prazo, proxy, TLS, cookies), até 5 por script
+  const respostaDe = (r) => {
     const h = (k) => { const l = String(k).toLowerCase(); const x = r.headers.find(([n]) => n.toLowerCase() === l); return x ? x[1] : undefined; };
     const o = {
       code: r.code, status: r.status, responseTime: r.tempo_ms, responseSize: r.body.length,
@@ -794,7 +915,34 @@ const PRELUDIO: &str = r#"
     };
     o.to = expect(o).to;
     return o;
-  })() : undefined;
+  };
+  const enviar = (req) => {
+    const o = typeof req === 'string' ? { url: req } : (req || {});
+    const url = o.url && o.url.raw !== undefined ? o.url.raw : o.url;
+    const h = {};
+    const hs = o.header || o.headers || {};
+    if (Array.isArray(hs)) { for (const x of hs) { if (x && x.key !== undefined && !x.disabled) h[x.key] = String(x.value); } }
+    else { for (const k of Object.keys(hs)) h[k] = String(hs[k]); }
+    let body = o.body;
+    if (body != null && typeof body === 'object') {
+      if (body.mode === 'raw') body = body.raw;
+      else if (body.mode === 'urlencoded') body = (body.urlencoded || []).filter((x) => !x.disabled).map((x) => encodeURIComponent(x.key) + '=' + encodeURIComponent(x.value)).join('&');
+      else body = JSON.stringify(body);
+    }
+    const r = JSON.parse(__af_enviar(JSON.stringify({ url: String(url || ''), method: String(o.method || 'GET'), headers: h, body: body == null ? '' : String(body) })));
+    if (r.erro) { const e = new Error(r.erro); e.name = 'ErroDeEnvio'; throw e; }
+    return respostaDe(r.ok);
+  };
+  const sendRequest = (req, cb) => {
+    let res = null, err = null;
+    try { res = enviar(req); } catch (e) { err = e; }
+    if (typeof cb === 'function') { cb(err, res); return; }
+    return err ? Promise.reject(err) : Promise.resolve(res);
+  };
+
+  // pm.response: só no script de depois
+  const r = __af_dados.resposta;
+  const resposta = r ? respostaDe(r) : undefined;
 
   const variaveis = (onde) => ({
     get: (k) => __af_get(onde, k),
@@ -820,7 +968,7 @@ const PRELUDIO: &str = r#"
     info: { eventName: __af_dados.evento || 'prerequest', requestName: __af_dados.requisicao || '' },
     request, response: resposta,
     test, expect,
-    sendRequest: () => semRede(),
+    sendRequest,
   };
   globalThis.test = test;
   globalThis.expect = expect;
@@ -930,8 +1078,8 @@ mod testes {
     fn sem_rede_arquivo_nem_processo() {
         let s = executar(&entrada("await fetch('http://127.0.0.1:1/x');"));
         assert!(s.erro.as_deref().unwrap().starts_with("Sem rede no script: "), "{:?}", s.erro);
-        let s = executar(&entrada("pm.sendRequest('http://127.0.0.1:1/x', () => {});"));
-        assert!(s.erro.as_deref().unwrap().starts_with("Sem rede no script: "), "{:?}", s.erro);
+        let s = executar(&entrada("await pm.sendRequest('http://127.0.0.1:1/x');"));
+        assert!(s.erro.as_deref().unwrap().starts_with("pm.sendRequest: "), "{:?}", s.erro);
         let s = executar(&entrada("require('fs')"));
         assert!(s.erro.as_deref().unwrap().contains("require não está definido"), "{:?}", s.erro);
         let s = executar(&entrada("Deno.readFile('x')"));
@@ -940,6 +1088,34 @@ mod testes {
         assert_eq!(s.erro, None);
         let s = executar(&entrada("if (typeof process !== 'undefined' || typeof XMLHttpRequest !== 'undefined') throw new Error('vazou');"));
         assert_eq!(s.erro, None);
+    }
+
+    #[test]
+    fn send_request_pelo_transporte_e_limite() {
+        let vistos = std::rc::Rc::new(RefCell::new(Vec::new()));
+        let v2 = vistos.clone();
+        let transporte: Transporte = Box::new(move |p: EnvioJs| {
+            v2.borrow_mut().push(format!("{} {} {}", p.method, p.url, p.body));
+            Ok(RespostaJs { code: 200, status: "OK".into(), body: "{\"token\":\"t-9\"}".into(), ..Default::default() })
+        });
+        let s = executar_com(
+            &entrada(
+                "const r = await pm.sendRequest({ url: '{{base}}/login', method: 'post', body: { mode: 'raw', raw: '{\"u\":1}' } });\n\
+                 pm.environment.set('token', r.json().token);\n\
+                 pm.sendRequest('{{base}}/eu', (err, res) => pm.test('cb', () => pm.expect(res.code).to.equal(200)));\n\
+                 for (let i = 0; i < 3; i++) await pm.sendRequest('{{base}}/n');\n\
+                 try { await pm.sendRequest('{{base}}/demais'); } catch (e) { console.log(e.message); }\n\
+                 try { await pm.sendRequest('file:///etc/passwd'); } catch (e) { console.log(e.message); }",
+            ),
+            transporte,
+        );
+        assert_eq!(s.erro, None, "{:?}", s.logs);
+        assert_eq!(s.ambiente, vec![("token".into(), Some("t-9".into()))]);
+        assert!(s.testes.iter().all(|t| t.ok), "{:?}", s.testes);
+        let vistos = vistos.borrow();
+        assert_eq!(vistos.len(), LIMITE_CHAMADAS);
+        assert_eq!(vistos[0], "POST http://x/login {\"u\":1}");
+        assert!(s.logs.iter().any(|l| l.texto == "passou do limite de 5 chamadas por script"), "{:?}", s.logs);
     }
 
     #[test]

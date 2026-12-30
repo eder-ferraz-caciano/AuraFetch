@@ -84,6 +84,10 @@ pub struct Data {
     arrastando: Option<(String, (f32, f32), bool)>,
     /// Os scripts de antes já rodaram para esta requisição (e a requisição que deixaram).
     scripts_prontos: Option<(String, Option<crate::modulos::http::script::PedidoJs>)>,
+    /// Os scripts desta requisição podem mudar dados em produção (vale uma execução).
+    scripts_prod_ok: Option<String>,
+    /// A última resposta que foi aos scripts de depois (para repetir após confirmar).
+    resposta_scripts: Option<(String, Resposta)>,
     /// A grade de variáveis está sendo enchida (os eventos dela não gravam).
     sincronizando_grade: bool,
     /// A requisição já confirmada para enviar em produção (vale um envio).
@@ -118,6 +122,10 @@ enum Acao {
     SobrescreverRelatorio(String),
     /// Enviar em produção um método que muda dados.
     EnviarEmProducao(String),
+    /// Deixar os scripts (da requisição; true = fase de antes) mudarem dados em produção.
+    ScriptsEmProducao(String, bool),
+    /// Rodar o Runner (dono) com passos que mudam dados em produção.
+    RodarRunnerEmProducao(String),
 }
 
 /// O primeiro item do combo de passos (só rótulo).
