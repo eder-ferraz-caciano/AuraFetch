@@ -627,6 +627,58 @@ impl ServerHandler for ServidorFluxos {
     }
 }
 
+// O stdio com um filtro: linha que não é JSON recebe o erro -32700 (Parse error) do JSON-RPC
+// em vez de silêncio; o resto passa direto. As duas saídas escrevem linha a linha, sem misturar.
+fn transporte_que_responde_json_invalido() -> (
+    (tokio::io::DuplexStream, tokio::io::DuplexStream),
+    tokio::task::JoinHandle<()>,
+) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let (entrada_srv, mut entrada) = tokio::io::duplex(1 << 20);
+    let (saida_srv, saida) = tokio::io::duplex(1 << 20);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let tx_erro = tx.clone();
+    tokio::spawn(async move {
+        let mut linhas = BufReader::new(tokio::io::stdin()).lines();
+        while let Ok(Some(l)) = linhas.next_line().await {
+            if l.trim().is_empty() {
+                continue;
+            }
+            if serde_json::from_str::<serde_json::Value>(&l).is_err() {
+                let erro = json!({"jsonrpc": "2.0", "id": null, "error": {"code": -32700, "message": "Parse error: a linha não é JSON"}});
+                let _ = tx_erro.send(erro.to_string());
+                continue;
+            }
+            if entrada
+                .write_all(format!("{l}\n").as_bytes())
+                .await
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    tokio::spawn(async move {
+        let mut linhas = BufReader::new(saida).lines();
+        while let Ok(Some(l)) = linhas.next_line().await {
+            if tx.send(l).is_err() {
+                break;
+            }
+        }
+    });
+    let escritor = tokio::spawn(async move {
+        let mut out = tokio::io::stdout();
+        while let Some(l) = rx.recv().await {
+            if out.write_all(format!("{l}\n").as_bytes()).await.is_err()
+                || out.flush().await.is_err()
+            {
+                break;
+            }
+        }
+    });
+    ((entrada_srv, saida_srv), escritor)
+}
+
 // Serve o MCP pelo stdio até o cliente fechar (recusa se a tela não ligou o MCP)
 pub fn servir_stdio(caminho: Option<std::path::PathBuf>) -> Result<(), String> {
     let caminho = match caminho {
@@ -647,11 +699,14 @@ pub fn servir_stdio(caminho: Option<std::path::PathBuf>) -> Result<(), String> {
         .build()
         .map_err(|e| e.to_string())?;
     rt.block_on(async move {
+        let (transporte, escritor) = transporte_que_responde_json_invalido();
         let servico = servidor
-            .serve(rmcp::transport::stdio())
+            .serve(transporte)
             .await
             .map_err(|e| e.to_string())?;
         servico.waiting().await.map_err(|e| e.to_string())?;
+        // Tudo o que o servidor respondeu sai antes de fechar
+        let _ = escritor.await;
         Ok(())
     })
 }

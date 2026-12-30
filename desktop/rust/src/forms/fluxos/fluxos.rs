@@ -520,7 +520,7 @@ impl FrmFluxos {
             Err(e) => return self.erro(ui, &e),
         };
         let sem_rota = cena.ligacoes.iter().filter(|l| l.pontos.len() < 2).count();
-        let resumo = self.resumo(&p, &cena, sem_rota);
+        let resumo = self.resumo(&base, &cena, sem_rota);
         let rotulo = if lado_a_lado {
             "Como está"
         } else if comparacao.is_some() {
@@ -528,12 +528,31 @@ impl FrmFluxos {
         } else {
             ""
         };
+        // As tabelas que a proposta muda de área, para o lado "como vai ficar"
+        let movidas: Vec<(String, String)> = proposta
+            .as_ref()
+            .filter(|_| comparacao.is_some())
+            .map(|pr| {
+                pr.mudancas
+                    .iter()
+                    .filter_map(|m| match m {
+                        Mudanca::MoverTabela { tabela, area } => {
+                            Some((tabela.clone(), area.trim().to_string()))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let novas_antes = match (&comparacao, modo) {
             (Some((_, depois)), 2) => comparar::areas_novas(&p, depois),
             _ => Vec::new(),
         };
         self.com_canvas(ui, self.data.canvas, |c| {
             c.definir(cena);
+            if modo == 2 {
+                c.levar_tabelas_para(&movidas);
+            }
             c.marcar(marcas_antes);
             c.marcar_areas(novas_antes);
             c.rotulo = rotulo.to_string();
@@ -553,6 +572,7 @@ impl FrmFluxos {
             let vista = self.com_canvas(ui, self.data.canvas, |c| c.vista());
             self.com_canvas(ui, self.data.canvas_depois, |c| {
                 c.definir(cena_depois);
+                c.levar_tabelas_para(&movidas);
                 c.marcar(marcas);
                 c.marcar_areas(novas);
                 c.rotulo = "Como vai ficar".into();
@@ -1593,7 +1613,7 @@ impl FrmFluxos {
                     "#{} [{}] {} ({})",
                     p.id,
                     p.estado.texto(),
-                    p.titulo,
+                    texto::sem_emoji(&p.titulo),
                     p.origem
                 )
             })
@@ -1658,8 +1678,15 @@ impl FrmFluxos {
             .cloned();
         match p {
             Some(p) => {
-                self.lblProposta
-                    .set_text(ui, format!("#{} {} — {}", p.id, p.titulo, p.estado.texto()));
+                self.lblProposta.set_text(
+                    ui,
+                    format!(
+                        "#{} {} — {}",
+                        p.id,
+                        texto::sem_emoji(&p.titulo),
+                        p.estado.texto()
+                    ),
+                );
                 let mut s = String::new();
                 if !p.justificativa.is_empty() {
                     s.push_str(&format!("{}\n\n", p.justificativa));
@@ -1736,7 +1763,7 @@ impl FrmFluxos {
         else {
             return;
         };
-        self.confirmar(ui, &format!("Aceitar a proposta #{} \"{}\"? As {} mudança(s) serão aplicadas no schema do projeto.", p.id, p.titulo, p.mudancas.len()), Confirmar::Aceitar(p.id));
+        self.confirmar(ui, &format!("Aceitar a proposta #{} \"{}\"? As {} mudança(s) serão aplicadas no schema do projeto.", p.id, texto::sem_emoji(&p.titulo), p.mudancas.len()), Confirmar::Aceitar(p.id));
     }
 
     // Recusa a proposta (nada muda)
@@ -1753,7 +1780,8 @@ impl FrmFluxos {
             ui,
             &format!(
                 "Recusar a proposta #{} \"{}\"? Nada muda no schema.",
-                p.id, p.titulo
+                p.id,
+                texto::sem_emoji(&p.titulo)
             ),
             Confirmar::Recusar(p.id),
         );
@@ -1885,6 +1913,16 @@ impl FrmFluxos {
                     "Importadas: {} tabela(s) nova(s), {} atualizada(s).",
                     resumo.novas, resumo.atualizadas
                 );
+                // A importação pela tela também fica na auditoria
+                if let Ok(db) = self.db() {
+                    let _ = auditoria::registrar(
+                        &db,
+                        "ui",
+                        "importar_banco",
+                        &format!("projeto {projeto}"),
+                        &texto,
+                    );
+                }
                 self.lblImportar.set_text(ui, &texto);
                 self.avisar(ui, texto);
                 if self
@@ -2518,9 +2556,15 @@ impl FrmFluxos {
         if filtro == self.data.filtro {
             return;
         }
-        self.data.filtro = filtro;
+        self.data.filtro = filtro.clone();
         self.limpar_passo(ui);
         self.mostrar_visao(ui, true);
+        // O status diz o que a vista mostra agora
+        let aviso = match filtro {
+            Some(a) => format!("Mostrando só a área {a}."),
+            None => String::from("Mostrando todas as áreas."),
+        };
+        self.avisar(ui, aviso);
     }
 
     // Clicou numa linha da lista: a tabela abre no editor; o cabeçalho, a área
@@ -2912,6 +2956,17 @@ impl FrmFluxos {
             Ok(None) => {}
             Err(e) => self.erro(ui, &e),
         }
+        // A área não coube onde foi solta: o status diz por que mudou de lugar
+        if chave.starts_with("r:")
+            && self
+                .com_canvas(ui, self.data.canvas, |c| std::mem::take(&mut c.ajustou))
+                .unwrap_or(false)
+        {
+            self.avisar(
+                ui,
+                "A área foi para o lugar livre mais perto: onde foi solta, cobria outra área ou card (as linhas precisam de um vão).",
+            );
+        }
     }
     // #endregion
 
@@ -2956,21 +3011,98 @@ impl FrmFluxos {
                         .map_err(|e| format!("Não deu para ler {caminho}: {e}"))
                 }
             })
-            .and_then(|texto| importar_json::ler(&texto))
-            .and_then(|d| self.db().and_then(|db| importar_json::importar(&db, &d)));
+            .and_then(|texto| importar_json::ler(&texto));
+        let d = match r {
+            Ok(d) => d,
+            Err(e) => return self.falha_json(ui, &e),
+        };
+        // Outro projeto aberto: pergunta para onde vai (o do arquivo, o aberto ou nada)
+        let aberto = self
+            .data
+            .projeto
+            .as_ref()
+            .map(|p| (p.projeto.id, p.projeto.nome.clone()));
+        let Some((id_aberto, nome_aberto)) =
+            aberto.filter(|(_, n)| n.trim().to_lowercase() != d.projeto.nome.trim().to_lowercase())
+        else {
+            return self.gravar_json(ui, &caminho, d, None);
+        };
+        let pergunta = format!(
+            "O arquivo é do projeto \"{}\", mas o aberto é \"{nome_aberto}\".\n\nSim: importar no projeto do arquivo (\"{}\").\nNão: importar no projeto aberto (\"{nome_aberto}\").\nCancelar: não importar.",
+            d.projeto.nome, d.projeto.nome
+        );
+        if self.edtQa.visible(ui) {
+            // Modo QA: "arquivo" ou "aberto" no campo de QA respondem; outra coisa cancela
+            match self.texto_qa(ui).trim() {
+                "arquivo" => return self.gravar_json(ui, &caminho, d, None),
+                "aberto" => return self.gravar_json(ui, &caminho, d, Some(id_aberto)),
+                _ => {
+                    let t = format!(
+                        "{pergunta} (modo QA: escreva arquivo ou aberto no campo de QA; nada foi importado)"
+                    );
+                    self.lblImportarJson.set_text(ui, &t);
+                    return self.lblStatus.set_text(ui, t);
+                }
+            }
+        }
+        let dono = self.form.id;
+        message_dlg(
+            ui,
+            &pergunta,
+            DlgKind::Confirmation,
+            &[ModalResult::Yes, ModalResult::No, ModalResult::Cancel],
+            move |ui, r| {
+                let destino = match r {
+                    ModalResult::Yes => None,
+                    ModalResult::No => Some(id_aberto),
+                    _ => return,
+                };
+                ui.with_form::<FrmFluxos>(dono, move |form, ui| {
+                    form.gravar_json(ui, &caminho, d, destino)
+                });
+            },
+        );
+    }
+
+    // Grava o JSON lido: no projeto do arquivo (`None`) ou num projeto escolhido; fica na auditoria
+    fn gravar_json(
+        &mut self,
+        ui: &mut Ui,
+        caminho: &str,
+        d: importar_json::Documento,
+        destino: Option<i64>,
+    ) {
+        let r = self.db().and_then(|db| {
+            let resumo = match destino {
+                Some(id) => importar_json::importar_em(&db, id, &d)?,
+                None => importar_json::importar(&db, &d)?,
+            };
+            let _ = auditoria::registrar(
+                &db,
+                "ui",
+                "importar_json",
+                &format!("{caminho} → projeto {}", resumo.projeto),
+                &resumo.texto(),
+            );
+            Ok(resumo)
+        });
         match r {
             Ok(resumo) => {
                 self.carregar_projetos(ui, Some(resumo.projeto));
                 let texto = format!("Importado: {}", resumo.texto());
                 self.lblImportarJson.set_text(ui, &texto);
                 self.avisar(ui, texto);
+                self.mostrar_mcp(ui);
             }
-            Err(e) => {
-                let e = texto::erro_do_sistema(&e);
-                self.lblImportarJson.set_text(ui, &e);
-                self.erro(ui, &e);
-            }
+            Err(e) => self.falha_json(ui, &e),
         }
+    }
+
+    // O import de JSON falhou: a mensagem fica no painel e no diálogo
+    fn falha_json(&mut self, ui: &mut Ui, e: &str) {
+        let e = texto::erro_do_sistema(e);
+        self.lblImportarJson.set_text(ui, &e);
+        self.erro(ui, &e);
     }
     // #endregion
 

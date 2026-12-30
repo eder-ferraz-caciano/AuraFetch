@@ -406,7 +406,12 @@ pub fn montar_com(
                             ordem: i,
                             acao: p.acao_id,
                         },
-                        format!("{} · {}", i + 1, nome),
+                        // O primeiro passo de cada linha leva o nome do fluxo
+                        if i == 0 {
+                            format!("{} — 1 · {}", f.nome, nome)
+                        } else {
+                            format!("{} · {}", i + 1, nome)
+                        },
                         f.nome.clone(),
                         acao,
                     ));

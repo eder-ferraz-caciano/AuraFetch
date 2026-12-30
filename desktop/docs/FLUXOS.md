@@ -60,6 +60,10 @@ para o diagrama de tabelas completo.
 - **Seed:** Cadastros, Movimentação e Auditoria (com a tabela `auditoria_evento`).
 
 ## Importar JSON (projeto descrito)
+Com outro projeto aberto, a tela pergunta para onde vai: o projeto do arquivo, o aberto ou
+nenhum (no modo QA, `arquivo` ou `aberto` no campo de QA). Toda importação pela tela (banco ou
+JSON) entra na auditoria com origem `ui`.
+
 `modulos/fluxos/importar_json.rs` lê `{"aurafetch_fluxos": 1, "projeto", "areas", "tabelas",
 "acoes", "fluxos"}` (formato em `rust/tests/dados/manejo-fluxos.json`). Feito para juntar com o
 schema real: primeiro o catálogo (aba Importar, banco de verdade) traz tabelas e campos; depois o
@@ -72,7 +76,7 @@ atualiza).
 ### Caso real: "Manejo Animal"
 O projeto do `manejo-animais`: as 45 migrações aplicadas num PostgreSQL descartável (tmpfs, sem
 fsync, só 127.0.0.1, senha aleatória, removido no fim), lido pelo catálogo — 41 tabelas — e o
-JSON com 4 áreas (Cadastros, Estoque, Financeiro, Manejo), 41 ações e 12 fluxos (Compra / ATF,
+JSON com 4 áreas (Cadastros, Estoque, Financeiro, Manejo), 41 ações e 12 fluxos (Compra / IATF? (nome a confirmar),
 Trato, Remédio, Estoque, Ordem de compra, Precificação, Rateio, Fechamento mensal, Venda de
 animais, Reprodução IATF, Leite, Rebanho). Teste: `rust/tests/fluxos_manejo.rs`.
 

@@ -417,3 +417,24 @@ pub fn erro_do_sistema(msg: &str) -> String {
     }
     s
 }
+
+// Tira os emojis para mostrar na tela (a fonte do app não os tem e eles saíam em branco);
+// o dado guardado não muda
+pub fn sem_emoji(texto: &str) -> String {
+    let e_emoji = |c: char| {
+        matches!(c as u32,
+            0x1F000..=0x1FAFF | 0x2600..=0x27BF | 0x2B00..=0x2BFF | 0x1F1E6..=0x1F1FF
+            | 0xFE0F | 0x200D | 0x20E3 | 0xE0020..=0xE007F)
+    };
+    let s: String = texto.chars().filter(|c| !e_emoji(*c)).collect();
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod testes_emoji {
+    #[test]
+    fn sem_emoji_tira_so_os_emojis() {
+        assert_eq!(super::sem_emoji("🐄 Peso ao nascer ✅"), "Peso ao nascer");
+        assert_eq!(super::sem_emoji("Ação: vacinação"), "Ação: vacinação");
+    }
+}
