@@ -2228,6 +2228,9 @@ impl FrmFluxos {
                     }
                     Confirmar::ApagarArea(_) => {
                         self.data.area = None;
+                        // O editor não fica com o nome da área apagada
+                        self.edtNomeArea.set_text(ui, "");
+                        self.edtCorArea.set_text(ui, "");
                         self.abrir_projeto(ui, projeto);
                         // A mãe da área apagada volta ao tamanho do que sobrou nela
                         if let Some(m) = mae_apagada.clone() {

@@ -394,10 +394,17 @@ impl CanvasFluxos {
                     (a.x + d, a.y + t),
                 ]);
             }
+            // Perto primeiro, preferindo descer e ir para a direita (subir e ir para a esquerda
+            // empurram o desenho para longe do resto)
+            let custo = |p: &(f32, f32)| {
+                (p.0 - a.x).hypot(p.1 - a.y)
+                    + 3.0 * (a.x - p.0).max(0.0)
+                    + 3.0 * (a.y - p.1).max(0.0)
+            };
             candidatos.sort_by(|p, q| {
-                let dp = (p.0 - a.x).hypot(p.1 - a.y);
-                let dq = (q.0 - a.x).hypot(q.1 - a.y);
-                dp.partial_cmp(&dq).unwrap_or(std::cmp::Ordering::Equal)
+                custo(p)
+                    .partial_cmp(&custo(q))
+                    .unwrap_or(std::cmp::Ordering::Equal)
             });
             if let Some(c) = candidatos.into_iter().find(|c| livre(c.0, c.1)) {
                 self.deslocar_area(chave, (a.x, a.y), &cards, &filhas, c.0 - a.x, c.1 - a.y);
