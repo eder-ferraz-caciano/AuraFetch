@@ -125,7 +125,7 @@ pub fn ler_variaveis(texto: &str, antigas: &[Variavel]) -> Vec<Variavel> {
                 Some(c) => (c.trim().to_string(), true),
                 None => (chave, false),
             };
-            Variavel {
+            Variavel { description: None,
                 id: antigas
                     .iter()
                     .find(|v| v.key == chave)

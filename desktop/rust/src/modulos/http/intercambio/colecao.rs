@@ -392,7 +392,7 @@ pub(super) fn variaveis_postman(v: &Value) -> Vec<Variavel> {
         .flatten()
         .filter_map(|x| {
             let chave = x.get("key").and_then(Value::as_str)?;
-            Some(Variavel {
+            Some(Variavel { description: None,
                 id: modelo::novo_id(),
                 key: chave.into(),
                 value: texto_de(x.get("value")),
@@ -412,7 +412,7 @@ pub(super) fn de_postman(v: &Value, avisos: &mut Vec<String>) -> Result<No, Stri
     let mut w = modelo::novo_workspace(nome);
     // As variáveis da coleção viram o ambiente do workspace
     let variaveis = variaveis_postman(v);
-    let ambiente = Ambiente {
+    let ambiente = Ambiente { production: None,
         id: modelo::novo_id(),
         name: format!("{nome} (variáveis)"),
         variables: variaveis,

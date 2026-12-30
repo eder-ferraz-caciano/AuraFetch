@@ -211,6 +211,10 @@ impl FrmHttp {
         let Some(r) = self.requisicao_atual().cloned() else {
             return;
         };
+        // Produção: POST, PUT, PATCH e DELETE só depois de confirmar
+        if self.pedir_confirmacao_producao(ui, &id, &r) {
+            return;
+        }
         // Os "definir" da aba Testes rodam antes de montar (pré-requisição)
         let testes = match runner::ler_testes(r.test_script.as_deref().unwrap_or("")) {
             Ok(t) => t,

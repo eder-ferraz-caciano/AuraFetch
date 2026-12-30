@@ -74,7 +74,7 @@ pub(super) fn de_insomnia(v: &Value, avisos: &mut Vec<String>) -> Result<Vec<No>
                 .filter(|r| texto(r, "_type") == "environment")
                 .collect();
             if subs.is_empty() {
-                ambientes.push(Ambiente {
+                ambientes.push(Ambiente { production: None,
                     id: modelo::novo_id(),
                     name: texto(base, "name"),
                     variables: base_vars.clone(),
@@ -86,7 +86,7 @@ pub(super) fn de_insomnia(v: &Value, avisos: &mut Vec<String>) -> Result<Vec<No>
                     vars.retain(|b| b.key != x.key);
                     vars.push(x);
                 }
-                ambientes.push(Ambiente {
+                ambientes.push(Ambiente { production: None,
                     id: modelo::novo_id(),
                     name: texto(s, "name"),
                     variables: vars,
@@ -144,13 +144,13 @@ fn variaveis_insomnia(data: Option<&Value>) -> Vec<Variavel> {
                     achatar(&chave, x, saida);
                 }
             }
-            Value::String(s) => saida.push(Variavel {
+            Value::String(s) => saida.push(Variavel { description: None,
                 id: modelo::novo_id(),
                 key: prefixo.to_string(),
                 value: variavel_insomnia(s),
                 secret: false,
             }),
-            outro => saida.push(Variavel {
+            outro => saida.push(Variavel { description: None,
                 id: modelo::novo_id(),
                 key: prefixo.to_string(),
                 value: outro.to_string(),
@@ -536,10 +536,10 @@ pub(super) fn de_openapi(v: &Value, avisos: &mut Vec<String>) -> Result<No, Stri
     let mut w = modelo::novo_workspace(titulo);
     pastas.extend(soltas);
     w.children = Some(pastas);
-    let ambiente = Ambiente {
+    let ambiente = Ambiente { production: None,
         id: modelo::novo_id(),
         name: titulo.to_string(),
-        variables: vec![Variavel {
+        variables: vec![Variavel { description: None,
             id: modelo::novo_id(),
             key: "base_url".into(),
             value: base,

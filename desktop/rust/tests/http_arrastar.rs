@@ -131,7 +131,7 @@ fn arrastar_e_precedencia() {
 // Global < ambiente do workspace < pasta < subpasta; a que falta fica sinalizada
 #[test]
 fn precedencia_das_variaveis() {
-    let var = |k: &str, v: &str| modelo::Variavel {
+    let var = |k: &str, v: &str| modelo::Variavel { description: None,
         id: k.into(),
         key: k.into(),
         value: v.into(),

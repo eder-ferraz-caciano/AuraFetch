@@ -62,6 +62,7 @@ impl FrmHttp {
             .position(|m| *m == r.method.to_uppercase())
             .unwrap_or(0);
         self.cmbMetodo.set_item_index(ui, metodo as i64);
+        self.mostrar_ambiente_req(ui);
         // Dado antigo ou importado com a query só nas linhas: a URL passa a mostrá-la (espelho)
         let na_url = pares::query_da_url(&r.url);
         let falta = r.query_params.iter().any(|q| {

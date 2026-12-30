@@ -201,3 +201,91 @@ fn ambiente_e_pasta_valem_no_envio() {
     std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
 }
 // #endregion
+
+// Ambiente por requisição: escolher Produção mostra a faixa e o POST pede confirmação
+#[test]
+fn producao_por_requisicao_confirma() {
+    let mut h = aura_fetch::app_de_teste().expect("app").headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    h.press_with(KeyEvent {
+        key: Key::Char('9'),
+        modifiers: Modifiers {
+            ctrl: true,
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    h.settle();
+    h.advance(0.3);
+    let _ = h.render_rgba();
+    let f = FrmHttp::components(&h.ui).expect("http");
+    let (porta, servidor) = servidor();
+    let visivel = |h: &Headless, id| h.ui.get_prop(id, "visible").unwrap() == PropValue::Bool(true);
+
+    // Workspace: "Padrão" segue ativo; um ambiente novo vira "Produção" com a base do servidor
+    let arvore = h.ui.absolute_rect(f.trvColecao.id()).expect("árvore");
+    h.click_at(arvore.x + 80.0, arvore.y + 16.0);
+    h.settle();
+    assert!(h.ui.click(f.btnNovoAmbiente.id()));
+    h.settle();
+    digitar(&mut h, f.edtNomeAmbiente.id(), "Produção");
+    digitar(
+        &mut h,
+        f.memVariaveisAmbiente.id(),
+        &format!("base_url = http://127.0.0.1:{porta}"),
+    );
+    f.chkProducao.set_checked(&mut h.ui, true);
+    h.settle();
+
+    // Requisição nova: herda o ativo (sem faixa); escolhida a Produção, a faixa aparece
+    assert!(h.ui.click(f.btnNovaRequisicao.id()));
+    h.settle();
+    assert!(!visivel(&h, f.pnlFaixaProd.id()));
+    let itens = match h.ui.get_prop(f.cmbAmbienteReq.id(), "items").unwrap() {
+        PropValue::String(t) => t,
+        outro => panic!("{outro:?}"),
+    };
+    assert!(itens.starts_with("Herdar (Padrão do workspace)"), "{itens}");
+    assert!(itens.contains("Produção ● produção"), "{itens}");
+    f.cmbAmbienteReq.set_item_index(&mut h.ui, 2);
+    h.settle();
+    assert!(visivel(&h, f.pnlFaixaProd.id()));
+
+    // POST em produção: pergunta antes, e só envia depois do sim
+    f.cmbMetodo.set_item_index(&mut h.ui, 1);
+    h.settle();
+    digitar(&mut h, f.edtUrl.id(), "{{base_url}}/prod");
+    assert!(h.ui.click(f.btnEnviar.id()));
+    h.settle();
+    assert!(visivel(&h, f.pnlConfirma.id()));
+    assert!(texto(&h, f.lblConfirma.id()).contains("PRODUÇÃO"));
+    assert!(h.ui.click(f.btnConfirmaSim.id()));
+    let inicio = Instant::now();
+    while !texto(&h, f.lblStatus.id()).starts_with('✔')
+        && inicio.elapsed() < Duration::from_secs(10)
+    {
+        h.advance(0.05);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    servidor.join().unwrap();
+    let corpo: serde_json::Value =
+        serde_json::from_str(&texto(&h, f.memResposta.id())).expect("json");
+    assert_eq!(corpo["linha"], "POST /prod HTTP/1.1");
+
+    if let Ok(etapa) = std::env::var("AURAFETCH_FOTOS") {
+        let pasta = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../docs/design/desktop")
+            .join(etapa);
+        std::fs::create_dir_all(&pasta).unwrap();
+        h.save_png(pasta.join("http-producao.png")).unwrap();
+    }
+
+    // Herdar de novo: some a faixa
+    f.cmbAmbienteReq.set_item_index(&mut h.ui, 0);
+    h.settle();
+    assert!(!visivel(&h, f.pnlFaixaProd.id()));
+    let arquivo =
+        aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
+    std::fs::remove_dir_all(arquivo.parent().unwrap()).ok();
+}

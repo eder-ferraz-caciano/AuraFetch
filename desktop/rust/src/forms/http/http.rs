@@ -35,6 +35,7 @@ mod tela_websocket;
 mod tela_runner;
 mod confirmacao;
 mod opcoes;
+mod ambientes_req;
 mod funcoes;
 use funcoes::*;
 // #endregion
@@ -78,6 +79,8 @@ pub struct Data {
     testes: Option<(String, String, String)>,
     /// O arrasto na árvore: o nó, onde começou e se já passou do limite.
     arrastando: Option<(String, (f32, f32), bool)>,
+    /// A requisição já confirmada para enviar em produção (vale um envio).
+    producao_confirmada: Option<String>,
     /// O status do último download (requisição, texto), para mostrar ao voltar a ela.
     ultimo_download: Option<(String, String)>,
     /// O campo de renomear está aberto.
@@ -106,6 +109,8 @@ enum Acao {
     /// Exportar de novo no mesmo arquivo, agora com senhas e tokens (pedido explícito).
     ExportarComSegredos(String),
     SobrescreverRelatorio(String),
+    /// Enviar em produção um método que muda dados.
+    EnviarEmProducao(String),
 }
 
 /// O primeiro item do combo de passos (só rótulo).
@@ -585,11 +590,8 @@ impl FrmHttp {
         _sender: crate::generated::CodeEditor,
         value: String,
     ) {
-        let mudou = self.alterar_pasta(|c| {
-            let novas = pares::ler_variaveis(&value, c.variables.as_deref().unwrap_or_default());
-            troca(&mut c.variables, Some(novas))
-        });
-        if mudou {
+        // Gerais ou só de um ambiente, conforme o "Valores para"
+        if self.gravar_variaveis_pasta(ui, &value) {
             self.agendar_gravacao(ui);
         }
     }
@@ -1433,4 +1435,38 @@ impl FrmHttp {
             self.mostrar_corpo_resposta(ui, &r);
         }
     }
+
+    // #region Ambiente por requisição e pasta
+    // Escolheu o ambiente desta requisição (Herdar = vazio)
+    pub fn cmbAmbienteReq_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        let i = self.cmbAmbienteReq.item_index(ui);
+        let escolhido = (i > 0).then(|| self.ambientes().get(i as usize - 1).map(|a| a.id.clone())).flatten();
+        if self.alterar(|r| troca(&mut r.environment_id, escolhido.clone())) {
+            self.agendar_gravacao(ui);
+        }
+        self.atualizar_faixa_producao(ui);
+    }
+
+    // Escolheu o ambiente padrão da pasta
+    pub fn cmbAmbientePasta_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        let i = self.cmbAmbientePasta.item_index(ui);
+        let escolhido = (i > 0).then(|| self.ambientes().get(i as usize - 1).map(|a| a.id.clone())).flatten();
+        if self.alterar_pasta(|c| troca(&mut c.environment_id, escolhido.clone())) {
+            self.agendar_gravacao(ui);
+        }
+    }
+
+    // "Valores para": troca a lista mostrada no editor de variáveis da pasta
+    pub fn cmbVarPastaAmbiente_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, _value: String) {
+        self.mostrar_variaveis_pasta(ui);
+    }
+
+    // Marca ou desmarca o ambiente editado como produção
+    pub fn chkProducao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if self.alterar_ambiente(|a| troca(&mut a.production, Some(value))) {
+            self.agendar_gravacao(ui);
+            self.mostrar_ambientes_do_workspace(ui);
+        }
+    }
+    // #endregion
 }

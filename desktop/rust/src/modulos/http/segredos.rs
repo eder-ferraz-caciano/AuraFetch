@@ -422,14 +422,14 @@ mod testes {
         let mut w = crate::modulos::http::modelo::novo_workspace("W");
         w.id = "w-secreta".into();
         let amb = &mut w.workspace_config.as_mut().unwrap().environments[0];
-        amb.variables.push(Variavel {
+        amb.variables.push(Variavel { description: None,
             id: "v-senha".into(),
             key: "senha".into(),
             value: "s3gr3do-do-dev".into(),
             secret: true,
         });
         b.collection.push(w);
-        b.globals.push(Variavel {
+        b.globals.push(Variavel { description: None,
             id: "g-publica".into(),
             key: "base".into(),
             value: "http://h".into(),

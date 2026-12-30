@@ -224,7 +224,7 @@ pub fn gravar(
     let workspace = caminho.first().cloned().unwrap_or_default();
     let colocar = |lista: &mut Vec<Variavel>| match lista.iter_mut().find(|v| v.key == variavel) {
         Some(v) => v.value = valor.to_string(),
-        None => lista.push(Variavel {
+        None => lista.push(Variavel { description: None,
             id: modelo::novo_id(),
             key: variavel.to_string(),
             value: valor.to_string(),

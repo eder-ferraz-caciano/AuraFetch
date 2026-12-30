@@ -258,6 +258,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.btnCurlCriar_click", aylis::prelude::instances::form_handler(FrmHttp::btnCurlCriar_click));
     ui.register_handler("frmHttp.edtNome_change", aylis::prelude::instances::form_handler(FrmHttp::edtNome_change));
     ui.register_handler("frmHttp.cmbMetodo_change", aylis::prelude::instances::form_handler(FrmHttp::cmbMetodo_change));
+    ui.register_handler("frmHttp.cmbAmbienteReq_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAmbienteReq_change));
     ui.register_handler("frmHttp.edtUrl_change", aylis::prelude::instances::form_handler(FrmHttp::edtUrl_change));
     ui.register_handler("frmHttp.edtUrl_keyDown", aylis::prelude::instances::form_handler(FrmHttp::edtUrl_keyDown));
     ui.register_handler("frmHttp.btnEnviar_click", aylis::prelude::instances::form_handler(FrmHttp::btnEnviar_click));
@@ -299,11 +300,13 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.edtWsMensagem_keyDown", aylis::prelude::instances::form_handler(FrmHttp::edtWsMensagem_keyDown));
     ui.register_handler("frmHttp.btnWsLimpar_click", aylis::prelude::instances::form_handler(FrmHttp::btnWsLimpar_click));
     ui.register_handler("frmHttp.btnWsEnviar_click", aylis::prelude::instances::form_handler(FrmHttp::btnWsEnviar_click));
+    ui.register_handler("frmHttp.cmbAmbientePasta_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAmbientePasta_change));
     ui.register_handler("frmHttp.cmbAuthPasta_change", aylis::prelude::instances::form_handler(FrmHttp::cmbAuthPasta_change));
     ui.register_handler("frmHttp.cmbApiKeyOndePasta_change", aylis::prelude::instances::form_handler(FrmHttp::cmbApiKeyOndePasta_change));
     ui.register_handler("frmHttp.edtAuthPasta1_change", aylis::prelude::instances::form_handler(FrmHttp::edtAuthPasta1_change));
     ui.register_handler("frmHttp.edtAuthPasta2_change", aylis::prelude::instances::form_handler(FrmHttp::edtAuthPasta2_change));
     ui.register_handler("frmHttp.memHeadersPasta_change", aylis::prelude::instances::form_handler(FrmHttp::memHeadersPasta_change));
+    ui.register_handler("frmHttp.cmbVarPastaAmbiente_change", aylis::prelude::instances::form_handler(FrmHttp::cmbVarPastaAmbiente_change));
     ui.register_handler("frmHttp.memVariaveisPasta_change", aylis::prelude::instances::form_handler(FrmHttp::memVariaveisPasta_change));
     ui.register_handler("frmHttp.btnRodarRunner_click", aylis::prelude::instances::form_handler(FrmHttp::btnRodarRunner_click));
     ui.register_handler("frmHttp.btnRelatorio_click", aylis::prelude::instances::form_handler(FrmHttp::btnRelatorio_click));
@@ -313,6 +316,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.edtNomeAmbiente_change", aylis::prelude::instances::form_handler(FrmHttp::edtNomeAmbiente_change));
     ui.register_handler("frmHttp.btnNovoAmbiente_click", aylis::prelude::instances::form_handler(FrmHttp::btnNovoAmbiente_click));
     ui.register_handler("frmHttp.btnExcluirAmbiente_click", aylis::prelude::instances::form_handler(FrmHttp::btnExcluirAmbiente_click));
+    ui.register_handler("frmHttp.chkProducao_change", aylis::prelude::instances::form_handler(FrmHttp::chkProducao_change));
     ui.register_handler("frmHttp.memVariaveisAmbiente_change", aylis::prelude::instances::form_handler(FrmHttp::memVariaveisAmbiente_change));
     ui.register_handler("frmHttp.memGlobais_change", aylis::prelude::instances::form_handler(FrmHttp::memGlobais_change));
     ui.register_handler("frmHttp.btnLimparHistorico_click", aylis::prelude::instances::form_handler(FrmHttp::btnLimparHistorico_click));

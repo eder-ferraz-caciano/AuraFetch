@@ -476,6 +476,42 @@
             "children": [
               {
                 "class": "Panel",
+                "name": "pnlFaixaProd",
+                "align": "top",
+                "height": 30,
+                "visible": false,
+                "fill": "#B42318",
+                "radius": [
+                  6,
+                  6,
+                  6,
+                  6
+                ],
+                "margins": [
+                  0,
+                  0,
+                  0,
+                  6
+                ],
+                "padding": [
+                  10,
+                  0,
+                  10,
+                  0
+                ],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblFaixaProd",
+                    "align": "client",
+                    "text_color": "#FFFFFF",
+                    "text": "PRODUÇÃO",
+                    "show_mnemonic": false
+                  }
+                ]
+              },
+              {
+                "class": "Panel",
                 "name": "pnlUrl",
                 "align": "top",
                 "height": 44,
@@ -494,6 +530,20 @@
                     "items": "GET;POST;PUT;PATCH;DELETE;WS;HEAD;OPTIONS",
                     "item_index": 0,
                     "on_change": "cmbMetodo_change"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cmbAmbienteReq",
+                    "align": "left",
+                    "width": 190,
+                    "margins": [
+                      6,
+                      0,
+                      0,
+                      0
+                    ],
+                    "hint": "Ambiente desta requisição (Herdar usa o da pasta ou do workspace)",
+                    "on_change": "cmbAmbienteReq_change"
                   },
                   {
                     "class": "Edit",
@@ -1481,6 +1531,34 @@
             ],
             "children": [
               {
+                "class": "FlowLayout",
+                "name": "pnlPastaAmbiente",
+                "align": "top",
+                "auto_size": true,
+                "gap": 10,
+                "v_align": "center",
+                "margins": [
+                  0,
+                  0,
+                  0,
+                  8
+                ],
+                "children": [
+                  {
+                    "class": "Label",
+                    "name": "lblPastaAmbiente",
+                    "text": "Ambiente padrão das requisições daqui:"
+                  },
+                  {
+                    "class": "ComboBox",
+                    "name": "cmbAmbientePasta",
+                    "width": 220,
+                    "height": 36,
+                    "on_change": "cmbAmbientePasta_change"
+                  }
+                ]
+              },
+              {
                 "class": "TabControl",
                 "name": "tabPasta",
                 "align": "client",
@@ -1620,6 +1698,35 @@
                     "name": "tabVariaveisPasta",
                     "caption": "Variáveis",
                     "children": [
+                      {
+                        "class": "FlowLayout",
+                        "name": "pnlVarPastaTopo",
+                        "align": "top",
+                        "auto_size": true,
+                        "gap": 10,
+                        "v_align": "center",
+                        "margins": [
+                          0,
+                          0,
+                          0,
+                          6
+                        ],
+                        "children": [
+                          {
+                            "class": "Label",
+                            "name": "lblVarPastaAmbiente",
+                            "text": "Valores para:"
+                          },
+                          {
+                            "class": "ComboBox",
+                            "name": "cmbVarPastaAmbiente",
+                            "width": 240,
+                            "height": 36,
+                            "hint": "Todos os ambientes, ou só um (vence o valor geral da pasta)",
+                            "on_change": "cmbVarPastaAmbiente_change"
+                          }
+                        ]
+                      },
                       {
                         "class": "CodeEditor",
                         "name": "memVariaveisPasta",
@@ -1834,6 +1941,14 @@
                             "style": "secondary",
                             "hint": "Excluir o ambiente",
                             "on_click": "btnExcluirAmbiente_click"
+                          },
+                          {
+                            "class": "CheckBox",
+                            "name": "chkProducao",
+                            "text": "Produção (faixa vermelha e confirmação)",
+                            "width": 320,
+                            "height": 36,
+                            "on_change": "chkProducao_change"
                           }
                         ]
                       },

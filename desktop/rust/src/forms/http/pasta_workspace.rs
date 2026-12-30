@@ -18,10 +18,7 @@ impl FrmHttp {
             pares::escrever(config.headers.as_deref().unwrap_or_default(), ": "),
         );
         self.abrir_runner(ui, no);
-        self.memVariaveisPasta.set_text(
-            ui,
-            pares::escrever_variaveis(config.variables.as_deref().unwrap_or_default()),
-        );
+        self.mostrar_ambiente_pasta(ui, no);
     }
 
     // Os campos da auth da pasta (herdar = o que a pasta de cima passa)
@@ -100,6 +97,9 @@ impl FrmHttp {
         let tem = ambiente.is_some();
         self.edtNomeAmbiente.set_enabled(ui, tem);
         self.btnExcluirAmbiente.set_enabled(ui, tem);
+        self.chkProducao.set_enabled(ui, tem);
+        self.chkProducao
+            .set_checked(ui, ambiente.as_ref().is_some_and(|a| a.e_producao()));
         let _ = ui.set_prop(self.memVariaveisAmbiente.id(), "read_only", !tem);
         self.edtNomeAmbiente.set_text(
             ui,
@@ -124,9 +124,10 @@ impl FrmHttp {
             .unwrap_or_default()
     }
 
-    // O ambiente ativo do workspace do nó aberto
+    // O ambiente em que o nó aberto roda (o da requisição, o da pasta ou o ativo do workspace)
     pub(super) fn ambiente_do_atual(&self) -> Option<Ambiente> {
-        self.workspace_atual().and_then(montagem::ambiente_ativo)
+        let id = self.data.atual.as_deref()?;
+        montagem::ambiente_efetivo(&self.data.banco, id).map(|(a, _)| a)
     }
 
     // Altera o ambiente editado; diz se mudou
@@ -165,13 +166,14 @@ impl FrmHttp {
             if let Some(r) = self.requisicao_atual().cloned() {
                 self.mostrar_auth(ui, &r);
             }
+            self.atualizar_faixa_producao(ui);
         }
     }
 
     // Cria um ambiente (o primeiro vira o ativo)
     pub(super) fn criar_ambiente(&mut self, ui: &mut Ui) {
         let numero = self.ambientes().len() + 1;
-        let novo = Ambiente {
+        let novo = Ambiente { production: None,
             id: modelo::novo_id(),
             name: format!("Ambiente {numero}"),
             variables: Vec::new(),

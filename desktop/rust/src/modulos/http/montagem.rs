@@ -37,17 +37,66 @@ pub const LIMITE_ARQUIVO: u64 = 50 * 1024 * 1024;
 // O escopo de variáveis do nó: as pastas do caminho, o ambiente ativo do workspace e as globais
 pub fn escopo(banco: &Banco, id: &str) -> Escopo {
     let trilha = caminho(&banco.collection, id);
-    let pastas = trilha
-        .iter()
-        .rev()
-        .filter(|n| n.tipo == "folder")
-        .filter_map(|n| n.folder_config.as_ref().and_then(|c| c.variables.clone()))
-        .collect();
+    let ambiente = ambiente_efetivo(banco, id).map(|(a, _)| a);
+    // Em cada pasta (da mais funda para a raiz): os valores só do ambiente vencem os gerais
+    let mut pastas = Vec::new();
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        let Some(c) = no.folder_config.as_ref() else { continue };
+        if let (Some(a), Some(sobre)) = (&ambiente, &c.environment_overrides)
+            && let Some(o) = sobre.iter().find(|o| o.name == a.name || o.id == a.id)
+            && !o.variables.is_empty()
+        {
+            pastas.push(o.variables.clone());
+        }
+        if let Some(v) = &c.variables {
+            pastas.push(v.clone());
+        }
+    }
     Escopo {
         pastas,
-        ambiente: trilha.first().and_then(|w| ambiente_ativo(w)),
+        ambiente,
         globais: banco.globals.clone(),
     }
+}
+
+/// De onde veio o ambiente efetivo de um nó.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrigemAmbiente {
+    Requisicao,
+    Pasta,
+    Workspace,
+}
+
+// O ambiente em que o nó roda: o escolhido na requisição, senão o padrão da pasta mais funda,
+// senão o ativo do workspace (um id que não existe mais é ignorado)
+pub fn ambiente_efetivo(banco: &Banco, id: &str) -> Option<(Ambiente, OrigemAmbiente)> {
+    let trilha = caminho(&banco.collection, id);
+    let workspace = trilha.first()?;
+    let ambientes = &workspace.workspace_config.as_ref()?.environments;
+    let achar = |eid: &Option<String>| {
+        eid.as_deref()
+            .filter(|e| !e.is_empty())
+            .and_then(|e| ambientes.iter().find(|a| a.id == e))
+            .cloned()
+    };
+    if let Some(a) = trilha
+        .last()
+        .and_then(|n| n.request.as_ref())
+        .and_then(|r| achar(&r.environment_id))
+    {
+        return Some((a, OrigemAmbiente::Requisicao));
+    }
+    for no in trilha.iter().rev().filter(|n| n.tipo == "folder") {
+        if let Some(a) = no.folder_config.as_ref().and_then(|c| achar(&c.environment_id)) {
+            return Some((a, OrigemAmbiente::Pasta));
+        }
+    }
+    ambiente_ativo(workspace).map(|a| (a, OrigemAmbiente::Workspace))
+}
+
+// O método muda dados (pede confirmação em produção)?
+pub fn metodo_altera(metodo: &str) -> bool {
+    matches!(metodo.to_uppercase().as_str(), "POST" | "PUT" | "PATCH" | "DELETE")
 }
 
 // O ambiente ativo de um workspace
@@ -809,16 +858,16 @@ mod testes {
     #[test]
     fn baixos_do_qa_r11() {
         let escopo = Escopo {
-            pastas: vec![vec![Variavel {
+            pastas: vec![vec![Variavel { description: None,
                 id: "p".into(),
                 key: "rota".into(),
                 value: "echo".into(),
                 secret: false,
             }]],
-            ambiente: Some(Ambiente {
+            ambiente: Some(Ambiente { production: None,
                 id: "a".into(),
                 name: "A".into(),
-                variables: vec![Variavel {
+                variables: vec![Variavel { description: None,
                     id: "e".into(),
                     key: "rota".into(),
                     value: "env".into(),
@@ -929,13 +978,13 @@ mod testes {
         let mut w = novo_workspace("W");
         let amb = &mut w.workspace_config.as_mut().unwrap().environments[0];
         amb.variables = vec![
-            Variavel {
+            Variavel { description: None,
                 id: "1".into(),
                 key: "base_url".into(),
                 value: "http://h:1".into(),
                 secret: false,
             },
-            Variavel {
+            Variavel { description: None,
                 id: "2".into(),
                 key: "token".into(),
                 value: "{{segredo}}".into(),
@@ -949,7 +998,7 @@ mod testes {
             token: Some("{{token}}".into()),
             ..Auth::default()
         };
-        c.variables = Some(vec![Variavel {
+        c.variables = Some(vec![Variavel { description: None,
             id: "3".into(),
             key: "id".into(),
             value: "7".into(),
@@ -966,7 +1015,7 @@ mod testes {
         w.children = Some(vec![pasta]);
         Banco {
             collection: vec![w],
-            globals: vec![Variavel {
+            globals: vec![Variavel { description: None,
                 id: "g".into(),
                 key: "segredo".into(),
                 value: "xyz".into(),
@@ -1006,6 +1055,54 @@ mod testes {
         assert!(erro.contains("aponta para ela mesma"), "{erro}");
         r.url = "http://h/{{nada}}".into();
         assert_eq!(montar_com(&r, &e, &Auth::default(), &[]).unwrap().sem_valor, ["nada"]);
+    }
+
+    #[test]
+    fn ambiente_por_requisicao_pasta_e_workspace() {
+        let amb = |id: &str, nome: &str, base: &str| Ambiente {
+            id: id.into(),
+            name: nome.into(),
+            variables: vec![Variavel { key: "base".into(), value: base.into(), ..Default::default() }],
+            production: None,
+        };
+        let mut w = crate::modulos::http::modelo::novo_workspace("W");
+        let c = w.workspace_config.as_mut().unwrap();
+        c.environments = vec![amb("dev", "DEV", "http://dev"), amb("prd", "Produção", "http://prod")];
+        c.active_environment_id = Some("dev".into());
+        let mut pasta = crate::modulos::http::modelo::nova_pasta("P");
+        let mut r1 = crate::modulos::http::modelo::nova_requisicao("A");
+        let r2 = crate::modulos::http::modelo::nova_requisicao("B");
+        let (i1, i2, ip) = (r1.id.clone(), r2.id.clone(), pasta.id.clone());
+        r1.request.as_mut().unwrap().environment_id = Some("prd".into());
+        pasta.children = Some(vec![r1, r2]);
+        w.children = Some(vec![pasta]);
+        let mut banco = Banco { collection: vec![w], globals: vec![] };
+        // Requisição escolhe PROD; a vizinha herda o ativo do workspace
+        let (a, o) = ambiente_efetivo(&banco, &i1).unwrap();
+        assert_eq!((a.name.as_str(), o), ("Produção", OrigemAmbiente::Requisicao));
+        assert!(a.e_producao());
+        let (a, o) = ambiente_efetivo(&banco, &i2).unwrap();
+        assert_eq!((a.name.as_str(), o), ("DEV", OrigemAmbiente::Workspace));
+        // A pasta com padrão PROD e um valor só para PROD
+        let p = crate::modulos::http::modelo::achar_mut(&mut banco.collection, &ip).unwrap();
+        let cfg = p.folder_config.as_mut().unwrap();
+        cfg.environment_id = Some("prd".into());
+        cfg.variables = Some(vec![Variavel { key: "base".into(), value: "http://pasta".into(), ..Default::default() }]);
+        cfg.environment_overrides = Some(vec![Ambiente {
+            id: "prd".into(),
+            name: "Produção".into(),
+            variables: vec![Variavel { key: "base".into(), value: "http://pasta-prod".into(), ..Default::default() }],
+            production: None,
+        }]);
+        let (a, o) = ambiente_efetivo(&banco, &i2).unwrap();
+        assert_eq!((a.name.as_str(), o), ("Produção", OrigemAmbiente::Pasta));
+        assert_eq!(escopo(&banco, &i2).aplicar("{{base}}"), "http://pasta-prod");
+        // Id apagado: volta ao workspace
+        let p = crate::modulos::http::modelo::achar_mut(&mut banco.collection, &ip).unwrap();
+        p.folder_config.as_mut().unwrap().environment_id = Some("sumiu".into());
+        assert_eq!(ambiente_efetivo(&banco, &i2).unwrap().1, OrigemAmbiente::Workspace);
+        assert_eq!(escopo(&banco, &i2).aplicar("{{base}}"), "http://pasta");
+        assert!(metodo_altera("delete") && !metodo_altera("GET"));
     }
 
     #[test]

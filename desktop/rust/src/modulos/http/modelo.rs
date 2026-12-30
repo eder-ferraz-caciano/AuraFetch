@@ -25,6 +25,9 @@ pub struct Variavel {
     /// Secreta: o valor fica no chaveiro do sistema, não no arquivo (no editor: `!chave`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub secret: bool,
+    /// Para que serve (só aparece no formulário de variáveis).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// Um ambiente (dev, prod…) com as suas variáveis.
@@ -34,6 +37,20 @@ pub struct Ambiente {
     pub id: String,
     pub name: String,
     pub variables: Vec<Variavel>,
+    /// Ambiente de produção: faixa vermelha e confirmação antes de mudar dados. Sem a marca,
+    /// vale o nome (prod, produção, production).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub production: Option<bool>,
+}
+
+impl Ambiente {
+    // É produção? A marca vence; sem ela, o nome decide
+    pub fn e_producao(&self) -> bool {
+        self.production.unwrap_or_else(|| {
+            let n = self.name.to_lowercase();
+            n.contains("prod") || n == "prd"
+        })
+    }
 }
 
 /// Configuração do OAuth 2 (o token obtido fica em `access_token`).
@@ -184,6 +201,15 @@ pub struct Requisicao {
     /// Testes e extrações que rodam depois da resposta (sintaxe do Runner).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub test_script: Option<String>,
+    /// O ambiente em que esta requisição roda (id); vazio herda da pasta ou do workspace.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub environment_id: Option<String>,
+    /// JavaScript antes do envio (com os scripts ligados no workspace).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pre_request_script: Option<String>,
+    /// JavaScript depois da resposta (com os scripts ligados no workspace).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub post_response_script: Option<String>,
     /// Campos que este app não usa, preservados.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -193,6 +219,9 @@ impl Default for Requisicao {
     // A requisição nova do React: GET em {{base_url}}, auth herdada, JSON
     fn default() -> Self {
         Requisicao {
+            environment_id: None,
+            post_response_script: None,
+            pre_request_script: None,
             id: novo_id(),
             name: "Nova Requisição".into(),
             method: "GET".into(),
@@ -236,6 +265,18 @@ pub struct ConfigPasta {
     pub scripts_convertidos: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub headers: Option<Vec<Par>>,
+    /// O ambiente padrão das requisições daqui (id); vazio herda de cima.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub environment_id: Option<String>,
+    /// Valores da pasta só para um ambiente (pelo nome do ambiente): vencem as variáveis da pasta.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub environment_overrides: Option<Vec<Ambiente>>,
+    /// JavaScript antes de cada requisição daqui (com os scripts ligados no workspace).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pre_request_script: Option<String>,
+    /// JavaScript depois de cada resposta daqui.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub post_response_script: Option<String>,
 }
 
 /// Uma linha do histórico de envios.
@@ -267,6 +308,9 @@ pub struct ConfigWorkspace {
     /// Os cookies recebidos (os de sessão saem ao abrir o app).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cookies: Option<super::cookies::Pote>,
+    /// Scripts em JavaScript ligados (desligados por padrão).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripts_enabled: Option<bool>,
 }
 
 /// Um nó da árvore: workspace, pasta ou requisição.
@@ -320,9 +364,11 @@ pub fn par(chave: &str, valor: &str) -> Par {
 // Um workspace vazio, com um ambiente "Padrão" com base_url
 pub fn novo_workspace(nome: &str) -> No {
     let ambiente = Ambiente {
+        production: None,
         id: novo_id(),
         name: "Padrão".into(),
         variables: vec![Variavel {
+            description: None,
             id: novo_id(),
             key: "base_url".into(),
             value: "https://jsonplaceholder.typicode.com".into(),
@@ -340,6 +386,7 @@ pub fn novo_workspace(nome: &str) -> No {
         tipo: "workspace".into(),
         children: Some(vec![exemplo]),
         workspace_config: Some(ConfigWorkspace {
+            scripts_enabled: None,
             active_environment_id: Some(ambiente.id.clone()),
             environments: vec![ambiente],
             history: Vec::new(),
@@ -594,10 +641,18 @@ pub fn mover_irmao(nos: &mut Vec<No>, id: &str, passo: i32) -> Result<(), String
             .find_map(|f| lista_de(f, id))
     }
     let lista = lista_de(nos, id).ok_or("O item não existe mais.")?;
-    let i = lista.iter().position(|n| n.id == id).ok_or("O item não existe mais.")?;
+    let i = lista
+        .iter()
+        .position(|n| n.id == id)
+        .ok_or("O item não existe mais.")?;
     let j = i as i64 + passo as i64;
     if j < 0 || j >= lista.len() as i64 {
-        return Err(if passo < 0 { "Já é o primeiro da lista." } else { "Já é o último da lista." }.into());
+        return Err(if passo < 0 {
+            "Já é o primeiro da lista."
+        } else {
+            "Já é o último da lista."
+        }
+        .into());
     }
     lista.swap(i, j as usize);
     Ok(())
@@ -607,12 +662,14 @@ pub fn mover_irmao(nos: &mut Vec<No>, id: &str, passo: i32) -> Result<(), String
 /// DEV e PROD, uma pasta com Bearer {{token_acesso}}, o login que guarda o token e o CRUD.
 pub fn workspace_crud() -> No {
     let var = |k: &str, v: &str| Variavel {
+        description: None,
         id: novo_id(),
         key: k.into(),
         value: v.into(),
         secret: false,
     };
     let ambiente = |nome: &str, base: &str| Ambiente {
+        production: None,
         id: novo_id(),
         name: nome.into(),
         variables: vec![var("base_url", base), var("token_acesso", "")],
@@ -624,7 +681,12 @@ pub fn workspace_crud() -> No {
             r.url = format!("{{{{base_url}}}}{caminho}");
             r.auth.tipo = "inherit".into();
             if caminho.contains(":id") {
-                r.params = vec![Par { id: novo_id(), key: "id".into(), value: "1".into(), enabled: true }];
+                r.params = vec![Par {
+                    id: novo_id(),
+                    key: "id".into(),
+                    value: "1".into(),
+                    enabled: true,
+                }];
             }
             if corpo.is_empty() {
                 r.body_type = "none".into();
@@ -635,7 +697,12 @@ pub fn workspace_crud() -> No {
         }
         no
     };
-    let mut login = rota("Login", "POST", "/login", "{\n  \"usuario\": \"admin\",\n  \"senha\": \"{{senha}}\"\n}");
+    let mut login = rota(
+        "Login",
+        "POST",
+        "/login",
+        "{\n  \"usuario\": \"admin\",\n  \"senha\": \"{{senha}}\"\n}",
+    );
     if let Some(r) = login.request.as_mut() {
         r.auth.tipo = "none".into();
         r.test_script = Some("espera status = 200\ntoken_acesso = json token -> ambiente".into());
@@ -648,8 +715,18 @@ pub fn workspace_crud() -> No {
     pasta.children = Some(vec![
         rota("Listar", "GET", "/items", ""),
         rota("Buscar por id", "GET", "/items/:id", ""),
-        rota("Criar", "POST", "/items", "{\n  \"nome\": \"Item de exemplo\"\n}"),
-        rota("Atualizar", "PUT", "/items/:id", "{\n  \"nome\": \"Item alterado\"\n}"),
+        rota(
+            "Criar",
+            "POST",
+            "/items",
+            "{\n  \"nome\": \"Item de exemplo\"\n}",
+        ),
+        rota(
+            "Atualizar",
+            "PUT",
+            "/items/:id",
+            "{\n  \"nome\": \"Item alterado\"\n}",
+        ),
         rota("Excluir", "DELETE", "/items/:id", ""),
     ]);
     pasta.expanded = Some(true);
@@ -795,10 +872,25 @@ mod testes {
         };
         let sub = no("s", "folder", Some(vec![]));
         let pasta = no("p", "folder", Some(vec![sub]));
-        let w = no("w", "workspace", Some(vec![no("a", "request", None), no("b", "request", None), pasta]));
+        let w = no(
+            "w",
+            "workspace",
+            Some(vec![
+                no("a", "request", None),
+                no("b", "request", None),
+                pasta,
+            ]),
+        );
         let mut nos = vec![w];
         let ids = |nos: &[No], pai: &str| -> Vec<String> {
-            achar(nos, pai).unwrap().children.as_ref().unwrap().iter().map(|n| n.id.clone()).collect()
+            achar(nos, pai)
+                .unwrap()
+                .children
+                .as_ref()
+                .unwrap()
+                .iter()
+                .map(|n| n.id.clone())
+                .collect()
         };
         mover(&mut nos, "b", "a", Posicao::Antes).unwrap();
         assert_eq!(ids(&nos, "w"), ["b", "a", "p"]);

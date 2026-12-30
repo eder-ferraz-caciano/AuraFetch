@@ -378,7 +378,7 @@ fn postman_v21() {
 fn react_ida_e_volta() {
     let mut banco = Banco {
         collection: vec![modelo::novo_workspace("A")],
-        globals: vec![Variavel {
+        globals: vec![Variavel { description: None,
             id: "g".into(),
             key: "k".into(),
             value: "1".into(),

@@ -81,6 +81,12 @@ impl FrmHttp {
             Acao::SobrescreverExportacao(destino) => self.gravar_exportacao(ui, &destino),
             Acao::ExportarComSegredos(destino) => self.exportar_em(ui, &destino, true),
             Acao::SobrescreverRelatorio(destino) => self.gravar_relatorio(ui, &destino),
+            Acao::EnviarEmProducao(id) => {
+                if self.data.atual.as_deref() == Some(id.as_str()) {
+                    self.data.producao_confirmada = Some(id);
+                    self.enviar_requisicao(ui);
+                }
+            }
             Acao::LimparHistorico => {
                 if let Some(config) = self
                     .workspace_atual_mut()
