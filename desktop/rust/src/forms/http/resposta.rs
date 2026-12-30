@@ -68,11 +68,14 @@ impl FrmHttp {
         // O motivo curto no status (a primeira frase, até 70 letras)
         // "Script da requisição: motivo": o motivo é o que importa
         let sem_origem = erro.strip_prefix("Script ").and_then(|r| r.split_once(": ")).map_or(erro, |(_, m)| m);
-        let curto: String = sem_origem
+        let mut curto: String = sem_origem
             .trim_end_matches('.')
             .chars()
             .take(70)
             .collect();
+        if sem_origem.trim_end_matches('.').chars().count() > 70 {
+            curto.push('…');
+        }
         self.lblStatus.set_text(ui, format!("✖ Não enviado: {curto}"));
         self.aviso(ui, &format!("✖ {erro}"));
         crate::compartilhado::avisos::erro(ui, "Não enviado", erro);

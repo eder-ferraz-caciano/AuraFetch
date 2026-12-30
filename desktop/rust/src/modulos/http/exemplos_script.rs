@@ -15,6 +15,7 @@ pub const EXEMPLOS: &[Exemplo] = &[
         nome: "Login antes do envio, com cache do token (antes)",
         fase: Fase::Antes,
         codigo: r#"// Na pasta das requisições autenticadas: faz login só quando o token falta ou venceu.
+// Ajuste a URL do login e os campos do corpo à sua API.
 // Usa {{base_url}}, {{usuario}} e {{senha}} do ambiente; guarda {{token}} e {{token_expira}}.
 // O login passa pelo envio do app (prazo, proxy, TLS, cookies) e aparece no console e no histórico.
 const expira = Number(pm.environment.get('token_expira') || 0);
@@ -27,7 +28,9 @@ if (!pm.environment.get('token') || Date.now() > expira) {
   });
   if (r.code >= 300) throw new Error('o login respondeu ' + r.code);
   const d = r.json();
-  pm.environment.set('token', d.access_token || d.token);
+  const token = d.access_token || d.token;
+  if (!token) throw new Error('o login não devolveu access_token nem token: ajuste a URL e o corpo');
+  pm.environment.set('token', token);
   const segundos = Number(d.expires_in || 3600);
   pm.environment.set('token_expira', String(Date.now() + (segundos - 30) * 1000));
   console.log('login feito; token vale por ' + segundos + ' s');

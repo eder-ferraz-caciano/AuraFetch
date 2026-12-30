@@ -246,6 +246,8 @@ impl Escopo {
             let dentro = self.resolver(&texto[i + 2..fim], profundidade + 1);
             let chave = dentro.trim();
             let achado = match chave.strip_prefix('$') {
+                // Com variável sem valor dentro, a dinâmica não roda (fica o aviso de "sem valor")
+                Some(_) if chave.contains("{{") => None,
                 Some(dinamica) => valor_dinamico(dinamica),
                 None if chave.contains(['{', '}', '\n']) || chave.is_empty() => None,
                 None => self.valor(chave).map(|v| self.resolver(&v, profundidade + 1)),
@@ -362,8 +364,13 @@ pub fn sem_valor(texto: &str) -> Vec<String> {
     while let Some(inicio) = resto.find("{{") {
         let depois = &resto[inicio + 2..];
         let Some(fim) = depois.find("}}") else { break };
+        // Aninhado ({{$base64 {{x}}}}): o nome é o do {{ mais de dentro
+        if let Some(dentro) = depois[..fim].rfind("{{") {
+            resto = &depois[dentro..];
+            continue;
+        }
         let nome = depois[..fim].trim().to_string();
-        if !nome.is_empty() && !nomes.contains(&nome) {
+        if !nome.is_empty() && !nome.starts_with('$') && !nomes.contains(&nome) {
             nomes.push(nome);
         }
         resto = &depois[fim + 2..];
@@ -1248,6 +1255,8 @@ mod testes {
         assert!(!feito.ends_with('}'));
         assert_eq!(e.aplicar("{\"x\": {{segredo}}}"), "{\"x\": k}");
         assert_eq!(e.aplicar("{{nada}} e {{segredo}}"), "{{nada}} e k");
+        assert_eq!(e.aplicar("{{$base64 {{nada}}}}"), "{{$base64 {{nada}}}}");
+        assert_eq!(sem_valor("{{$base64 {{nada}}}}"), ["nada"]);
         let c = Escopo { globais: vec![Variavel { key: "cor".into(), value: "#f a".into(), ..Default::default() }], ..Default::default() };
         assert_eq!(url_resolvida(&c, "http://h/x?c={{cor}}#topo"), "http://h/x?c=%23f%20a#topo");
     }

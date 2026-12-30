@@ -201,7 +201,9 @@ impl FrmHttp {
                 .and_then(|cfg| cfg.history.first_mut())
                 && !h.request_name.ends_with("(via script)")
             {
-                h.request_name = format!("{} (via script)", h.request_name);
+                // O que o script chamou (a URL), não o nome da requisição que o rodou
+                let alvo = c.url.split(['?', '#']).next().unwrap_or(&c.url);
+                h.request_name = format!("{alvo} (via script)");
             }
         }
         if ponte.cookies_mudaram

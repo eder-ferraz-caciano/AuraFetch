@@ -12,6 +12,10 @@ impl FrmHttp {
             sinal.store(true, std::sync::atomic::Ordering::SeqCst);
         }
         self.enviando(ui, None);
+        // Um script esperando o sim de produção: a barra fecha e vale como "não"
+        if matches!(self.data.confirmar, Some(Acao::ScriptPergunta(_))) {
+            self.fechar_confirmacao(ui);
+        }
         self.lblStatus.set_text(ui, "Cancelado.");
         self.log(ui, "Envio cancelado; a resposta, se vier, será ignorada.");
     }
