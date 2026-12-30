@@ -295,6 +295,8 @@ impl FrmFluxos {
             self.data.proposta = None;
             self.limpar_passo(ui);
             self.limpar_editores(ui);
+            // A senha do banco não passa de um projeto para outro
+            self.edtSenha.set_text(ui, "");
             // A mensagem do projeto anterior não vale para este
             self.data.aviso = None;
         }
@@ -2335,6 +2337,7 @@ impl FrmFluxos {
                 match acao {
                     Confirmar::ApagarProjeto(_) => {
                         self.data.projeto = None;
+                        self.edtSenha.set_text(ui, "");
                         self.carregar_projetos(ui, None);
                     }
                     Confirmar::ApagarTabela(_) => {
