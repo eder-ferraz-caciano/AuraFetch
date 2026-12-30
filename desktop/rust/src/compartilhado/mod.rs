@@ -7,6 +7,7 @@ pub mod arquivos;
 pub mod confusos;
 pub mod avisos;
 pub mod datas;
+pub mod desenho;
 pub mod erros;
 pub mod estados;
 pub mod janela;

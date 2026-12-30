@@ -8,6 +8,11 @@ pub struct FrmPrincipal {
     pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
+    pub mcpQaCaptura: McpTool,
+    pub mcpQaAvisos: McpTool,
+    pub mcpQaNos: McpTool,
+    pub mcpQaAbrirNo: McpTool,
+    pub mcpQaFluxos: McpTool,
     pub scrNavegacao: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
@@ -36,6 +41,11 @@ pub struct FrmPrincipalComponents {
     pub tmrErros: Timer,
     pub stoPreferencias: LocalStorage,
     pub mcpQa: McpServer,
+    pub mcpQaCaptura: McpTool,
+    pub mcpQaAvisos: McpTool,
+    pub mcpQaNos: McpTool,
+    pub mcpQaAbrirNo: McpTool,
+    pub mcpQaFluxos: McpTool,
     pub scrNavegacao: ScrollBox,
     pub navFerramentas: NavigationRail,
     pub pnlCabecalho: Panel,
@@ -73,6 +83,11 @@ impl FrmPrincipal {
             tmrErros: Timer { id: handles::resolve(ui, root, "tmrErros", "Timer", &mut problems) },
             stoPreferencias: LocalStorage { id: handles::resolve(ui, root, "stoPreferencias", "LocalStorage", &mut problems) },
             mcpQa: McpServer { id: handles::resolve(ui, root, "mcpQa", "McpServer", &mut problems) },
+            mcpQaCaptura: McpTool { id: handles::resolve(ui, root, "mcpQaCaptura", "McpTool", &mut problems) },
+            mcpQaAvisos: McpTool { id: handles::resolve(ui, root, "mcpQaAvisos", "McpTool", &mut problems) },
+            mcpQaNos: McpTool { id: handles::resolve(ui, root, "mcpQaNos", "McpTool", &mut problems) },
+            mcpQaAbrirNo: McpTool { id: handles::resolve(ui, root, "mcpQaAbrirNo", "McpTool", &mut problems) },
+            mcpQaFluxos: McpTool { id: handles::resolve(ui, root, "mcpQaFluxos", "McpTool", &mut problems) },
             scrNavegacao: ScrollBox { id: handles::resolve(ui, root, "scrNavegacao", "ScrollBox", &mut problems) },
             navFerramentas: NavigationRail { id: handles::resolve(ui, root, "navFerramentas", "NavigationRail", &mut problems) },
             pnlCabecalho: Panel { id: handles::resolve(ui, root, "pnlCabecalho", "Panel", &mut problems) },
@@ -100,6 +115,11 @@ impl FrmPrincipal {
             tmrErros: instance.tmrErros,
             stoPreferencias: instance.stoPreferencias,
             mcpQa: instance.mcpQa,
+            mcpQaCaptura: instance.mcpQaCaptura,
+            mcpQaAvisos: instance.mcpQaAvisos,
+            mcpQaNos: instance.mcpQaNos,
+            mcpQaAbrirNo: instance.mcpQaAbrirNo,
+            mcpQaFluxos: instance.mcpQaFluxos,
             scrNavegacao: instance.scrNavegacao,
             navFerramentas: instance.navFerramentas,
             pnlCabecalho: instance.pnlCabecalho,
@@ -250,6 +270,23 @@ impl FrmPrincipal {
     /// O McpServer que disparou o evento (`None` se o `sender` não é um McpServer deste form).
     pub fn sender_as_mcp_server(&self, ui: &Ui, sender: ComponentId) -> Option<McpServer> {
         self.find_mcp_server(ui.name(sender)?)
+    }
+
+    /// O McpTool deste form com o nome (`None` se não há um McpTool com ele).
+    pub fn find_mcp_tool(&self, name: &str) -> Option<McpTool> {
+        match name {
+            "mcpQaCaptura" => Some(self.mcpQaCaptura),
+            "mcpQaAvisos" => Some(self.mcpQaAvisos),
+            "mcpQaNos" => Some(self.mcpQaNos),
+            "mcpQaAbrirNo" => Some(self.mcpQaAbrirNo),
+            "mcpQaFluxos" => Some(self.mcpQaFluxos),
+            _ => None,
+        }
+    }
+
+    /// O McpTool que disparou o evento (`None` se o `sender` não é um McpTool deste form).
+    pub fn sender_as_mcp_tool(&self, ui: &Ui, sender: ComponentId) -> Option<McpTool> {
+        self.find_mcp_tool(ui.name(sender)?)
     }
 
     /// O NavigationRail deste form com o nome (`None` se não há um NavigationRail com ele).

@@ -96,7 +96,7 @@ impl FrmPrincipal {
 
     /// `on_key_down`: `Err(mensagem)` recusa (o `?` repassa); `ui.suppress_key()` engole a tecla.
     // #region Atalhos e paleta
-    // Atalhos do app: Ctrl+K abre a paleta, Esc fecha, Ctrl+1…8 trocam de ferramenta
+    // Atalhos do app: Ctrl+K abre a paleta, Esc fecha, Ctrl+1…9 e Ctrl+0 trocam de ferramenta
     pub fn frmPrincipal_keyDown(
         &mut self,
         ui: &mut Ui,
@@ -156,6 +156,10 @@ impl FrmPrincipal {
             }
             Key::Char(c @ '1'..='9') if ctrl => {
                 agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
+                ui.suppress_key();
+            }
+            Key::Char('0') if ctrl => {
+                agendar_navegacao(ui, 9, None);
                 ui.suppress_key();
             }
             _ => {}
@@ -226,12 +230,86 @@ impl FrmPrincipal {
     ) {
         if cfg!(debug_assertions) {
             let erro = if value.is_error { " ERRO" } else { "" };
-            let resposta: String = value.result.chars().take(80).collect();
+            // O valor de um campo de senha não vai para o log
+            let (argumentos, resposta) =
+                crate::compartilhado::texto::mascarar_mcp(&value.arguments, &value.result);
+            let resposta: String = resposta.chars().take(80).collect();
             eprintln!(
-                "aurafetch[mcp] {} {} -> {}ms{erro}: {resposta}",
-                value.tool, value.arguments, value.elapsed_ms
+                "aurafetch[mcp] {} {argumentos} -> {}ms{erro}: {resposta}",
+                value.tool, value.elapsed_ms
             );
         }
+    }
+
+    // qa_captura: o PNG da janela (ou de um componente) num caminho absoluto
+    pub fn mcpQaCaptura_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let caminho = a["caminho"].as_str().unwrap_or("").trim().to_string();
+        let destino = std::path::Path::new(&caminho);
+        if !destino.is_absolute() || !caminho.to_ascii_lowercase().ends_with(".png") {
+            return Err("caminho: um arquivo .png com caminho absoluto (ex.: /tmp/tela.png).".into());
+        }
+        let alvo = match a["alvo"].as_str().map(str::trim).filter(|t| !t.is_empty()) {
+            Some(nome) => ui.find_path(nome).ok_or_else(|| format!("alvo \"{nome}\" não existe (use o nome ou o caminho, como frmBanco.pnlConfirma)."))?,
+            None => self.form.id,
+        };
+        let escala = a["escala"].as_f64().unwrap_or(1.0).clamp(0.25, 3.0) as f32;
+        let imagem = ui.snapshot(alvo, escala).ok_or("Sem o desenho fora da tela nesta plataforma.")?;
+        let aylis::prelude::ImageSource::Encoded(png) = imagem.source() else {
+            return Err("A captura não saiu em PNG.".into());
+        };
+        if png.len() < 24 {
+            return Err("A captura saiu vazia.".into());
+        }
+        let (largura, altura) = (u32::from_be_bytes([png[16], png[17], png[18], png[19]]), u32::from_be_bytes([png[20], png[21], png[22], png[23]]));
+        std::fs::write(destino, png).map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &caminho))?;
+        aylis::prelude::McpTool::reply(ui, serde_json::json!({ "arquivo": caminho, "largura": largura, "altura": altura }));
+        Ok(())
+    }
+
+    // qa_nos: o lugar aberto no Diagram e os nós à mostra
+    pub fn mcpQaNos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let resposta = com_diagram(ui, |form, ui| Ok(form.qa_nos(ui)))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
+    // qa_abrir_no: abre um nó do grafo à mostra (como o clique)
+    pub fn mcpQaAbrirNo_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let id = a["id"].as_str().unwrap_or("").trim().to_string();
+        if id.is_empty() {
+            return Err("id: o id do nó (veja qa_nos).".into());
+        }
+        let resposta = com_diagram(ui, move |form, ui| form.qa_abrir_no(ui, &id))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
+    // qa_fluxos: estado e operação do diagrama do Fluxos (hover num campo, clique, arrasto)
+    pub fn mcpQaFluxos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let id = ui.find_path("frmFluxos").ok_or("a tela do Fluxos não está aberta.")?;
+        let saida = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let guarda = saida.clone();
+        ui.with_form::<crate::generated::FrmFluxos>(id, move |form, ui| {
+            *guarda.borrow_mut() = Some(form.qa_fluxos(ui, &a));
+        });
+        let resposta = saida.borrow_mut().take().unwrap_or_else(|| Err("o Fluxos está ocupado; tente de novo.".into()))?;
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
+    // qa_avisos: os últimos toasts (título, texto, tipo, há quantos segundos)
+    pub fn mcpQaAvisos_execute(&mut self, ui: &mut Ui, _sender: ComponentId, args: &EventArgs) -> Result<(), String> {
+        let a = aylis::prelude::McpTool::arguments(args);
+        let limite = a["limite"].as_u64().unwrap_or(10).clamp(1, 50) as usize;
+        let lista: Vec<serde_json::Value> = crate::compartilhado::avisos::recentes(limite)
+            .into_iter()
+            .map(|(titulo, texto, tipo, segundos)| serde_json::json!({ "titulo": titulo, "texto": texto, "tipo": tipo, "segundos": (segundos * 10.0).round() / 10.0 }))
+            .collect();
+        aylis::prelude::McpTool::reply(ui, serde_json::json!({ "avisos": lista }));
+        Ok(())
     }
 
     // Mostra na tela os erros inesperados (panic) que aconteceram desde a última vez
@@ -500,3 +578,18 @@ fn usar_tema(ui: &mut Ui, escuro: bool) -> Result<(), String> {
     Ok(())
 }
 // #endregion
+
+// Roda uma consulta no form do Diagram e devolve o resultado (o form precisa estar livre)
+fn com_diagram(ui: &mut Ui, f: impl FnOnce(&mut crate::generated::FrmDiagram, &mut Ui) -> Result<serde_json::Value, String> + 'static) -> Result<serde_json::Value, String> {
+    let id = ui.find_path("frmDiagram").ok_or("a tela do Diagram não está aberta.")?;
+    let saida = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let guarda = saida.clone();
+    let rodou = ui.with_form::<crate::generated::FrmDiagram>(id, move |form, ui| {
+        *guarda.borrow_mut() = Some(f(form, ui));
+    });
+    let resultado = saida.borrow_mut().take();
+    match (rodou, resultado) {
+        (true, Some(r)) => r,
+        _ => Err("o Diagram está ocupado; tente de novo.".into()),
+    }
+}

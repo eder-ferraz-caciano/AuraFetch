@@ -1,7 +1,9 @@
 //! A lógica de cada ferramenta, sem tela (uma pasta por assunto).
 
+pub mod banco;
 pub mod diagram;
 pub mod etiquetas;
+pub mod fluxos;
 pub mod geradores;
 pub mod http;
 pub mod ingest;
