@@ -76,15 +76,32 @@ pub fn gravar(chave: &str, zonas: &[Zona]) -> Result<(), String> {
     if !zonas.is_empty() {
         todas.cameras.push((chave.to_string(), zonas.to_vec()));
     }
+    gravar_todas(&todas)
+}
+
+// Grava o arquivo inteiro
+fn gravar_todas(todas: &Zonas) -> Result<(), String> {
     let destino = arquivo()?;
     if let Some(pasta) = destino.parent() {
         std::fs::create_dir_all(pasta).map_err(|e| {
             crate::compartilhado::arquivo::erro_gravacao(&e, &pasta.to_string_lossy())
         })?;
     }
-    let texto = serde_json::to_string_pretty(&todas).map_err(|e| e.to_string())?;
+    let texto = serde_json::to_string_pretty(todas).map_err(|e| e.to_string())?;
     std::fs::write(&destino, texto)
         .map_err(|e| crate::compartilhado::arquivo::erro_gravacao(&e, &destino.to_string_lossy()))
+}
+
+// Regrava as chaves de uma versão antiga, que podiam ter a senha escrita no caminho
+pub fn esconder_senhas(esconder: impl Fn(&str) -> String) -> Result<(), String> {
+    let mut todas = ler();
+    let mut mudou = false;
+    for (chave, _) in &mut todas.cameras {
+        let limpa = esconder(chave);
+        mudou |= limpa != *chave;
+        *chave = limpa;
+    }
+    if mudou { gravar_todas(&todas) } else { Ok(()) }
 }
 
 // Todas as zonas gravadas (arquivo ausente ou ruim: nenhuma)

@@ -43,6 +43,12 @@ pub struct Data {
     remover_pedido: u64,
     /// Quando o Remover pediu a confirmação: um duplo clique não confirma.
     remover_desde: Option<std::time::Instant>,
+    /// Quando um Apagar (zonas ou alertas) pediu a confirmação: um duplo clique não confirma.
+    pub(super) apagar_desde: Option<std::time::Instant>,
+    /// O endereço de antes de trocar a qualidade: se a nova não abrir, o vídeo volta para ele.
+    qualidade_anterior: Option<String>,
+    /// O aviso que acompanha o próximo "✔ Ao vivo" (a qualidade que não existe).
+    aviso_ao_vivo: Option<String>,
     /// O item do combo que o código pôs (o change dele não é escolha do usuário).
     combo_indice: i64,
     /// A câmera do vídeo aberto (ou abrindo): o campo pode já ter outro endereço.
@@ -143,7 +149,7 @@ impl Relogio {
 const CHAVE_SALVAS: &str = "salvas";
 /// O prazo (s) da primeira imagem; é o intervalo do tmrAoVivo.
 const PRAZO_PRIMEIRA_IMAGEM: u64 = 15;
-/// O Confirmar do Remover só vale depois deste tempo.
+/// O Confirmar (do Remover e do Apagar) só vale depois deste tempo.
 const CONFIRMAR_DEPOIS_MS: u128 = 500;
 /// Quantas vezes o vigia reconecta um vídeo que parou antes de desistir.
 const RECONEXOES: u32 = 3;
@@ -162,7 +168,7 @@ impl FrmRtsp {
         let texto = self.stoCameras.read(ui, CHAVE_SALVAS, "")?;
         self.data.salvas = salvas::ler_lista(&texto);
         self.data.combo_indice = -1;
-        if texto.lines().any(|l| l != crate::modulos::rtsp::endereco::esconder(l)) {
+        if texto.lines().any(|l| l != endereco::esconder_url(l)) {
             // A lista de uma versão antiga tinha a senha no caminho: regrava sem ela
             self.gravar_salvas(ui)?;
         }
@@ -317,6 +323,8 @@ impl FrmRtsp {
         // Clique do usuário começa a contagem de reconexões do zero (a reconexão automática
         // passa por aqui e grava a tentativa dela depois)
         self.data.vigia.reconexoes = 0;
+        self.data.qualidade_anterior = None;
+        self.data.aviso_ao_vivo = None;
         self.abrir_camera(ui, endereco);
         Ok(())
     }
@@ -337,7 +345,7 @@ impl FrmRtsp {
         let geracao = self.data.geracao;
         ui.background(
             dono,
-            move || -> Result<(String, Option<Ponte>), String> {
+            move || -> Result<(String, Option<Ponte>, u16), String> {
                 crate::modulos::rede::ping::testar_porta(&host, porta)?;
                 // Firmware que recusa o DESCRIBE com senha (400): o player passa pela ponte
                 // local, que abre a câmera pulando o DESCRIBE
@@ -348,13 +356,13 @@ impl FrmRtsp {
                         // H.265: pela ponte, que emenda os quadros perdidos (tela cinza). Se
                         // a câmera não servir por TCP, o player vai direto, como sempre
                         if !d.midias.iter().any(|m| m.to_ascii_uppercase().starts_with("VIDEO H265")) {
-                            return Ok((url, None));
+                            return Ok((url, None, d.codigo_describe));
                         }
                         match Ponte::iniciar_padrao(endereco.clone()) {
-                            Ok(ponte) => Ok((ponte.url.clone(), Some(ponte))),
+                            Ok(ponte) => Ok((ponte.url.clone(), Some(ponte), d.codigo_describe)),
                             Err(erro) => {
                                 eprintln!("aurafetch[ponte] sem a emenda do H.265 ({erro}); player direto na câmera");
-                                Ok((url, None))
+                                Ok((url, None, d.codigo_describe))
                             }
                         }
                     }
@@ -365,9 +373,10 @@ impl FrmRtsp {
                         endereco::esconder(&endereco.caminho)
                     )),
                     // Sem pré-teste: uma sessão a mais deixaria a câmera ocupada para a ponte
-                    _ => {
+                    outro => {
+                        let codigo = outro.map_or(0, |d| d.codigo_describe);
                         let ponte = Ponte::iniciar(endereco.clone())?;
-                        Ok((ponte.url.clone(), Some(ponte)))
+                        Ok((ponte.url.clone(), Some(ponte), codigo))
                     }
                 }
             },
@@ -379,9 +388,10 @@ impl FrmRtsp {
                     }
                     form.data.conectando = false;
                     match resultado {
-                        Ok((url, ponte)) => {
+                        Ok((url, ponte, codigo)) => {
                             let com_senha = form.camera_da_tela(ui).is_ok_and(|e| !e.senha.is_empty());
                             let caminho = match (ponte.as_ref().is_some_and(|p| p.sem_describe), com_senha) {
+                                (true, _) if codigo == 401 => " pelo caminho sem DESCRIBE (a câmera respondeu 401 no caminho padrão)",
                                 (true, true) => " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)",
                                 (true, false) => " pelo caminho sem DESCRIBE (a câmera não aceitou o DESCRIBE)",
                                 _ => "",
@@ -395,6 +405,9 @@ impl FrmRtsp {
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
+                            if form.voltar_qualidade(ui) {
+                                return;
+                            }
                             form.encerrar_fase(ui);
                             form.data.no_ar = None;
                             form.carregar_zonas(ui);
@@ -425,10 +438,7 @@ impl FrmRtsp {
         }
         // A ponte já sabe que não abre: diz o motivo sem esperar o prazo
         if let Some(erro) = self.data.ponte.as_ref().and_then(Ponte::falha) {
-            self.parar_video(ui);
-            self.memDiagnostico
-                .set_text(ui, format!("✖ O vídeo não abriu.\n\n{erro}"));
-            self.tabLateral.set_tab_index(ui, 0);
+            self.falha_da_ponte(ui, &erro);
             return;
         }
         let tentativa = crate::modulos::rtsp::ponte::TENTATIVA
@@ -440,6 +450,47 @@ impl FrmRtsp {
             tentativa,
         );
         self.memDiagnostico.set_text(ui, texto);
+    }
+
+    // A ponte não abriu a câmera: fecha e mostra o motivo que ela deu
+    fn falha_da_ponte(&mut self, ui: &mut Ui, erro: &str) {
+        if self.voltar_qualidade(ui) {
+            return;
+        }
+        let falta_senha = self.camera_da_tela(ui).is_ok_and(|e| e.senha.is_empty());
+        let dica = match (erro.contains("401"), falta_senha) {
+            (true, true) => "\nEscreva o usuário e a senha no endereço: rtsp://usuário:senha@host/caminho.",
+            (true, false) => "\nConfira o usuário e a senha no endereço.",
+            _ => "",
+        };
+        self.parar_video(ui);
+        self.memDiagnostico
+            .set_text(ui, format!("✖ O vídeo não abriu.\n\n{erro}{dica}"));
+        self.tabLateral.set_tab_index(ui, 0);
+    }
+
+    // A qualidade escolhida não abriu: volta para a anterior, que funcionava
+    fn voltar_qualidade(&mut self, ui: &mut Ui) -> bool {
+        let Some(anterior) = self.data.qualidade_anterior.take() else {
+            return false;
+        };
+        let Ok(camera) = endereco::ler(&anterior) else {
+            return false;
+        };
+        // Outro endereço digitado nesse meio-tempo fica como está
+        let da_troca = |url: &str| {
+            let leve = tela_deteccao::qualidade_do_endereco(&anterior) == Some(true);
+            tela_deteccao::trocar_qualidade(url, leve).as_deref() == Some(anterior.trim_end_matches('/'))
+        };
+        if da_troca(&self.edtUrl.text(ui)) {
+            self.edtUrl.set_text(ui, anterior.clone());
+        }
+        self.parar_video(ui);
+        self.data.aviso_ao_vivo = Some(
+            "⚠ A câmera não abriu a outra qualidade: o vídeo voltou para a anterior.".into(),
+        );
+        self.abrir_camera(ui, camera);
+        true
     }
 
     // Começa uma fase com relógio (o texto base já fica no diagnóstico)
@@ -506,6 +557,10 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
+        self.data.qualidade_anterior = None;
+        self.medir_video();
+        self.enquadrar(ui);
+        let aviso = self.data.aviso_ao_vivo.take().map_or_else(String::new, |a| format!("{a}\n\n"));
         self.tabDiagnostico.set_caption(ui, "Diag.");
         self.conferir_ptz(ui);
         self.btnFotoVideo.set_enabled(ui, true);
@@ -527,7 +582,7 @@ impl FrmRtsp {
             };
             self.memDiagnostico.set_text(
                 ui,
-                format!("✔ Ao vivo: {}{caminho}{reconectado}", e.legivel()),
+                format!("{aviso}✔ Ao vivo: {}{caminho}{reconectado}", e.legivel()),
             );
         }
     }
@@ -570,6 +625,9 @@ impl FrmRtsp {
                 );
                 return;
             }
+            if self.voltar_qualidade(ui) {
+                return;
+            }
             let tentativa = self.data.vigia.reconexoes;
             let camera = self.camera_da_tela(ui);
             self.parar_video(ui);
@@ -599,6 +657,14 @@ impl FrmRtsp {
         if !self.data.ao_vivo {
             return;
         }
+        // A ponte sabe o motivo; o GStreamer só diria "Unhandled error"
+        if let Some(erro) = self.data.ponte.as_ref().and_then(Ponte::falha) {
+            self.falha_da_ponte(ui, &erro);
+            return;
+        }
+        if !self.data.pronto && self.voltar_qualidade(ui) {
+            return;
+        }
         let camera = self.camera_da_tela(ui);
         self.parar_video(ui);
         // A mensagem do player pode trazer o endereço: a senha não aparece
@@ -617,7 +683,7 @@ impl FrmRtsp {
         // Falta de GStreamer/decodificador: diz o que instalar, com o erro cru embaixo
         let texto = match crate::modulos::rtsp::decodificador::explicar(&mensagem) {
             Some(explicacao) => format!("✖ {explicacao}\n\nDetalhe: {mensagem}"),
-            None => format!("✖ O vídeo não abriu:\n{mensagem}"),
+            None => format!("✖ O vídeo não abriu:\n{mensagem}\n\nUse Testar para ver o que a câmera responde."),
         };
         self.memDiagnostico.set_text(ui, texto);
         self.tabLateral.set_tab_index(ui, 0);
@@ -788,7 +854,7 @@ impl FrmRtsp {
             return Ok(());
         }
         // Um duplo clique não confirma
-        if self.data.remover_desde.is_some_and(|t| t.elapsed().as_millis() < CONFIRMAR_DEPOIS_MS) {
+        if cedo_demais(self.data.remover_desde) {
             return Ok(());
         }
         self.desistir_de_remover(ui);
@@ -955,10 +1021,9 @@ impl FrmRtsp {
         if !self.pnlVideo.visible(ui) {
             return;
         }
-        let (largura, altura) = (self.pnlVideo.width(ui), self.pnlVideo.height(ui));
         let e = zoom::enquadrar(
-            largura,
-            altura,
+            (self.pnlVideo.width(ui), self.pnlVideo.height(ui)),
+            crate::modulos::rtsp::quadros::tamanho(),
             self.trkZoom.value(ui),
             self.trkPanX.value(ui),
             self.trkPanY.value(ui),
@@ -1437,11 +1502,15 @@ impl FrmRtsp {
             return Ok(());
         };
         if nova != url {
-            let estava = self.data.ao_vivo;
+            // Só o vídeo que está no ar é trocado: o campo pode ter outra câmera
+            let estava = self.data.ao_vivo
+                && self.data.pronto
+                && self.data.no_ar == endereco::ler(&url).ok();
             self.edtUrl.set_text(ui, nova);
             if estava {
                 self.parar_video(ui);
-                return self.btnAoVivo_click(ui, self.btnAoVivo);
+                self.btnAoVivo_click(ui, self.btnAoVivo)?;
+                self.data.qualidade_anterior = Some(url);
             }
         }
         Ok(())
@@ -1492,6 +1561,11 @@ fn texto_da_fase(base: &str, passados: u64, prazo: Option<u64>, tentativa: u32) 
         String::new()
     };
     format!("{base}\n\n{tempo}{ponte}")
+}
+
+// O pedido de confirmação é de agora há pouco? (o segundo clique de um duplo clique)
+fn cedo_demais(desde: Option<std::time::Instant>) -> bool {
+    desde.is_some_and(|t| t.elapsed().as_millis() < CONFIRMAR_DEPOIS_MS)
 }
 
 // "(nenhum)" para um texto vazio

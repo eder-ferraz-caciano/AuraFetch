@@ -157,7 +157,7 @@
     "frmRegex.frmRegex_resize": 1,
     "frmRegex.memTexto_change": 1,
     "frmRtsp.btnAbrirEventos_click": 1,
-    "frmRtsp.btnAoVivo_click": 5,
+    "frmRtsp.btnAoVivo_click": 6,
     "frmRtsp.btnApagarAlertas_click": 1,
     "frmRtsp.btnApagarZonas_click": 1,
     "frmRtsp.btnDescobrir_click": 1,
@@ -174,23 +174,23 @@
     "frmRtsp.btnZona_click": 1,
     "frmRtsp.chkDetectar_change": 1,
     "frmRtsp.chkSom_change": 1,
-    "frmRtsp.cmbQualidade_change": 1,
+    "frmRtsp.cmbQualidade_change": 3,
     "frmRtsp.cmbSalvas_change": 2,
     "frmRtsp.dlgSalvarFoto_select": 1,
     "frmRtsp.edtUrl_change": 2,
     "frmRtsp.edtUrl_keyDown": 2,
     "frmRtsp.filtroDeteccao_change": 1,
     "frmRtsp.frmRtsp_resize": 1,
-    "frmRtsp.frmRtsp_show": 2,
+    "frmRtsp.frmRtsp_show": 3,
     "frmRtsp.lstAlertas_change": 1,
     "frmRtsp.pnlVideo_resize": 1,
-    "frmRtsp.tmrAoVivo_timer": 3,
+    "frmRtsp.tmrAoVivo_timer": 4,
     "frmRtsp.tmrDeteccao_timer": 1,
-    "frmRtsp.tmrProgresso_timer": 2,
+    "frmRtsp.tmrProgresso_timer": 3,
     "frmRtsp.tmrVigia_timer": 2,
     "frmRtsp.trkConfianca_change": 1,
     "frmRtsp.trkZoom_change": 1,
-    "frmRtsp.vidCamera_error": 3,
+    "frmRtsp.vidCamera_error": 4,
     "frmRtsp.vidCamera_pointer_down": 1,
     "frmRtsp.vidCamera_ready": 1,
     "frmSenha.btnCopiar_click": 1,
@@ -1099,8 +1099,8 @@
           "seen": 1
         },
         "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:faa96728ff4d4b37",
-          "seen": 5
+          "hash": "v2:6825053a0baa9884",
+          "seen": 6
         },
         "frmRtsp.btnApagarAlertas_click": {
           "hash": "v2:144885d664a9eb9e",
@@ -1167,8 +1167,8 @@
           "seen": 1
         },
         "frmRtsp.cmbQualidade_change": {
-          "hash": "v2:85acb8f28e748da6",
-          "seen": 1
+          "hash": "v2:54a3e9a6c1e091ae",
+          "seen": 3
         },
         "frmRtsp.cmbSalvas_change": {
           "hash": "v2:620ccacb4f4dbd7b",
@@ -1195,8 +1195,8 @@
           "seen": 1
         },
         "frmRtsp.frmRtsp_show": {
-          "hash": "v2:657da9284a6b5fad",
-          "seen": 2
+          "hash": "v2:95d79ea9dcdb0498",
+          "seen": 3
         },
         "frmRtsp.lstAlertas_change": {
           "hash": "v2:ee6108e8a37e3f85",
@@ -1207,16 +1207,16 @@
           "seen": 1
         },
         "frmRtsp.tmrAoVivo_timer": {
-          "hash": "v2:785237520dee9a9d",
-          "seen": 3
+          "hash": "v2:c18d8ff6fecd0811",
+          "seen": 4
         },
         "frmRtsp.tmrDeteccao_timer": {
           "hash": "v2:946b1d02ebca18ab",
           "seen": 1
         },
         "frmRtsp.tmrProgresso_timer": {
-          "hash": "v2:0f5bb12961938ece",
-          "seen": 2
+          "hash": "v2:2a94828112d7ffdf",
+          "seen": 3
         },
         "frmRtsp.tmrVigia_timer": {
           "hash": "v2:ae2e4838a9d550fd",
@@ -1231,8 +1231,8 @@
           "seen": 1
         },
         "frmRtsp.vidCamera_error": {
-          "hash": "v2:7b3cdf7c7375c3c0",
-          "seen": 3
+          "hash": "v2:9e363ca814e0309f",
+          "seen": 4
         },
         "frmRtsp.vidCamera_pointer_down": {
           "hash": "v2:978e9fe47668d04c",

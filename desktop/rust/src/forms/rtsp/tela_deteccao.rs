@@ -36,6 +36,9 @@ impl FrmRtsp {
         });
         self.data.cpu = Some(cpu::Medidor::novo());
         self.mostrar_eventos(ui);
+        if let Err(erro) = zonas::esconder_senhas(crate::modulos::rtsp::endereco::esconder_url) {
+            eprintln!("aurafetch[zonas] {erro}");
+        }
         // Sem câmera aberta ainda não há zonas: a dica e o Apagar já no estado certo
         self.mostrar_dica_zonas(ui, 0);
     }
@@ -352,13 +355,28 @@ impl FrmRtsp {
         ui.request_repaint();
     }
 
+    // Passa o tamanho do vídeo para a pintura: as zonas não dependem de a detecção ter rodado
+    pub(super) fn medir_video(&self) {
+        if let Some(tamanho) = quadros::tamanho()
+            && let Ok(mut s) = self.data.sobreposicao.lock()
+        {
+            (s.largura, s.altura) = tamanho;
+        }
+    }
+
     // Um clique no vídeo durante o desenho: um canto a mais (duplo: fecha a zona)
     pub(super) fn clique_na_zona(&mut self, ui: &mut Ui, x: f32, y: f32, duplo: bool) {
+        self.medir_video();
         let (largura, altura, desenhando) = match self.data.sobreposicao.lock() {
             Ok(s) => (s.largura, s.altura, s.desenhando.is_some()),
             Err(_) => return,
         };
         if !desenhando {
+            return;
+        }
+        if largura == 0 {
+            self.lblZonasDica
+                .set_text(ui, "O vídeo ainda não mostrou imagem: espere ela aparecer e clique de novo.");
             return;
         }
         let rect = RectF::new(0.0, 0.0, self.vidCamera.width(ui) as f32, self.vidCamera.height(ui) as f32);
@@ -418,6 +436,7 @@ impl FrmRtsp {
             self.data.pedidos += 1;
             let pedido = self.data.pedidos;
             self.data.apagar_zonas_pendente = pedido;
+            self.data.apagar_desde = Some(std::time::Instant::now());
             self.btnApagarZonas.set_text(ui, "Confirmar");
             let dono = self.form.id();
             // Sem o segundo clique em 5 s, desiste (o botão volta a ser Apagar)
@@ -437,6 +456,9 @@ impl FrmRtsp {
                     crate::compartilhado::texto::plural(n, "zona", "zonas")
                 ),
             );
+            return;
+        }
+        if cedo_demais(self.data.apagar_desde) {
             return;
         }
         self.desistir_de_apagar_zonas(ui);
@@ -522,6 +544,7 @@ impl FrmRtsp {
             self.data.pedidos += 1;
             let pedido = self.data.pedidos;
             self.data.apagar_alertas_pendente = pedido;
+            self.data.apagar_desde = Some(std::time::Instant::now());
             self.btnApagarAlertas.set_text(ui, "Confirmar");
             let dono = self.form.id();
             ui.set_timeout(PRAZO_CONFIRMAR_MS, move |ui| {
@@ -540,6 +563,9 @@ impl FrmRtsp {
                     crate::compartilhado::texto::plural(self.data.eventos.len(), "alerta", "alertas")
                 ),
             );
+            return;
+        }
+        if cedo_demais(self.data.apagar_desde) {
             return;
         }
         self.data.apagar_alertas_pendente = 0;

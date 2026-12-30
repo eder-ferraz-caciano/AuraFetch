@@ -18,9 +18,17 @@ static ULTIMO: Mutex<Option<(u64, Frame)>> = Mutex::new(None);
 /// O contador dos quadros: nunca volta, nem quando o vídeo troca (quem leu o quadro 220 do
 /// vídeo anterior e pede "depois do 220" tem de receber o primeiro do vídeo novo).
 static CONTADOR: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// O tamanho do vídeo aberto (largura nos 32 bits de cima; 0: ainda sem imagem).
+static TAMANHO: AtomicU64 = AtomicU64::new(0);
 // #endregion
 
 // #region Leitura
+// A largura e a altura do vídeo aberto; None sem imagem
+pub fn tamanho() -> Option<(u32, u32)> {
+    let t = TAMANHO.load(Ordering::SeqCst);
+    (t != 0).then_some(((t >> 32) as u32, t as u32))
+}
+
 /// Um quadro em RGBA, pronto para a foto ou para a detecção.
 #[derive(Clone)]
 pub struct Quadro {
@@ -60,6 +68,7 @@ pub fn esquecer() {
     if let Ok(mut guarda) = ULTIMO.lock() {
         *guarda = None;
     }
+    TAMANHO.store(0, Ordering::SeqCst);
 }
 
 // Guarda um quadro (a torneira chama; público para os testes)
@@ -103,16 +112,20 @@ impl VideoDecoderFactory for Torneira {
         while ABERTOS.load(Ordering::SeqCst) > 0 && Instant::now() < limite && !cancelado() {
             std::thread::sleep(Duration::from_millis(10));
         }
+        // Daqui em diante, falhar também é "abrir": com um erro, o Aylis tentaria o decodificador
+        // dele, que abre outra sessão na câmera e espera a imagem para sempre
         if cancelado() {
-            return Err("cancelado".into());
+            return Ok(Box::new(Fechado("cancelado".into())));
         }
         let aberto = Aberto::novo();
         esquecer();
-        let interno = VideoRtsp::abrir(&endereco_da_fonte(source), Box::new(cancelado))?;
-        Ok(Box::new(Embrulho {
-            interno,
-            _aberto: aberto,
-        }))
+        match VideoRtsp::abrir(&endereco_da_fonte(source), Box::new(cancelado)) {
+            Ok(interno) => Ok(Box::new(Embrulho {
+                interno,
+                _aberto: aberto,
+            })),
+            Err(erro) => Ok(Box::new(Fechado(erro))),
+        }
     }
 }
 
@@ -156,6 +169,22 @@ pub fn abertos() -> usize {
     ABERTOS.load(Ordering::SeqCst)
 }
 
+/// Um vídeo que não abriu: termina na hora, com o motivo.
+struct Fechado(String);
+
+impl VideoDecoder for Fechado {
+    fn info(&self) -> VideoInfo {
+        VideoInfo::default()
+    }
+    fn seek(&mut self, _segundos: f64) {}
+    fn next_frame(&mut self) -> Option<Frame> {
+        None
+    }
+    fn error(&self) -> Option<String> {
+        Some(self.0.clone())
+    }
+}
+
 /// O decodificador do RTSP, guardando cada quadro na saída. O `interno` é solto antes da conta.
 struct Embrulho {
     interno: VideoRtsp,
@@ -171,6 +200,11 @@ impl VideoDecoder for Embrulho {
     }
     fn next_frame(&mut self) -> Option<Frame> {
         let frame = self.interno.next_frame()?;
+        let info = self.interno.info();
+        TAMANHO.store(
+            (u64::from(info.width) << 32) | u64::from(info.height),
+            Ordering::SeqCst,
+        );
         guardar(&frame);
         Some(frame)
     }

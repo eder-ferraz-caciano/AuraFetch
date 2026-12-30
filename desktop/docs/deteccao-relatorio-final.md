@@ -26,7 +26,7 @@ Branch `feat/deteccao-objetos`, commits locais (sem push) de `c902aff` a `2b3954
   - a mesma foto na lente de baixo da câmera dupla, na posição certa do quadro.
 - Testes de unidade de pré e pós-processamento, lentes, hash, trabalhador (descarte sob carga,
   FPS máximo, análise em curso descartada no recomeço) e contagem de quadros que não volta.
-- Suíte completa: **261 testes, 0 falhas**, com e sem `--features qa`, rodada com `--no-fail-fast`.
+- Suíte completa: **295 testes, 0 falhas**, com e sem `--features qa`, rodada com `--no-fail-fast`.
   `aylis-tool check`: 0 erros. Build: 0 avisos.
 
 ## Desempenho (CPU de 12 núcleos, 4 threads de inferência)

@@ -601,7 +601,11 @@ fn repassar(video: Video, player: Arc<Mutex<TcpStream>>, canais: (u8, u8)) {
                     eprintln!("aurafetch[ponte] primeiro quadro da câmera repassado ao player");
                 }
                 if escrever(&player, &saida).is_err() {
-                    let _ = camera.shutdown(Shutdown::Both);
+                    // O player saiu. A conexão da câmera fica: quem a fecha é a sessão, com o
+                    // TEARDOWN. Soltar o player acorda quem atende, que solta a sessão
+                    if let Ok(p) = player.lock() {
+                        let _ = p.shutdown(Shutdown::Both);
+                    }
                     return;
                 }
             }

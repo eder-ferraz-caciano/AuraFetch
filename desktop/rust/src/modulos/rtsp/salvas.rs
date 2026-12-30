@@ -1,7 +1,7 @@
 //! A lista de câmeras salvas: guardada sem a senha (o app antigo guardava a URL inteira
 //! no localStorage, com a senha em texto puro).
 
-use super::endereco::{esconder, ler};
+use super::endereco::{esconder, esconder_url, ler};
 
 // #region Lista
 /// Quantas câmeras a lista guarda.
@@ -14,7 +14,7 @@ pub fn ler_lista(texto: &str) -> Vec<String> {
         .map(str::trim)
         .filter(|l| ler(l).is_ok())
         // Uma lista antiga pode ter a senha escrita no caminho
-        .map(esconder)
+        .map(esconder_url)
         .collect()
 }
 

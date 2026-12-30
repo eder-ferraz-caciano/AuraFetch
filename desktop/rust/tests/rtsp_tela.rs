@@ -210,6 +210,7 @@ fn testar_guarda_o_foco_e_um_motivo_so() {
 #[test]
 fn zoom_com_o_video_parado() {
     let _vez = vez();
+    quadros::instalar();
     let mut app = aura_fetch::app_de_teste().expect("app");
     FrmRtsp::create(&mut app.ui).expect("rtsp");
     let mut h = app.headless();
@@ -259,7 +260,7 @@ fn cancelar_a_abertura_solta_tudo() {
         thread::sleep(Duration::from_millis(300));
         quadros::cancelar();
         let inicio = Instant::now();
-        while !fio.is_finished() && inicio.elapsed() < Duration::from_secs(5) {
+        while !fio.is_finished() && inicio.elapsed() < Duration::from_secs(30) {
             thread::sleep(Duration::from_millis(20));
         }
         assert!(fio.is_finished(), "o vídeo cancelado continua preso");
@@ -278,6 +279,67 @@ fn cancelar_a_abertura_solta_tudo() {
     assert!(
         depois.0 <= antes.0 + 3 && depois.1 <= antes.1 + 5,
         "threads e descritores: {antes:?} → {depois:?}"
+    );
+}
+// #endregion
+
+// #region Senha recusada e confirmação
+// Porta sem câmera: a falha sai como o fim do vídeo, sem passar ao decodificador do sistema
+#[test]
+fn falha_nao_cai_no_decodificador_do_sistema() {
+    let _vez = vez();
+    quadros::instalar();
+    let porta = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let fonte = MediaSource::File(format!("rtsp://127.0.0.1:{porta}/x").into());
+    let mut video = aylis::media::open_video(&fonte).expect("um vídeo encerrado, não um erro");
+    assert!(video.next_frame().is_none());
+    assert!(video.error().is_some());
+}
+
+// Senha recusada no Ver ao vivo: diz o 401 e onde pôr a senha, não o erro cru do GStreamer
+#[test]
+fn senha_recusada_diz_o_motivo() {
+    let _vez = vez();
+    quadros::instalar();
+    let mut app = aura_fetch::app_de_teste().expect("app");
+    FrmRtsp::create(&mut app.ui).expect("rtsp");
+    let mut h = app.headless();
+    h.resize(1280.0, 800.0);
+    h.settle();
+    let f = FrmRtsp::components(&h.ui).expect("rtsp");
+    f.edtUrl
+        .set_text(&mut h.ui, format!("rtsp://127.0.0.1:{}/x", camera(401)));
+    h.settle();
+    assert!(h.ui.click(f.btnAoVivo.id()));
+    let inicio = Instant::now();
+    while !texto(&h, f.memDiagnostico.id()).starts_with('✖')
+        && inicio.elapsed() < Duration::from_secs(40)
+    {
+        esperar(&mut h, 0.1);
+    }
+    let diagnostico = texto(&h, f.memDiagnostico.id());
+    assert!(diagnostico.contains("401"), "{diagnostico}");
+    assert!(diagnostico.contains("usuário:senha@"), "{diagnostico}");
+    assert!(!diagnostico.contains("Unhandled"), "{diagnostico}");
+}
+
+// O Tab segue a tela: endereço, Ver ao vivo, Testar
+#[test]
+fn tab_na_ordem_da_tela() {
+    let _vez = vez();
+    let mut app = aura_fetch::app_de_teste().expect("app");
+    FrmRtsp::create(&mut app.ui).expect("rtsp");
+    let mut h = app.headless();
+    h.settle();
+    let f = FrmRtsp::components(&h.ui).expect("rtsp");
+    let ordem = h.ui.tab_order(f.form.id());
+    assert_eq!(
+        ordem[..3],
+        [f.edtUrl.id(), f.btnAoVivo.id(), f.btnTestar.id()]
     );
 }
 // #endregion

@@ -137,54 +137,194 @@ impl Endereco {
 /// O que fica no lugar de uma senha escondida.
 pub const ESCONDIDA: &str = "***";
 
-/// Os nomes que levam senha no caminho ou na query de algumas câmeras.
+/// Os nomes que levam senha no caminho ou na query de algumas câmeras (o fim do nome).
 const NOMES_DE_SENHA: &[&str] = &[
-    "password", "passwd", "passw", "pass", "pwd", "psw", "senha", "token", "secret", "auth", "key",
+    "password",
+    "passwd",
+    "passw",
+    "pass",
+    "pas",
+    "pwd",
+    "pswd",
+    "psw",
+    "pw",
+    "senha",
+    "clave",
+    "token",
+    "secret",
+    "auth",
+    "key",
+    "session",
+    "sig",
+    "signature",
 ];
 
-// Troca por *** as senhas escritas no caminho ou na query (?password=…, /user=admin_password=…)
+/// Os nomes que se sabe não levarem senha: o valor deles fica à vista.
+const NOMES_INOFENSIVOS: &[&str] = &[
+    "user",
+    "usr",
+    "username",
+    "usuario",
+    "login",
+    "loginuse",
+    "channel",
+    "ch",
+    "chn",
+    "canal",
+    "stream",
+    "streamid",
+    "streamtype",
+    "subtype",
+    "type",
+    "unicast",
+    "multicast",
+    "proto",
+    "protocol",
+    "profile",
+    "codec",
+    "videocodec",
+    "audiocodec",
+    "audio",
+    "video",
+    "resolution",
+    "res",
+    "fps",
+    "framerate",
+    "bitrate",
+    "compression",
+    "camera",
+    "cam",
+    "id",
+    "trackid",
+    "track",
+    "transportmode",
+    "starttime",
+    "endtime",
+    "linkmode",
+    "inst",
+    "quality",
+    "size",
+    "format",
+    "mode",
+    "tcp",
+    "source",
+    "name",
+    "index",
+    "idx",
+    "overview",
+    "line",
+];
+
+// Troca por *** as senhas escritas no caminho ou na query (?password=…, /user=admin_password=…,
+// /admin:senha/ch1). Na dúvida esconde: um parâmetro desconhecido só aparece se o valor for um
+// número curto
 pub fn esconder(caminho: &str) -> String {
-    let minusculo = caminho.to_ascii_lowercase();
-    let query = caminho.find('?').unwrap_or(caminho.len());
+    let (antes, query) = match caminho.find('?') {
+        Some(p) => caminho.split_at(p),
+        None => (caminho, ""),
+    };
+    let segmentos: Vec<&str> = antes.split('/').collect();
+    let mut fora = Vec::new();
+    for (i, segmento) in segmentos.iter().enumerate() {
+        // /admin/senha/ch1
+        let depois_do_usuario =
+            i > 0 && segmentos[i - 1].eq_ignore_ascii_case("admin") && i + 1 < segmentos.len();
+        fora.push(if segmento.is_empty() {
+            String::new()
+        } else if depois_do_usuario {
+            ESCONDIDA.into()
+        } else if segmento.contains('=') || tem_igual_codificado(segmento) {
+            esconder_parametros(segmento)
+        } else if let Some((usuario, senha)) = segmento.split_once(':') {
+            let senha = if senha.is_empty() { "" } else { ESCONDIDA };
+            format!("{usuario}:{senha}")
+        } else {
+            segmento.to_string()
+        });
+    }
+    fora.join("/") + &esconder_parametros(query)
+}
+
+// O endereço inteiro (sem a senha das credenciais) com as senhas do caminho escondidas
+pub fn esconder_url(url: &str) -> String {
+    let inicio = url.find("://").map_or(0, |p| p + 3);
+    match url[inicio..].find('/') {
+        Some(p) => {
+            let (servidor, caminho) = url.split_at(inicio + p);
+            format!("{servidor}{}", esconder(caminho))
+        }
+        None => url.to_string(),
+    }
+}
+
+// Esconde os valores de "nome=valor" separados por & ; ou _
+fn esconder_parametros(texto: &str) -> String {
     let mut fora = String::new();
     let mut i = 0;
-    while let Some(igual) = minusculo[i..].find('=').map(|p| p + i) {
-        let nome = minusculo[i..igual]
-            .rsplit(|c: char| !c.is_ascii_alphanumeric())
+    while let Some(igual) = texto[i..].find('=').map(|p| p + i) {
+        let nome = decodificar(&texto[i..igual]).to_lowercase();
+        let nome = nome
+            .rsplit(|c: char| !c.is_alphanumeric())
             .next()
             .unwrap_or_default();
-        fora.push_str(&caminho[i..=igual]);
+        fora.push_str(&texto[i..=igual]);
         i = igual + 1;
-        if NOMES_DE_SENHA.iter().any(|n| nome.ends_with(n)) {
-            let fim = fim_do_valor(&minusculo[i..], i < query);
-            if fim > 0 {
-                fora.push_str(ESCONDIDA);
-            }
-            i += fim;
-        }
+        let fim = i + fim_do_valor(&texto[i..]);
+        let valor = &texto[i..fim];
+        fora.push_str(if valor.is_empty() || pode_mostrar(nome, valor) {
+            valor
+        } else {
+            ESCONDIDA
+        });
+        i = fim;
     }
-    fora.push_str(&caminho[i..]);
-    fora
+    let resto = &texto[i..];
+    // Um "=" codificado, sem nenhum de verdade: %70wd%3Dsenha
+    match resto.to_ascii_lowercase().find("%3d") {
+        Some(p) => fora + &resto[..p + 3] + ESCONDIDA,
+        None => fora + resto,
+    }
+}
+
+// O valor deste parâmetro pode aparecer na tela e ir para o disco?
+fn pode_mostrar(nome: &str, valor: &str) -> bool {
+    if NOMES_DE_SENHA.iter().any(|n| nome.ends_with(n)) || tem_igual_codificado(valor) {
+        return false;
+    }
+    NOMES_INOFENSIVOS.contains(&nome)
+        || (nome != "p" && valor.len() <= 3 && valor.bytes().all(|b| b.is_ascii_digit()))
+}
+
+// Há um "=" escrito como %3D (outro parâmetro dentro do valor)?
+fn tem_igual_codificado(texto: &str) -> bool {
+    texto.to_ascii_lowercase().contains("%3d")
 }
 
 // O caminho ainda tem o *** de uma senha escondida (a câmera salva sem ela)
 pub fn falta_senha(caminho: &str) -> bool {
-    caminho.contains(&format!("={ESCONDIDA}"))
+    ["=", ":", "/", "%3D", "%3d"]
+        .iter()
+        .any(|antes| caminho.contains(&format!("{antes}{ESCONDIDA}")))
 }
 
-// Onde termina o valor de um parâmetro: em & ou ;, antes de "_nome=", ou (fora da query) em / e ?
-fn fim_do_valor(resto: &str, no_caminho: bool) -> usize {
+// Onde termina o valor de um parâmetro: no & ; ou _ que começa outro "nome=". Um & ou # solto
+// é parte do valor (uma senha com & escrito cru)
+fn fim_do_valor(resto: &str) -> usize {
     resto
         .char_indices()
-        .find(|&(p, c)| match c {
-            '&' | ';' | '#' => true,
-            '/' | '?' => no_caminho,
-            '_' => {
-                let depois = &resto[p + 1..];
-                let nome = depois.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
-                nome.len() < depois.len() && nome.starts_with('=')
+        .find(|&(p, c)| {
+            let depois = &resto[p + c.len_utf8()..];
+            let ate = |fim: &[char]| depois.find(fim).filter(|&f| f > 0);
+            match c {
+                '&' | ';' => {
+                    ate(&['=', '&', ';', '#']).is_some_and(|f| depois[f..].starts_with('='))
+                }
+                '_' => {
+                    let nome = depois.trim_start_matches(|c: char| c.is_ascii_alphanumeric());
+                    nome.len() < depois.len() && nome.starts_with('=')
+                }
+                _ => false,
             }
-            _ => false,
         })
         .map_or(resto.len(), |(p, _)| p)
 }
@@ -205,9 +345,8 @@ fn separar_porta(servidor: &str) -> Result<(&str, u16), String> {
         }
     };
     let porta = match porta {
-        Some(p) => p.parse::<u16>().map_err(|_| {
+        Some(p) => p.parse::<u16>().ok().filter(|p| *p > 0).ok_or_else(|| {
             // Não repete o que veio: antes do "@" digitado, a "porta" é a senha
-            let _ = p;
             String::from("Porta inválida: use um número de 1 a 65535 depois do host. Digitando usuário:senha, falta o @ e o host.")
         })?,
         None => PORTA_PADRAO,
@@ -289,6 +428,7 @@ mod testes {
         assert!(ler("rtsp://host/a b").is_err());
         assert!(ler("http://host/").is_err());
         assert!(ler("rtsp://host:99999/").is_err());
+        assert!(ler("rtsp://host:0/").is_err());
     }
 
     // Senha no caminho ou na query: escondida; o resto fica como está
@@ -307,9 +447,44 @@ mod testes {
             ("/onvif1", "/onvif1"),
             ("/live?canal=1&senha=", "/live?canal=1&senha="),
             ("/ç?password=çé&é=1", "/ç?password=***&é=1"),
+            ("/x?user=admin&pw=S3g", "/x?user=admin&pw=***"),
+            (
+                "/x?loginuse=admin&loginpas=S3g",
+                "/x?loginuse=admin&loginpas=***",
+            ),
+            ("/x?p=123", "/x?p=***"),
+            ("/admin:S3g/ch1", "/admin:***/ch1"),
+            ("/admin/S3g/ch1", "/admin/***/ch1"),
+            ("/admin/ch1", "/admin/ch1"),
+            // Um & ou # cru dentro da senha
+            ("/x?pwd=SEG&R3DO", "/x?pwd=***"),
+            ("/x?pwd=SEG#R3DO&ch=2", "/x?pwd=***&ch=2"),
+            // Nome ou sinal de igual codificado
+            ("/x?pass%77ord=S3g", "/x?pass%77ord=***"),
+            ("/x?user=a%26pwd%3DS3g", "/x?user=***"),
+            ("/x%26pwd%3DS3g", "/x%26pwd%3D***"),
+            // Desconhecido: só um número curto aparece
+            ("/x?abc=S3g&n=2", "/x?abc=***&n=2"),
+            (
+                "/h264?ch=1&subtype=0&profile=Profile_1",
+                "/h264?ch=1&subtype=0&profile=Profile_1",
+            ),
+            (
+                "/Streaming/Channels/101?transportmode=unicast",
+                "/Streaming/Channels/101?transportmode=unicast",
+            ),
+            ("/cam/realmonitor", "/cam/realmonitor"),
         ] {
             assert_eq!(esconder(de), para);
+            // Esconder de novo não muda nada (a chave da lista e das zonas)
+            assert_eq!(esconder(para), para);
+            assert_eq!(falta_senha(para), para.contains(ESCONDIDA), "{para}");
         }
+        assert_eq!(
+            esconder_url("rtsp://a@h:554/x?pw=S3g"),
+            "rtsp://a@h:554/x?pw=***"
+        );
+        assert_eq!(esconder_url("rtsp://[::1]:554"), "rtsp://[::1]:554");
         let e = ler("rtsp://a:b@h/?pwd=S3g").unwrap();
         assert!(!e.legivel().contains("S3g"));
     }
