@@ -396,7 +396,7 @@ impl FrmHttp {
                 &crate::compartilhado::rede::erro_pt(&e.to_string()),
             );
         }
-        match abrir_no_sistema(&caminho) {
+        match crate::compartilhado::arquivo::abrir_no_sistema(&caminho) {
             Ok(()) => self.log(ui, &format!("Aberto em {}", caminho.display())),
             Err(e) => crate::compartilhado::avisos::erro(ui, "Não abriu a resposta", &e),
         }
@@ -426,32 +426,4 @@ fn gravar_privado(caminho: &std::path::Path, corpo: &[u8]) -> std::io::Result<()
     std::io::Write::write_all(&mut opcoes.open(caminho)?, corpo)
 }
 
-// Abre o arquivo no programa padrão, sem shell (o caminho vai como argumento separado)
-fn abrir_no_sistema(caminho: &std::path::Path) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    let mut comando = {
-        let mut c = std::process::Command::new("explorer");
-        c.arg(caminho);
-        c
-    };
-    #[cfg(target_os = "macos")]
-    let mut comando = {
-        let mut c = std::process::Command::new("open");
-        c.arg(caminho);
-        c
-    };
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-    let mut comando = {
-        let mut c = std::process::Command::new("xdg-open");
-        c.arg(caminho);
-        c
-    };
-    comando
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("Não achou um programa para abrir o arquivo: {e}"))
-}
 // #endregion

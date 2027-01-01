@@ -2,6 +2,8 @@
 
 pub mod armazenamento_local;
 pub mod arquivo;
+#[cfg(any(unix, windows))]
+pub mod biblioteca;
 pub mod arquivos;
 /// Dobra de homóglifos e invisíveis para comparar nomes.
 pub mod confusos;

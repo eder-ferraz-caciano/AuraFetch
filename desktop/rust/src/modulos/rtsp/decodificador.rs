@@ -13,12 +13,6 @@ pub fn explicar(erro: &str) -> Option<String> {
 // A explicação para o sistema dado (separada para testar os dois)
 fn explicar_em(erro: &str, windows: bool) -> Option<String> {
     let e = erro.to_lowercase();
-    // O player do Windows é o Media Foundation: não há pacote do Fedora para instalar
-    if windows {
-        return e.contains("não suportado pelo sistema").then(|| {
-            "O Windows não conseguiu abrir o vídeo ao vivo desta câmera (RTSP).\nTente Foto ou Ver MJPEG, se a câmera tiver HTTP.".into()
-        });
-    }
     let codec = if e.contains("h265") || e.contains("h.265") || e.contains("hevc") {
         "H.265"
     } else if e.contains("h264") || e.contains("h.264") {
@@ -26,6 +20,22 @@ fn explicar_em(erro: &str, windows: bool) -> Option<String> {
     } else {
         "do vídeo"
     };
+    // No Windows não há pacote do Fedora: o instalador oficial do GStreamer traz tudo
+    if windows {
+        if e.contains("gstreamer não instalado") || e.contains("gstreamer: falta") {
+            return Some(
+                "O GStreamer não está instalado, e é ele que mostra o vídeo das câmeras.\nInstale o pacote \"runtime\" MSVC de 64 bits, completo, de gstreamer.freedesktop.org/download e abra o AuraFetch de novo.".into(),
+            );
+        }
+        if e.contains("missing a plug-in") || e.contains("no decoder available") || e.contains("missing plugin") || e.contains("no suitable plugins") {
+            return Some(format!(
+                "Falta o decodificador {codec} no GStreamer.\nRode o instalador do GStreamer de novo e escolha a instalação completa."
+            ));
+        }
+        return e.contains("não suportado pelo sistema").then(|| {
+            "O Windows não conseguiu abrir o vídeo ao vivo desta câmera (RTSP).\nTente Foto ou Ver MJPEG, se a câmera tiver HTTP.".into()
+        });
+    }
     if e.contains("gstreamer não instalado") || e.contains("gstreamer: falta") {
         return Some(format!(
             "O GStreamer não está instalado, e é ele que mostra o vídeo das câmeras.\nInstale com:\n  sudo dnf install {PACOTES}\ne abra o AuraFetch de novo."
@@ -54,6 +64,10 @@ mod testes {
         let m = explicar_em("Formato não suportado pelo sistema", true).unwrap();
         assert!(m.contains("Windows") && !m.contains("dnf"), "{m}");
         assert_eq!(explicar_em("conexão recusada", true), None);
+        let m = explicar_em("GStreamer não instalado (gstreamer-1.0-0.dll)", true).unwrap();
+        assert!(m.contains("gstreamer.freedesktop.org") && !m.contains("dnf"), "{m}");
+        let m = explicar_em("No decoder available for type 'video/x-h265'", true).unwrap();
+        assert!(m.contains("H.265") && !m.contains("dnf"), "{m}");
     }
 
     // As mensagens do GStreamer sem decodificador viram o que instalar

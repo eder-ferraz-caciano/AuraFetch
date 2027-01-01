@@ -36,6 +36,7 @@ fn rpm_pede_o_gstreamer() {
         "Requires:       gstreamer1-plugins-base",
         "Requires:       gstreamer1-plugins-good",
         "Recommends:     gstreamer1-plugin-libav",
+        "Recommends:     onnxruntime",
         "%{_bindir}/aurafetch",
         "%{_datadir}/applications/aurafetch.desktop",
         "%{_datadir}/icons/hicolor/256x256/apps/aurafetch.png",

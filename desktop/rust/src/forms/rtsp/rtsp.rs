@@ -6,6 +6,7 @@ use aylis::prelude::handles::Handle;
 use aylis::prelude::*;
 
 use crate::compartilhado::estados::{self, Estado};
+use crate::compartilhado::teclas;
 
 use crate::generated::{Button, FrmRtsp};
 use crate::modulos::rtsp::endereco::{self, Endereco};
@@ -14,9 +15,14 @@ use crate::modulos::rtsp::ponte::Ponte;
 use crate::modulos::rtsp::ptz::{self, Capacidade};
 use crate::modulos::rtsp::{chaveiro, http, salvas, sonda, vigia, zoom};
 
-/// Altura do painel de PTZ com as setas, e só com a frase e a porta (sem ONVIF).
-const ALTURA_PTZ: f64 = 338.0;
-const ALTURA_PTZ_SEM_SETAS: f64 = 170.0;
+#[path = "sobreposicao.rs"]
+mod sobreposicao;
+#[path = "tela_deteccao.rs"]
+mod tela_deteccao;
+
+
+/// Segundos sem quadro novo (com o vídeo já confirmado) para tratar a imagem como parada.
+const QUADRO_PARADO_SEGUNDOS: f32 = 10.0;
 
 // #region Estado
 /// As câmeras salvas e se o vídeo está aberto.
@@ -33,6 +39,27 @@ pub struct Data {
     foto: Vec<u8>,
     /// A câmera salva esperando o segundo clique (Confirmar) do Remover.
     remover_pendente: Option<String>,
+    /// O número do pedido de remover, para o prazo não desfazer um novo.
+    remover_pedido: u64,
+    /// Quando o Remover pediu a confirmação: um duplo clique não confirma.
+    remover_desde: Option<std::time::Instant>,
+    /// Quando um Apagar (zonas ou alertas) pediu a confirmação: um duplo clique não confirma.
+    pub(super) apagar_desde: Option<std::time::Instant>,
+    /// O endereço de antes de trocar a qualidade: se a nova não abrir, o vídeo volta para ele.
+    qualidade_anterior: Option<String>,
+    /// O aviso que acompanha o próximo "✔ Ao vivo" (a qualidade que não existe).
+    aviso_ao_vivo: Option<String>,
+    /// O item do combo que o código pôs (o change dele não é escolha do usuário).
+    combo_indice: i64,
+    /// A câmera do vídeo aberto (ou abrindo): o campo pode já ter outro endereço.
+    no_ar: Option<Endereco>,
+    /// A contagem de quadros no último tique do vigia e desde quando ela não muda.
+    quadros_vistos: (u64, Option<std::time::Instant>),
+    /// O primeiro clique em Apagar (zonas) ou Apagar tudo (alertas): o segundo confirma em
+    /// até 5 s. O número identifica o pedido (0: nenhum), para o prazo não desfazer um novo.
+    pub(super) apagar_zonas_pendente: u64,
+    pub(super) apagar_alertas_pendente: u64,
+    pub(super) pedidos: u64,
     /// O PTZ que a câmera mostrou (setas só com ONVIF).
     ptz: Capacidade,
     /// O host cujo PTZ já foi conferido (não confere de novo a cada Ver ao vivo).
@@ -54,6 +81,27 @@ pub struct Data {
     seta_apertada: Option<ComponentId>,
     /// A fase do Ver ao vivo à vista (conectando, abrindo): o tempo corre na tela.
     fase: Option<Fase>,
+    /// O desenho por cima do vídeo (caixas e zonas), lido pela pintura do player.
+    sobreposicao: std::sync::Arc<std::sync::Mutex<sobreposicao::Sobreposicao>>,
+    /// A detecção rodando (None: desligada).
+    deteccao: Option<crate::modulos::deteccao::trabalhador::Trabalhador>,
+    /// Cada liga/desliga é uma geração: o modelo que termina de abrir depois não vale.
+    geracao_deteccao: u64,
+    /// O modelo está abrindo em segundo plano.
+    abrindo_modelo: bool,
+    /// O modelo já aberto de uma vez anterior (desligar guarda; ligar reaproveita).
+    pub(super) motor_guardado: Option<Box<dyn crate::modulos::deteccao::motor::Inferir>>,
+    /// O último quadro cujas caixas já passaram pelo vigia dos alertas.
+    ultimo_analisado: u64,
+    /// Quando o status da detecção foi escrito e quantos quadros tinham sido pulados até
+    /// ali: o status sai uma vez por segundo, com os pulados por segundo.
+    status_escrito: Option<(std::time::Instant, u64)>,
+    vigia_alertas: crate::modulos::deteccao::alertas::Vigia,
+    /// O relógio dos alertas (o intervalo entre avisos da mesma zona).
+    relogio: Relogio,
+    cpu: Option<crate::modulos::deteccao::cpu::Medidor>,
+    /// O histórico mostrado na lista (o mais novo primeiro).
+    eventos: Vec<crate::modulos::deteccao::eventos::Evento>,
 }
 
 /// Uma fase do Ver ao vivo com o relógio: o texto base, desde quando e o prazo (se houver).
@@ -81,9 +129,28 @@ impl Vez {
     }
 }
 
+/// Um `Instant` com padrão (o `Data` é `Default`).
+pub struct Relogio(std::time::Instant);
+
+impl Default for Relogio {
+    // Começa a contar agora
+    fn default() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+
+impl Relogio {
+    // O tempo desde o começo
+    fn elapsed(&self) -> std::time::Duration {
+        self.0.elapsed()
+    }
+}
+
 const CHAVE_SALVAS: &str = "salvas";
 /// O prazo (s) da primeira imagem; é o intervalo do tmrAoVivo.
 const PRAZO_PRIMEIRA_IMAGEM: u64 = 15;
+/// O Confirmar (do Remover e do Apagar) só vale depois deste tempo.
+const CONFIRMAR_DEPOIS_MS: u128 = 500;
 /// Quantas vezes o vigia reconecta um vídeo que parou antes de desistir.
 const RECONEXOES: u32 = 3;
 // #endregion
@@ -100,8 +167,14 @@ impl FrmRtsp {
     ) -> Result<(), String> {
         let texto = self.stoCameras.read(ui, CHAVE_SALVAS, "")?;
         self.data.salvas = salvas::ler_lista(&texto);
+        self.data.combo_indice = -1;
+        if texto.lines().any(|l| l != endereco::esconder_url(l)) {
+            // A lista de uma versão antiga tinha a senha no caminho: regrava sem ela
+            self.gravar_salvas(ui)?;
+        }
         self.atualizar_salvas(ui);
         self.enquadrar(ui);
+        self.preparar_deteccao(ui);
         Ok(())
     }
 
@@ -123,17 +196,19 @@ impl FrmRtsp {
                 crate::compartilhado::texto::valor(&e.host),
                 e.porta,
                 crate::compartilhado::texto::valor(vazio(&e.usuario)),
-                crate::compartilhado::texto::valor(&e.caminho)
+                crate::compartilhado::texto::valor(&endereco::esconder(&e.caminho))
             ),
-            // Campo vazio: o combo de salvas desmarca, para escolher a mesma câmera de novo
-            // disparar o change e preencher o campo
-            Err(_) if value.trim().is_empty() => {
-                self.cmbSalvas.set_item_index(ui, -1);
-                String::new()
-            }
+            Err(_) if value.trim().is_empty() => String::new(),
             Err(erro) => erro,
         };
         self.memDiagnostico.set_text(ui, format!("{aviso}{texto}"));
+        // A lista acompanha o campo (nenhuma marcada quando o endereço não é de uma salva)
+        self.marcar_salva(ui);
+        // A qualidade acompanha o endereço; as zonas são as desta câmera
+        if let Some(leve) = tela_deteccao::qualidade_do_endereco(&value) {
+            self.cmbQualidade.set_item_index(ui, i64::from(leve));
+        }
+        self.carregar_zonas(ui);
     }
 
     // Enter no endereço: Testar
@@ -143,7 +218,7 @@ impl FrmRtsp {
         _sender: crate::generated::Edit,
         value: aylis::prelude::KeyEvent,
     ) {
-        crate::compartilhado::teclas::enter_clica(ui, &value, self.btnTestar.id());
+        teclas::enter_clica(ui, &value, self.btnTestar.id());
     }
     // #endregion
 
@@ -155,9 +230,11 @@ impl FrmRtsp {
         };
         self.memDiagnostico
             .set_text(ui, format!("Testando {}…", endereco.legivel()));
-        self.btnTestar.set_enabled(ui, false);
-        let memo = self.memDiagnostico;
-        let botao = self.btnTestar;
+        // O resultado sai no Diagnóstico: a aba dele já vem para a frente
+        self.tabLateral.set_tab_index(ui, 0);
+        let (memo, aba) = (self.memDiagnostico, self.tabLateral);
+        let (dono, botao) = (self.form.id(), self.btnTestar);
+        let foco = teclas::ocupar(ui, dono, botao.id(), memo.id());
         let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         let mascarado = endereco.legivel();
         ui.background(
@@ -170,7 +247,10 @@ impl FrmRtsp {
                     .then(|| sonda::onvif_da_camera(&endereco));
                 // 400 depois da senha: tenta o caminho sem DESCRIBE (OPTIONS → SETUP track1
                 // em TCP → PLAY), na URL do ONVIF quando ele deu uma
-                let curto = falhou.then(|| {
+                // 404: o caminho não existe, e insistir nele só daria outro motivo
+                let sem_caminho = matches!(&resultado, Ok(d) if d.codigo_describe == 404)
+                    && !onvif.as_ref().is_some_and(|(_, _, uri)| uri.is_some());
+                let curto = (falhou && !sem_caminho).then(|| {
                         let alvo = onvif
                             .as_ref()
                             .and_then(|(_, _, uri)| uri.as_deref())
@@ -186,7 +266,7 @@ impl FrmRtsp {
                 (resultado, onvif.map(|(r, t, _)| (r, t)), curto)
             },
             move |ui, (resultado, onvif, curto)| {
-                botao.set_enabled(ui, true);
+                teclas::liberar(ui, dono, botao.id(), memo.id(), foco);
                 // Outra ação depois deste Testar: o resultado dele não escreve por cima
                 if !vez.atual(minha) {
                     return;
@@ -224,6 +304,8 @@ impl FrmRtsp {
                     None => {}
                 }
                 memo.set_text(ui, texto);
+                // O resultado fica no Diagnóstico: a aba dele vem para a frente
+                aba.set_tab_index(ui, 0);
             },
         );
     }
@@ -238,11 +320,23 @@ impl FrmRtsp {
         let Some(endereco) = self.endereco_ou_aviso(ui) else {
             return Ok(());
         };
+        // Clique do usuário começa a contagem de reconexões do zero (a reconexão automática
+        // passa por aqui e grava a tentativa dela depois)
+        self.data.vigia.reconexoes = 0;
+        self.data.qualidade_anterior = None;
+        self.data.aviso_ao_vivo = None;
+        self.abrir_camera(ui, endereco);
+        Ok(())
+    }
+
+    // Conecta na câmera em segundo plano e abre o vídeo
+    fn abrir_camera(&mut self, ui: &mut Ui, endereco: Endereco) {
+        self.data.no_ar = Some(endereco.clone());
+        self.carregar_zonas(ui);
         // Antes do player, vê se a porta responde: recusada, o erro fica no diagnóstico
         let (host, porta, mascarado) = (endereco.host.clone(), endereco.porta, endereco.legivel());
         let url = endereco.completo();
         let dono = self.form.id();
-        let endereco = endereco.clone();
         // Conectando, o botão já é Parar: cancelar não espera a sonda
         self.data.conectando = true;
         self.btnAoVivo.set_text(ui, "Parar");
@@ -251,18 +345,38 @@ impl FrmRtsp {
         let geracao = self.data.geracao;
         ui.background(
             dono,
-            move || -> Result<(String, Option<Ponte>), String> {
+            move || -> Result<(String, Option<Ponte>, u16), String> {
                 crate::modulos::rede::ping::testar_porta(&host, porta)?;
                 // Firmware que recusa o DESCRIBE com senha (400): o player passa pela ponte
                 // local, que abre a câmera pulando o DESCRIBE
                 // DESCRIBE sem 2xx (400 do firmware, ou 401 sem senha): o player vai pela
                 // ponte, que abre a câmera pulando o DESCRIBE
                 match sonda::testar(&endereco) {
-                    Ok(d) if (200..300).contains(&d.codigo_describe) => Ok((url, None)),
+                    Ok(d) if (200..300).contains(&d.codigo_describe) => {
+                        // H.265: pela ponte, que emenda os quadros perdidos (tela cinza). Se
+                        // a câmera não servir por TCP, o player vai direto, como sempre
+                        if !d.midias.iter().any(|m| m.to_ascii_uppercase().starts_with("VIDEO H265")) {
+                            return Ok((url, None, d.codigo_describe));
+                        }
+                        match Ponte::iniciar_padrao(endereco.clone()) {
+                            Ok(ponte) => Ok((ponte.url.clone(), Some(ponte), d.codigo_describe)),
+                            Err(erro) => {
+                                eprintln!("aurafetch[ponte] sem a emenda do H.265 ({erro}); player direto na câmera");
+                                Ok((url, None, d.codigo_describe))
+                            }
+                        }
+                    }
+                    // O caminho não existe: a ponte não resolveria, e o player só daria o
+                    // prazo esgotado sem dizer por quê
+                    Ok(d) if d.codigo_describe == 404 => Err(format!(
+                        "A câmera respondeu 404: o caminho \"{}\" não existe nela.\nConfira o caminho (ex.: /stream1, /onvif1) ou use Testar para ver o que ela responde.",
+                        endereco::esconder(&endereco.caminho)
+                    )),
                     // Sem pré-teste: uma sessão a mais deixaria a câmera ocupada para a ponte
-                    _ => {
+                    outro => {
+                        let codigo = outro.map_or(0, |d| d.codigo_describe);
                         let ponte = Ponte::iniciar(endereco.clone())?;
-                        Ok((ponte.url.clone(), Some(ponte)))
+                        Ok((ponte.url.clone(), Some(ponte), codigo))
                     }
                 }
             },
@@ -274,11 +388,13 @@ impl FrmRtsp {
                     }
                     form.data.conectando = false;
                     match resultado {
-                        Ok((url, ponte)) => {
-                            let caminho = if ponte.is_some() {
-                                " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)"
-                            } else {
-                                ""
+                        Ok((url, ponte, codigo)) => {
+                            let com_senha = form.camera_da_tela(ui).is_ok_and(|e| !e.senha.is_empty());
+                            let caminho = match (ponte.as_ref().is_some_and(|p| p.sem_describe), com_senha) {
+                                (true, _) if codigo == 401 => " pelo caminho sem DESCRIBE (a câmera respondeu 401 no caminho padrão)",
+                                (true, true) => " pelo caminho sem DESCRIBE (o firmware recusa o DESCRIBE com senha)",
+                                (true, false) => " pelo caminho sem DESCRIBE (a câmera não aceitou o DESCRIBE)",
+                                _ => "",
                             };
                             form.comecar_fase(
                                 ui,
@@ -289,8 +405,15 @@ impl FrmRtsp {
                             form.tocar(ui, &url);
                         }
                         Err(erro) => {
+                            if form.voltar_qualidade(ui) {
+                                return;
+                            }
                             form.encerrar_fase(ui);
+                            form.data.no_ar = None;
+                            form.carregar_zonas(ui);
                             form.btnAoVivo.set_text(ui, "Ver ao vivo");
+                            // O motivo fica no Diagnóstico: a aba dele vem para a frente
+                            form.tabLateral.set_tab_index(ui, 0);
                             form.memDiagnostico
                                 .set_text(ui, format!("✖ {mascarado}\n\n{erro}"));
                             form.mostrar_video(ui, false);
@@ -299,7 +422,6 @@ impl FrmRtsp {
                 });
             },
         );
-        Ok(())
     }
 
     // A cada meio segundo: o tempo da fase (e a tentativa da ponte) no diagnóstico
@@ -314,6 +436,11 @@ impl FrmRtsp {
             self.tmrProgresso.set_enabled(ui, false);
             return;
         }
+        // A ponte já sabe que não abre: diz o motivo sem esperar o prazo
+        if let Some(erro) = self.data.ponte.as_ref().and_then(Ponte::falha) {
+            self.falha_da_ponte(ui, &erro);
+            return;
+        }
         let tentativa = crate::modulos::rtsp::ponte::TENTATIVA
             .load(std::sync::atomic::Ordering::SeqCst);
         let texto = texto_da_fase(
@@ -323,6 +450,47 @@ impl FrmRtsp {
             tentativa,
         );
         self.memDiagnostico.set_text(ui, texto);
+    }
+
+    // A ponte não abriu a câmera: fecha e mostra o motivo que ela deu
+    fn falha_da_ponte(&mut self, ui: &mut Ui, erro: &str) {
+        if self.voltar_qualidade(ui) {
+            return;
+        }
+        let falta_senha = self.camera_da_tela(ui).is_ok_and(|e| e.senha.is_empty());
+        let dica = match (erro.contains("401"), falta_senha) {
+            (true, true) => "\nEscreva o usuário e a senha no endereço: rtsp://usuário:senha@host/caminho.",
+            (true, false) => "\nConfira o usuário e a senha no endereço.",
+            _ => "",
+        };
+        self.parar_video(ui);
+        self.memDiagnostico
+            .set_text(ui, format!("✖ O vídeo não abriu.\n\n{erro}{dica}"));
+        self.tabLateral.set_tab_index(ui, 0);
+    }
+
+    // A qualidade escolhida não abriu: volta para a anterior, que funcionava
+    fn voltar_qualidade(&mut self, ui: &mut Ui) -> bool {
+        let Some(anterior) = self.data.qualidade_anterior.take() else {
+            return false;
+        };
+        let Ok(camera) = endereco::ler(&anterior) else {
+            return false;
+        };
+        // Outro endereço digitado nesse meio-tempo fica como está
+        let da_troca = |url: &str| {
+            let leve = tela_deteccao::qualidade_do_endereco(&anterior) == Some(true);
+            tela_deteccao::trocar_qualidade(url, leve).as_deref() == Some(anterior.trim_end_matches('/'))
+        };
+        if da_troca(&self.edtUrl.text(ui)) {
+            self.edtUrl.set_text(ui, anterior.clone());
+        }
+        self.parar_video(ui);
+        self.data.aviso_ao_vivo = Some(
+            "⚠ A câmera não abriu a outra qualidade: o vídeo voltou para a anterior.".into(),
+        );
+        self.abrir_camera(ui, camera);
+        true
     }
 
     // Começa uma fase com relógio (o texto base já fica no diagnóstico)
@@ -368,6 +536,18 @@ impl FrmRtsp {
         }
         let posicao = self.vidCamera.position(ui);
         let tocando = self.vidCamera.playing(ui);
+        // O relógio do player pode seguir com a imagem congelada (o QA viu 7 min assim):
+        // sem quadro novo por QUADRO_PARADO_SEGUNDOS com o vídeo já confirmado, reconecta
+        let contagem = crate::modulos::rtsp::quadros::contagem();
+        if contagem != self.data.quadros_vistos.0 {
+            self.data.quadros_vistos = (contagem, Some(std::time::Instant::now()));
+        } else if self.data.pronto
+            && self.data.quadros_vistos.1.is_some_and(|t| t.elapsed().as_secs_f32() > QUADRO_PARADO_SEGUNDOS)
+        {
+            self.data.quadros_vistos.1 = None;
+            self.reconectar(ui);
+            return;
+        }
         match self.data.vigia.observar(posicao, tocando) {
             vigia::Veredito::Esperando => {}
             vigia::Veredito::Andando => self.confirmar_ao_vivo(ui),
@@ -377,14 +557,22 @@ impl FrmRtsp {
 
     // O vídeo andou: agora sim, "✔ Ao vivo" com o caminho usado
     fn confirmar_ao_vivo(&mut self, ui: &mut Ui) {
-        self.lblDiagnostico.set_text(ui, "Diagnóstico — ao vivo");
+        self.data.qualidade_anterior = None;
+        self.medir_video();
+        self.enquadrar(ui);
+        let aviso = self.data.aviso_ao_vivo.take().map_or_else(String::new, |a| format!("{a}\n\n"));
+        self.tabDiagnostico.set_caption(ui, "Diag.");
         self.conferir_ptz(ui);
-        if let Ok(e) = self.endereco(ui) {
+        self.btnFotoVideo.set_enabled(ui, true);
+        if let Ok(e) = self.camera_da_tela(ui) {
             // Diz o caminho: o padrão (com DESCRIBE) ou a ponte local sem DESCRIBE
-            let caminho = if self.data.ponte.is_some() {
+            let caminho = if self.data.ponte.as_ref().is_some_and(|p| p.sem_describe) {
                 "\n\nCaminho: sem DESCRIBE, pela ponte local (OPTIONS → SETUP track1 em TCP → \
                  PLAY). O firmware desta câmera recusa o DESCRIBE com senha; esse caminho não \
                  precisa dela."
+            } else if self.data.ponte.is_some() {
+                "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY), pela ponte local, que emenda os \
+                 quadros H.265 perdidos."
             } else {
                 "\n\nCaminho: padrão (DESCRIBE → SETUP → PLAY)."
             };
@@ -394,7 +582,7 @@ impl FrmRtsp {
             };
             self.memDiagnostico.set_text(
                 ui,
-                format!("✔ Ao vivo: {}{caminho}{reconectado}", e.legivel()),
+                format!("{aviso}✔ Ao vivo: {}{caminho}{reconectado}", e.legivel()),
             );
         }
     }
@@ -402,6 +590,8 @@ impl FrmRtsp {
     // O player parou de andar: fecha e abre de novo (até RECONEXOES vezes) e avisa
     fn reconectar(&mut self, ui: &mut Ui) {
         let tentativa = self.data.vigia.reconexoes + 1;
+        // A câmera que estava no ar, mesmo com outro endereço já digitado no campo
+        let camera = self.camera_da_tela(ui);
         self.parar_video(ui);
         if tentativa > RECONEXOES {
             self.memDiagnostico.set_text(
@@ -414,7 +604,9 @@ impl FrmRtsp {
             ui,
             format!("↻ O vídeo parou; reconectando ({tentativa}/{RECONEXOES})…"),
         );
-        let _ = self.btnAoVivo_click(ui, self.btnAoVivo);
+        if let Ok(camera) = camera {
+            self.abrir_camera(ui, camera);
+        }
         self.data.vigia.reconexoes = tentativa;
     }
 
@@ -433,13 +625,24 @@ impl FrmRtsp {
                 );
                 return;
             }
+            if self.voltar_qualidade(ui) {
+                return;
+            }
             let tentativa = self.data.vigia.reconexoes;
+            let camera = self.camera_da_tela(ui);
             self.parar_video(ui);
             self.data.vigia.reconexoes = tentativa;
+            // Só fala de senha quando o endereço tem uma
+            let confira = if camera.is_ok_and(|e| !e.senha.is_empty()) {
+                "o caminho (ex.: /stream1) e a senha"
+            } else {
+                "o caminho (ex.: /stream1)"
+            };
             self.memDiagnostico.set_text(
                 ui,
-                "✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira o caminho (ex.: /stream1) e a senha, ou use Testar para ver o que ela responde.",
+                format!("✖ O vídeo não começou no prazo: a câmera aceitou a conexão, mas não mandou imagem.\nConfira {confira}, ou use Testar para ver o que ela responde."),
             );
+            self.tabLateral.set_tab_index(ui, 0);
         }
     }
 
@@ -450,20 +653,40 @@ impl FrmRtsp {
         _sender: crate::generated::VideoPlayer,
         value: String,
     ) {
+        // O erro atrasado de um vídeo já parado não interessa (e pararia o próximo)
+        if !self.data.ao_vivo {
+            return;
+        }
+        // A ponte sabe o motivo; o GStreamer só diria "Unhandled error"
+        if let Some(erro) = self.data.ponte.as_ref().and_then(Ponte::falha) {
+            self.falha_da_ponte(ui, &erro);
+            return;
+        }
+        if !self.data.pronto && self.voltar_qualidade(ui) {
+            return;
+        }
+        let camera = self.camera_da_tela(ui);
         self.parar_video(ui);
         // A mensagem do player pode trazer o endereço: a senha não aparece
-        let mensagem = match self.endereco(ui) {
-            Ok(e) if !e.senha.is_empty() => value
-                .replace(&e.credenciais(true), &e.credenciais(false))
-                .replace(&e.senha, "***"),
-            _ => value,
+        let mensagem = match camera {
+            Ok(e) => {
+                let mut texto = value.replace(&e.caminho, &endereco::esconder(&e.caminho));
+                if !e.senha.is_empty() {
+                    texto = texto
+                        .replace(&e.credenciais(true), &e.credenciais(false))
+                        .replace(&e.senha, "***");
+                }
+                texto
+            }
+            Err(_) => value,
         };
         // Falta de GStreamer/decodificador: diz o que instalar, com o erro cru embaixo
         let texto = match crate::modulos::rtsp::decodificador::explicar(&mensagem) {
             Some(explicacao) => format!("✖ {explicacao}\n\nDetalhe: {mensagem}"),
-            None => format!("✖ O vídeo não abriu:\n{mensagem}"),
+            None => format!("✖ O vídeo não abriu:\n{mensagem}\n\nUse Testar para ver o que a câmera responde."),
         };
         self.memDiagnostico.set_text(ui, texto);
+        self.tabLateral.set_tab_index(ui, 0);
     }
 
     // Liga e desliga o som da câmera
@@ -481,10 +704,13 @@ impl FrmRtsp {
         _sender: crate::generated::ComboBox,
         _value: String,
     ) {
-        // Trocar de câmera cancela um Remover pela metade
-        self.data.remover_pendente = None;
-        self.btnRemover.set_text(ui, "Remover");
         let indice = self.cmbSalvas.item_index(ui);
+        // Marcado pelo código para acompanhar o campo: não é uma escolha
+        if indice == self.data.combo_indice {
+            return;
+        }
+        self.data.combo_indice = indice;
+        self.desistir_de_remover(ui);
         let Some(salva) = usize::try_from(indice)
             .ok()
             .and_then(|i| self.data.salvas.get(i))
@@ -495,18 +721,30 @@ impl FrmRtsp {
         let Ok(mut endereco) = endereco::ler(&salva) else {
             return;
         };
-        let (url, aviso, lembrada) = if endereco.usuario.is_empty() {
+        let no_caminho = endereco::falta_senha(&endereco.caminho);
+        let (url, aviso, lembrada) = if endereco.usuario.is_empty() && !no_caminho {
             (salva, None, false)
         } else {
             match chaveiro::ler(&salva) {
-                Ok(Some(senha)) => {
-                    endereco.senha = senha;
+                Ok(Some(guardado)) => {
+                    // Com a senha no caminho, o chaveiro guarda o endereço inteiro
+                    let completo = if no_caminho {
+                        guardado
+                    } else {
+                        endereco.senha = guardado;
+                        endereco.completo()
+                    };
                     (
-                        endereco.completo(),
+                        completo,
                         Some("🔑 Senha lida do chaveiro do sistema.".to_string()),
                         true,
                     )
                 }
+                Ok(None) if no_caminho => (
+                    salva,
+                    Some("⚠ Digite a senha: esta câmera foi salva sem ela. Troque o *** do endereço pela senha antes de Testar ou Ver ao vivo; marque Lembrar senha e Salvar para guardá-la no chaveiro.".to_string()),
+                    false,
+                ),
                 Ok(None) => (
                     salva,
                     Some(format!(
@@ -541,18 +779,25 @@ impl FrmRtsp {
     fn btnSalvar_click_tentar(&mut self, ui: &mut Ui, _sender: Button) -> Result<(), String> {
         let url = self.edtUrl.text(ui);
         let endereco = self.endereco(ui)?;
+        let no_caminho = endereco::esconder(&endereco.caminho) != endereco.caminho;
+        let sem_senha = endereco.senha.is_empty() && !no_caminho;
+        if self.chkLembrarSenha.checked(ui) && endereco::falta_senha(&endereco.caminho) {
+            return Err("para lembrar a senha, troque o *** do endereço por ela e salve de novo.".into());
+        }
         self.data.salvas = salvas::incluir(&self.data.salvas, &url)?;
         let chave = salvas::sem_senha(&url)?;
         // A senha vai para o chaveiro do sistema só com Lembrar senha; desmarcado, sai de lá
         let situacao = if self.chkLembrarSenha.checked(ui) {
-            if endereco.senha.is_empty() {
+            if sem_senha {
                 return Err("para lembrar a senha, escreva-a na URL (rtsp://usuário:senha@…) e salve de novo.".into());
             }
-            chaveiro::guardar(&chave, &endereco.senha)?;
+            // Com a senha no caminho, guarda o endereço inteiro
+            let segredo = if no_caminho { endereco.completo() } else { endereco.senha.clone() };
+            chaveiro::guardar(&chave, &segredo)?;
             "✔ Câmera salva; a senha ficou no chaveiro do sistema."
         } else {
             chaveiro::esquecer(&chave).ok();
-            if endereco.senha.is_empty() {
+            if sem_senha {
                 "✔ Câmera salva."
             } else {
                 "✔ Câmera salva sem a senha: ao escolhê-la, digite a senha de novo (ou marque Lembrar senha)."
@@ -586,21 +831,56 @@ impl FrmRtsp {
         // Primeiro clique pede confirmação; o segundo (na mesma câmera) remove
         if self.data.remover_pendente.as_deref() != Some(url.as_str()) {
             self.data.remover_pendente = Some(url);
+            self.data.remover_desde = Some(std::time::Instant::now());
             self.btnRemover.set_text(ui, "Confirmar");
-            self.memDiagnostico.set_text(
-                ui,
-                format!("Remover {legivel} das câmeras salvas (e a senha dela do chaveiro)?\nClique em Confirmar para remover."),
-            );
+            self.data.pedidos += 1;
+            let (dono, pedido) = (self.form.id(), self.data.pedidos);
+            let pergunta = format!("Remover {legivel} das câmeras salvas (e a senha dela do chaveiro)?\nClique em Confirmar em até 5 segundos para remover.");
+            self.memDiagnostico.set_text(ui, pergunta.clone());
+            self.data.remover_pedido = pedido;
+            // Sem o segundo clique em 5 s, o botão volta: um clique perdido não apaga
+            ui.set_timeout(5000, move |ui| {
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    if form.data.remover_pedido == pedido && form.data.remover_pendente.is_some() {
+                        form.desistir_de_remover(ui);
+                        // A pergunta venceu: não fica na tela pedindo um clique
+                        if form.memDiagnostico.text(ui) == pergunta {
+                            form.memDiagnostico
+                                .set_text(ui, "Nada foi removido: o prazo para confirmar passou.");
+                        }
+                    }
+                });
+            });
             return Ok(());
         }
-        self.data.remover_pendente = None;
-        self.btnRemover.set_text(ui, "Remover");
+        // Um duplo clique não confirma
+        if cedo_demais(self.data.remover_desde) {
+            return Ok(());
+        }
+        self.desistir_de_remover(ui);
         self.data.salvas = salvas::remover(&self.data.salvas, &url);
         chaveiro::esquecer(&url).ok();
         self.gravar_salvas(ui)?;
         self.memDiagnostico
             .set_text(ui, format!("✔ {legivel} removida das câmeras salvas."));
         Ok(())
+    }
+
+    // Esquece o Remover pela metade e volta o botão
+    fn desistir_de_remover(&mut self, ui: &mut Ui) {
+        self.data.remover_pendente = None;
+        self.btnRemover.set_text(ui, "Remover");
+    }
+
+    // Marca no combo a câmera do campo (ou nenhuma)
+    fn marcar_salva(&mut self, ui: &mut Ui) {
+        let indice = salvas::posicao(&self.data.salvas, &self.edtUrl.text(ui))
+            .map_or(-1, |i| i as i64);
+        if self.data.combo_indice != indice || self.cmbSalvas.item_index(ui) != indice {
+            self.data.combo_indice = indice;
+            self.desistir_de_remover(ui);
+            self.cmbSalvas.set_item_index(ui, indice);
+        }
     }
     // #endregion
 
@@ -619,13 +899,13 @@ impl FrmRtsp {
         );
         let dono = self.form.id();
         memo.set_text(ui, "Procurando a foto pelo HTTP…");
-        sender.set_enabled(ui, false);
+        let foco = teclas::ocupar(ui, dono, sender.id(), memo.id());
         let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         ui.background(
             dono,
             move || http::capturar_foto(&endereco, porta),
             move |ui, (resultado, log)| {
-                sender.set_enabled(ui, true);
+                teclas::liberar(ui, dono, sender.id(), memo.id(), foco);
                 if !vez.atual(minha) {
                     return;
                 }
@@ -657,19 +937,23 @@ impl FrmRtsp {
         let memo = self.memDiagnostico;
         let dono = self.form.id();
         memo.set_text(ui, "Procurando o MJPEG pelo HTTP…");
-        sender.set_enabled(ui, false);
+        let foco = teclas::ocupar(ui, dono, sender.id(), memo.id());
         let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
+        let camera = endereco.clone();
         ui.background(
             dono,
             move || http::achar_mjpeg(&endereco, porta),
             move |ui, (resultado, log)| {
-                sender.set_enabled(ui, true);
+                teclas::liberar(ui, dono, sender.id(), memo.id(), foco);
                 if !vez.atual(minha) {
                     return;
                 }
                 let fim = match resultado {
                     Ok(url) => {
-                        ui.with_form::<FrmRtsp>(dono, move |form, ui| form.tocar(ui, &url));
+                        ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                            form.data.no_ar = Some(camera);
+                            form.tocar(ui, &url);
+                        });
                         "Tocando o MJPEG".to_string()
                     }
                     Err(erro) => erro,
@@ -733,10 +1017,13 @@ impl FrmRtsp {
 
     // Põe o player do tamanho e na posição do zoom
     fn enquadrar(&self, ui: &mut Ui) {
-        let (largura, altura) = (self.pnlVideo.width(ui), self.pnlVideo.height(ui));
+        // Escondido, o quadro não tem o tamanho certo: `tocar` enquadra quando ele aparece
+        if !self.pnlVideo.visible(ui) {
+            return;
+        }
         let e = zoom::enquadrar(
-            largura,
-            altura,
+            (self.pnlVideo.width(ui), self.pnlVideo.height(ui)),
+            crate::modulos::rtsp::quadros::tamanho(),
             self.trkZoom.value(ui),
             self.trkPanX.value(ui),
             self.trkPanY.value(ui),
@@ -761,15 +1048,24 @@ impl FrmRtsp {
         let host = self.endereco(ui)?.host;
         // Uma porta digitada que não vale é dita, não ignorada
         let digitada = self.edtPortaOnvif.text(ui);
-        let aviso = match crate::modulos::rede::ping::ler_porta(&digitada) {
+        let lida = crate::modulos::rede::ping::ler_porta(&digitada);
+        let aviso = match &lida {
             Err(erro) if !digitada.trim().is_empty() => {
+                // Na aba PTZ também: quem clicou em Procurar está olhando para ela
+                self.lblPtzEstado.set_text(ui, format!("⚠ {erro} Procurando nas portas comuns."));
                 format!("⚠ {erro} Procurando nas portas comuns.\n")
             }
             _ => String::new(),
         };
-        self.btnDescobrir.set_enabled(ui, false);
+        let primeira = lida.as_ref().ok().copied();
+        let aviso_ptz = match &lida {
+            Err(erro) if !digitada.trim().is_empty() => format!("⚠ {erro}\n"),
+            _ => String::new(),
+        };
         let (edit, botao, memo) = (self.edtPortaOnvif, self.btnDescobrir, self.memDiagnostico);
         let dono = self.form.id();
+        // O campo da porta fica ao lado do botão (o diagnóstico está em outra aba)
+        let foco = teclas::ocupar(ui, dono, botao.id(), edit.id());
         let (vez, minha) = (self.data.vez.clone(), self.data.vez.nova());
         memo.set_text(
             ui,
@@ -780,9 +1076,9 @@ impl FrmRtsp {
         );
         ui.background(
             self.form.id(),
-            move || onvif::descobrir_porta(&host),
+            move || onvif::descobrir_porta(&host, primeira),
             move |ui, (porta, log)| {
-                botao.set_enabled(ui, true);
+                teclas::liberar(ui, dono, botao.id(), edit.id(), foco);
                 if !vez.atual(minha) {
                     return;
                 }
@@ -798,7 +1094,15 @@ impl FrmRtsp {
                     format!("{aviso}Descoberta do ONVIF\n{}\n\n{fim}", log.join("\n")),
                 );
                 let capacidade = porta.map_or(Capacidade::SemOnvif, Capacidade::Onvif);
-                ui.with_form::<FrmRtsp>(dono, move |form, ui| form.aplicar_ptz(ui, capacidade));
+                ui.with_form::<FrmRtsp>(dono, move |form, ui| {
+                    form.aplicar_ptz(ui, capacidade.clone());
+                    // Na aba PTZ também: o aviso da porta digitada e qual foi tentada
+                    let mut frase = ptz::frase(&capacidade);
+                    if let (Capacidade::SemOnvif, Some(p)) = (&capacidade, primeira) {
+                        frase = frase.replacen("respondeu (", &format!("respondeu ({p}, "), 1);
+                    }
+                    form.lblPtzEstado.set_text(ui, format!("{}{frase}", aviso_ptz));
+                });
             },
         );
         Ok(())
@@ -904,12 +1208,25 @@ impl FrmRtsp {
         endereco::ler(&self.edtUrl.text(ui))
     }
 
+    // A câmera do vídeo aberto; sem vídeo, a do campo
+    pub(super) fn camera_da_tela(&self, ui: &Ui) -> Result<Endereco, String> {
+        self.data.no_ar.clone().map_or_else(|| self.endereco(ui), Ok)
+    }
+
     // O endereço do campo, ou o erro escrito no diagnóstico (o handler só para)
     fn endereco_ou_aviso(&self, ui: &mut Ui) -> Option<Endereco> {
-        match self.endereco(ui) {
+        let lido = self.endereco(ui).and_then(|e| {
+            if endereco::falta_senha(&e.caminho) {
+                return Err("Troque o *** do endereço pela senha da câmera.".into());
+            }
+            Ok(e)
+        });
+        match lido {
             Ok(e) => Some(e),
             Err(erro) => {
                 self.memDiagnostico.set_text(ui, format!("✖ {erro}"));
+                // O motivo está no Diagnóstico: a aba dele vem para a frente
+                self.tabLateral.set_tab_index(ui, 0);
                 None
             }
         }
@@ -926,7 +1243,6 @@ impl FrmRtsp {
         self.grdPtz.set_visible(ui, !sem);
         self.trkVelocidade.set_visible(ui, !sem);
         // O painel encolhe junto, e o diagnóstico ganha o espaço das setas
-        self.pnlPtz.set_height(ui, if sem { ALTURA_PTZ_SEM_SETAS } else { ALTURA_PTZ });
         // A frase do "sem PTZ" tem quatro linhas; as outras, duas
         self.lblPtzEstado.set_height(ui, if sem { 80.0 } else { 44.0 });
         self.grdPtz.set_enabled(ui, ativo);
@@ -993,24 +1309,59 @@ impl FrmRtsp {
         self.mostrar_video(ui, true);
         self.imgFoto.set_visible(ui, false);
         self.vidCamera.set_visible(ui, true);
+        // O zoom pode ter mudado com o vídeo escondido: enquadra depois do layout
+        let dono = self.form.id();
+        ui.set_timeout(50, move |ui| {
+            ui.with_form::<FrmRtsp>(dono, |form, ui| form.enquadrar(ui));
+        });
+        if let Some(e) = &self.data.no_ar {
+            self.lblNoAr.set_text(ui, format!("No ar: {}", e.legivel()));
+            self.lblNoAr.set_visible(ui, true);
+        }
         // B2: a URL vai no texto do pipeline do GStreamer (aylis-media); com GST_DEBUG
         // ligado, o log dele mostraria a senha. A ponte (Yoosee) não leva senha nenhuma
         if let Some(aviso) = aviso_gst_debug(url, std::env::var_os("GST_DEBUG").is_some()) {
             eprintln!("aurafetch[aviso] {aviso}");
         }
-        self.vidCamera.set_file(ui, url);
-        self.vidCamera.play(ui);
         self.data.ao_vivo = true;
+        self.vidCamera.set_file(ui, url);
+        // A busca limpa a marca de "fim" que o vídeo anterior deixa na fila do player
+        self.vidCamera.seek(ui, 0.0);
+        self.vidCamera.play(ui);
         self.data.pronto = false;
+        // A detecção ligada recomeça as contas com o vídeo novo
+        self.data.status_escrito = None;
+        if let Some(t) = &self.data.deteccao {
+            t.recomecar();
+        }
+        self.data.quadros_vistos = (
+            crate::modulos::rtsp::quadros::contagem(),
+            Some(std::time::Instant::now()),
+        );
         self.data.prazo_extra = false;
         self.tmrAoVivo.set_enabled(ui, true);
         self.btnAoVivo.set_text(ui, "Parar");
     }
 
     // Fecha o vídeo e volta o botão
-    fn parar_video(&mut self, ui: &mut Ui) {
+    pub(crate) fn parar_video(&mut self, ui: &mut Ui) {
         self.data.geracao += 1;
+        // O último quadro era do vídeo que parou: a detecção não pode analisá-lo de novo
+        crate::modulos::rtsp::quadros::esquecer();
+        // A detecção ligada esquece o resultado do vídeo que parou já, sem esperar o tique
+        self.data.status_escrito = None;
+        if let Some(t) = &self.data.deteccao {
+            t.recomecar();
+            if let Ok(mut s) = self.data.sobreposicao.lock() {
+                s.caixas.clear();
+            }
+            self.lblDetStatus
+                .set_text(ui, "Ligada, mas sem vídeo: clique em Ver ao vivo para analisar.");
+        }
         self.data.vigia = vigia::Vigia::default();
+        // O decodificador desiste já, mesmo esperando a primeira imagem
+        crate::modulos::rtsp::quadros::cancelar();
+        self.lblNoAr.set_visible(ui, false);
         self.tmrVigia.set_enabled(ui, false);
         self.tmrAoVivo.set_enabled(ui, false);
         self.vidCamera.stop(ui);
@@ -1020,8 +1371,20 @@ impl FrmRtsp {
         self.data.conectando = false;
         self.data.vez.nova();
         self.encerrar_fase(ui);
+        self.btnFotoVideo.set_enabled(ui, false);
+        crate::modulos::rtsp::quadros::esquecer();
+        if let Ok(mut s) = self.data.sobreposicao.lock() {
+            s.caixas.clear();
+            s.desenhando = None;
+            (s.largura, s.altura) = (0, 0);
+        }
+        // Sem vídeo, as zonas voltam a ser as do endereço do campo
+        if self.data.no_ar.take().is_some() {
+            self.carregar_zonas(ui);
+        }
+        self.btnZona.set_text(ui, "Desenhar zona");
         self.btnAoVivo.set_text(ui, "Ver ao vivo");
-        self.lblDiagnostico.set_text(ui, "Diagnóstico");
+        self.tabDiagnostico.set_caption(ui, "Diag.");
         self.mostrar_video(ui, false);
         // A thread do decodificador sai no laço seguinte: depois dela, devolve a memória
         ui.set_timeout(1500, |_| crate::compartilhado::memoria::devolver_ao_sistema());
@@ -1050,7 +1413,7 @@ impl FrmRtsp {
     }
 
     // Mostra a lista no combo
-    fn atualizar_salvas(&self, ui: &mut Ui) {
+    fn atualizar_salvas(&mut self, ui: &mut Ui) {
         // A lista mostra o usuário decodificado (usuário, não usu%C3%A1rio)
         let legiveis: Vec<String> = self
             .data
@@ -1063,10 +1426,107 @@ impl FrmRtsp {
             })
             .collect();
         self.cmbSalvas.set_items(ui, &legiveis);
+        self.marcar_salva(ui);
         self.btnRemover
             .set_enabled(ui, !self.data.salvas.is_empty());
     }
     // #endregion
+
+    // Liga ou desliga a detecção de objetos
+    pub fn chkDetectar_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        if value {
+            self.ligar_deteccao(ui);
+        } else {
+            self.desligar_deteccao(ui);
+        }
+    }
+
+    // Uma classe a mais ou a menos nas caixas
+    pub fn filtroDeteccao_change(&mut self, ui: &mut Ui, _sender: crate::generated::CheckBox, value: bool) {
+        let _ = value;
+        self.aplicar_ajustes(ui);
+    }
+
+    // A confiança mínima das caixas
+    pub fn trkConfianca_change(&mut self, ui: &mut Ui, _sender: crate::generated::TrackBar, value: f64) {
+        let _ = value;
+        self.aplicar_ajustes(ui);
+    }
+
+    // Começa (ou cancela) o desenho de uma zona de alerta
+    pub fn btnZona_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.alternar_desenho(ui);
+    }
+
+    // Apaga as zonas desta câmera
+    pub fn btnApagarZonas_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.apagar_zonas(ui);
+    }
+
+    // Abre a pasta das miniaturas no gerenciador de arquivos
+    pub fn btnAbrirEventos_click(&mut self, _ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
+        let pasta = crate::modulos::deteccao::eventos::pasta()?;
+        std::fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+        crate::compartilhado::arquivo::abrir_no_sistema(&pasta)
+            .map_err(|e| format!("Não consegui abrir a pasta {}: {e}", pasta.display()))
+    }
+
+    // Apaga o histórico de alertas e as miniaturas
+    pub fn btnApagarAlertas_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) {
+        self.apagar_eventos(ui);
+    }
+
+    // Mostra a miniatura do alerta escolhido
+    pub fn lstAlertas_change(&mut self, ui: &mut Ui, _sender: crate::generated::ListBox, value: String) {
+        let _ = value;
+        let i = self.lstAlertas.item_index(ui);
+        if i >= 0 {
+            self.mostrar_miniatura(ui, i as usize);
+        }
+    }
+
+    // Troca entre a imagem principal (/onvif1) e a leve (/onvif2)
+    pub fn cmbQualidade_change(&mut self, ui: &mut Ui, _sender: crate::generated::ComboBox, value: String) -> Result<(), String> {
+        let _ = value;
+        let leve = self.cmbQualidade.item_index(ui) == 1;
+        let url = self.edtUrl.text(ui);
+        let Some(nova) = tela_deteccao::trocar_qualidade(&url, leve) else {
+            self.memDiagnostico.set_text(
+                ui,
+                "A qualidade troca /onvif1 (principal) por /onvif2 (leve) no fim do endereço; \
+                 este endereço não termina em nenhum dos dois.",
+            );
+            return Ok(());
+        };
+        if nova != url {
+            // Só o vídeo que está no ar é trocado: o campo pode ter outra câmera
+            let estava = self.data.ao_vivo
+                && self.data.pronto
+                && self.data.no_ar == endereco::ler(&url).ok();
+            self.edtUrl.set_text(ui, nova);
+            if estava {
+                self.parar_video(ui);
+                self.btnAoVivo_click(ui, self.btnAoVivo)?;
+                self.data.qualidade_anterior = Some(url);
+            }
+        }
+        Ok(())
+    }
+
+    // Guarda o quadro do vídeo como a foto
+    pub fn btnFotoVideo_click(&mut self, ui: &mut Ui, _sender: crate::generated::Button) -> Result<(), String> {
+        self.foto_do_video(ui)
+    }
+
+    // Um clique no vídeo: um canto da zona sendo desenhada
+    pub fn vidCamera_pointer_down(&mut self, ui: &mut Ui, _sender: crate::generated::VideoPlayer, value: aylis::prelude::PointerEvent) {
+        self.clique_na_zona(ui, value.position.x, value.position.y, value.click_count >= 2);
+    }
+
+    // Atualiza as caixas, o status e os alertas da detecção
+    pub fn tmrDeteccao_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
+        self.atualizar_deteccao(ui);
+    }
 }
 
 // #region Auxiliares sem tela
@@ -1100,6 +1560,11 @@ fn texto_da_fase(base: &str, passados: u64, prazo: Option<u64>, tentativa: u32) 
     format!("{base}\n\n{tempo}{ponte}")
 }
 
+// O pedido de confirmação é de agora há pouco? (o segundo clique de um duplo clique)
+fn cedo_demais(desde: Option<std::time::Instant>) -> bool {
+    desde.is_some_and(|t| t.elapsed().as_millis() < CONFIRMAR_DEPOIS_MS)
+}
+
 // "(nenhum)" para um texto vazio
 fn vazio(texto: &str) -> &str {
     if texto.is_empty() { "(nenhum)" } else { texto }
@@ -1120,7 +1585,7 @@ fn aviso_gst_debug(url: &str, gst_debug: bool) -> Option<&'static str> {
 // Largura do painel lateral e dos botões Salvar/Remover para a largura da tela
 fn medidas_estreitas(largura: f64) -> (f64, f64) {
     if largura < 900.0 {
-        (230.0, 84.0)
+        (280.0, 84.0)
     } else {
         (320.0, 100.0)
     }

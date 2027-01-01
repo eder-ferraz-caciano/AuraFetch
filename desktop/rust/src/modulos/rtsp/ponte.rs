@@ -3,24 +3,50 @@
 //! `<url>/track1` com RTP/AVP/TCP interleaved → PLAY. O player (GStreamer) sempre faz
 //! DESCRIBE, então ele conecta numa ponte local em 127.0.0.1: a ponte responde o DESCRIBE
 //! com um SDP próprio (H.265, payload 96), abre a câmera pelo caminho curto e repassa os
-//! quadros interleaved sem mexer (o GStreamer depacketiza e decodifica o H.265).
+//! quadros interleaved (o GStreamer depacketiza e decodifica o H.265).
+//!
+//! O vídeo passa pela emenda (`emenda_rtp.rs`): quadro perdido no caminho não deixa a tela
+//! cinza. Por isso a câmera H.265 que aceita o DESCRIBE também vem por aqui (`padrao.rs`).
 
 use std::io::{Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use super::emenda_rtp::FluxoH265;
 use super::endereco::Endereco;
+use super::padrao;
 use super::sonda::{Resposta, autorizar_pedido, ler_resposta};
 
 // #region Tipos
 /// A ponte em funcionamento: o player abre `url`; parar (ou soltar) fecha tudo.
 pub struct Ponte {
     pub url: String,
+    /// A câmera recusa o DESCRIBE, e o vídeo veio sem ele.
+    pub sem_describe: bool,
     parar: Arc<AtomicBool>,
+    falha: Arc<Mutex<Option<String>>>,
 }
+
+/// Como a ponte chega ao vídeo da câmera.
+enum Origem {
+    /// Pulando o DESCRIBE (Yoosee 38.x): o vídeo é sempre a track1, H.265.
+    SemDescribe,
+    /// Pelo caminho padrão: a sessão já reservada, à espera do PLAY do player.
+    Padrao(Box<padrao::Sessao>),
+}
+
+/// A sessão aberta na câmera, enquanto o player assiste.
+enum Aberta {
+    SemDescribe(#[allow(dead_code)] SessaoNaCamera),
+    Padrao(Box<padrao::Sessao>),
+}
+
+const SEM_SENHA: &str =
+    "A câmera pede usuário e senha (401): ponha os dois no endereço (rtsp://usuário:senha@…).";
+const SENHA_RECUSADA: &str = "A câmera recusou o usuário ou a senha (401).";
 
 const PRAZO: Duration = Duration::from_secs(5);
 
@@ -39,7 +65,7 @@ fn chave(endereco: &Endereco) -> String {
 }
 
 // Soma (ou desconta) uma sessão aberta nesta câmera
-fn contar(endereco: &Endereco, mais: bool) {
+pub(super) fn contar(endereco: &Endereco, mais: bool) {
     let Ok(mut lista) = SESSOES_NA_CAMERA.lock() else {
         return;
     };
@@ -131,9 +157,16 @@ pub fn abrir_sem_describe(
             &pedido("SETUP", &trilha, cseq, &autorizacao, &transporte),
         )?;
     }
+    if setup.codigo == 401 {
+        return Err(if endereco.usuario.is_empty() {
+            SEM_SENHA.into()
+        } else {
+            SENHA_RECUSADA.into()
+        });
+    }
     if setup.codigo / 100 != 2 {
         return Err(format!(
-            "A câmera respondeu {} ao SETUP de {trilha}.",
+            "A câmera respondeu {} ao SETUP da track1.",
             setup.codigo
         ));
     }
@@ -146,16 +179,21 @@ pub fn abrir_sem_describe(
         .trim()
         .to_string();
     cseq += 1;
-    let (play, sobra) = trocar_com_sobra(
-        &mut conexao,
-        &pedido(
-            "PLAY",
-            &base,
-            cseq,
-            "",
-            &format!("Session: {sessao}\r\nRange: npt=0.000-\r\n"),
-        ),
-    )?;
+    let extras = format!("Session: {sessao}\r\nRange: npt=0.000-\r\n");
+    let (mut play, mut sobra) =
+        trocar_com_sobra(&mut conexao, &pedido("PLAY", &base, cseq, "", &extras))?;
+    // Como no SETUP: se pedir a senha, responde o desafio
+    if play.codigo == 401 && !endereco.usuario.is_empty() {
+        let desafio = play
+            .cabecalho("WWW-Authenticate")
+            .unwrap_or_default()
+            .to_string();
+        let autorizacao = autorizar_pedido(&desafio, endereco, "PLAY", &base)?;
+        (play, sobra) = trocar_com_sobra(
+            &mut conexao,
+            &pedido("PLAY", &base, cseq + 1, &autorizacao, &extras),
+        )?;
+    }
     if play.codigo / 100 != 2 {
         return Err(format!("A câmera respondeu {} ao PLAY.", play.codigo));
     }
@@ -165,15 +203,99 @@ pub fn abrir_sem_describe(
 // Fecha a sessão na câmera com TEARDOWN (sem ele a câmera segura a sessão por até 60 s
 // e recusa a próxima) e derruba a conexão
 fn encerrar(mut conexao: TcpStream, endereco: &Endereco, sessao: &str) {
-    let teardown = pedido(
-        "TEARDOWN",
-        &endereco.sem_credenciais(),
-        99,
-        "",
-        &format!("Session: {sessao}\r\n"),
-    );
-    let _ = conexao.write_all(teardown.as_bytes());
+    let uri = endereco.sem_credenciais();
+    let extras = format!("Session: {sessao}\r\n");
+    let mut cseq = 98;
+    despedir(&mut conexao, |desafio| {
+        cseq += 1;
+        let autorizacao = match desafio {
+            Some(d) => autorizar_pedido(d, endereco, "TEARDOWN", &uri).ok()?,
+            None => String::new(),
+        };
+        Some((pedido("TEARDOWN", &uri, cseq, &autorizacao, &extras), cseq))
+    });
+}
+
+// Manda o TEARDOWN, espera a câmera responder a ele (até 300 ms, jogando fora o vídeo que ainda
+// chega) e fecha; se ela pedir a senha, responde uma vez. Fechar na hora, com vídeo por ler,
+// derruba a conexão com RST: no Windows o pedido se perdia e a câmera segurava a sessão
+pub(super) fn despedir(
+    conexao: &mut TcpStream,
+    mut montar: impl FnMut(Option<&str>) -> Option<(String, u32)>,
+) {
+    let _ = conexao.set_read_timeout(Some(Duration::from_millis(50)));
+    let _ = conexao.set_write_timeout(Some(Duration::from_millis(300)));
+    let mut desafio: Option<String> = None;
+    for _ in 0..2 {
+        let Some((texto, cseq)) = montar(desafio.as_deref()) else {
+            break;
+        };
+        if conexao.write_all(texto.as_bytes()).is_err() {
+            break;
+        }
+        let resposta = esperar_resposta(conexao, cseq).unwrap_or_default();
+        desafio = desafio_de(&resposta);
+        if desafio.is_none() {
+            break;
+        }
+    }
     let _ = conexao.shutdown(Shutdown::Both);
+}
+
+// A resposta ao pedido `cseq`, achada no meio do vídeo (até 300 ms); a de outro pedido não conta
+fn esperar_resposta(conexao: &mut TcpStream, cseq: u32) -> Option<String> {
+    const MAXIMO: usize = 4096;
+    let limite = Instant::now() + Duration::from_millis(300);
+    let mut b = [0u8; 16 * 1024];
+    let mut fim: Vec<u8> = Vec::new();
+    while Instant::now() < limite {
+        match conexao.read(&mut b) {
+            Ok(0) => return None,
+            Ok(n) => fim.extend_from_slice(&b[..n]),
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+            Err(_) => return None,
+        }
+        while let Some(i) = fim.windows(9).position(|j| j == b"RTSP/1.0 ") {
+            let Some(t) = fim[i..].windows(4).position(|j| j == b"\r\n\r\n") else {
+                fim.drain(..i);
+                break;
+            };
+            let texto = String::from_utf8_lossy(&fim[i..i + t]).into_owned();
+            fim.drain(..i + t + 4);
+            let minha = texto.lines().any(|l| {
+                l.split_once(':').is_some_and(|(k, v)| {
+                    k.trim().eq_ignore_ascii_case("cseq") && v.trim().parse() == Ok(cseq)
+                })
+            });
+            if minha {
+                return Some(texto);
+            }
+        }
+        // Guarda só o que ainda pode ser o começo de uma resposta
+        let comeca = fim.starts_with(b"RTSP/1.0 ") && fim.len() < MAXIMO;
+        if !comeca {
+            fim.drain(..fim.len().saturating_sub(8));
+        }
+    }
+    None
+}
+
+// O desafio de um 401 (o Digest, se houver dois)
+fn desafio_de(resposta: &str) -> Option<String> {
+    if !resposta.starts_with("RTSP/1.0 401") {
+        return None;
+    }
+    let ofertas: Vec<&str> = resposta
+        .lines()
+        .filter_map(|l| l.split_once(':'))
+        .filter(|(k, _)| k.trim().eq_ignore_ascii_case("www-authenticate"))
+        .map(|(_, v)| v.trim())
+        .collect();
+    ofertas
+        .iter()
+        .find(|o| o.to_ascii_lowercase().starts_with("digest"))
+        .or(ofertas.first())
+        .map(|o| o.to_string())
 }
 
 // Abre o caminho sem DESCRIBE com até TENTATIVAS tentativas, a cada 1 s (a câmera pode estar liberando uma
@@ -194,6 +316,11 @@ fn abrir_com_tentativas(
             Ok(aberto) => {
                 TENTATIVA.store(0, Ordering::SeqCst);
                 return Ok(aberto);
+            }
+            // Senha errada não muda com a insistência (e várias tentativas podem bloquear)
+            Err(erro) if erro == SEM_SENHA || erro == SENHA_RECUSADA => {
+                TENTATIVA.store(0, Ordering::SeqCst);
+                return Err(erro);
             }
             Err(erro) => ultimo = erro,
         }
@@ -243,13 +370,27 @@ pub fn testar_sem_describe(endereco: &Endereco) -> Result<String, String> {
 
 // #region Ponte local
 impl Ponte {
-    // Abre a ponte numa porta livre de 127.0.0.1 para este endereço da câmera
+    // Abre a ponte para a câmera que recusa o DESCRIBE
     pub fn iniciar(endereco: Endereco) -> Result<Ponte, String> {
-        // Parar e Ver ao vivo em seguida: espera a ponte anterior fechar a sessão dela
-        let limite = Instant::now() + Duration::from_secs(3);
-        while sessoes_abertas(&endereco) > 0 && Instant::now() < limite {
-            thread::sleep(Duration::from_millis(50));
-        }
+        esperar_a_vez(&endereco);
+        Ponte::abrir(endereco, Origem::SemDescribe)
+    }
+
+    // Abre a ponte pelo caminho padrão; Err se a câmera não der H.265 por TCP (aí o player
+    // vai direto nela)
+    pub fn iniciar_padrao(endereco: Endereco) -> Result<Ponte, String> {
+        esperar_a_vez(&endereco);
+        let sessao = padrao::Sessao::preparar(&endereco)?;
+        Ponte::abrir(endereco, Origem::Padrao(Box::new(sessao)))
+    }
+
+    // Por que a câmera não abriu, se já se sabe (a tela não precisa esperar o prazo)
+    pub fn falha(&self) -> Option<String> {
+        self.falha.lock().ok().and_then(|f| f.clone())
+    }
+
+    // Abre o ouvinte numa porta livre de 127.0.0.1
+    fn abrir(endereco: Endereco, origem: Origem) -> Result<Ponte, String> {
         let ouvinte = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Ponte local: {e}."))?;
         ouvinte
             .set_nonblocking(true)
@@ -268,25 +409,57 @@ impl Ponte {
         let url = format!("rtsp://127.0.0.1:{porta}{segredo}{caminho}");
         let parar = Arc::new(AtomicBool::new(false));
         let sinal = parar.clone();
+        let falha = Arc::new(Mutex::new(None));
+        let aviso = falha.clone();
+        let sem_describe = matches!(origem, Origem::SemDescribe);
         thread::spawn(move || {
             // Um cliente por ponte: depois do player, as outras conexões são recusadas
-            let mut atendendo = false;
+            let mut origem = Some(origem);
             while !sinal.load(Ordering::SeqCst) {
                 match ouvinte.accept() {
-                    Ok((cliente, _)) if !atendendo => {
-                        atendendo = true;
+                    Ok((cliente, _)) => {
+                        // No Windows, o socket aceito herda o "não bloqueante" do ouvinte: o
+                        // laço giraria sem pausa e um player atrasado derrubaria o vídeo
+                        if cliente.set_nonblocking(false).is_err() {
+                            continue;
+                        }
+                        let Some(origem) = origem.take() else {
+                            let _ = cliente.shutdown(Shutdown::Both);
+                            continue;
+                        };
                         let (endereco, sinal, segredo) =
                             (endereco.clone(), sinal.clone(), segredo.clone());
-                        thread::spawn(move || atender(cliente, &endereco, &sinal, &segredo));
-                    }
-                    Ok((cliente, _)) => {
-                        let _ = cliente.shutdown(Shutdown::Both);
+                        let aviso = aviso.clone();
+                        thread::spawn(move || {
+                            atender(cliente, &endereco, &sinal, &segredo, origem, &aviso)
+                        });
                     }
                     Err(_) => thread::sleep(Duration::from_millis(50)),
                 }
             }
         });
-        Ok(Ponte { url, parar })
+        Ok(Ponte {
+            url,
+            sem_describe,
+            parar,
+            falha,
+        })
+    }
+}
+
+// Ao sair do app: espera as pontes já paradas encerrarem as sessões nas câmeras, até o prazo
+pub fn esperar_sessoes(prazo: Duration) {
+    let limite = Instant::now() + prazo;
+    while SESSOES_NA_CAMERA.lock().is_ok_and(|l| !l.is_empty()) && Instant::now() < limite {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+// Parar e Ver ao vivo em seguida: espera a ponte anterior fechar a sessão dela
+fn esperar_a_vez(endereco: &Endereco) {
+    let limite = Instant::now() + Duration::from_secs(3);
+    while sessoes_abertas(endereco) > 0 && Instant::now() < limite {
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
@@ -299,7 +472,14 @@ impl Drop for Ponte {
 
 // Conversa com o player: OPTIONS, DESCRIBE (SDP próprio), SETUP (só TCP), PLAY (abre a
 // câmera e repassa os quadros), GET_PARAMETER/TEARDOWN
-fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool, segredo: &str) {
+fn atender(
+    cliente: TcpStream,
+    endereco: &Endereco,
+    parar: &AtomicBool,
+    segredo: &str,
+    origem: Origem,
+    falha: &Mutex<Option<String>>,
+) {
     let _ = cliente.set_read_timeout(Some(Duration::from_millis(200)));
     let Ok(escrita) = cliente.try_clone() else {
         return;
@@ -308,9 +488,17 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool, segredo:
     let mut leitura = cliente;
     let mut leitor = Leitor::default();
     let mut canais = (0u8, 1u8);
-    let mut camera: Option<SessaoNaCamera> = None;
+    let sdp = match &origem {
+        Origem::SemDescribe => sdp_h265(96, ""),
+        Origem::Padrao(s) => sdp_h265(s.video.payload, &s.video.fmtp),
+    };
+    let mut origem = Some(origem);
+    let mut camera: Option<Aberta> = None;
     let mut buffer = [0u8; 8192];
     while !parar.load(Ordering::SeqCst) {
+        if let Some(Aberta::Padrao(s)) = &mut camera {
+            s.manter_viva();
+        }
         let lidos = match leitura.read(&mut buffer) {
             Ok(0) => break,
             Ok(n) => n,
@@ -343,18 +531,15 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool, segredo:
                     "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n",
                     "",
                 ),
-                "DESCRIBE" => {
-                    let sdp = sdp_h265();
-                    resposta_ok(
-                        &cseq,
-                        &format!(
-                            "Content-Base: {}/\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n",
-                            uri.trim_end_matches('/'),
-                            sdp.len()
-                        ),
-                        &sdp,
-                    )
-                }
+                "DESCRIBE" => resposta_ok(
+                    &cseq,
+                    &format!(
+                        "Content-Base: {}/\r\nContent-Type: application/sdp\r\nContent-Length: {}\r\n",
+                        uri.trim_end_matches('/'),
+                        sdp.len()
+                    ),
+                    &sdp,
+                ),
                 "SETUP" => match canais_tcp(&transporte) {
                     Some(c) => {
                         canais = c;
@@ -374,32 +559,30 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool, segredo:
                 "PLAY" if camera.is_some() => {
                     resposta_ok(&cseq, &format!("Session: {SESSAO}\r\n"), "")
                 }
-                "PLAY" => match abrir_com_tentativas(endereco, canais) {
-                    Ok((conexao, sessao_camera, sobra)) => {
+                "PLAY" => match tocar_na_camera(&mut origem, endereco, canais) {
+                    Ok((aberta, video)) => {
                         // Daqui em diante qualquer saída encerra a sessão na câmera
-                        let copia = conexao.try_clone();
-                        camera = Some(SessaoNaCamera::nova(conexao, sessao_camera, endereco));
+                        camera = Some(aberta);
                         eprintln!(
                             "aurafetch[ponte] câmera em PLAY ({} bytes já chegaram)",
-                            sobra.len()
+                            video.sobra.len()
                         );
-                        let mut resposta = resposta_ok(
+                        let resposta = resposta_ok(
                             &cseq,
                             &format!("Session: {SESSAO}\r\nRange: npt=0.000-\r\n"),
                             "",
-                        )
-                        .into_bytes();
-                        resposta.extend_from_slice(&sobra);
-                        if escrever(&escrita, &resposta).is_err() {
+                        );
+                        if escrever(&escrita, resposta.as_bytes()).is_err() {
                             return;
                         }
-                        if let Ok(copia) = copia {
-                            repassar(copia, escrita.clone(), canais);
-                        }
+                        repassar(video, escrita.clone(), canais);
                         continue;
                     }
                     Err(erro) => {
                         eprintln!("aurafetch[ponte] PLAY na câmera falhou: {erro}");
+                        if let Ok(mut f) = falha.lock() {
+                            *f = Some(erro.clone());
+                        }
                         format!(
                             "RTSP/1.0 502 Bad Gateway\r\nCSeq: {cseq}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{erro}",
                             erro.len()
@@ -423,33 +606,120 @@ fn atender(cliente: TcpStream, endereco: &Endereco, parar: &AtomicBool, segredo:
 
 const SESSAO: &str = "AuraFetch1";
 
-// Lê os quadros interleaved da câmera e os escreve para o player (respostas RTSP da câmera,
-// como as do keep-alive, ficam na ponte)
-fn repassar(mut camera: TcpStream, player: Arc<Mutex<TcpStream>>, canais: (u8, u8)) {
+/// O vídeo que vem da câmera, para o repasse.
+struct Video {
+    conexao: TcpStream,
+    /// O que já chegou junto da resposta ao PLAY.
+    sobra: Vec<u8>,
+    /// Os canais interleaved do lado da câmera.
+    canais: (u8, u8),
+    fluxo: FluxoH265,
+    /// Onde guardar o desafio de senha que chegar no meio do vídeo (caminho padrão).
+    desafio: Option<Arc<Mutex<String>>>,
+}
+
+// Começa o vídeo na câmera, pelo caminho da ponte
+fn tocar_na_camera(
+    origem: &mut Option<Origem>,
+    endereco: &Endereco,
+    canais: (u8, u8),
+) -> Result<(Aberta, Video), String> {
+    match origem.take() {
+        Some(Origem::Padrao(mut s)) => {
+            let sobra = s.tocar()?;
+            let video = Video {
+                conexao: s.leitura().map_err(|e| format!("Ponte local: {e}."))?,
+                sobra,
+                canais: s.canais,
+                fluxo: FluxoH265::novo(&s.video.parametros),
+                desafio: Some(s.desafio.clone()),
+            };
+            Ok((Aberta::Padrao(s), video))
+        }
+        Some(Origem::SemDescribe) => {
+            // Se não abrir, o próximo PLAY tenta de novo
+            *origem = Some(Origem::SemDescribe);
+            let (conexao, sessao, sobra) = abrir_com_tentativas(endereco, canais)?;
+            let copia = conexao.try_clone();
+            let sessao = SessaoNaCamera::nova(conexao, sessao, endereco);
+            let video = Video {
+                conexao: copia.map_err(|e| format!("Ponte local: {e}."))?,
+                sobra,
+                canais,
+                fluxo: FluxoH265::default(),
+                desafio: None,
+            };
+            Ok((Aberta::SemDescribe(sessao), video))
+        }
+        None => Err("A sessão na câmera já terminou.".into()),
+    }
+}
+
+// Lê os quadros interleaved da câmera, passa o vídeo pela emenda e escreve para o player
+// (respostas RTSP da câmera, como as do keep-alive, ficam na ponte)
+fn repassar(video: Video, player: Arc<Mutex<TcpStream>>, canais: (u8, u8)) {
+    let Video {
+        conexao: mut camera,
+        sobra,
+        canais: da_camera,
+        mut fluxo,
+        desafio,
+    } = video;
     thread::spawn(move || {
         let _ = camera.set_read_timeout(Some(Duration::from_secs(20)));
         let mut leitor = Leitor::default();
         let mut buffer = [0u8; 65536];
         let mut repassados = 0u64;
+        let mut contas = (0, 0);
+        let mut itens = leitor.alimentar(&sobra);
         loop {
-            let lidos = match camera.read(&mut buffer) {
-                Ok(0) | Err(_) => break,
-                Ok(n) => n,
-            };
-            for item in leitor.alimentar(&buffer[..lidos]) {
-                if let Item::Quadro { canal, dados } = item
-                    && (canal == canais.0 || canal == canais.1)
-                {
-                    repassados += 1;
-                    if repassados == 1 {
-                        eprintln!("aurafetch[ponte] primeiro quadro da câmera repassado ao player");
+            let mut saida = Vec::new();
+            for item in itens {
+                match item {
+                    Item::Quadro { canal, dados } if canal == da_camera.0 => {
+                        for pacote in fluxo.receber(dados) {
+                            saida.extend(quadro(canais.0, &pacote));
+                        }
                     }
-                    if escrever(&player, &quadro(canal, &dados)).is_err() {
-                        let _ = camera.shutdown(Shutdown::Both);
-                        return;
+                    Item::Quadro { canal, dados } if canal == da_camera.1 => {
+                        saida.extend(quadro(canais.1, &dados));
+                    }
+                    Item::Quadro { .. } => {}
+                    Item::Mensagem(texto) => {
+                        if let Some(d) = &desafio {
+                            padrao::resposta_no_video(d, &texto);
+                        }
                     }
                 }
             }
+            if !saida.is_empty() {
+                repassados += 1;
+                if repassados == 1 {
+                    eprintln!("aurafetch[ponte] primeiro quadro da câmera repassado ao player");
+                }
+                if escrever(&player, &saida).is_err() {
+                    // O player saiu. A conexão da câmera fica: quem a fecha é a sessão, com o
+                    // TEARDOWN. Soltar o player acorda quem atende, que solta a sessão
+                    if let Ok(p) = player.lock() {
+                        let _ = p.shutdown(Shutdown::Both);
+                    }
+                    return;
+                }
+            }
+            if fluxo.contas() != contas {
+                contas = fluxo.contas();
+                // No log, 1, 2, 4, 8… para uma rede ruim não encher o terminal
+                if contas.0.is_power_of_two() || contas.1.is_power_of_two() {
+                    eprintln!(
+                        "aurafetch[ponte] faltou quadro da câmera: {} emendas, {} quadros pela metade descartados",
+                        contas.0, contas.1
+                    );
+                }
+            }
+            itens = match camera.read(&mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => leitor.alimentar(&buffer[..n]),
+            };
         }
         if let Ok(p) = player.lock() {
             let _ = p.shutdown(Shutdown::Both);
@@ -565,7 +835,7 @@ fn ler_pedido(texto: &str) -> (String, String, String, String) {
 }
 
 // Os canais interleaved pedidos (só se o transporte for TCP); sem canais, 0-1
-fn canais_tcp(transporte: &str) -> Option<(u8, u8)> {
+pub(super) fn canais_tcp(transporte: &str) -> Option<(u8, u8)> {
     let opcao = transporte
         .split(',')
         .find(|o| o.to_ascii_uppercase().contains("RTP/AVP/TCP"))?;
@@ -580,9 +850,16 @@ fn canais_tcp(transporte: &str) -> Option<(u8, u8)> {
     Some(canais.unwrap_or((0, 1)))
 }
 
-// O SDP que a ponte dá ao player: um vídeo H.265 em payload 96, controle track1
-fn sdp_h265() -> String {
-    "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=AuraFetch\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H265/90000\r\na=control:track1\r\n".into()
+// O SDP que a ponte dá ao player: um vídeo H.265, controle track1 (o `fmtp` é o da câmera)
+fn sdp_h265(payload: u8, fmtp: &str) -> String {
+    let fmtp = if fmtp.is_empty() {
+        String::new()
+    } else {
+        format!("a=fmtp:{payload} {fmtp}\r\n")
+    };
+    format!(
+        "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=AuraFetch\r\nc=IN IP4 0.0.0.0\r\nt=0 0\r\na=control:*\r\nm=video 0 RTP/AVP {payload}\r\na=rtpmap:{payload} H265/90000\r\n{fmtp}a=control:track1\r\n"
+    )
 }
 
 // Uma resposta 200 com cabeçalhos extras e corpo
@@ -591,7 +868,13 @@ fn resposta_ok(cseq: &str, extras: &str, corpo: &str) -> String {
 }
 
 // Um pedido RTSP para a câmera
-fn pedido(metodo: &str, uri: &str, cseq: u32, autorizacao: &str, extras: &str) -> String {
+pub(super) fn pedido(
+    metodo: &str,
+    uri: &str,
+    cseq: u32,
+    autorizacao: &str,
+    extras: &str,
+) -> String {
     let autorizacao = if autorizacao.is_empty() {
         String::new()
     } else {
@@ -603,15 +886,8 @@ fn pedido(metodo: &str, uri: &str, cseq: u32, autorizacao: &str, extras: &str) -
 }
 
 // Conecta na câmera com prazo
-fn conectar(host: &str, porta: u16) -> Result<TcpStream, String> {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    let destino = (host, porta)
-        .to_socket_addrs()
-        .map_err(|e| format!("Endereço inválido: {e}."))?
-        .next()
-        .ok_or("Endereço sem IP.")?;
-    let conexao = TcpStream::connect_timeout(&destino, PRAZO)
-        .map_err(|e| format!("Não conectou em {host}:{porta}: {e}."))?;
+pub(super) fn conectar(host: &str, porta: u16) -> Result<TcpStream, String> {
+    let conexao = super::sonda::conectar(host, porta)?;
     let _ = conexao.set_read_timeout(Some(PRAZO));
     Ok(conexao)
 }
@@ -623,7 +899,10 @@ fn trocar(conexao: &mut TcpStream, texto: &str) -> Result<Resposta, String> {
 
 // Como o trocar, mas devolve também os quadros que vieram junto da resposta (o PLAY já
 // manda vídeo na mesma leitura), recodificados como chegaram
-fn trocar_com_sobra(conexao: &mut TcpStream, texto: &str) -> Result<(Resposta, Vec<u8>), String> {
+pub(super) fn trocar_com_sobra(
+    conexao: &mut TcpStream,
+    texto: &str,
+) -> Result<(Resposta, Vec<u8>), String> {
     conexao
         .write_all(texto.as_bytes())
         .map_err(|e| format!("Falha ao enviar: {e}."))?;
@@ -729,7 +1008,7 @@ mod testes {
             p,
             "SETUP rtsp://c:554/onvif1/track1 RTSP/1.0\r\nCSeq: 2\r\nUser-Agent: AuraFetch\r\nTransport: RTP/AVP/TCP;unicast;interleaved=0-1\r\n\r\n"
         );
-        assert!(sdp_h265().contains("a=rtpmap:96 H265/90000\r\na=control:track1"));
+        assert!(sdp_h265(96, "").contains("a=rtpmap:96 H265/90000\r\na=control:track1"));
         let (m, u, c, t) = ler_pedido(
             "SETUP rtsp://127.0.0.1:9/onvif1/track1 RTSP/1.0\r\nCSeq: 4\r\nTransport: RTP/AVP/TCP;interleaved=0-1\r\n\r\n",
         );

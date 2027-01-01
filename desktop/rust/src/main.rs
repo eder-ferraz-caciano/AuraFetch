@@ -37,6 +37,7 @@ fn main() -> Result<(), aylis::Error> {
         }
         return Ok(());
     }
+    aura_fetch::compartilhado::memoria::limitar_arenas();
     aura_fetch::compartilhado::tls::instalar_provedor();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(codigo) = aura_fetch::modulos::testes_api::linha_de_comando::executar(&args) {
@@ -49,6 +50,8 @@ fn main() -> Result<(), aylis::Error> {
     #[cfg(unix)]
     aura_fetch::compartilhado::sinais::vigiar(app.ui.poster());
     let fim = app.run();
+    // A câmera aceita uma sessão por vez: sai só depois de encerrar a dela
+    aura_fetch::modulos::rtsp::ponte::esperar_sessoes(std::time::Duration::from_secs(1));
     // A última gravação da coleção corre noutra thread: termina antes de sair
     aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
     fim

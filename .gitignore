@@ -52,3 +52,5 @@ test_output.txt
 desktop/.mcp.json
 # Relatórios de QA locais (caminhos do scratchpad e capturas fora do repo)
 docs/qa/QA-testes-api-*.md
+docs/qa/QA-deteccao-*.md
+docs/qa/QA-h265-*.md

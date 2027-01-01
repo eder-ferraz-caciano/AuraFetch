@@ -52,6 +52,8 @@ hmac = "0.12"
 # Datas no horário local (próximas execuções do cron)
 chrono = "0.4"
 url = "2"
+# Foto do vídeo e miniaturas dos alertas (JPEG)
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 base64 = "0.22"
 # Rede: consultas HTTPS (DNS por DoH e IP público)
 ureq = { version = "2", features = ["json"] }
@@ -76,6 +78,9 @@ tokio = { version = "1", features = ["rt", "io-std", "io-util", "macros", "sync"
 schemars = "1"
 # NFKC para comparar nomes sem homóglifos (já vinha pelo rmcp; MIT/Apache-2.0)
 unicode-normalization = "0.1"
+# Detecção de objetos: ONNX Runtime do sistema (dnf install onnxruntime), aberto em tempo de
+# execução (load-dynamic): nada de binário baixado no build
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "api-24"] }
 
 [features]
 # Ligada pela IDE ao executar: o canal cifrado com a IDE (inspetor, hot reload,
@@ -135,7 +140,7 @@ features = ["randr"]
 # Limites de memória, CPU e processos do script no Windows (Job Object; já vinha pelo aylis)
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61"
-features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"]
+features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_Threading"]
 
 # O teste do modo QA só existe com a feature `qa`
 [[test]]
@@ -145,3 +150,8 @@ required-features = ["qa"]
 [[test]]
 name = "testes_api_qa_caminho"
 required-features = ["qa"]
+
+# Só nos testes: o soak de memória pinta com um renderizador Skia só, como a janela (o
+# desenho fora da tela do Aylis cria um por pintura). Já vem com o skia-cpu: nada novo.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+aylis-skia = { version = "0.35.1" }

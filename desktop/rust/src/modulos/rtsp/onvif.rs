@@ -31,13 +31,17 @@ const SERVICOS_PTZ: [&str; 2] = ["/onvif/ptz_service", "/onvif/deviceio_service"
 // #region Descoberta
 // Acha a primeira porta que responde ao GetSystemDateAndTime (não pede senha) e devolve o
 // log de cada tentativa (porta, o que respondeu)
-pub fn descobrir_porta(host: &str) -> (Option<u16>, Vec<String>) {
+pub fn descobrir_porta(host: &str, primeira: Option<u16>) -> (Option<u16>, Vec<String>) {
     let corpo = envelope(
         "",
         "<tds:GetSystemDateAndTime xmlns:tds=\"http://www.onvif.org/ver10/device/wsdl\"/>",
     );
     let mut log = Vec::new();
-    for porta in PORTAS_COMUNS {
+    // A porta que o usuário digitou vem primeiro; depois as comuns (sem repetir)
+    let portas = primeira
+        .into_iter()
+        .chain(PORTAS_COMUNS.into_iter().filter(|p| Some(*p) != primeira));
+    for porta in portas {
         let resposta = requisitar(
             host,
             porta,

@@ -9,8 +9,8 @@ use aylis::prelude::{Key, KeyEvent, Modifiers};
 /// O tamanho mínimo da janela (o `min_width`/`min_height` do frmPrincipal) e outros comuns.
 const TAMANHOS: [(f32, f32); 5] = [
     (1200.0, 763.0),
-    (760.0, 640.0),
-    (1000.0, 700.0),
+    (760.0, 720.0),
+    (1000.0, 720.0),
     (1366.0, 768.0),
     (1920.0, 1080.0),
 ];

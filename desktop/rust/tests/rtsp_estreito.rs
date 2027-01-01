@@ -26,6 +26,8 @@ fn rtsp_em_760_nao_espreme() {
     // O vídeo ocupa a largura do corpo (o painel dele fica escondido até Ver ao vivo)
     let video = h.ui.absolute_rect(f.pnlCorpo.id()).expect("corpo");
     assert!(combo.width >= 150.0, "combo com {} px", combo.width);
-    assert!(video.width >= 380.0, "vídeo com {} px", video.width);
+    // 340, não 380: na janela mínima o painel lateral precisa de 280 px para as quatro abas
+    // (Diag., Detecção, Alertas, PTZ) caberem inteiras (QA r3 da detecção: a PTZ sumia)
+    assert!(video.width >= 340.0, "vídeo com {} px", video.width);
 }
 // #endregion

@@ -12,7 +12,7 @@
     "height": 800,
     "padding": 8,
     "min_width": 760,
-    "min_height": 640,
+    "min_height": 720,
     "on_key_down": "frmPrincipal_keyDown",
     "children": [
       {

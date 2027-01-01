@@ -400,6 +400,7 @@ impl FrmPrincipal {
 
     // Ao fechar: guarda o tamanho da janela para a próxima abertura
     pub fn frmPrincipal_close(&mut self, ui: &mut Ui, _sender: crate::generated::Form) {
+        parar_camera(ui);
         // A coleção com mudança ainda na pausa do timer grava agora (o main espera terminar)
         if let Some(c) = crate::generated::FrmHttp::components(ui) {
             let dono = c.form.id();
@@ -439,7 +440,9 @@ impl FrmPrincipal {
             let dono = c.form.id();
             ui.with_form::<crate::generated::FrmHttp>(dono, |http, ui| http.gravar_pendente(ui));
         }
-        crate::modulos::http::armazenamento::esperar_gravacoes_ate(std::time::Duration::from_secs(4));
+        parar_camera(ui);
+        crate::modulos::http::armazenamento::esperar_gravacoes_ate(std::time::Duration::from_secs(3));
+        crate::modulos::rtsp::ponte::esperar_sessoes(std::time::Duration::from_secs(1));
     }
 
     /// `on_close_query`: `Err(mensagem)` recusa (o `?` repassa).
@@ -516,6 +519,14 @@ impl FrmPrincipal {
 // on_change do trilho roda normal.
 pub fn agendar_navegacao(ui: &mut Ui, categoria: i64, aba: Option<i64>) {
     ui.poster().post(move |ui| navegar(ui, categoria, aba));
+}
+
+// Para o vídeo da câmera (ao sair): a sessão dela é encerrada noutra thread
+fn parar_camera(ui: &mut Ui) {
+    if let Some(c) = crate::generated::FrmRtsp::components(ui) {
+        let dono = c.form.id();
+        ui.with_form::<crate::generated::FrmRtsp>(dono, |f, ui| f.parar_video(ui));
+    }
 }
 
 // Abre a categoria do trilho (o on_change dele troca a pilha e o cabeçalho) e a aba, se veio

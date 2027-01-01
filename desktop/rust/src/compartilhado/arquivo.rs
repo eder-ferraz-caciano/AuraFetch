@@ -84,6 +84,35 @@ pub fn nome_do_arquivo(caminho: &str) -> &str {
         .unwrap_or(caminho)
 }
 
+// Abre o arquivo no programa padrão, sem shell (o caminho vai como argumento separado)
+pub fn abrir_no_sistema(caminho: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    let mut comando = {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(caminho);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut comando = {
+        let mut c = std::process::Command::new("open");
+        c.arg(caminho);
+        c
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut comando = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(caminho);
+        c
+    };
+    comando
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("Não achou um programa para abrir: {e}"))
+}
+
 // Confere que o caminho é um arquivo existente (pasta e inexistente dão erro claro)
 pub fn conferir_arquivo(caminho: &str) -> Result<std::fs::Metadata, String> {
     if caminho.trim().is_empty() {
