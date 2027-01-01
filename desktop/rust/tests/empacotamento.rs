@@ -6,7 +6,7 @@ use std::path::Path;
 // Lê um arquivo da pasta desktop/
 fn ler(caminho: &str) -> String {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    std::fs::read_to_string(base.join(caminho)).unwrap_or_else(|e| panic!("{caminho}: {e}"))
+    std::fs::read_to_string(base.join(caminho)).unwrap_or_else(|e| panic!("{caminho}: {e}")).replace("\r\n", "\n")
 }
 // #endregion
 

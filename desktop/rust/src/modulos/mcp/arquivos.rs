@@ -4,7 +4,6 @@
 
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::PathBuf;
 
 use super::redigir;
@@ -26,7 +25,26 @@ pub fn pasta_propostas() -> Result<PathBuf, String> {
 }
 
 // O_NOFOLLOW (Linux): abrir um link simbólico falha
+#[cfg(unix)]
 const NOFOLLOW: i32 = 0o400000;
+
+// Só para o dono e sem seguir link. No Windows, a pasta do perfil já é só do usuário (herda a ACL)
+fn so_do_dono(opcoes: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opcoes.mode(0o600).custom_flags(NOFOLLOW);
+    }
+    opcoes
+}
+
+// Sem O_NOFOLLOW no Windows: recusa o link antes de abrir
+fn recusar_link(caminho: &std::path::Path) -> Result<(), String> {
+    if std::fs::symlink_metadata(caminho).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err("O arquivo do MCP é um link simbólico: recusado.".into());
+    }
+    Ok(())
+}
 
 // Grava um arquivo novo 0600 (sem seguir link) por cima, pelo .tmp + rename
 fn gravar_privado(destino: &std::path::Path, conteudo: &[u8]) -> Result<(), String> {
@@ -38,11 +56,7 @@ fn gravar_privado(destino: &std::path::Path, conteudo: &[u8]) -> Result<(), Stri
     let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
     let tmp = destino.with_extension(format!("{}-{n}-{nanos}.tmp", std::process::id()));
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .custom_flags(NOFOLLOW)
+    let mut f = so_do_dono(std::fs::OpenOptions::new().write(true).create_new(true))
         .open(&tmp)
         .map_err(|e| format!("Não deu para gravar o arquivo do MCP ({}).", e.kind()))?;
     let r = f.write_all(conteudo).and_then(|_| f.sync_all()).and_then(|_| std::fs::rename(&tmp, destino));
@@ -106,13 +120,11 @@ pub fn auditar(quem: &str, ferramenta: &str, argumentos: &str, resultado: &str) 
     };
     let mut linha = serde_json::to_string(&entrada).map_err(|e| e.to_string())?;
     linha.push('\n');
-    let mut f = std::fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .mode(0o600)
-        .custom_flags(NOFOLLOW)
+    recusar_link(&caminho)?;
+    let mut f = so_do_dono(std::fs::OpenOptions::new().append(true).create(true))
         .open(&caminho)
         .map_err(|e| format!("Não deu para abrir o registro de auditoria ({}).", e.kind()))?;
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = f.set_permissions(std::fs::Permissions::from_mode(0o600));
@@ -165,6 +177,20 @@ pub fn id_de(requisicao_id: &str) -> String {
         .collect()
 }
 
+// O que a fila trava: a própria pasta; no Windows, que não trava pasta, um arquivo dentro dela
+fn abrir_trava(pasta: &std::path::Path) -> std::io::Result<std::fs::File> {
+    #[cfg(not(windows))]
+    return std::fs::File::open(pasta);
+    #[cfg(windows)]
+    {
+        let arquivo = pasta.join(".trava");
+        if std::fs::symlink_metadata(&arquivo).is_ok_and(|m| m.file_type().is_symlink()) {
+            return Err(std::io::ErrorKind::PermissionDenied.into());
+        }
+        std::fs::OpenOptions::new().write(true).create(true).truncate(false).open(arquivo)
+    }
+}
+
 // Grava a proposta (pasta 0700, arquivo 0600)
 pub fn propor(p: &Proposta) -> Result<String, String> {
     let pasta = pasta_propostas()?;
@@ -173,19 +199,15 @@ pub fn propor(p: &Proposta) -> Result<String, String> {
         return Err("A pasta da fila de propostas não é uma pasta comum: recusado.".into());
     }
     std::fs::create_dir_all(&pasta).map_err(|e| format!("Não deu para criar a fila ({}).", e.kind()))?;
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&pasta, std::fs::Permissions::from_mode(0o700));
     }
     // Trava a fila (flock): o limite vale também com chamadas ao mesmo tempo
-    let trava = std::fs::File::open(&pasta).map_err(|e| format!("Não deu para abrir a fila ({:?}).", e.kind()))?;
-    {
-        use std::os::fd::AsRawFd;
-        // SAFETY: fd válido enquanto `trava` vive; o flock solta ao fechar
-        if unsafe { libc::flock(trava.as_raw_fd(), libc::LOCK_EX) } != 0 {
-            return Err("Não deu para travar a fila.".into());
-        }
-    }
+    let trava = abrir_trava(&pasta).map_err(|e| format!("Não deu para abrir a fila ({:?}).", e.kind()))?;
+    // Solta ao fechar (no fim da função)
+    trava.lock().map_err(|_| "Não deu para travar a fila.".to_string())?;
     let id = id_de(&p.requisicao_id);
     let destino = pasta.join(format!("{id}.json"));
     if !destino.exists() && listar().len() >= MAX_PROPOSTAS {

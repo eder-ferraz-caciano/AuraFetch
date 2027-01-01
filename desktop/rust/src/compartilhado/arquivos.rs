@@ -190,10 +190,9 @@ mod testes {
     fn erros_de_caminho_em_portugues() {
         let longo = format!("/tmp/{}", "a".repeat(5000));
         let erro = ler_pasta(&longo).unwrap_err();
-        assert!(
-            !erro.contains("too long") && erro.contains("longo demais"),
-            "{erro}"
-        );
+        // O Windows responde "não existe" para um nome longo demais
+        let esperado = if cfg!(windows) { "não existe" } else { "longo demais" };
+        assert!(!erro.contains("too long") && erro.contains(esperado), "{erro}");
         let erro = ler_pasta("/tmp/a\0b").unwrap_err();
         assert!(
             !erro.contains("NUL byte") && erro.contains("caractere inválido"),

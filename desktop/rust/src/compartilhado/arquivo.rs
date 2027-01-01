@@ -71,6 +71,19 @@ pub fn nome_para_mensagem(nome: &str, caminho: &str) -> String {
     }
 }
 
+// O nome do arquivo, sem a pasta. A barra invertida só separa no Windows ou num caminho do
+// Windows (C:\..., \\servidor\...): no Linux ela pode fazer parte do nome
+pub fn nome_do_arquivo(caminho: &str) -> &str {
+    let b = caminho.as_bytes();
+    let do_windows = cfg!(windows)
+        || caminho.starts_with("\\\\")
+        || (b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\');
+    caminho
+        .rsplit(|c| c == '/' || (do_windows && c == '\\'))
+        .next()
+        .unwrap_or(caminho)
+}
+
 // Confere que o caminho é um arquivo existente (pasta e inexistente dão erro claro)
 pub fn conferir_arquivo(caminho: &str) -> Result<std::fs::Metadata, String> {
     if caminho.trim().is_empty() {
@@ -117,6 +130,18 @@ pub fn gravar_privado(caminho: &str, conteudo: &[u8]) -> Result<(), String> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // O caminho do Windows nunca vira nome (revelaria o usuário e as pastas ao servidor)
+    #[test]
+    fn nome_sem_a_pasta() {
+        assert_eq!(nome_do_arquivo("C:\\Users\\ana\\foto.png"), "foto.png");
+        assert_eq!(nome_do_arquivo("C:/Users/ana/foto.png"), "foto.png");
+        assert_eq!(nome_do_arquivo("\\\\servidor\\pasta\\a b.pdf"), "a b.pdf");
+        assert_eq!(nome_do_arquivo("/tmp/a b/c.txt"), "c.txt");
+        assert_eq!(nome_do_arquivo("c.txt"), "c.txt");
+        #[cfg(unix)]
+        assert_eq!(nome_do_arquivo("/tmp/a\\b.txt"), "a\\b.txt");
+    }
 
     #[test]
     fn erros_de_gravacao_dizem_a_pasta() {

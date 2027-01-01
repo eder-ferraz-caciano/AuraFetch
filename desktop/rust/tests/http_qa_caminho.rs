@@ -133,6 +133,8 @@ fn importa_e_exporta_por_caminho_no_modo_qa() {
     h.settle();
     h.advance(0.5);
     h.settle();
+    // A gravação corre noutra thread
+    aura_fetch::modulos::http::armazenamento::esperar_gravacoes();
     assert!(contar() > n, "importou sem diálogo");
     assert!(
         aviso(&h).starts_with("✔ 1 workspace importado"),

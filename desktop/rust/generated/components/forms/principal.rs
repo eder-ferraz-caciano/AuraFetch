@@ -29,6 +29,7 @@ pub struct FrmPrincipal {
     pub btnFecharAjuda: Button,
     pub lblAjudaTitulo: Label,
     pub lblAtalhos: Label,
+    pub evtAplicativo: ApplicationEvents,
     pub data: super::principal::Data,
 }
 
@@ -62,6 +63,7 @@ pub struct FrmPrincipalComponents {
     pub btnFecharAjuda: Button,
     pub lblAjudaTitulo: Label,
     pub lblAtalhos: Label,
+    pub evtAplicativo: ApplicationEvents,
 }
 
 impl std::ops::Deref for FrmPrincipal {
@@ -104,6 +106,7 @@ impl FrmPrincipal {
             btnFecharAjuda: Button { id: handles::resolve(ui, root, "btnFecharAjuda", "Button", &mut problems) },
             lblAjudaTitulo: Label { id: handles::resolve(ui, root, "lblAjudaTitulo", "Label", &mut problems) },
             lblAtalhos: Label { id: handles::resolve(ui, root, "lblAtalhos", "Label", &mut problems) },
+            evtAplicativo: ApplicationEvents { id: handles::resolve(ui, root, "evtAplicativo", "ApplicationEvents", &mut problems) },
             data: Default::default(),
         };
         if !problems.is_empty() {
@@ -136,6 +139,7 @@ impl FrmPrincipal {
             btnFecharAjuda: instance.btnFecharAjuda,
             lblAjudaTitulo: instance.lblAjudaTitulo,
             lblAtalhos: instance.lblAtalhos,
+            evtAplicativo: instance.evtAplicativo,
         }));
         Ok(Box::new(instance))
     }
@@ -188,6 +192,19 @@ impl FrmPrincipal {
     pub fn get_mut(ui: &mut Ui) -> Option<&mut FrmPrincipal> {
         let form = ui.find_path("frmPrincipal")?;
         ui.form_instance_mut(form)
+    }
+
+    /// O ApplicationEvents deste form com o nome (`None` se não há um ApplicationEvents com ele).
+    pub fn find_application_events(&self, name: &str) -> Option<ApplicationEvents> {
+        match name {
+            "evtAplicativo" => Some(self.evtAplicativo),
+            _ => None,
+        }
+    }
+
+    /// O ApplicationEvents que disparou o evento (`None` se o `sender` não é um ApplicationEvents deste form).
+    pub fn sender_as_application_events(&self, ui: &Ui, sender: ComponentId) -> Option<ApplicationEvents> {
+        self.find_application_events(ui.name(sender)?)
     }
 
     /// O Button deste form com o nome (`None` se não há um Button com ele).

@@ -32,7 +32,7 @@
             "class": "ComboBox",
             "name": "cmbFormato",
             "width": 160,
-            "items": "QR Code;Code 128;EAN-13;EAN-8;UPC-A;Code 39;ITF",
+            "items": ["QR Code", "Code 128", "EAN-13", "EAN-8", "UPC-A", "Code 39", "ITF"],
             "item_index": 0,
             "on_change": "cmbFormato_change",
             "height": 36
@@ -41,7 +41,7 @@
             "class": "ComboBox",
             "name": "cmbCorrecao",
             "width": 150,
-            "items": "Correção L;Correção M;Correção Q;Correção H",
+            "items": ["Correção L", "Correção M", "Correção Q", "Correção H"],
             "item_index": 1,
             "on_change": "cmbCorrecao_change",
             "height": 36

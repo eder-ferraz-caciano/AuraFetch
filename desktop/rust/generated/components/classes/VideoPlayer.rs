@@ -55,10 +55,10 @@ impl VideoPlayer {
     pub fn set_fit(self, ui: &mut Ui, value: aylis::prelude::ImageFit) {
         handles::write(ui, self.id, "fit", PropValue::enum_value(value))
     }
-    pub fn radius(self, ui: &Ui) -> f64 {
-        handles::read(ui, self.id, "radius").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    pub fn radius(self, ui: &Ui) -> aylis::prelude::Bounds {
+        handles::read(ui, self.id, "radius").and_then(|v| v.to_bounds().ok()).unwrap_or_default()
     }
-    pub fn set_radius(self, ui: &mut Ui, value: f64) {
+    pub fn set_radius(self, ui: &mut Ui, value: aylis::prelude::Bounds) {
         handles::write(ui, self.id, "radius", value)
     }
     pub fn rate(self, ui: &Ui) -> f64 {
@@ -78,6 +78,18 @@ impl VideoPlayer {
     }
     pub fn set_output(self, ui: &mut Ui, value: &[OutputSpec]) {
         handles::write(ui, self.id, "output", PropValue::String(OutputSpec::list_text(value)))
+    }
+    pub fn audio_focus(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "audio_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_audio_focus(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "audio_focus", value)
+    }
+    pub fn audio_content(self, ui: &Ui) -> aylis::prelude::AudioContent {
+        handles::read_enum::<aylis::prelude::AudioContent>(ui, self.id, "audio_content")
+    }
+    pub fn set_audio_content(self, ui: &mut Ui, value: aylis::prelude::AudioContent) {
+        handles::write(ui, self.id, "audio_content", PropValue::enum_value(value))
     }
     pub fn show_video(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "show_video").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -217,6 +229,12 @@ impl VideoPlayer {
     pub fn set_on_frame(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_frame", Into::<String>::into(value))
     }
+    pub fn on_audio_focus_change(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_audio_focus_change"))
+    }
+    pub fn set_on_audio_focus_change(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_audio_focus_change", Into::<String>::into(value))
+    }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }
@@ -313,6 +331,12 @@ impl VideoPlayer {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -396,6 +420,54 @@ impl VideoPlayer {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()

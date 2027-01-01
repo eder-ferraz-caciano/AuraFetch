@@ -103,7 +103,7 @@
             "class": "ComboBox",
             "name": "cmbTipoDns",
             "width": 120,
-            "items": "A;AAAA;CNAME;MX;TXT;NS;SOA",
+            "items": ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA"],
             "item_index": 0,
             "height": 36
           },

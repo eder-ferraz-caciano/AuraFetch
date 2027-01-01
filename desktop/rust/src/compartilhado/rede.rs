@@ -143,6 +143,14 @@ mod testes {
 // "(os error 111)"
 pub fn erro_pt(erro: &str) -> String {
     const TRADUCOES: &[(&str, &str)] = &[
+        // No Windows a mensagem vem no idioma do sistema: vale o código
+        ("os error 10061)", "conexão recusada"),
+        ("os error 10060)", "sem resposta a tempo"),
+        ("os error 10051)", "rede inalcançável"),
+        ("os error 10065)", "destino inalcançável"),
+        ("os error 10053)", "a conexão caiu"),
+        ("os error 10054)", "a conexão caiu"),
+        ("os error 11001)", "nome não encontrado"),
         ("connection refused", "conexão recusada"),
         ("connection failed", "não conectou"),
         ("timed out", "sem resposta a tempo"),

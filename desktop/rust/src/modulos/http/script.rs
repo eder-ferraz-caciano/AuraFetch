@@ -277,6 +277,22 @@ fn motivo_da_parada(status: &std::process::ExitStatus) -> String {
             _ => {}
         }
     }
+    // O Job Object encerra por CPU com STATUS_QUOTA_EXCEEDED; sem memória, o Rust aborta
+    // (STATUS_STACK_BUFFER_OVERRUN, o fail-fast) e a pilha estourada tem código próprio
+    #[cfg(windows)]
+    match status.code().map(|c| c as u32) {
+        Some(0xC000_0044) => {
+            return format!(
+                "O script passou de {LIMITE_CPU_S} s de processamento e foi parado (laço infinito?)."
+            );
+        }
+        Some(0xC000_0409) | Some(0xC000_0017) | Some(0xC000_00FD) | Some(0xC000_0005) => {
+            return format!(
+                "O script passou do limite de memória ({LIMITE_MEMORIA_MB} MB) ou da pilha e foi parado."
+            );
+        }
+        _ => {}
+    }
     format!("O processo do script parou sem resultado ({status}).")
 }
 // #endregion
@@ -289,7 +305,14 @@ pub fn e_filho() -> bool {
 
 // Lê a entrada, põe os limites, roda e escreve o resultado; devolve o código de saída
 pub fn filho() -> i32 {
+    #[cfg(unix)]
     limitar_processo();
+    // Sem os limites o script não roda
+    #[cfg(windows)]
+    if let Err(e) = limitar_processo() {
+        eprintln!("aurafetch[erro] limites do script: {e}");
+        return 3;
+    }
     // A entrada é a primeira linha; as seguintes são as respostas dos envios
     let mut texto = String::new();
     {
@@ -342,9 +365,40 @@ fn envio_pelo_pai(pedido: EnvioJs) -> Result<RespostaJs, String> {
     serde_json::from_value(v["ok"].clone()).map_err(|e| e.to_string())
 }
 
+// Limites do sistema para este processo: memória, CPU e nenhum processo novo (Job Object)
+#[cfg(windows)]
+fn limitar_processo() -> std::io::Result<()> {
+    use windows_sys::Win32::System::JobObjects::*;
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    // SAFETY: a estrutura só tem números (zerada é válida), o tamanho passado é o dela, e o job
+    // fica aberto de propósito até o processo terminar
+    unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if job.is_null() {
+            return Err(std::io::Error::last_os_error());
+        }
+        let mut limites: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        limites.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY
+            | JOB_OBJECT_LIMIT_PROCESS_TIME
+            | JOB_OBJECT_LIMIT_ACTIVE_PROCESS
+            | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
+        // Em unidades de 100 ns
+        limites.BasicLimitInformation.PerProcessUserTimeLimit = (LIMITE_CPU_S * 10_000_000) as i64;
+        limites.BasicLimitInformation.ActiveProcessLimit = 1;
+        limites.ProcessMemoryLimit = (LIMITE_MEMORIA_MB * 1024 * 1024) as usize;
+        let tamanho = std::mem::size_of_val(&limites) as u32;
+        if SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const limites).cast(), tamanho) == 0
+            || AssignProcessToJobObject(job, GetCurrentProcess()) == 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
 // Limites do sistema para este processo: memória e CPU
+#[cfg(unix)]
 fn limitar_processo() {
-    #[cfg(unix)]
     unsafe {
         let memoria = LIMITE_MEMORIA_MB * 1024 * 1024;
         let limite = libc::rlimit {

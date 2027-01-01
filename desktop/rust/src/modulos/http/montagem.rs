@@ -859,11 +859,13 @@ fn corpo(
                             crate::compartilhado::texto::valor(&f.key)
                         ));
                     };
+                    // Coleções já gravadas podem ter o caminho inteiro no nome
+                    let nome = crate::compartilhado::arquivo::nome_do_arquivo(&info.name);
                     saida.extend(
                         format!(
                             "Content-Disposition: form-data; name=\"{chave}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
-                            nome_de_parte(&info.name),
-                            super::mime::por_nome(&info.name)
+                            nome_de_parte(nome),
+                            super::mime::por_nome(nome)
                         )
                         .into_bytes(),
                     );

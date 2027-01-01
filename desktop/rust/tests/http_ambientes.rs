@@ -188,7 +188,7 @@ fn ambiente_e_pasta_valem_no_envio() {
     h.click_at(arvore.x + 80.0, arvore.y + 16.0);
     h.settle();
     let itens = match h.ui.get_prop(f.lstHistorico.id(), "items").unwrap() {
-        PropValue::String(t) => t,
+        PropValue::List(t) => t.join("\n"),
         outro => panic!("{outro:?}"),
     };
     assert!(itens.starts_with("201  GET  Nova requisição"), "{itens}");
@@ -248,7 +248,7 @@ fn producao_por_requisicao_confirma() {
     h.settle();
     assert!(!visivel(&h, f.pnlFaixaProd.id()));
     let itens = match h.ui.get_prop(f.cmbAmbienteReq.id(), "items").unwrap() {
-        PropValue::String(t) => t,
+        PropValue::List(t) => t.join("\n"),
         outro => panic!("{outro:?}"),
     };
     assert!(itens.starts_with("Herdar: Padrão"), "{itens}");

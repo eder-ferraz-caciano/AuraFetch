@@ -50,7 +50,7 @@ pub fn ler_form(texto: &str, antigos: &[CampoForm]) -> Vec<CampoForm> {
             match valor.strip_prefix('@') {
                 Some(caminho) if !caminho.trim().is_empty() => {
                     let caminho = caminho.trim().to_string();
-                    let nome = caminho.rsplit('/').next().unwrap_or(&caminho).to_string();
+                    let nome = crate::compartilhado::arquivo::nome_do_arquivo(&caminho).to_string();
                     CampoForm {
                         id,
                         key: chave,

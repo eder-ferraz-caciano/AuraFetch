@@ -63,7 +63,7 @@ impl Clipboard {
     }
     pub fn paste_files(self, ui: &mut Ui) -> Result<Vec<String>, String> {
         let v = handles::try_call(ui, self.id, "paste_files", &[])?;
-        Ok(v.to_str().unwrap_or_default().split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect())
+        Ok(v.to_list().unwrap_or_default())
     }
     pub fn has_format(self, ui: &mut Ui, format: &str) -> Result<bool, String> {
         let v = handles::try_call(ui, self.id, "has_format", &[PropValue::String(format.to_string())])?;

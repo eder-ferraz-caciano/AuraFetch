@@ -91,6 +91,12 @@ impl NodeGraph {
     pub fn set_on_node_delete(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_node_delete", Into::<String>::into(value))
     }
+    pub fn on_node_restore(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_node_restore"))
+    }
+    pub fn set_on_node_restore(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_node_restore", Into::<String>::into(value))
+    }
     pub fn on_connect(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_connect"))
     }
@@ -199,6 +205,12 @@ impl NodeGraph {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -282,6 +294,54 @@ impl NodeGraph {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -718,6 +778,9 @@ impl NodeGraph {
     pub fn add_node(self, ui: &mut Ui, node: Option<GraphNode>) -> Result<(), String> {
         handles::try_call(ui, self.id, "add_node", &[PropValue::String(node.as_ref().map(|r| r.to_json().to_string()).unwrap_or_default())]).map(|_| ())
     }
+    pub fn sync(self, ui: &mut Ui, nodes: Vec<GraphNode>, cables: Vec<GraphCable>) -> Result<(), String> {
+        handles::try_call(ui, self.id, "sync", &[PropValue::String(GraphNode::list_text(&nodes)), PropValue::String(GraphCable::list_text(&cables))]).map(|_| ())
+    }
     pub fn remove_node(self, ui: &mut Ui, id: &str) -> Result<(), String> {
         handles::try_call(ui, self.id, "remove_node", &[PropValue::String(id.to_string())]).map(|_| ())
     }
@@ -760,6 +823,25 @@ impl NodeGraph {
     }
     pub fn fit(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "fit", &[]).map(|_| ())
+    }
+    pub fn undo(self, ui: &mut Ui) -> Result<bool, String> {
+        let v = handles::try_call(ui, self.id, "undo", &[])?;
+        Ok(v.to_bool().unwrap_or_default())
+    }
+    pub fn redo(self, ui: &mut Ui) -> Result<bool, String> {
+        let v = handles::try_call(ui, self.id, "redo", &[])?;
+        Ok(v.to_bool().unwrap_or_default())
+    }
+    pub fn can_undo(self, ui: &mut Ui) -> Result<bool, String> {
+        let v = handles::try_call(ui, self.id, "can_undo", &[])?;
+        Ok(v.to_bool().unwrap_or_default())
+    }
+    pub fn can_redo(self, ui: &mut Ui) -> Result<bool, String> {
+        let v = handles::try_call(ui, self.id, "can_redo", &[])?;
+        Ok(v.to_bool().unwrap_or_default())
+    }
+    pub fn clear_undo(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "clear_undo", &[]).map(|_| ())
     }
     pub fn set_focus(self, ui: &mut Ui) -> bool {
         ui.set_focus(self.id)

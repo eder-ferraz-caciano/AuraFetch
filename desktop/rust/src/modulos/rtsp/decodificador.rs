@@ -7,7 +7,18 @@ pub const PACOTES: &str = "gstreamer1-plugins-base gstreamer1-plugins-good gstre
 
 // Diz o que instalar quando o erro é de decodificador ou de GStreamer ausente; senão, None
 pub fn explicar(erro: &str) -> Option<String> {
+    explicar_em(erro, cfg!(windows))
+}
+
+// A explicação para o sistema dado (separada para testar os dois)
+fn explicar_em(erro: &str, windows: bool) -> Option<String> {
     let e = erro.to_lowercase();
+    // O player do Windows é o Media Foundation: não há pacote do Fedora para instalar
+    if windows {
+        return e.contains("não suportado pelo sistema").then(|| {
+            "O Windows não conseguiu abrir o vídeo ao vivo desta câmera (RTSP).\nTente Foto ou Ver MJPEG, se a câmera tiver HTTP.".into()
+        });
+    }
     let codec = if e.contains("h265") || e.contains("h.265") || e.contains("hevc") {
         "H.265"
     } else if e.contains("h264") || e.contains("h.264") {
@@ -37,18 +48,26 @@ pub fn explicar(erro: &str) -> Option<String> {
 mod testes {
     use super::*;
 
+    // No Windows, nada de mandar instalar pacote do Fedora
+    #[test]
+    fn no_windows_nao_cita_o_fedora() {
+        let m = explicar_em("Formato não suportado pelo sistema", true).unwrap();
+        assert!(m.contains("Windows") && !m.contains("dnf"), "{m}");
+        assert_eq!(explicar_em("conexão recusada", true), None);
+    }
+
     // As mensagens do GStreamer sem decodificador viram o que instalar
     #[test]
     fn sem_decodificador_diz_o_que_instalar() {
         let m =
-            explicar("Your GStreamer installation is missing a plug-in. (video/x-h265)").unwrap();
+            explicar_em("Your GStreamer installation is missing a plug-in. (video/x-h265)", false).unwrap();
         assert!(
             m.contains("H.265") && m.contains("gstreamer1-plugin-libav"),
             "{m}"
         );
-        let m = explicar("No decoder available for type 'video/x-h264'").unwrap();
+        let m = explicar_em("No decoder available for type 'video/x-h264'", false).unwrap();
         assert!(m.contains("H.264"));
-        let m = explicar("GStreamer não instalado (libgstreamer-1.0.so.0)").unwrap();
+        let m = explicar_em("GStreamer não instalado (libgstreamer-1.0.so.0)", false).unwrap();
         assert!(m.starts_with("O GStreamer não está instalado"));
     }
 
@@ -56,7 +75,7 @@ mod testes {
     #[test]
     fn outros_erros_nao_mudam() {
         assert_eq!(
-            explicar("Could not connect to server: Connection refused"),
+            explicar_em("Could not connect to server: Connection refused", false),
             None
         );
     }

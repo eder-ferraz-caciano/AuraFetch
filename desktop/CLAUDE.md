@@ -29,6 +29,18 @@ As regras do Aylis para agentes estão em @AGENTS.md. Este arquivo acrescenta as
 - `rust/tests/telas.rs` cria cada categoria e confere que cada ferramenta montou: ferramenta
   nova ganha o `assert` dela.
 
+## Windows (desde 01/01/2027, Aylis 0.35.1)
+- Compila e roda com o Rust MSVC 1.101 ou mais novo. Com pouca memória, use `CARGO_BUILD_JOBS=3`:
+  sem ela o rustc acusa falsos "can't find crate".
+- Dados em `%APPDATA%\aurafetch`; senhas no Gerenciador de Credenciais (segredo grande em partes).
+  Nos testes, nunca o cofre do usuário (fora o teste próprio do chaveiro).
+- Script isolado: Job Object (memória, CPU, sem processo filho) no lugar do `setrlimit`.
+- Nome de arquivo sai de `compartilhado::arquivo::nome_do_arquivo`, nunca de `rsplit('/')`.
+- O RTSP ao vivo depende do GStreamer: no Windows provavelmente não abre (falta testar com câmera).
+- Antivírus que inspeciona HTTP/TLS local faz falhar `tls_em_porta_sem_tls_e_dns`,
+  `download_grande_em_arquivo_com_progresso_e_cancelar` e `wss_autoassinado_e_valido`
+  (visto com o Norton). Não afrouxe esses testes: confira no Linux.
+
 ## Convenções
 - 4 espaços, `rustfmt`, `// #region X` / `// #endregion` e um comentário curto em português
   acima de cada função/handler.

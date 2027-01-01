@@ -25,13 +25,13 @@ fn abrir_etiquetas(h: &mut Headless) {
 // O índice do primeiro item da lista que começa com `prefixo`
 fn indice_do_item(h: &Headless, lista: aylis::prelude::ComponentId, prefixo: &str) -> i64 {
     let itens = match h.ui.get_prop(lista, "items").expect("items") {
-        aylis::prelude::PropValue::String(texto) => texto,
+        aylis::prelude::PropValue::List(linhas) => linhas,
         outro => panic!("items: {outro:?}"),
     };
     itens
-        .split(';')
+        .iter()
         .position(|l| l.starts_with(prefixo))
-        .unwrap_or_else(|| panic!("sem {prefixo} em {itens}")) as i64
+        .unwrap_or_else(|| panic!("sem {prefixo} em {itens:?}")) as i64
 }
 // #endregion
 

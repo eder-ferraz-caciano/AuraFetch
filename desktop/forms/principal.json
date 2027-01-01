@@ -4,24 +4,26 @@
     "class": "Form",
     "name": "frmPrincipal",
     "caption": "AuraFetch",
+    "key_preview": true,
+    "on_show": "frmPrincipal_show",
+    "on_close": "frmPrincipal_close",
     "width": 1200,
     "height": 800,
+    "padding": 8,
     "min_width": 760,
     "min_height": 640,
-    "padding": 8,
+    "on_key_down": "frmPrincipal_keyDown",
     "children": [
       {
         "class": "Timer",
         "name": "tmrJanela",
         "interval": 200,
-        "enabled": true,
         "on_timer": "tmrJanela_timer"
       },
       {
         "class": "Timer",
         "name": "tmrErros",
         "interval": 500,
-        "enabled": true,
         "run_hidden": true,
         "on_timer": "tmrErros_timer"
       },
@@ -33,14 +35,13 @@
       {
         "class": "McpServer",
         "name": "mcpQa",
-        "active": false,
-        "server_name": "aurafetch-qa",
         "port": 7360,
-        "expose_ui": true,
         "token_env": "AURAFETCH_QA_TOKEN",
+        "server_name": "aurafetch-qa",
         "instructions": "Servidor só para QA do AuraFetch desktop: sobe apenas com a variável AURAFETCH_QA_TOKEN definida. Use as ferramentas de tela para navegar e testar.",
-        "on_error": "mcpQa_error",
+        "expose_ui": true,
         "on_result": "mcpQa_result",
+        "on_error": "mcpQa_error",
         "children": [
           {
             "class": "McpTool",
@@ -72,7 +73,6 @@
             "tool_name": "qa_nos",
             "title": "Nós do Diagram",
             "description": "O lugar aberto no Diagram (geral, pasta:… ou arquivo:…), se dá para voltar e avançar, o nó selecionado e os nós à mostra (id, título, subtítulo), na ordem de leitura.",
-            "params": "",
             "read_only": true,
             "destructive": false,
             "idempotent": true,
@@ -85,9 +85,7 @@
             "title": "Abrir um nó do Diagram",
             "description": "Abre um nó do grafo à mostra pelo id (o mesmo que clicar nele) e devolve o lugar novo, como o qa_nos.",
             "params": "id: string",
-            "read_only": false,
             "destructive": false,
-            "idempotent": false,
             "on_execute": "mcpQaAbrirNo_execute"
           },
           {
@@ -97,9 +95,7 @@
             "title": "Diagrama do Fluxos",
             "description": "O diagrama do Fluxos (que não é acessível por cliques comuns). acao: estado (nós com chave, posição e tamanho; ligações com pontos; seleção, hover e destaque), clicar (no), hover (no e campo: o mesmo que passar o mouse no campo), sair (tira o hover), arrastar (no, x, y: solta o card nesse ponto do diagrama). Com lado=depois, o diagrama da direita na comparação.",
             "params": "acao: string, no?: string, campo?: string, x?: number, y?: number, lado?: string",
-            "read_only": false,
             "destructive": false,
-            "idempotent": false,
             "on_execute": "mcpQaFluxos_execute"
           }
         ]
@@ -107,51 +103,41 @@
       {
         "class": "ScrollBox",
         "name": "scrNavegacao",
-        "align": "left",
         "width": 94,
+        "align": "left",
         "children": [
           {
             "class": "NavigationRail",
             "name": "navFerramentas",
-            "items": "Diagram;Ingest;RTSP;Rede;Texto e dados;Geradores;Validação;Etiquetas;HTTP;Banco;Fluxos",
-            "icons": "material:account_tree;material:description;material:videocam;material:lan;material:text_fields;material:casino;material:verified;material:print;material:api;material:schema;material:route",
-            "on_change": "navFerramentas_change",
+            "items": ["Diagram", "Ingest", "RTSP", "Rede", "Texto e dados", "Geradores", "Validação", "Etiquetas", "HTTP", "Banco", "Fluxos"],
+            "icons": ["material:account_tree", "material:description", "material:videocam", "material:lan", "material:text_fields", "material:casino", "material:verified", "material:print", "material:api", "material:schema", "material:route"],
             "fab_icon": "",
-            "style": "sidebar",
+            "on_change": "navFerramentas_change",
+            "height": 707,
             "align": "top",
-            "height": 707
+            "style": "sidebar"
           }
         ]
       },
       {
         "class": "Panel",
         "name": "pnlCabecalho",
-        "align": "top",
         "height": 64,
-        "padding": [
-          24,
-          12,
-          24,
-          8
-        ],
+        "align": "top",
+        "padding": [24, 12, 24, 8],
         "children": [
           {
             "class": "Button",
             "name": "btnTema",
-            "align": "right",
-            "width": 150,
-            "style": "ghost",
-            "icon": "material:light_mode",
             "text": "Tema claro",
-            "hint": "Alternar tema claro/escuro (Ctrl+Shift+L)",
-            "on_click": "btnTema_click",
+            "icon": "material:light_mode",
+            "width": 150,
             "height": 36,
-            "margins": [
-              0,
-              4,
-              0,
-              4
-            ]
+            "align": "right",
+            "margins": [0, 4],
+            "style": "ghost",
+            "hint": "Alternar tema claro/escuro (Ctrl+Shift+L)",
+            "on_click": "btnTema_click"
           },
           {
             "class": "Panel",
@@ -161,18 +147,17 @@
               {
                 "class": "Label",
                 "name": "lblTituloFerramenta",
-                "align": "top",
+                "text": "Diagram",
                 "height": 26,
-                "style": "title",
-                "text": "Diagram"
+                "align": "top",
+                "style": "title"
               },
               {
                 "class": "Label",
                 "name": "lblDescricaoFerramenta",
-                "align": "top",
                 "height": 18,
-                "style": "status",
-                "text": ""
+                "align": "top",
+                "style": "status"
               }
             ]
           }
@@ -181,7 +166,7 @@
       {
         "class": "FormStack",
         "name": "pilhaFerramentas",
-        "tab_forms": "frmDiagram;frmIngest;frmRtsp;frmRede;frmTexto;frmGeradores;frmValidacao;frmEtiquetas;frmHttp;frmBanco;frmFluxos",
+        "tab_forms": ["frmDiagram", "frmIngest", "frmRtsp", "frmRede", "frmTexto", "frmGeradores", "frmValidacao", "frmEtiquetas", "frmHttp", "frmBanco", "frmFluxos"],
         "tab_index": 0
       },
       {
@@ -192,56 +177,54 @@
         "top": 540,
         "width": 360,
         "height": 240,
-        "anchors": "right,bottom"
+        "anchors": ["right", "bottom"]
       },
       {
         "class": "Panel",
         "name": "pnlPaleta",
-        "style": "card",
-        "visible": false,
         "width": 600,
         "height": 420,
         "padding": 8,
+        "visible": false,
+        "style": "card",
         "children": [
           {
             "class": "CommandPalette",
             "name": "cmdPaleta",
-            "align": "client",
             "placeholder": "Buscar ferramenta ou comando…",
-            "filter": true,
-            "max_recent": 5,
-            "on_select": "cmdPaleta_select"
+            "on_select": "cmdPaleta_select",
+            "align": "client"
           }
         ]
       },
       {
         "class": "Panel",
         "name": "pnlAjuda",
-        "style": "card",
-        "visible": false,
         "width": 560,
         "height": 470,
         "padding": 16,
+        "visible": false,
+        "style": "card",
         "children": [
           {
             "class": "Panel",
             "name": "pnlAjudaTopo",
-            "align": "top",
             "height": 36,
+            "align": "top",
             "children": [
               {
                 "class": "Button",
                 "name": "btnFecharAjuda",
-                "align": "right",
-                "width": 120,
                 "text": "Fechar (Esc)",
+                "width": 120,
+                "align": "right",
                 "on_click": "btnFecharAjuda_click"
               },
               {
                 "class": "Label",
                 "name": "lblAjudaTitulo",
-                "align": "client",
                 "text": "Atalhos do teclado",
+                "align": "client",
                 "font_size": 18,
                 "font_weight": "semibold"
               }
@@ -250,15 +233,15 @@
           {
             "class": "Label",
             "name": "lblAtalhos",
-            "align": "client",
-            "text": ""
+            "align": "client"
           }
         ]
+      },
+      {
+        "class": "ApplicationEvents",
+        "name": "evtAplicativo",
+        "on_session_end": "evtAplicativo_session_end"
       }
-    ],
-    "on_show": "frmPrincipal_show",
-    "key_preview": true,
-    "on_key_down": "frmPrincipal_keyDown",
-    "on_close": "frmPrincipal_close"
+    ]
   }
 }

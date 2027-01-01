@@ -25,6 +25,12 @@ impl Image {
     pub fn set_image(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "image", Into::<String>::into(value))
     }
+    pub fn fallback_image(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "fallback_image"))
+    }
+    pub fn set_fallback_image(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "fallback_image", Into::<String>::into(value))
+    }
     pub fn fit(self, ui: &Ui) -> aylis::prelude::ImageFit {
         handles::read_enum::<aylis::prelude::ImageFit>(ui, self.id, "fit")
     }
@@ -43,11 +49,53 @@ impl Image {
     pub fn set_zoomable(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "zoomable", value)
     }
+    pub fn wheel_zoom(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "wheel_zoom").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_wheel_zoom(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "wheel_zoom", value)
+    }
+    pub fn drag_pan(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "drag_pan").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_drag_pan(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "drag_pan", value)
+    }
+    pub fn max_zoom(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "max_zoom").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_max_zoom(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "max_zoom", value)
+    }
+    pub fn zoom_bounds(self, ui: &Ui) -> aylis::prelude::ZoomBounds {
+        handles::read_enum::<aylis::prelude::ZoomBounds>(ui, self.id, "zoom_bounds")
+    }
+    pub fn set_zoom_bounds(self, ui: &mut Ui, value: aylis::prelude::ZoomBounds) {
+        handles::write(ui, self.id, "zoom_bounds", PropValue::enum_value(value))
+    }
     pub fn animate(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "animate").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
     pub fn set_animate(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "animate", value)
+    }
+    pub fn image_quality(self, ui: &Ui) -> aylis::prelude::ImageQuality {
+        handles::read_enum::<aylis::prelude::ImageQuality>(ui, self.id, "image_quality")
+    }
+    pub fn set_image_quality(self, ui: &mut Ui, value: aylis::prelude::ImageQuality) {
+        handles::write(ui, self.id, "image_quality", PropValue::enum_value(value))
+    }
+    pub fn on_transform(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_transform"))
+    }
+    pub fn set_on_transform(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_transform", Into::<String>::into(value))
+    }
+    pub fn on_error(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_error"))
+    }
+    pub fn set_on_error(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_error", Into::<String>::into(value))
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
@@ -145,6 +193,12 @@ impl Image {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -228,6 +282,54 @@ impl Image {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -671,6 +773,32 @@ impl Image {
     pub fn dominant_color(self, ui: &mut Ui) -> Result<aylis::prelude::Color, String> {
         let v = handles::try_call(ui, self.id, "dominant_color", &[])?;
         Ok(v.to_color().unwrap_or_default())
+    }
+    pub fn png(self, ui: &mut Ui) -> Result<String, String> {
+        let v = handles::try_call(ui, self.id, "png", &[])?;
+        Ok(handles::text(ui, Some(v)))
+    }
+    pub fn image_rect(self, ui: &mut Ui) -> Result<Option<ImageRect>, String> {
+        let v = handles::try_call(ui, self.id, "image_rect", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| ImageRect::from_json(&j)))
+    }
+    pub fn to_image(self, ui: &mut Ui, x: f64, y: f64) -> Result<Option<ImagePoint>, String> {
+        let v = handles::try_call(ui, self.id, "to_image", &[x.into(), y.into()])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| ImagePoint::from_json(&j)))
+    }
+    pub fn to_view(self, ui: &mut Ui, x: f64, y: f64) -> Result<Option<ImagePoint>, String> {
+        let v = handles::try_call(ui, self.id, "to_view", &[x.into(), y.into()])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| ImagePoint::from_json(&j)))
+    }
+    pub fn view(self, ui: &mut Ui) -> Result<Option<ImageViewport>, String> {
+        let v = handles::try_call(ui, self.id, "view", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| ImageViewport::from_json(&j)))
+    }
+    pub fn set_view(self, ui: &mut Ui, zoom: f64, x: f64, y: f64) -> Result<(), String> {
+        handles::try_call(ui, self.id, "set_view", &[zoom.into(), x.into(), y.into()]).map(|_| ())
+    }
+    pub fn zoom_at(self, ui: &mut Ui, zoom: f64, x: f64, y: f64) -> Result<(), String> {
+        handles::try_call(ui, self.id, "zoom_at", &[zoom.into(), x.into(), y.into()]).map(|_| ())
     }
     pub fn content_height(self, ui: &mut Ui, width: f64) -> Result<f64, String> {
         let v = handles::try_call(ui, self.id, "content_height", &[width.into()])?;

@@ -28,6 +28,7 @@ pub fn rss_mb() -> Option<u64> {
 
 #[cfg(test)]
 mod testes {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
     use super::*;
 
     // Depois de soltar muitos blocos grandes, o RSS volta perto do começo

@@ -163,11 +163,11 @@ impl NumberBox {
     pub fn set_trimming(self, ui: &mut Ui, value: aylis::prelude::Trimming) {
         handles::write(ui, self.id, "trimming", PropValue::enum_value(value))
     }
-    pub fn icon(self, ui: &Ui) -> String {
-        handles::text(ui, handles::read(ui, self.id, "icon"))
+    pub fn icon(self, ui: &Ui) -> aylis::prelude::IconRef {
+        aylis::prelude::IconRef::from(handles::text(ui, handles::read(ui, self.id, "icon")))
     }
-    pub fn set_icon(self, ui: &mut Ui, value: impl Into<String>) {
-        handles::write(ui, self.id, "icon", Into::<String>::into(value))
+    pub fn set_icon(self, ui: &mut Ui, value: impl Into<aylis::prelude::IconRef>) {
+        handles::write(ui, self.id, "icon", PropValue::String(Into::<aylis::prelude::IconRef>::into(value).into_string()))
     }
     pub fn clear_button(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "clear_button").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -253,6 +253,18 @@ impl NumberBox {
     pub fn set_keyboard_suggestions(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "keyboard_suggestions", value)
     }
+    pub fn content_type(self, ui: &Ui) -> aylis::prelude::ContentType {
+        handles::read_enum::<aylis::prelude::ContentType>(ui, self.id, "content_type")
+    }
+    pub fn set_content_type(self, ui: &mut Ui, value: aylis::prelude::ContentType) {
+        handles::write(ui, self.id, "content_type", PropValue::enum_value(value))
+    }
+    pub fn keyboard_image_types(self, ui: &Ui) -> Vec<String> {
+        handles::read_list(ui, self.id, "keyboard_image_types")
+    }
+    pub fn set_keyboard_image_types(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
+        handles::write(ui, self.id, "keyboard_image_types", handles::list_value(value))
+    }
     pub fn text_menu(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "text_menu").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -288,6 +300,12 @@ impl NumberBox {
     }
     pub fn set_on_caret_move(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_caret_move", Into::<String>::into(value))
+    }
+    pub fn on_keyboard_image(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_keyboard_image"))
+    }
+    pub fn set_on_keyboard_image(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_keyboard_image", Into::<String>::into(value))
     }
     pub fn sel_start(self, ui: &Ui) -> i64 {
         handles::read(ui, self.id, "sel_start").and_then(|v| v.to_i64().ok()).unwrap_or_default()
@@ -403,6 +421,12 @@ impl NumberBox {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -486,6 +510,54 @@ impl NumberBox {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()

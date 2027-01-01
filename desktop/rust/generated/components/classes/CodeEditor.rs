@@ -265,6 +265,12 @@ impl CodeEditor {
     pub fn set_keyboard_suggestions(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "keyboard_suggestions", value)
     }
+    pub fn keyboard_image_types(self, ui: &Ui) -> Vec<String> {
+        handles::read_list(ui, self.id, "keyboard_image_types")
+    }
+    pub fn set_keyboard_image_types(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
+        handles::write(ui, self.id, "keyboard_image_types", handles::list_value(value))
+    }
     pub fn text_menu(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "text_menu").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -282,6 +288,30 @@ impl CodeEditor {
     }
     pub fn set_highlight_words(self, ui: &mut Ui, value: &[impl AsRef<str>]) {
         handles::write(ui, self.id, "highlight_words", handles::list_value(value))
+    }
+    pub fn line_height(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "line_height").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_line_height(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "line_height", value)
+    }
+    pub fn selection_gap(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "selection_gap").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_selection_gap(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "selection_gap", value)
+    }
+    pub fn selection_color(self, ui: &Ui) -> aylis::prelude::Color {
+        handles::read(ui, self.id, "selection_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
+    }
+    pub fn set_selection_color(self, ui: &mut Ui, value: impl Into<handles::ColorRef>) {
+        handles::write(ui, self.id, "selection_color", Into::<handles::ColorRef>::into(value))
+    }
+    pub fn current_line_color(self, ui: &Ui) -> aylis::prelude::Color {
+        handles::read(ui, self.id, "current_line_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
+    }
+    pub fn set_current_line_color(self, ui: &mut Ui, value: impl Into<handles::ColorRef>) {
+        handles::write(ui, self.id, "current_line_color", Into::<handles::ColorRef>::into(value))
     }
     pub fn caret_color(self, ui: &Ui) -> aylis::prelude::Color {
         handles::read(ui, self.id, "caret_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
@@ -337,6 +367,12 @@ impl CodeEditor {
     pub fn set_on_line_marks_change(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_line_marks_change", Into::<String>::into(value))
     }
+    pub fn on_keyboard_image(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_keyboard_image"))
+    }
+    pub fn set_on_keyboard_image(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_keyboard_image", Into::<String>::into(value))
+    }
     pub fn on_suggest(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "on_suggest"))
     }
@@ -348,6 +384,12 @@ impl CodeEditor {
     }
     pub fn set_on_suggestion_pick(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_suggestion_pick", Into::<String>::into(value))
+    }
+    pub fn on_hover_word(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_hover_word"))
+    }
+    pub fn set_on_hover_word(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_hover_word", Into::<String>::into(value))
     }
     pub fn sel_start(self, ui: &Ui) -> i64 {
         handles::read(ui, self.id, "sel_start").and_then(|v| v.to_i64().ok()).unwrap_or_default()
@@ -478,6 +520,12 @@ impl CodeEditor {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -561,6 +609,54 @@ impl CodeEditor {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -1012,12 +1108,48 @@ impl CodeEditor {
     pub fn hide_suggestions(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "hide_suggestions", &[]).map(|_| ())
     }
+    pub fn show_tip(self, ui: &mut Ui, text: &str, index: i64) -> Result<(), String> {
+        handles::try_call(ui, self.id, "show_tip", &[PropValue::String(text.to_string()), index.into()]).map(|_| ())
+    }
+    pub fn hide_tip(self, ui: &mut Ui) -> Result<(), String> {
+        handles::try_call(ui, self.id, "hide_tip", &[]).map(|_| ())
+    }
+    pub fn word_at(self, ui: &mut Ui, index: i64) -> Result<Option<TextRange>, String> {
+        let v = handles::try_call(ui, self.id, "word_at", &[index.into()])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).filter(|j| !j.is_null()).map(|j| TextRange::from_json(&j)))
+    }
     pub fn set_highlights(self, ui: &mut Ui, ranges: Vec<TextRange>) -> Result<(), String> {
         handles::try_call(ui, self.id, "set_highlights", &[PropValue::String(TextRange::list_text(&ranges))]).map(|_| ())
     }
     pub fn highlights(self, ui: &mut Ui) -> Result<Vec<TextRange>, String> {
         let v = handles::try_call(ui, self.id, "highlights", &[])?;
         Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).and_then(|j| j.as_array().map(|a| a.iter().map(TextRange::from_json).collect())).unwrap_or_default())
+    }
+    pub fn set_line_colors(self, ui: &mut Ui, lines: Vec<LineColor>) -> Result<(), String> {
+        handles::try_call(ui, self.id, "set_line_colors", &[PropValue::String(LineColor::list_text(&lines))]).map(|_| ())
+    }
+    pub fn line_colors(self, ui: &mut Ui) -> Result<Vec<LineColor>, String> {
+        let v = handles::try_call(ui, self.id, "line_colors", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).and_then(|j| j.as_array().map(|a| a.iter().map(LineColor::from_json).collect())).unwrap_or_default())
+    }
+    pub fn set_text_styles(self, ui: &mut Ui, styles: Vec<TextStyleRange>) -> Result<(), String> {
+        handles::try_call(ui, self.id, "set_text_styles", &[PropValue::String(TextStyleRange::list_text(&styles))]).map(|_| ())
+    }
+    pub fn text_styles(self, ui: &mut Ui) -> Result<Vec<TextStyleRange>, String> {
+        let v = handles::try_call(ui, self.id, "text_styles", &[])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).and_then(|j| j.as_array().map(|a| a.iter().map(TextStyleRange::from_json).collect())).unwrap_or_default())
+    }
+    pub fn char_rect(self, ui: &mut Ui, index: i64) -> Result<aylis::prelude::Bounds, String> {
+        let v = handles::try_call(ui, self.id, "char_rect", &[index.into()])?;
+        Ok(v.to_bounds().unwrap_or_default())
+    }
+    pub fn text_rects(self, ui: &mut Ui, start: i64, end: i64) -> Result<Vec<TextRect>, String> {
+        let v = handles::try_call(ui, self.id, "text_rects", &[start.into(), end.into()])?;
+        Ok(v.to_str().ok().and_then(|t| aylis::json::serde_json::from_str::<aylis::json::serde_json::Value>(t).ok()).and_then(|j| j.as_array().map(|a| a.iter().map(TextRect::from_json).collect())).unwrap_or_default())
+    }
+    pub fn index_at_point(self, ui: &mut Ui, x: f64, y: f64) -> Result<i64, String> {
+        let v = handles::try_call(ui, self.id, "index_at_point", &[x.into(), y.into()])?;
+        Ok(v.to_i64().unwrap_or_default())
     }
     pub fn undo(self, ui: &mut Ui) -> Result<bool, String> {
         let v = handles::try_call(ui, self.id, "undo", &[])?;

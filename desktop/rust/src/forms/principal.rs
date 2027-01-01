@@ -404,6 +404,16 @@ impl FrmPrincipal {
             self.btnFecharAjuda.set_focus(ui);
         }
     }
+
+    // O sistema vai desligar ou sair da conta: grava já o que esperava a pausa do timer (no
+    // Linux os sinais também gravam; repetir não faz mal). O Windows encerra em uns 5 s
+    pub fn evtAplicativo_session_end(&mut self, ui: &mut Ui, _sender: crate::generated::ApplicationEvents) {
+        if let Some(c) = crate::generated::FrmHttp::components(ui) {
+            let dono = c.form.id();
+            ui.with_form::<crate::generated::FrmHttp>(dono, |http, ui| http.gravar_pendente(ui));
+        }
+        crate::modulos::http::armazenamento::esperar_gravacoes_ate(std::time::Duration::from_secs(4));
+    }
 }
 
 // #region Navegação

@@ -533,7 +533,7 @@ impl FrmHttp {
         let Some(caminho) = value.into_iter().next() else {
             return;
         };
-        let nome = caminho.rsplit('/').next().unwrap_or(&caminho).to_string();
+        let nome = crate::compartilhado::arquivo::nome_do_arquivo(&caminho).to_string();
         self.edtArquivo.set_text(ui, caminho.clone());
         let arquivo = Some(ArquivoEscolhido {
             name: nome,

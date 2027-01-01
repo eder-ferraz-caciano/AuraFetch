@@ -86,10 +86,25 @@ pub fn largura_normal(texto: &str) -> String {
 }
 // #endregion
 
+// #region Chaveiro
+/// A chave para o chaveiro do sistema. O do Windows não diferencia maiúsculas: "App" e "app"
+/// dividiriam a mesma senha, então a chave leva um resumo do texto exato.
+pub fn chave_do_chaveiro(chave: &str) -> String {
+    if cfg!(windows) {
+        use sha2::Digest;
+        let resumo = sha2::Sha256::digest(chave.as_bytes());
+        let curto: String = resumo.iter().take(8).map(|b| format!("{b:02x}")).collect();
+        format!("{chave} #{curto}")
+    } else {
+        chave.to_string()
+    }
+}
+// #endregion
+
 // #region Testes
 // #region Listas
-/// O texto como item de lista: a lista do Aylis separa os itens em `;` e quebra de linha, então
-/// o `;` vira o `；` largo e a quebra vira espaço (o item não se parte em dois).
+/// O texto como item de lista, numa linha só: a quebra vira espaço. O `;` ainda vira o `；`
+/// largo, do tempo em que a lista do Aylis separava em `;` (até a 0.26).
 pub fn item_de_lista(texto: &str) -> String {
     texto
         .chars()

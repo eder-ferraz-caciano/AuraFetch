@@ -181,6 +181,7 @@ fn proposta_e_producao() {
     let p = fila[0].proposta.clone().unwrap();
     assert_eq!(p.requisicao_id, "r-get");
     assert!(!p.motivo.contains("xyz987"));
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let f = arquivos::pasta_propostas().unwrap().join(format!("{}.json", fila[0].id));

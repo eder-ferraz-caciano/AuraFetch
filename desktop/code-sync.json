@@ -1,3253 +1,868 @@
 {
-  "revisions": {
-    "frmBanco.btnAbrir_click": 2,
-    "frmBanco.btnAplicar_click": 1,
-    "frmBanco.btnCancelarLeitura_click": 1,
-    "frmBanco.btnCompactar_click": 1,
-    "frmBanco.btnConfirmaNao_click": 1,
-    "frmBanco.btnConfirmaNao_keyDown": 1,
-    "frmBanco.btnConfirmaSim_click": 1,
-    "frmBanco.btnConfirmaSim_keyDown": 1,
-    "frmBanco.btnDdl_click": 1,
-    "frmBanco.btnDesfazer_click": 1,
-    "frmBanco.btnEnquadrar_click": 1,
-    "frmBanco.btnEscolherSqlite_click": 2,
-    "frmBanco.btnEsquecer_click": 3,
-    "frmBanco.btnExcel_click": 1,
-    "frmBanco.btnExcluirTabela_click": 2,
-    "frmBanco.btnImportarSql_click": 2,
-    "frmBanco.btnLer_click": 1,
-    "frmBanco.btnMais_click": 1,
-    "frmBanco.btnMenos_click": 1,
-    "frmBanco.btnNovaTabela_click": 1,
-    "frmBanco.btnNovo_click": 2,
-    "frmBanco.btnOcultar_click": 1,
-    "frmBanco.btnOrganizar_click": 1,
-    "frmBanco.btnPdf_click": 1,
-    "frmBanco.btnPng_click": 1,
-    "frmBanco.btnRefazer_click": 1,
-    "frmBanco.btnSalvar_click": 1,
-    "frmBanco.btnSoFiltradas_click": 1,
-    "frmBanco.btnSvg_click": 1,
-    "frmBanco.btnTodas_click": 1,
-    "frmBanco.btnVoltarAba_click": 1,
-    "frmBanco.chkInferidas_change": 1,
-    "frmBanco.chkPlural_change": 1,
-    "frmBanco.chkSchema_change": 1,
-    "frmBanco.cmbSalvas_change": 1,
-    "frmBanco.cmbSchema_change": 1,
-    "frmBanco.cmbTipo_change": 1,
-    "frmBanco.controleConexao_enter": 1,
-    "frmBanco.dlgAbrir_select": 1,
-    "frmBanco.dlgExportar_select": 1,
-    "frmBanco.dlgImportar_select": 1,
-    "frmBanco.dlgSqlite_select": 1,
-    "frmBanco.edtBusca_change": 1,
-    "frmBanco.edtBusca_keyDown": 1,
-    "frmBanco.edtFiltro_change": 1,
-    "frmBanco.edtNomeTabela_keyDown": 1,
-    "frmBanco.edtPorta_change": 3,
-    "frmBanco.estVazio_action": 1,
-    "frmBanco.frmBanco_keyDown": 3,
-    "frmBanco.frmBanco_show": 2,
-    "frmBanco.lstTabelas_change": 1,
-    "frmBanco.memColunas_keyDown": 1,
-    "frmBanco.tmrLeitura_timer": 1,
-    "frmCodificar.btnCopiar_click": 3,
-    "frmCodificar.btnInverter_click": 2,
-    "frmCodificar.cmbFormato_change": 1,
-    "frmCodificar.cmbSentido_change": 1,
-    "frmCodificar.memEntrada_change": 1,
-    "frmCodificar.memSaida_change": 1,
-    "frmCodigos.btnSalvarLote_click": 1,
-    "frmCodigos.btnSalvar_click": 1,
-    "frmCodigos.cmbCorrecao_change": 1,
-    "frmCodigos.cmbFormato_change": 1,
-    "frmCodigos.dlgPasta_select": 1,
-    "frmCodigos.dlgSalvar_select": 1,
-    "frmCodigos.lstLinhas_change": 3,
-    "frmCodigos.memLote_change": 1,
-    "frmCron.btnCopiar_click": 2,
-    "frmCron.cmbAtalhos_change": 1,
-    "frmCron.edtExpressao_change": 3,
-    "frmDiagram.btnAbrirCaminho_click": 3,
-    "frmDiagram.btnAvancar_click": 1,
-    "frmDiagram.btnCancelar_click": 2,
-    "frmDiagram.btnEscolher_click": 1,
-    "frmDiagram.btnPng_click": 1,
-    "frmDiagram.btnSvg_click": 1,
-    "frmDiagram.btnVisaoGeral_click": 2,
-    "frmDiagram.btnVoltar_click": 1,
-    "frmDiagram.dlgExportar_select": 2,
-    "frmDiagram.dlgPasta_select": 2,
-    "frmDiagram.edtCaminho_keyDown": 1,
-    "frmDiagram.edtFiltro_change": 2,
-    "frmDiagram.estFiltroVazio_action": 1,
-    "frmDiagram.estVazio_action": 1,
-    "frmDiagram.frmDiagram_keyDown": 2,
-    "frmDiagram.frmDiagram_navigate": 1,
-    "frmDiagram.grfDiagrama_node_click": 2,
-    "frmDiagram.tmrProgresso_timer": 2,
-    "frmDiff.btnCopiar_click": 2,
-    "frmDiff.chkEspacos_change": 1,
-    "frmDiff.frmDiff_resize": 1,
-    "frmDiff.memDiferenca_change": 2,
-    "frmDiff.memTexto_change": 1,
-    "frmDocumentos.btnCopiar_click": 2,
-    "frmDocumentos.btnGerarCnpj_click": 1,
-    "frmDocumentos.btnGerarCpf_click": 1,
-    "frmDocumentos.memDocumentos_change": 2,
-    "frmDocumentos.memResultado_change": 1,
-    "frmFluxos.btnAceitar_click": 3,
-    "frmFluxos.btnAnterior_click": 1,
-    "frmFluxos.btnApagarAcao_click": 2,
-    "frmFluxos.btnApagarArea_click": 1,
-    "frmFluxos.btnApagarFluxo_click": 2,
-    "frmFluxos.btnApagarProjeto_click": 2,
-    "frmFluxos.btnApagarTabela_click": 2,
-    "frmFluxos.btnAtualizarLog_click": 1,
-    "frmFluxos.btnCriarProposta_click": 3,
-    "frmFluxos.btnEnquadrar_click": 1,
-    "frmFluxos.btnEnviarArea_click": 1,
-    "frmFluxos.btnEscolherJson_click": 1,
-    "frmFluxos.btnExemplo_click": 1,
-    "frmFluxos.btnImportarJson_click": 1,
-    "frmFluxos.btnImportar_click": 4,
-    "frmFluxos.btnLimparPasso_click": 2,
-    "frmFluxos.btnNovaAcao_click": 1,
-    "frmFluxos.btnNovaArea_click": 2,
-    "frmFluxos.btnNovaTabela_click": 1,
-    "frmFluxos.btnNovoFluxo_click": 1,
-    "frmFluxos.btnNovoProjeto_click": 2,
-    "frmFluxos.btnOrganizar_click": 2,
-    "frmFluxos.btnProximo_click": 1,
-    "frmFluxos.btnRecolherArea_click": 1,
-    "frmFluxos.btnRecusar_click": 3,
-    "frmFluxos.btnRenomearProjeto_click": 3,
-    "frmFluxos.btnSalvarAcao_click": 2,
-    "frmFluxos.btnSalvarArea_click": 1,
-    "frmFluxos.btnSalvarFluxo_click": 2,
-    "frmFluxos.btnSalvarLayout_click": 1,
-    "frmFluxos.btnSalvarTabela_click": 3,
-    "frmFluxos.btnTocar_click": 1,
-    "frmFluxos.chkMcp_change": 1,
-    "frmFluxos.cmbArea_change": 2,
-    "frmFluxos.cmbComparar_change": 2,
-    "frmFluxos.cmbProjeto_change": 1,
-    "frmFluxos.cmbTipo_change": 1,
-    "frmFluxos.cmbVisao_change": 3,
-    "frmFluxos.dlgJson_select": 1,
-    "frmFluxos.edtBusca_change": 4,
-    "frmFluxos.edtBusca_keyDown": 1,
-    "frmFluxos.frmFluxos_keyDown": 1,
-    "frmFluxos.frmFluxos_show": 2,
-    "frmFluxos.lstAcoes_change": 2,
-    "frmFluxos.lstAuditoria_change": 2,
-    "frmFluxos.lstCampos_change": 2,
-    "frmFluxos.lstFluxos_change": 2,
-    "frmFluxos.lstPropostas_change": 1,
-    "frmFluxos.lstTabelas_change": 2,
-    "frmFluxos.tmrAnim_timer": 1,
-    "frmFluxos.tmrPasso_timer": 1,
-    "frmGeradores.abaSenha_show": 2,
-    "frmGeradores.abaUuid_show": 1,
-    "frmGeradores.frmGeradores_show": 1,
-    "frmHash.btnArquivo_click": 1,
-    "frmHash.btnCopiar_click": 2,
-    "frmHash.dlgArquivo_select": 2,
-    "frmHash.edtSalt_change": 1,
-    "frmHash.memHashes_change": 1,
-    "frmHash.memTexto_change": 1,
-    "frmHttp.btnAbrirResposta_click": 1,
-    "frmHttp.btnArquivo_click": 2,
-    "frmHttp.btnBaixar_click": 2,
-    "frmHttp.btnColarCurl_click": 2,
-    "frmHttp.btnConfirmaNao_click": 1,
-    "frmHttp.btnConfirmaSim_click": 5,
-    "frmHttp.btnConfirma_keyDown": 1,
-    "frmHttp.btnCopiarCodigo_click": 1,
-    "frmHttp.btnCopiarConsole_click": 1,
-    "frmHttp.btnCopiarResposta_click": 4,
-    "frmHttp.btnCurlCriar_click": 3,
-    "frmHttp.btnCurlFechar_click": 2,
-    "frmHttp.btnDuplicar_click": 5,
-    "frmHttp.btnEnviar_click": 10,
-    "frmHttp.btnExcluirAmbiente_click": 4,
-    "frmHttp.btnExcluirVarAmbiente_click": 1,
-    "frmHttp.btnExcluirVarGlobais_click": 1,
-    "frmHttp.btnExcluirVarPasta_click": 1,
-    "frmHttp.btnExcluir_click": 5,
-    "frmHttp.btnExportar_click": 5,
-    "frmHttp.btnImportar_click": 3,
-    "frmHttp.btnLigarScripts_click": 1,
-    "frmHttp.btnLimparConsole_click": 1,
-    "frmHttp.btnLimparCookies_click": 1,
-    "frmHttp.btnLimparHistorico_click": 2,
-    "frmHttp.btnMenuItem_click": 1,
-    "frmHttp.btnNovaPasta_click": 1,
-    "frmHttp.btnNovaRequisicao_click": 1,
-    "frmHttp.btnNovaVarAmbiente_click": 1,
-    "frmHttp.btnNovaVarGlobais_click": 1,
-    "frmHttp.btnNovaVarPasta_click": 1,
-    "frmHttp.btnNovoAmbiente_click": 3,
-    "frmHttp.btnObterToken_click": 1,
-    "frmHttp.btnRelatorio_click": 3,
-    "frmHttp.btnRepetir_click": 1,
-    "frmHttp.btnRodarRunner_click": 5,
-    "frmHttp.btnSalvarResposta_click": 5,
-    "frmHttp.btnTemplateCrud_click": 1,
-    "frmHttp.btnWsEnviar_click": 2,
-    "frmHttp.btnWsLimpar_click": 1,
-    "frmHttp.cdsVarAmbiente_afterPost": 1,
-    "frmHttp.cdsVarAmbiente_afterScroll": 1,
-    "frmHttp.cdsVarGlobais_afterPost": 1,
-    "frmHttp.cdsVarGlobais_afterScroll": 1,
-    "frmHttp.cdsVarPasta_afterPost": 1,
-    "frmHttp.cdsVarPasta_afterScroll": 1,
-    "frmHttp.chkCookies_change": 1,
-    "frmHttp.chkMcp_change": 1,
-    "frmHttp.chkProducao_change": 1,
-    "frmHttp.chkRedirecionar_change": 1,
-    "frmHttp.chkTlsInseguro_change": 1,
-    "frmHttp.chkVarTextoAmbiente_change": 1,
-    "frmHttp.chkVarTextoGlobais_change": 1,
-    "frmHttp.chkVarTextoPasta_change": 1,
-    "frmHttp.cmbAmbienteEditar_change": 1,
-    "frmHttp.cmbAmbientePasta_change": 1,
-    "frmHttp.cmbAmbienteReq_change": 2,
-    "frmHttp.cmbAmbiente_change": 3,
-    "frmHttp.cmbApiKeyOndePasta_change": 1,
-    "frmHttp.cmbApiKeyOnde_change": 1,
-    "frmHttp.cmbAuthPasta_change": 1,
-    "frmHttp.cmbAuth_change": 2,
-    "frmHttp.cmbCodigo_change": 1,
-    "frmHttp.cmbCorpo_change": 2,
-    "frmHttp.cmbExemploPasta_change": 1,
-    "frmHttp.cmbExemplo_change": 1,
-    "frmHttp.cmbMetodo_change": 4,
-    "frmHttp.cmbRunnerPasso_change": 2,
-    "frmHttp.cmbVarPastaAmbiente_change": 1,
-    "frmHttp.cmbVisao_change": 1,
-    "frmHttp.dlgArquivo_select": 5,
-    "frmHttp.dlgBaixar_select": 1,
-    "frmHttp.dlgExportar_select": 6,
-    "frmHttp.dlgImportar_select": 2,
-    "frmHttp.dlgRelatorio_select": 4,
-    "frmHttp.dlgSalvarResposta_select": 5,
-    "frmHttp.edtAuth1_change": 2,
-    "frmHttp.edtAuth2_change": 2,
-    "frmHttp.edtAuthPasta1_change": 1,
-    "frmHttp.edtAuthPasta2_change": 1,
-    "frmHttp.edtBusca_change": 1,
-    "frmHttp.edtNomeAmbiente_change": 1,
-    "frmHttp.edtNome_change": 4,
-    "frmHttp.edtOAuthEscopo_change": 1,
-    "frmHttp.edtOAuthId_change": 1,
-    "frmHttp.edtOAuthSegredo_change": 1,
-    "frmHttp.edtOAuthUrl_change": 1,
-    "frmHttp.edtProxy_change": 1,
-    "frmHttp.edtRenomear_exit": 1,
-    "frmHttp.edtRenomear_keyDown": 1,
-    "frmHttp.edtUrl_change": 5,
-    "frmHttp.edtUrl_keyDown": 3,
-    "frmHttp.edtWsMensagem_keyDown": 1,
-    "frmHttp.estResposta_action": 1,
-    "frmHttp.frmHttp_resize": 8,
-    "frmHttp.frmHttp_show": 5,
-    "frmHttp.lstHistorico_change": 2,
-    "frmHttp.memCorpo_change": 4,
-    "frmHttp.memCorpo_completeRequest": 1,
-    "frmHttp.memCorpo_suggest": 1,
-    "frmHttp.memCurl_keyDown": 1,
-    "frmHttp.memGlobais_change": 2,
-    "frmHttp.memGraphqlVariaveis_change": 1,
-    "frmHttp.memGraphqlVariaveis_completeRequest": 1,
-    "frmHttp.memGraphqlVariaveis_suggest": 1,
-    "frmHttp.memHeadersPasta_change": 1,
-    "frmHttp.memHeadersPasta_completeRequest": 1,
-    "frmHttp.memHeadersPasta_suggest": 1,
-    "frmHttp.memHeaders_change": 1,
-    "frmHttp.memHeaders_completeRequest": 2,
-    "frmHttp.memHeaders_suggest": 1,
-    "frmHttp.memParams_change": 2,
-    "frmHttp.memParams_completeRequest": 1,
-    "frmHttp.memParams_suggest": 1,
-    "frmHttp.memPosPasta_change": 1,
-    "frmHttp.memPos_change": 1,
-    "frmHttp.memPrePasta_change": 1,
-    "frmHttp.memPre_change": 1,
-    "frmHttp.memRunner_change": 2,
-    "frmHttp.memRunner_completeRequest": 1,
-    "frmHttp.memRunner_suggest": 1,
-    "frmHttp.memTestes_change": 1,
-    "frmHttp.memTestes_completeRequest": 1,
-    "frmHttp.memTestes_suggest": 1,
-    "frmHttp.memVariaveisAmbiente_change": 2,
-    "frmHttp.memVariaveisPasta_change": 2,
-    "frmHttp.mniCopiarCurl_click": 1,
-    "frmHttp.mniDuplicar_click": 1,
-    "frmHttp.mniExcluir_click": 1,
-    "frmHttp.mniMoverBaixo_click": 1,
-    "frmHttp.mniMoverCima_click": 1,
-    "frmHttp.mniMoverFora_click": 1,
-    "frmHttp.mniRenomear_click": 1,
-    "frmHttp.mnuItem_popup": 1,
-    "frmHttp.nbxMaxRedir_change": 1,
-    "frmHttp.nbxTimeout_change": 1,
-    "frmHttp.tabResposta_change": 1,
-    "frmHttp.tmrBaixar_timer": 1,
-    "frmHttp.tmrGravar_timer": 1,
-    "frmHttp.tmrMcp_timer": 1,
-    "frmHttp.tmrRepetir_timer": 1,
-    "frmHttp.tmrRunner_timer": 5,
-    "frmHttp.tmrWs_timer": 3,
-    "frmHttp.trvColecao_change": 1,
-    "frmHttp.trvColecao_collapse": 1,
-    "frmHttp.trvColecao_dblClick": 1,
-    "frmHttp.trvColecao_expand": 1,
-    "frmHttp.trvColecao_keyDown": 1,
-    "frmHttp.trvColecao_pointerDown": 3,
-    "frmHttp.trvColecao_pointerMove": 1,
-    "frmHttp.trvColecao_pointerUp": 1,
-    "frmIngest.btnAbrirCaminho_click": 3,
-    "frmIngest.btnCancelar_click": 1,
-    "frmIngest.btnCopiar_click": 2,
-    "frmIngest.btnEscolher_click": 1,
-    "frmIngest.btnSalvarResumo_click": 1,
-    "frmIngest.btnSalvarTexto_click": 1,
-    "frmIngest.dlgPasta_select": 2,
-    "frmIngest.dlgSalvarResumo_select": 2,
-    "frmIngest.dlgSalvarTexto_select": 2,
-    "frmIngest.edtCaminho_keyDown": 1,
-    "frmIngest.estVazio_action": 1,
-    "frmIngest.frmIngest_show": 1,
-    "frmIngest.tmrProgresso_timer": 2,
-    "frmJsonYaml.btnCopiar_click": 3,
-    "frmJsonYaml.cmbOperacao_change": 1,
-    "frmJsonYaml.frmJsonYaml_resize": 1,
-    "frmJsonYaml.memEntrada_change": 1,
-    "frmJwt.btnAssinar_click": 3,
-    "frmJwt.btnCopiar_click": 2,
-    "frmJwt.edtSegredo_change": 2,
-    "frmJwt.frmJwt_resize": 1,
-    "frmJwt.memPayload_change": 1,
-    "frmJwt.memToken_change": 2,
-    "frmPrincipal.btnFecharAjuda_click": 1,
-    "frmPrincipal.btnTema_click": 2,
-    "frmPrincipal.cmdPaleta_select": 4,
-    "frmPrincipal.frmPrincipal_close": 2,
-    "frmPrincipal.frmPrincipal_keyDown": 5,
-    "frmPrincipal.frmPrincipal_show": 8,
-    "frmPrincipal.mcpQaAbrirNo_execute": 1,
-    "frmPrincipal.mcpQaAvisos_execute": 1,
-    "frmPrincipal.mcpQaCaptura_execute": 1,
-    "frmPrincipal.mcpQaFluxos_execute": 1,
-    "frmPrincipal.mcpQaNos_execute": 1,
-    "frmPrincipal.mcpQa_error": 1,
-    "frmPrincipal.mcpQa_result": 2,
-    "frmPrincipal.navFerramentas_change": 6,
-    "frmPrincipal.tmrErros_timer": 1,
-    "frmPrincipal.tmrJanela_timer": 4,
-    "frmRede.btnDns_click": 2,
-    "frmRede.btnMeuIp_click": 1,
-    "frmRede.btnPing_click": 3,
-    "frmRede.btnPorta_click": 5,
-    "frmRede.edtHost_keyDown": 1,
-    "frmRede.edtPorta_keyDown": 1,
-    "frmRede.frmRede_show": 1,
-    "frmRede.memResultado_change": 1,
-    "frmRegex.campo_change": 1,
-    "frmRegex.flag_change": 1,
-    "frmRegex.frmRegex_resize": 1,
-    "frmRegex.memTexto_change": 1,
-    "frmRtsp.btnAoVivo_click": 7,
-    "frmRtsp.btnDescobrir_click": 4,
-    "frmRtsp.btnFoto_click": 5,
-    "frmRtsp.btnMjpeg_click": 4,
-    "frmRtsp.btnPtzParar_click": 3,
-    "frmRtsp.btnPtz_pointer_down": 3,
-    "frmRtsp.btnPtz_pointer_up": 3,
-    "frmRtsp.btnRemover_click": 2,
-    "frmRtsp.btnSalvarFoto_click": 1,
-    "frmRtsp.btnSalvar_click": 2,
-    "frmRtsp.btnTestar_click": 7,
-    "frmRtsp.chkSom_change": 1,
-    "frmRtsp.cmbSalvas_change": 3,
-    "frmRtsp.dlgSalvarFoto_select": 1,
-    "frmRtsp.edtUrl_change": 4,
-    "frmRtsp.edtUrl_keyDown": 1,
-    "frmRtsp.frmRtsp_resize": 1,
-    "frmRtsp.frmRtsp_show": 2,
-    "frmRtsp.pnlVideo_resize": 1,
-    "frmRtsp.tmrAoVivo_timer": 3,
-    "frmRtsp.tmrProgresso_timer": 1,
-    "frmRtsp.tmrVigia_timer": 1,
-    "frmRtsp.trkZoom_change": 1,
-    "frmRtsp.vidCamera_error": 3,
-    "frmRtsp.vidCamera_ready": 4,
-    "frmSenha.btnCopiar_click": 2,
-    "frmSenha.btnGerar_click": 4,
-    "frmSenha.frmSenha_show": 1,
-    "frmSenha.nbxTamanho_change": 2,
-    "frmSenha.opcao_change": 2,
-    "frmUuid.btnCopiar_click": 2,
-    "frmUuid.btnGerar_click": 2,
-    "frmUuid.cmbVersao_change": 1,
-    "frmUuid.formato_change": 1,
-    "frmUuid.nbxQuantidade_change": 1,
-    "frmZplDpl.btnBaixo_click": 1,
-    "frmZplDpl.btnCima_click": 1,
-    "frmZplDpl.btnDireita_click": 1,
-    "frmZplDpl.btnEsquerda_click": 1,
-    "frmZplDpl.btnImprimir_click": 4,
-    "frmZplDpl.btnLabelary_click": 1,
-    "frmZplDpl.btnModelo_click": 2,
-    "frmZplDpl.cmbLinguagem_change": 6,
-    "frmZplDpl.cmbTamanho_change": 2,
-    "frmZplDpl.edtDado_change": 3,
-    "frmZplDpl.edtImpressora_keyDown": 1,
-    "frmZplDpl.frmZplDpl_resize": 10,
-    "frmZplDpl.frmZplDpl_show": 1,
-    "frmZplDpl.lstElementos_change": 2,
-    "frmZplDpl.memCodigo_change": 2
+  "bindings": {
+    "frmBanco/btnAbrir.on_click": "btnAbrir_click",
+    "frmBanco/btnAplicar.on_click": "btnAplicar_click",
+    "frmBanco/btnCancelarLeitura.on_click": "btnCancelarLeitura_click",
+    "frmBanco/btnCancelarLeitura.on_enter": "controleConexao_enter",
+    "frmBanco/btnCompactar.on_click": "btnCompactar_click",
+    "frmBanco/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+    "frmBanco/btnConfirmaNao.on_key_down": "btnConfirmaNao_keyDown",
+    "frmBanco/btnConfirmaSim.on_click": "btnConfirmaSim_click",
+    "frmBanco/btnConfirmaSim.on_key_down": "btnConfirmaSim_keyDown",
+    "frmBanco/btnDdl.on_click": "btnDdl_click",
+    "frmBanco/btnDesfazer.on_click": "btnDesfazer_click",
+    "frmBanco/btnEnquadrar.on_click": "btnEnquadrar_click",
+    "frmBanco/btnEscolherSqlite.on_click": "btnEscolherSqlite_click",
+    "frmBanco/btnEscolherSqlite.on_enter": "controleConexao_enter",
+    "frmBanco/btnEsquecer.on_click": "btnEsquecer_click",
+    "frmBanco/btnEsquecer.on_enter": "controleConexao_enter",
+    "frmBanco/btnExcel.on_click": "btnExcel_click",
+    "frmBanco/btnExcluirTabela.on_click": "btnExcluirTabela_click",
+    "frmBanco/btnImportarSql.on_click": "btnImportarSql_click",
+    "frmBanco/btnLer.on_click": "btnLer_click",
+    "frmBanco/btnLer.on_enter": "controleConexao_enter",
+    "frmBanco/btnMais.on_click": "btnMais_click",
+    "frmBanco/btnMenos.on_click": "btnMenos_click",
+    "frmBanco/btnNovaTabela.on_click": "btnNovaTabela_click",
+    "frmBanco/btnNovo.on_click": "btnNovo_click",
+    "frmBanco/btnOcultar.on_click": "btnOcultar_click",
+    "frmBanco/btnOrganizar.on_click": "btnOrganizar_click",
+    "frmBanco/btnPdf.on_click": "btnPdf_click",
+    "frmBanco/btnPng.on_click": "btnPng_click",
+    "frmBanco/btnRefazer.on_click": "btnRefazer_click",
+    "frmBanco/btnSalvar.on_click": "btnSalvar_click",
+    "frmBanco/btnSoFiltradas.on_click": "btnSoFiltradas_click",
+    "frmBanco/btnSvg.on_click": "btnSvg_click",
+    "frmBanco/btnTodas.on_click": "btnTodas_click",
+    "frmBanco/btnVoltarAba.on_click": "btnVoltarAba_click",
+    "frmBanco/chkInferidas.on_change": "chkInferidas_change",
+    "frmBanco/chkLembrar.on_enter": "controleConexao_enter",
+    "frmBanco/chkPlural.on_change": "chkPlural_change",
+    "frmBanco/chkSchema.on_change": "chkSchema_change",
+    "frmBanco/cmbSalvas.on_change": "cmbSalvas_change",
+    "frmBanco/cmbSalvas.on_enter": "controleConexao_enter",
+    "frmBanco/cmbSchema.on_change": "cmbSchema_change",
+    "frmBanco/cmbTipo.on_change": "cmbTipo_change",
+    "frmBanco/cmbTipo.on_enter": "controleConexao_enter",
+    "frmBanco/dlgAbrir.on_select": "dlgAbrir_select",
+    "frmBanco/dlgExportar.on_select": "dlgExportar_select",
+    "frmBanco/dlgImportar.on_select": "dlgImportar_select",
+    "frmBanco/dlgSqlite.on_select": "dlgSqlite_select",
+    "frmBanco/edtBanco.on_enter": "controleConexao_enter",
+    "frmBanco/edtBusca.on_change": "edtBusca_change",
+    "frmBanco/edtBusca.on_key_down": "edtBusca_keyDown",
+    "frmBanco/edtFiltro.on_change": "edtFiltro_change",
+    "frmBanco/edtHost.on_enter": "controleConexao_enter",
+    "frmBanco/edtNomeTabela.on_key_down": "edtNomeTabela_keyDown",
+    "frmBanco/edtPorta.on_change": "edtPorta_change",
+    "frmBanco/edtPorta.on_enter": "controleConexao_enter",
+    "frmBanco/edtSenha.on_enter": "controleConexao_enter",
+    "frmBanco/edtUsuario.on_enter": "controleConexao_enter",
+    "frmBanco/estVazio.on_action": "estVazio_action",
+    "frmBanco/frmBanco.on_key_down": "frmBanco_keyDown",
+    "frmBanco/frmBanco.on_show": "frmBanco_show",
+    "frmBanco/lstTabelas.on_change": "lstTabelas_change",
+    "frmBanco/memColunas.on_key_down": "memColunas_keyDown",
+    "frmBanco/tmrLeitura.on_timer": "tmrLeitura_timer",
+    "frmCodificar/btnCopiar.on_click": "btnCopiar_click",
+    "frmCodificar/btnInverter.on_click": "btnInverter_click",
+    "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
+    "frmCodificar/cmbSentido.on_change": "cmbSentido_change",
+    "frmCodificar/memEntrada.on_change": "memEntrada_change",
+    "frmCodificar/memSaida.on_change": "memSaida_change",
+    "frmCodigos/btnSalvar.on_click": "btnSalvar_click",
+    "frmCodigos/btnSalvarLote.on_click": "btnSalvarLote_click",
+    "frmCodigos/cmbCorrecao.on_change": "cmbCorrecao_change",
+    "frmCodigos/cmbFormato.on_change": "cmbFormato_change",
+    "frmCodigos/dlgPasta.on_select": "dlgPasta_select",
+    "frmCodigos/dlgSalvar.on_select": "dlgSalvar_select",
+    "frmCodigos/lstLinhas.on_change": "lstLinhas_change",
+    "frmCodigos/memLote.on_change": "memLote_change",
+    "frmCron/btnCopiar.on_click": "btnCopiar_click",
+    "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
+    "frmCron/edtExpressao.on_change": "edtExpressao_change",
+    "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
+    "frmDiagram/btnAvancar.on_click": "btnAvancar_click",
+    "frmDiagram/btnCancelar.on_click": "btnCancelar_click",
+    "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
+    "frmDiagram/btnPng.on_click": "btnPng_click",
+    "frmDiagram/btnSvg.on_click": "btnSvg_click",
+    "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
+    "frmDiagram/btnVoltar.on_click": "btnVoltar_click",
+    "frmDiagram/dlgExportar.on_select": "dlgExportar_select",
+    "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
+    "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
+    "frmDiagram/edtFiltro.on_change": "edtFiltro_change",
+    "frmDiagram/estFiltroVazio.on_action": "estFiltroVazio_action",
+    "frmDiagram/estVazio.on_action": "estVazio_action",
+    "frmDiagram/frmDiagram.on_key_down": "frmDiagram_keyDown",
+    "frmDiagram/frmDiagram.on_navigate": "frmDiagram_navigate",
+    "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
+    "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
+    "frmDiff/btnCopiar.on_click": "btnCopiar_click",
+    "frmDiff/chkEspacos.on_change": "chkEspacos_change",
+    "frmDiff/frmDiff.on_resize": "frmDiff_resize",
+    "frmDiff/memAntigo.on_change": "memTexto_change",
+    "frmDiff/memDiferenca.on_change": "memDiferenca_change",
+    "frmDiff/memNovo.on_change": "memTexto_change",
+    "frmDocumentos/btnCopiar.on_click": "btnCopiar_click",
+    "frmDocumentos/btnGerarCnpj.on_click": "btnGerarCnpj_click",
+    "frmDocumentos/btnGerarCpf.on_click": "btnGerarCpf_click",
+    "frmDocumentos/memDocumentos.on_change": "memDocumentos_change",
+    "frmDocumentos/memResultado.on_change": "memResultado_change",
+    "frmFluxos/btnAceitar.on_click": "btnAceitar_click",
+    "frmFluxos/btnAnterior.on_click": "btnAnterior_click",
+    "frmFluxos/btnApagarAcao.on_click": "btnApagarAcao_click",
+    "frmFluxos/btnApagarArea.on_click": "btnApagarArea_click",
+    "frmFluxos/btnApagarFluxo.on_click": "btnApagarFluxo_click",
+    "frmFluxos/btnApagarProjeto.on_click": "btnApagarProjeto_click",
+    "frmFluxos/btnApagarTabela.on_click": "btnApagarTabela_click",
+    "frmFluxos/btnAtualizarLog.on_click": "btnAtualizarLog_click",
+    "frmFluxos/btnCriarProposta.on_click": "btnCriarProposta_click",
+    "frmFluxos/btnEnquadrar.on_click": "btnEnquadrar_click",
+    "frmFluxos/btnEnviarArea.on_click": "btnEnviarArea_click",
+    "frmFluxos/btnEscolherJson.on_click": "btnEscolherJson_click",
+    "frmFluxos/btnExemplo.on_click": "btnExemplo_click",
+    "frmFluxos/btnImportar.on_click": "btnImportar_click",
+    "frmFluxos/btnImportarJson.on_click": "btnImportarJson_click",
+    "frmFluxos/btnLimparPasso.on_click": "btnLimparPasso_click",
+    "frmFluxos/btnNovaAcao.on_click": "btnNovaAcao_click",
+    "frmFluxos/btnNovaArea.on_click": "btnNovaArea_click",
+    "frmFluxos/btnNovaTabela.on_click": "btnNovaTabela_click",
+    "frmFluxos/btnNovoFluxo.on_click": "btnNovoFluxo_click",
+    "frmFluxos/btnNovoProjeto.on_click": "btnNovoProjeto_click",
+    "frmFluxos/btnOrganizar.on_click": "btnOrganizar_click",
+    "frmFluxos/btnProximo.on_click": "btnProximo_click",
+    "frmFluxos/btnRecolherArea.on_click": "btnRecolherArea_click",
+    "frmFluxos/btnRecusar.on_click": "btnRecusar_click",
+    "frmFluxos/btnRenomearProjeto.on_click": "btnRenomearProjeto_click",
+    "frmFluxos/btnSalvarAcao.on_click": "btnSalvarAcao_click",
+    "frmFluxos/btnSalvarArea.on_click": "btnSalvarArea_click",
+    "frmFluxos/btnSalvarFluxo.on_click": "btnSalvarFluxo_click",
+    "frmFluxos/btnSalvarLayout.on_click": "btnSalvarLayout_click",
+    "frmFluxos/btnSalvarTabela.on_click": "btnSalvarTabela_click",
+    "frmFluxos/btnTocar.on_click": "btnTocar_click",
+    "frmFluxos/chkMcp.on_change": "chkMcp_change",
+    "frmFluxos/cmbArea.on_change": "cmbArea_change",
+    "frmFluxos/cmbComparar.on_change": "cmbComparar_change",
+    "frmFluxos/cmbProjeto.on_change": "cmbProjeto_change",
+    "frmFluxos/cmbTipo.on_change": "cmbTipo_change",
+    "frmFluxos/cmbVisao.on_change": "cmbVisao_change",
+    "frmFluxos/dlgJson.on_select": "dlgJson_select",
+    "frmFluxos/edtBusca.on_change": "edtBusca_change",
+    "frmFluxos/edtBusca.on_key_down": "edtBusca_keyDown",
+    "frmFluxos/frmFluxos.on_key_down": "frmFluxos_keyDown",
+    "frmFluxos/frmFluxos.on_show": "frmFluxos_show",
+    "frmFluxos/lstAcoes.on_change": "lstAcoes_change",
+    "frmFluxos/lstAuditoria.on_change": "lstAuditoria_change",
+    "frmFluxos/lstCampos.on_change": "lstCampos_change",
+    "frmFluxos/lstFluxos.on_change": "lstFluxos_change",
+    "frmFluxos/lstPropostas.on_change": "lstPropostas_change",
+    "frmFluxos/lstTabelas.on_change": "lstTabelas_change",
+    "frmFluxos/tmrAnim.on_timer": "tmrAnim_timer",
+    "frmFluxos/tmrPasso.on_timer": "tmrPasso_timer",
+    "frmGeradores/frmGeradores.on_show": "frmGeradores_show",
+    "frmGeradores/tabSenha.on_show": "abaSenha_show",
+    "frmGeradores/tabUuid.on_show": "abaUuid_show",
+    "frmHash/btnArquivo.on_click": "btnArquivo_click",
+    "frmHash/btnCopiar.on_click": "btnCopiar_click",
+    "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
+    "frmHash/edtSalt.on_change": "edtSalt_change",
+    "frmHash/memHashes.on_change": "memHashes_change",
+    "frmHash/memTexto.on_change": "memTexto_change",
+    "frmHttp/btnAbrirResposta.on_click": "btnAbrirResposta_click",
+    "frmHttp/btnArquivo.on_click": "btnArquivo_click",
+    "frmHttp/btnBaixar.on_click": "btnBaixar_click",
+    "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
+    "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
+    "frmHttp/btnConfirmaNao.on_key_down": "btnConfirma_keyDown",
+    "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
+    "frmHttp/btnConfirmaSim.on_key_down": "btnConfirma_keyDown",
+    "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
+    "frmHttp/btnCopiarConsole.on_click": "btnCopiarConsole_click",
+    "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
+    "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
+    "frmHttp/btnCurlFechar.on_click": "btnCurlFechar_click",
+    "frmHttp/btnDuplicar.on_click": "btnDuplicar_click",
+    "frmHttp/btnEnviar.on_click": "btnEnviar_click",
+    "frmHttp/btnExcluir.on_click": "btnExcluir_click",
+    "frmHttp/btnExcluirAmbiente.on_click": "btnExcluirAmbiente_click",
+    "frmHttp/btnExcluirVarAmbiente.on_click": "btnExcluirVarAmbiente_click",
+    "frmHttp/btnExcluirVarGlobais.on_click": "btnExcluirVarGlobais_click",
+    "frmHttp/btnExcluirVarPasta.on_click": "btnExcluirVarPasta_click",
+    "frmHttp/btnExportar.on_click": "btnExportar_click",
+    "frmHttp/btnImportar.on_click": "btnImportar_click",
+    "frmHttp/btnLigarScripts.on_click": "btnLigarScripts_click",
+    "frmHttp/btnLigarScriptsPasta.on_click": "btnLigarScripts_click",
+    "frmHttp/btnLimparConsole.on_click": "btnLimparConsole_click",
+    "frmHttp/btnLimparCookies.on_click": "btnLimparCookies_click",
+    "frmHttp/btnLimparHistorico.on_click": "btnLimparHistorico_click",
+    "frmHttp/btnMenuItem.on_click": "btnMenuItem_click",
+    "frmHttp/btnNovaPasta.on_click": "btnNovaPasta_click",
+    "frmHttp/btnNovaRequisicao.on_click": "btnNovaRequisicao_click",
+    "frmHttp/btnNovaVarAmbiente.on_click": "btnNovaVarAmbiente_click",
+    "frmHttp/btnNovaVarGlobais.on_click": "btnNovaVarGlobais_click",
+    "frmHttp/btnNovaVarPasta.on_click": "btnNovaVarPasta_click",
+    "frmHttp/btnNovoAmbiente.on_click": "btnNovoAmbiente_click",
+    "frmHttp/btnObterToken.on_click": "btnObterToken_click",
+    "frmHttp/btnRelatorio.on_click": "btnRelatorio_click",
+    "frmHttp/btnRepetir.on_click": "btnRepetir_click",
+    "frmHttp/btnRodarRunner.on_click": "btnRodarRunner_click",
+    "frmHttp/btnSalvarResposta.on_click": "btnSalvarResposta_click",
+    "frmHttp/btnTemplateCrud.on_click": "btnTemplateCrud_click",
+    "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
+    "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
+    "frmHttp/cdsVarAmbiente.after_post": "cdsVarAmbiente_afterPost",
+    "frmHttp/cdsVarAmbiente.after_scroll": "cdsVarAmbiente_afterScroll",
+    "frmHttp/cdsVarGlobais.after_post": "cdsVarGlobais_afterPost",
+    "frmHttp/cdsVarGlobais.after_scroll": "cdsVarGlobais_afterScroll",
+    "frmHttp/cdsVarPasta.after_post": "cdsVarPasta_afterPost",
+    "frmHttp/cdsVarPasta.after_scroll": "cdsVarPasta_afterScroll",
+    "frmHttp/chkCookies.on_change": "chkCookies_change",
+    "frmHttp/chkMcp.on_change": "chkMcp_change",
+    "frmHttp/chkProducao.on_change": "chkProducao_change",
+    "frmHttp/chkRedirecionar.on_change": "chkRedirecionar_change",
+    "frmHttp/chkTlsInseguro.on_change": "chkTlsInseguro_change",
+    "frmHttp/chkVarTextoAmbiente.on_change": "chkVarTextoAmbiente_change",
+    "frmHttp/chkVarTextoGlobais.on_change": "chkVarTextoGlobais_change",
+    "frmHttp/chkVarTextoPasta.on_change": "chkVarTextoPasta_change",
+    "frmHttp/cmbAmbiente.on_change": "cmbAmbiente_change",
+    "frmHttp/cmbAmbienteEditar.on_change": "cmbAmbienteEditar_change",
+    "frmHttp/cmbAmbientePasta.on_change": "cmbAmbientePasta_change",
+    "frmHttp/cmbAmbienteReq.on_change": "cmbAmbienteReq_change",
+    "frmHttp/cmbApiKeyOnde.on_change": "cmbApiKeyOnde_change",
+    "frmHttp/cmbApiKeyOndePasta.on_change": "cmbApiKeyOndePasta_change",
+    "frmHttp/cmbAuth.on_change": "cmbAuth_change",
+    "frmHttp/cmbAuthPasta.on_change": "cmbAuthPasta_change",
+    "frmHttp/cmbCodigo.on_change": "cmbCodigo_change",
+    "frmHttp/cmbCorpo.on_change": "cmbCorpo_change",
+    "frmHttp/cmbExemplo.on_change": "cmbExemplo_change",
+    "frmHttp/cmbExemploPasta.on_change": "cmbExemploPasta_change",
+    "frmHttp/cmbMetodo.on_change": "cmbMetodo_change",
+    "frmHttp/cmbRunnerPasso.on_change": "cmbRunnerPasso_change",
+    "frmHttp/cmbVarPastaAmbiente.on_change": "cmbVarPastaAmbiente_change",
+    "frmHttp/cmbVisao.on_change": "cmbVisao_change",
+    "frmHttp/dlgArquivo.on_select": "dlgArquivo_select",
+    "frmHttp/dlgBaixar.on_select": "dlgBaixar_select",
+    "frmHttp/dlgExportar.on_select": "dlgExportar_select",
+    "frmHttp/dlgImportar.on_select": "dlgImportar_select",
+    "frmHttp/dlgRelatorio.on_select": "dlgRelatorio_select",
+    "frmHttp/dlgSalvarResposta.on_select": "dlgSalvarResposta_select",
+    "frmHttp/edtAuth1.on_change": "edtAuth1_change",
+    "frmHttp/edtAuth2.on_change": "edtAuth2_change",
+    "frmHttp/edtAuthPasta1.on_change": "edtAuthPasta1_change",
+    "frmHttp/edtAuthPasta2.on_change": "edtAuthPasta2_change",
+    "frmHttp/edtBusca.on_change": "edtBusca_change",
+    "frmHttp/edtNome.on_change": "edtNome_change",
+    "frmHttp/edtNomeAmbiente.on_change": "edtNomeAmbiente_change",
+    "frmHttp/edtOAuthEscopo.on_change": "edtOAuthEscopo_change",
+    "frmHttp/edtOAuthId.on_change": "edtOAuthId_change",
+    "frmHttp/edtOAuthSegredo.on_change": "edtOAuthSegredo_change",
+    "frmHttp/edtOAuthUrl.on_change": "edtOAuthUrl_change",
+    "frmHttp/edtProxy.on_change": "edtProxy_change",
+    "frmHttp/edtRenomear.on_exit": "edtRenomear_exit",
+    "frmHttp/edtRenomear.on_key_down": "edtRenomear_keyDown",
+    "frmHttp/edtUrl.on_change": "edtUrl_change",
+    "frmHttp/edtUrl.on_key_down": "edtUrl_keyDown",
+    "frmHttp/edtWsMensagem.on_key_down": "edtWsMensagem_keyDown",
+    "frmHttp/estResposta.on_action": "estResposta_action",
+    "frmHttp/frmHttp.on_resize": "frmHttp_resize",
+    "frmHttp/frmHttp.on_show": "frmHttp_show",
+    "frmHttp/lstHistorico.on_change": "lstHistorico_change",
+    "frmHttp/memCorpo.on_change": "memCorpo_change",
+    "frmHttp/memCorpo.on_complete_request": "memCorpo_completeRequest",
+    "frmHttp/memCorpo.on_suggest": "memCorpo_suggest",
+    "frmHttp/memCurl.on_key_down": "memCurl_keyDown",
+    "frmHttp/memGlobais.on_change": "memGlobais_change",
+    "frmHttp/memGraphqlVariaveis.on_change": "memGraphqlVariaveis_change",
+    "frmHttp/memGraphqlVariaveis.on_complete_request": "memGraphqlVariaveis_completeRequest",
+    "frmHttp/memGraphqlVariaveis.on_suggest": "memGraphqlVariaveis_suggest",
+    "frmHttp/memHeaders.on_change": "memHeaders_change",
+    "frmHttp/memHeaders.on_complete_request": "memHeaders_completeRequest",
+    "frmHttp/memHeaders.on_suggest": "memHeaders_suggest",
+    "frmHttp/memHeadersPasta.on_change": "memHeadersPasta_change",
+    "frmHttp/memHeadersPasta.on_complete_request": "memHeadersPasta_completeRequest",
+    "frmHttp/memHeadersPasta.on_suggest": "memHeadersPasta_suggest",
+    "frmHttp/memParams.on_change": "memParams_change",
+    "frmHttp/memParams.on_complete_request": "memParams_completeRequest",
+    "frmHttp/memParams.on_suggest": "memParams_suggest",
+    "frmHttp/memPos.on_change": "memPos_change",
+    "frmHttp/memPosPasta.on_change": "memPosPasta_change",
+    "frmHttp/memPre.on_change": "memPre_change",
+    "frmHttp/memPrePasta.on_change": "memPrePasta_change",
+    "frmHttp/memRunner.on_change": "memRunner_change",
+    "frmHttp/memRunner.on_complete_request": "memRunner_completeRequest",
+    "frmHttp/memRunner.on_suggest": "memRunner_suggest",
+    "frmHttp/memTestes.on_change": "memTestes_change",
+    "frmHttp/memTestes.on_complete_request": "memTestes_completeRequest",
+    "frmHttp/memTestes.on_suggest": "memTestes_suggest",
+    "frmHttp/memVariaveisAmbiente.on_change": "memVariaveisAmbiente_change",
+    "frmHttp/memVariaveisPasta.on_change": "memVariaveisPasta_change",
+    "frmHttp/mniCopiarCurl.on_click": "mniCopiarCurl_click",
+    "frmHttp/mniDuplicar.on_click": "mniDuplicar_click",
+    "frmHttp/mniExcluir.on_click": "mniExcluir_click",
+    "frmHttp/mniMoverBaixo.on_click": "mniMoverBaixo_click",
+    "frmHttp/mniMoverCima.on_click": "mniMoverCima_click",
+    "frmHttp/mniMoverFora.on_click": "mniMoverFora_click",
+    "frmHttp/mniRenomear.on_click": "mniRenomear_click",
+    "frmHttp/mnuItem.on_popup": "mnuItem_popup",
+    "frmHttp/nbxMaxRedir.on_change": "nbxMaxRedir_change",
+    "frmHttp/nbxTimeout.on_change": "nbxTimeout_change",
+    "frmHttp/tabResposta.on_change": "tabResposta_change",
+    "frmHttp/tmrBaixar.on_timer": "tmrBaixar_timer",
+    "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
+    "frmHttp/tmrMcp.on_timer": "tmrMcp_timer",
+    "frmHttp/tmrRepetir.on_timer": "tmrRepetir_timer",
+    "frmHttp/tmrRunner.on_timer": "tmrRunner_timer",
+    "frmHttp/tmrWs.on_timer": "tmrWs_timer",
+    "frmHttp/trvColecao.on_change": "trvColecao_change",
+    "frmHttp/trvColecao.on_collapse": "trvColecao_collapse",
+    "frmHttp/trvColecao.on_dbl_click": "trvColecao_dblClick",
+    "frmHttp/trvColecao.on_expand": "trvColecao_expand",
+    "frmHttp/trvColecao.on_key_down": "trvColecao_keyDown",
+    "frmHttp/trvColecao.on_pointer_down": "trvColecao_pointerDown",
+    "frmHttp/trvColecao.on_pointer_move": "trvColecao_pointerMove",
+    "frmHttp/trvColecao.on_pointer_up": "trvColecao_pointerUp",
+    "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
+    "frmIngest/btnCancelar.on_click": "btnCancelar_click",
+    "frmIngest/btnCopiar.on_click": "btnCopiar_click",
+    "frmIngest/btnEscolher.on_click": "btnEscolher_click",
+    "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
+    "frmIngest/btnSalvarTexto.on_click": "btnSalvarTexto_click",
+    "frmIngest/dlgPasta.on_select": "dlgPasta_select",
+    "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
+    "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
+    "frmIngest/edtCaminho.on_key_down": "edtCaminho_keyDown",
+    "frmIngest/estVazio.on_action": "estVazio_action",
+    "frmIngest/frmIngest.on_show": "frmIngest_show",
+    "frmIngest/tmrProgresso.on_timer": "tmrProgresso_timer",
+    "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
+    "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
+    "frmJsonYaml/frmJsonYaml.on_resize": "frmJsonYaml_resize",
+    "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
+    "frmJwt/btnAssinar.on_click": "btnAssinar_click",
+    "frmJwt/btnCopiar.on_click": "btnCopiar_click",
+    "frmJwt/edtSegredo.on_change": "edtSegredo_change",
+    "frmJwt/frmJwt.on_resize": "frmJwt_resize",
+    "frmJwt/memPayload.on_change": "memPayload_change",
+    "frmJwt/memToken.on_change": "memToken_change",
+    "frmPrincipal/btnFecharAjuda.on_click": "btnFecharAjuda_click",
+    "frmPrincipal/btnTema.on_click": "btnTema_click",
+    "frmPrincipal/cmdPaleta.on_select": "cmdPaleta_select",
+    "frmPrincipal/evtAplicativo.on_session_end": "evtAplicativo_session_end",
+    "frmPrincipal/frmPrincipal.on_close": "frmPrincipal_close",
+    "frmPrincipal/frmPrincipal.on_key_down": "frmPrincipal_keyDown",
+    "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
+    "frmPrincipal/mcpQa.on_error": "mcpQa_error",
+    "frmPrincipal/mcpQa.on_result": "mcpQa_result",
+    "frmPrincipal/mcpQaAbrirNo.on_execute": "mcpQaAbrirNo_execute",
+    "frmPrincipal/mcpQaAvisos.on_execute": "mcpQaAvisos_execute",
+    "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
+    "frmPrincipal/mcpQaFluxos.on_execute": "mcpQaFluxos_execute",
+    "frmPrincipal/mcpQaNos.on_execute": "mcpQaNos_execute",
+    "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
+    "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
+    "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
+    "frmRede/btnDns.on_click": "btnDns_click",
+    "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
+    "frmRede/btnPing.on_click": "btnPing_click",
+    "frmRede/btnPorta.on_click": "btnPorta_click",
+    "frmRede/edtHost.on_key_down": "edtHost_keyDown",
+    "frmRede/edtPorta.on_key_down": "edtPorta_keyDown",
+    "frmRede/frmRede.on_show": "frmRede_show",
+    "frmRede/memResultado.on_change": "memResultado_change",
+    "frmRegex/chkCaixa.on_change": "flag_change",
+    "frmRegex/chkGlobal.on_change": "flag_change",
+    "frmRegex/chkMultilinha.on_change": "flag_change",
+    "frmRegex/chkPonto.on_change": "flag_change",
+    "frmRegex/edtPadrao.on_change": "campo_change",
+    "frmRegex/edtTroca.on_change": "campo_change",
+    "frmRegex/frmRegex.on_resize": "frmRegex_resize",
+    "frmRegex/memTexto.on_change": "memTexto_change",
+    "frmRtsp/btnAoVivo.on_click": "btnAoVivo_click",
+    "frmRtsp/btnDescobrir.on_click": "btnDescobrir_click",
+    "frmRtsp/btnFoto.on_click": "btnFoto_click",
+    "frmRtsp/btnMjpeg.on_click": "btnMjpeg_click",
+    "frmRtsp/btnPtzBaixo.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzBaixo.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzCima.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzCima.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzDireita.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzDireita.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzEsquerda.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzEsquerda.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzNorDeste.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzNorDeste.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzNoroEste.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzNoroEste.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzParar.on_click": "btnPtzParar_click",
+    "frmRtsp/btnPtzSudEste.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzSudEste.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnPtzSudoEste.on_pointer_down": "btnPtz_pointer_down",
+    "frmRtsp/btnPtzSudoEste.on_pointer_up": "btnPtz_pointer_up",
+    "frmRtsp/btnRemover.on_click": "btnRemover_click",
+    "frmRtsp/btnSalvar.on_click": "btnSalvar_click",
+    "frmRtsp/btnSalvarFoto.on_click": "btnSalvarFoto_click",
+    "frmRtsp/btnTestar.on_click": "btnTestar_click",
+    "frmRtsp/chkSom.on_change": "chkSom_change",
+    "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
+    "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
+    "frmRtsp/edtUrl.on_change": "edtUrl_change",
+    "frmRtsp/edtUrl.on_key_down": "edtUrl_keyDown",
+    "frmRtsp/frmRtsp.on_resize": "frmRtsp_resize",
+    "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
+    "frmRtsp/pnlVideo.on_resize": "pnlVideo_resize",
+    "frmRtsp/tmrAoVivo.on_timer": "tmrAoVivo_timer",
+    "frmRtsp/tmrProgresso.on_timer": "tmrProgresso_timer",
+    "frmRtsp/tmrVigia.on_timer": "tmrVigia_timer",
+    "frmRtsp/trkPanX.on_change": "trkZoom_change",
+    "frmRtsp/trkPanY.on_change": "trkZoom_change",
+    "frmRtsp/trkZoom.on_change": "trkZoom_change",
+    "frmRtsp/vidCamera.on_error": "vidCamera_error",
+    "frmRtsp/vidCamera.on_ready": "vidCamera_ready",
+    "frmSenha/btnCopiar.on_click": "btnCopiar_click",
+    "frmSenha/btnGerar.on_click": "btnGerar_click",
+    "frmSenha/chkMaiusculas.on_change": "opcao_change",
+    "frmSenha/chkMinusculas.on_change": "opcao_change",
+    "frmSenha/chkNumeros.on_change": "opcao_change",
+    "frmSenha/chkSemAmbiguos.on_change": "opcao_change",
+    "frmSenha/chkSimbolos.on_change": "opcao_change",
+    "frmSenha/frmSenha.on_show": "frmSenha_show",
+    "frmSenha/nbxQuantidade.on_change": "nbxTamanho_change",
+    "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
+    "frmUuid/btnCopiar.on_click": "btnCopiar_click",
+    "frmUuid/btnGerar.on_click": "btnGerar_click",
+    "frmUuid/chkMaiusculas.on_change": "formato_change",
+    "frmUuid/chkSemHifens.on_change": "formato_change",
+    "frmUuid/cmbVersao.on_change": "cmbVersao_change",
+    "frmUuid/nbxQuantidade.on_change": "nbxQuantidade_change",
+    "frmZplDpl/btnBaixo.on_click": "btnBaixo_click",
+    "frmZplDpl/btnCima.on_click": "btnCima_click",
+    "frmZplDpl/btnDireita.on_click": "btnDireita_click",
+    "frmZplDpl/btnEsquerda.on_click": "btnEsquerda_click",
+    "frmZplDpl/btnImprimir.on_click": "btnImprimir_click",
+    "frmZplDpl/btnLabelary.on_click": "btnLabelary_click",
+    "frmZplDpl/btnModelo.on_click": "btnModelo_click",
+    "frmZplDpl/cmbLinguagem.on_change": "cmbLinguagem_change",
+    "frmZplDpl/cmbTamanho.on_change": "cmbTamanho_change",
+    "frmZplDpl/edtDado.on_change": "edtDado_change",
+    "frmZplDpl/edtImpressora.on_key_down": "edtImpressora_keyDown",
+    "frmZplDpl/frmZplDpl.on_resize": "frmZplDpl_resize",
+    "frmZplDpl/frmZplDpl.on_show": "frmZplDpl_show",
+    "frmZplDpl/lstElementos.on_change": "lstElementos_change",
+    "frmZplDpl/memCodigo.on_change": "memCodigo_change"
   },
-  "languages": {
-    "rust": {
-      "bindings": {
-        "frmBanco/btnAbrir.on_click": "btnAbrir_click",
-        "frmBanco/btnAplicar.on_click": "btnAplicar_click",
-        "frmBanco/btnCancelarLeitura.on_click": "btnCancelarLeitura_click",
-        "frmBanco/btnCancelarLeitura.on_enter": "controleConexao_enter",
-        "frmBanco/btnCompactar.on_click": "btnCompactar_click",
-        "frmBanco/btnConfirmaNao.on_click": "btnConfirmaNao_click",
-        "frmBanco/btnConfirmaNao.on_key_down": "btnConfirmaNao_keyDown",
-        "frmBanco/btnConfirmaSim.on_click": "btnConfirmaSim_click",
-        "frmBanco/btnConfirmaSim.on_key_down": "btnConfirmaSim_keyDown",
-        "frmBanco/btnDdl.on_click": "btnDdl_click",
-        "frmBanco/btnDesfazer.on_click": "btnDesfazer_click",
-        "frmBanco/btnEnquadrar.on_click": "btnEnquadrar_click",
-        "frmBanco/btnEscolherSqlite.on_click": "btnEscolherSqlite_click",
-        "frmBanco/btnEscolherSqlite.on_enter": "controleConexao_enter",
-        "frmBanco/btnEsquecer.on_click": "btnEsquecer_click",
-        "frmBanco/btnEsquecer.on_enter": "controleConexao_enter",
-        "frmBanco/btnExcel.on_click": "btnExcel_click",
-        "frmBanco/btnExcluirTabela.on_click": "btnExcluirTabela_click",
-        "frmBanco/btnImportarSql.on_click": "btnImportarSql_click",
-        "frmBanco/btnLer.on_click": "btnLer_click",
-        "frmBanco/btnLer.on_enter": "controleConexao_enter",
-        "frmBanco/btnMais.on_click": "btnMais_click",
-        "frmBanco/btnMenos.on_click": "btnMenos_click",
-        "frmBanco/btnNovaTabela.on_click": "btnNovaTabela_click",
-        "frmBanco/btnNovo.on_click": "btnNovo_click",
-        "frmBanco/btnOcultar.on_click": "btnOcultar_click",
-        "frmBanco/btnOrganizar.on_click": "btnOrganizar_click",
-        "frmBanco/btnPdf.on_click": "btnPdf_click",
-        "frmBanco/btnPng.on_click": "btnPng_click",
-        "frmBanco/btnRefazer.on_click": "btnRefazer_click",
-        "frmBanco/btnSalvar.on_click": "btnSalvar_click",
-        "frmBanco/btnSoFiltradas.on_click": "btnSoFiltradas_click",
-        "frmBanco/btnSvg.on_click": "btnSvg_click",
-        "frmBanco/btnTodas.on_click": "btnTodas_click",
-        "frmBanco/btnVoltarAba.on_click": "btnVoltarAba_click",
-        "frmBanco/chkInferidas.on_change": "chkInferidas_change",
-        "frmBanco/chkLembrar.on_enter": "controleConexao_enter",
-        "frmBanco/chkPlural.on_change": "chkPlural_change",
-        "frmBanco/chkSchema.on_change": "chkSchema_change",
-        "frmBanco/cmbSalvas.on_change": "cmbSalvas_change",
-        "frmBanco/cmbSalvas.on_enter": "controleConexao_enter",
-        "frmBanco/cmbSchema.on_change": "cmbSchema_change",
-        "frmBanco/cmbTipo.on_change": "cmbTipo_change",
-        "frmBanco/cmbTipo.on_enter": "controleConexao_enter",
-        "frmBanco/dlgAbrir.on_select": "dlgAbrir_select",
-        "frmBanco/dlgExportar.on_select": "dlgExportar_select",
-        "frmBanco/dlgImportar.on_select": "dlgImportar_select",
-        "frmBanco/dlgSqlite.on_select": "dlgSqlite_select",
-        "frmBanco/edtBanco.on_enter": "controleConexao_enter",
-        "frmBanco/edtBusca.on_change": "edtBusca_change",
-        "frmBanco/edtBusca.on_key_down": "edtBusca_keyDown",
-        "frmBanco/edtFiltro.on_change": "edtFiltro_change",
-        "frmBanco/edtHost.on_enter": "controleConexao_enter",
-        "frmBanco/edtNomeTabela.on_key_down": "edtNomeTabela_keyDown",
-        "frmBanco/edtPorta.on_change": "edtPorta_change",
-        "frmBanco/edtPorta.on_enter": "controleConexao_enter",
-        "frmBanco/edtSenha.on_enter": "controleConexao_enter",
-        "frmBanco/edtUsuario.on_enter": "controleConexao_enter",
-        "frmBanco/estVazio.on_action": "estVazio_action",
-        "frmBanco/frmBanco.on_key_down": "frmBanco_keyDown",
-        "frmBanco/frmBanco.on_show": "frmBanco_show",
-        "frmBanco/lstTabelas.on_change": "lstTabelas_change",
-        "frmBanco/memColunas.on_key_down": "memColunas_keyDown",
-        "frmBanco/tmrLeitura.on_timer": "tmrLeitura_timer",
-        "frmCodificar/btnCopiar.on_click": "btnCopiar_click",
-        "frmCodificar/btnInverter.on_click": "btnInverter_click",
-        "frmCodificar/cmbFormato.on_change": "cmbFormato_change",
-        "frmCodificar/cmbSentido.on_change": "cmbSentido_change",
-        "frmCodificar/memEntrada.on_change": "memEntrada_change",
-        "frmCodificar/memSaida.on_change": "memSaida_change",
-        "frmCodigos/btnSalvar.on_click": "btnSalvar_click",
-        "frmCodigos/btnSalvarLote.on_click": "btnSalvarLote_click",
-        "frmCodigos/cmbCorrecao.on_change": "cmbCorrecao_change",
-        "frmCodigos/cmbFormato.on_change": "cmbFormato_change",
-        "frmCodigos/dlgPasta.on_select": "dlgPasta_select",
-        "frmCodigos/dlgSalvar.on_select": "dlgSalvar_select",
-        "frmCodigos/lstLinhas.on_change": "lstLinhas_change",
-        "frmCodigos/memLote.on_change": "memLote_change",
-        "frmCron/btnCopiar.on_click": "btnCopiar_click",
-        "frmCron/cmbAtalhos.on_change": "cmbAtalhos_change",
-        "frmCron/edtExpressao.on_change": "edtExpressao_change",
-        "frmDiagram/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
-        "frmDiagram/btnAvancar.on_click": "btnAvancar_click",
-        "frmDiagram/btnCancelar.on_click": "btnCancelar_click",
-        "frmDiagram/btnEscolher.on_click": "btnEscolher_click",
-        "frmDiagram/btnPng.on_click": "btnPng_click",
-        "frmDiagram/btnSvg.on_click": "btnSvg_click",
-        "frmDiagram/btnVisaoGeral.on_click": "btnVisaoGeral_click",
-        "frmDiagram/btnVoltar.on_click": "btnVoltar_click",
-        "frmDiagram/dlgExportar.on_select": "dlgExportar_select",
-        "frmDiagram/dlgPasta.on_select": "dlgPasta_select",
-        "frmDiagram/edtCaminho.on_key_down": "edtCaminho_keyDown",
-        "frmDiagram/edtFiltro.on_change": "edtFiltro_change",
-        "frmDiagram/estFiltroVazio.on_action": "estFiltroVazio_action",
-        "frmDiagram/estVazio.on_action": "estVazio_action",
-        "frmDiagram/frmDiagram.on_key_down": "frmDiagram_keyDown",
-        "frmDiagram/frmDiagram.on_navigate": "frmDiagram_navigate",
-        "frmDiagram/grfDiagrama.on_node_click": "grfDiagrama_node_click",
-        "frmDiagram/tmrProgresso.on_timer": "tmrProgresso_timer",
-        "frmDiff/btnCopiar.on_click": "btnCopiar_click",
-        "frmDiff/chkEspacos.on_change": "chkEspacos_change",
-        "frmDiff/frmDiff.on_resize": "frmDiff_resize",
-        "frmDiff/memAntigo.on_change": "memTexto_change",
-        "frmDiff/memDiferenca.on_change": "memDiferenca_change",
-        "frmDiff/memNovo.on_change": "memTexto_change",
-        "frmDocumentos/btnCopiar.on_click": "btnCopiar_click",
-        "frmDocumentos/btnGerarCnpj.on_click": "btnGerarCnpj_click",
-        "frmDocumentos/btnGerarCpf.on_click": "btnGerarCpf_click",
-        "frmDocumentos/memDocumentos.on_change": "memDocumentos_change",
-        "frmDocumentos/memResultado.on_change": "memResultado_change",
-        "frmFluxos/btnAceitar.on_click": "btnAceitar_click",
-        "frmFluxos/btnAnterior.on_click": "btnAnterior_click",
-        "frmFluxos/btnApagarAcao.on_click": "btnApagarAcao_click",
-        "frmFluxos/btnApagarArea.on_click": "btnApagarArea_click",
-        "frmFluxos/btnApagarFluxo.on_click": "btnApagarFluxo_click",
-        "frmFluxos/btnApagarProjeto.on_click": "btnApagarProjeto_click",
-        "frmFluxos/btnApagarTabela.on_click": "btnApagarTabela_click",
-        "frmFluxos/btnAtualizarLog.on_click": "btnAtualizarLog_click",
-        "frmFluxos/btnCriarProposta.on_click": "btnCriarProposta_click",
-        "frmFluxos/btnEnquadrar.on_click": "btnEnquadrar_click",
-        "frmFluxos/btnEnviarArea.on_click": "btnEnviarArea_click",
-        "frmFluxos/btnEscolherJson.on_click": "btnEscolherJson_click",
-        "frmFluxos/btnExemplo.on_click": "btnExemplo_click",
-        "frmFluxos/btnImportar.on_click": "btnImportar_click",
-        "frmFluxos/btnImportarJson.on_click": "btnImportarJson_click",
-        "frmFluxos/btnLimparPasso.on_click": "btnLimparPasso_click",
-        "frmFluxos/btnNovaAcao.on_click": "btnNovaAcao_click",
-        "frmFluxos/btnNovaArea.on_click": "btnNovaArea_click",
-        "frmFluxos/btnNovaTabela.on_click": "btnNovaTabela_click",
-        "frmFluxos/btnNovoFluxo.on_click": "btnNovoFluxo_click",
-        "frmFluxos/btnNovoProjeto.on_click": "btnNovoProjeto_click",
-        "frmFluxos/btnOrganizar.on_click": "btnOrganizar_click",
-        "frmFluxos/btnProximo.on_click": "btnProximo_click",
-        "frmFluxos/btnRecolherArea.on_click": "btnRecolherArea_click",
-        "frmFluxos/btnRecusar.on_click": "btnRecusar_click",
-        "frmFluxos/btnRenomearProjeto.on_click": "btnRenomearProjeto_click",
-        "frmFluxos/btnSalvarAcao.on_click": "btnSalvarAcao_click",
-        "frmFluxos/btnSalvarArea.on_click": "btnSalvarArea_click",
-        "frmFluxos/btnSalvarFluxo.on_click": "btnSalvarFluxo_click",
-        "frmFluxos/btnSalvarLayout.on_click": "btnSalvarLayout_click",
-        "frmFluxos/btnSalvarTabela.on_click": "btnSalvarTabela_click",
-        "frmFluxos/btnTocar.on_click": "btnTocar_click",
-        "frmFluxos/chkMcp.on_change": "chkMcp_change",
-        "frmFluxos/cmbArea.on_change": "cmbArea_change",
-        "frmFluxos/cmbComparar.on_change": "cmbComparar_change",
-        "frmFluxos/cmbProjeto.on_change": "cmbProjeto_change",
-        "frmFluxos/cmbTipo.on_change": "cmbTipo_change",
-        "frmFluxos/cmbVisao.on_change": "cmbVisao_change",
-        "frmFluxos/dlgJson.on_select": "dlgJson_select",
-        "frmFluxos/edtBusca.on_change": "edtBusca_change",
-        "frmFluxos/edtBusca.on_key_down": "edtBusca_keyDown",
-        "frmFluxos/frmFluxos.on_key_down": "frmFluxos_keyDown",
-        "frmFluxos/frmFluxos.on_show": "frmFluxos_show",
-        "frmFluxos/lstAcoes.on_change": "lstAcoes_change",
-        "frmFluxos/lstAuditoria.on_change": "lstAuditoria_change",
-        "frmFluxos/lstCampos.on_change": "lstCampos_change",
-        "frmFluxos/lstFluxos.on_change": "lstFluxos_change",
-        "frmFluxos/lstPropostas.on_change": "lstPropostas_change",
-        "frmFluxos/lstTabelas.on_change": "lstTabelas_change",
-        "frmFluxos/tmrAnim.on_timer": "tmrAnim_timer",
-        "frmFluxos/tmrPasso.on_timer": "tmrPasso_timer",
-        "frmGeradores/frmGeradores.on_show": "frmGeradores_show",
-        "frmGeradores/tabSenha.on_show": "abaSenha_show",
-        "frmGeradores/tabUuid.on_show": "abaUuid_show",
-        "frmHash/btnArquivo.on_click": "btnArquivo_click",
-        "frmHash/btnCopiar.on_click": "btnCopiar_click",
-        "frmHash/dlgArquivo.on_select": "dlgArquivo_select",
-        "frmHash/edtSalt.on_change": "edtSalt_change",
-        "frmHash/memHashes.on_change": "memHashes_change",
-        "frmHash/memTexto.on_change": "memTexto_change",
-        "frmHttp/btnAbrirResposta.on_click": "btnAbrirResposta_click",
-        "frmHttp/btnArquivo.on_click": "btnArquivo_click",
-        "frmHttp/btnBaixar.on_click": "btnBaixar_click",
-        "frmHttp/btnColarCurl.on_click": "btnColarCurl_click",
-        "frmHttp/btnConfirmaNao.on_click": "btnConfirmaNao_click",
-        "frmHttp/btnConfirmaNao.on_key_down": "btnConfirma_keyDown",
-        "frmHttp/btnConfirmaSim.on_click": "btnConfirmaSim_click",
-        "frmHttp/btnConfirmaSim.on_key_down": "btnConfirma_keyDown",
-        "frmHttp/btnCopiarCodigo.on_click": "btnCopiarCodigo_click",
-        "frmHttp/btnCopiarConsole.on_click": "btnCopiarConsole_click",
-        "frmHttp/btnCopiarResposta.on_click": "btnCopiarResposta_click",
-        "frmHttp/btnCurlCriar.on_click": "btnCurlCriar_click",
-        "frmHttp/btnCurlFechar.on_click": "btnCurlFechar_click",
-        "frmHttp/btnDuplicar.on_click": "btnDuplicar_click",
-        "frmHttp/btnEnviar.on_click": "btnEnviar_click",
-        "frmHttp/btnExcluir.on_click": "btnExcluir_click",
-        "frmHttp/btnExcluirAmbiente.on_click": "btnExcluirAmbiente_click",
-        "frmHttp/btnExcluirVarAmbiente.on_click": "btnExcluirVarAmbiente_click",
-        "frmHttp/btnExcluirVarGlobais.on_click": "btnExcluirVarGlobais_click",
-        "frmHttp/btnExcluirVarPasta.on_click": "btnExcluirVarPasta_click",
-        "frmHttp/btnExportar.on_click": "btnExportar_click",
-        "frmHttp/btnImportar.on_click": "btnImportar_click",
-        "frmHttp/btnLigarScripts.on_click": "btnLigarScripts_click",
-        "frmHttp/btnLigarScriptsPasta.on_click": "btnLigarScripts_click",
-        "frmHttp/btnLimparConsole.on_click": "btnLimparConsole_click",
-        "frmHttp/btnLimparCookies.on_click": "btnLimparCookies_click",
-        "frmHttp/btnLimparHistorico.on_click": "btnLimparHistorico_click",
-        "frmHttp/btnMenuItem.on_click": "btnMenuItem_click",
-        "frmHttp/btnNovaPasta.on_click": "btnNovaPasta_click",
-        "frmHttp/btnNovaRequisicao.on_click": "btnNovaRequisicao_click",
-        "frmHttp/btnNovaVarAmbiente.on_click": "btnNovaVarAmbiente_click",
-        "frmHttp/btnNovaVarGlobais.on_click": "btnNovaVarGlobais_click",
-        "frmHttp/btnNovaVarPasta.on_click": "btnNovaVarPasta_click",
-        "frmHttp/btnNovoAmbiente.on_click": "btnNovoAmbiente_click",
-        "frmHttp/btnObterToken.on_click": "btnObterToken_click",
-        "frmHttp/btnRelatorio.on_click": "btnRelatorio_click",
-        "frmHttp/btnRepetir.on_click": "btnRepetir_click",
-        "frmHttp/btnRodarRunner.on_click": "btnRodarRunner_click",
-        "frmHttp/btnSalvarResposta.on_click": "btnSalvarResposta_click",
-        "frmHttp/btnTemplateCrud.on_click": "btnTemplateCrud_click",
-        "frmHttp/btnWsEnviar.on_click": "btnWsEnviar_click",
-        "frmHttp/btnWsLimpar.on_click": "btnWsLimpar_click",
-        "frmHttp/cdsVarAmbiente.after_post": "cdsVarAmbiente_afterPost",
-        "frmHttp/cdsVarAmbiente.after_scroll": "cdsVarAmbiente_afterScroll",
-        "frmHttp/cdsVarGlobais.after_post": "cdsVarGlobais_afterPost",
-        "frmHttp/cdsVarGlobais.after_scroll": "cdsVarGlobais_afterScroll",
-        "frmHttp/cdsVarPasta.after_post": "cdsVarPasta_afterPost",
-        "frmHttp/cdsVarPasta.after_scroll": "cdsVarPasta_afterScroll",
-        "frmHttp/chkCookies.on_change": "chkCookies_change",
-        "frmHttp/chkMcp.on_change": "chkMcp_change",
-        "frmHttp/chkProducao.on_change": "chkProducao_change",
-        "frmHttp/chkRedirecionar.on_change": "chkRedirecionar_change",
-        "frmHttp/chkTlsInseguro.on_change": "chkTlsInseguro_change",
-        "frmHttp/chkVarTextoAmbiente.on_change": "chkVarTextoAmbiente_change",
-        "frmHttp/chkVarTextoGlobais.on_change": "chkVarTextoGlobais_change",
-        "frmHttp/chkVarTextoPasta.on_change": "chkVarTextoPasta_change",
-        "frmHttp/cmbAmbiente.on_change": "cmbAmbiente_change",
-        "frmHttp/cmbAmbienteEditar.on_change": "cmbAmbienteEditar_change",
-        "frmHttp/cmbAmbientePasta.on_change": "cmbAmbientePasta_change",
-        "frmHttp/cmbAmbienteReq.on_change": "cmbAmbienteReq_change",
-        "frmHttp/cmbApiKeyOnde.on_change": "cmbApiKeyOnde_change",
-        "frmHttp/cmbApiKeyOndePasta.on_change": "cmbApiKeyOndePasta_change",
-        "frmHttp/cmbAuth.on_change": "cmbAuth_change",
-        "frmHttp/cmbAuthPasta.on_change": "cmbAuthPasta_change",
-        "frmHttp/cmbCodigo.on_change": "cmbCodigo_change",
-        "frmHttp/cmbCorpo.on_change": "cmbCorpo_change",
-        "frmHttp/cmbExemplo.on_change": "cmbExemplo_change",
-        "frmHttp/cmbExemploPasta.on_change": "cmbExemploPasta_change",
-        "frmHttp/cmbMetodo.on_change": "cmbMetodo_change",
-        "frmHttp/cmbRunnerPasso.on_change": "cmbRunnerPasso_change",
-        "frmHttp/cmbVarPastaAmbiente.on_change": "cmbVarPastaAmbiente_change",
-        "frmHttp/cmbVisao.on_change": "cmbVisao_change",
-        "frmHttp/dlgArquivo.on_select": "dlgArquivo_select",
-        "frmHttp/dlgBaixar.on_select": "dlgBaixar_select",
-        "frmHttp/dlgExportar.on_select": "dlgExportar_select",
-        "frmHttp/dlgImportar.on_select": "dlgImportar_select",
-        "frmHttp/dlgRelatorio.on_select": "dlgRelatorio_select",
-        "frmHttp/dlgSalvarResposta.on_select": "dlgSalvarResposta_select",
-        "frmHttp/edtAuth1.on_change": "edtAuth1_change",
-        "frmHttp/edtAuth2.on_change": "edtAuth2_change",
-        "frmHttp/edtAuthPasta1.on_change": "edtAuthPasta1_change",
-        "frmHttp/edtAuthPasta2.on_change": "edtAuthPasta2_change",
-        "frmHttp/edtBusca.on_change": "edtBusca_change",
-        "frmHttp/edtNome.on_change": "edtNome_change",
-        "frmHttp/edtNomeAmbiente.on_change": "edtNomeAmbiente_change",
-        "frmHttp/edtOAuthEscopo.on_change": "edtOAuthEscopo_change",
-        "frmHttp/edtOAuthId.on_change": "edtOAuthId_change",
-        "frmHttp/edtOAuthSegredo.on_change": "edtOAuthSegredo_change",
-        "frmHttp/edtOAuthUrl.on_change": "edtOAuthUrl_change",
-        "frmHttp/edtProxy.on_change": "edtProxy_change",
-        "frmHttp/edtRenomear.on_exit": "edtRenomear_exit",
-        "frmHttp/edtRenomear.on_key_down": "edtRenomear_keyDown",
-        "frmHttp/edtUrl.on_change": "edtUrl_change",
-        "frmHttp/edtUrl.on_key_down": "edtUrl_keyDown",
-        "frmHttp/edtWsMensagem.on_key_down": "edtWsMensagem_keyDown",
-        "frmHttp/estResposta.on_action": "estResposta_action",
-        "frmHttp/frmHttp.on_resize": "frmHttp_resize",
-        "frmHttp/frmHttp.on_show": "frmHttp_show",
-        "frmHttp/lstHistorico.on_change": "lstHistorico_change",
-        "frmHttp/memCorpo.on_change": "memCorpo_change",
-        "frmHttp/memCorpo.on_complete_request": "memCorpo_completeRequest",
-        "frmHttp/memCorpo.on_suggest": "memCorpo_suggest",
-        "frmHttp/memCurl.on_key_down": "memCurl_keyDown",
-        "frmHttp/memGlobais.on_change": "memGlobais_change",
-        "frmHttp/memGraphqlVariaveis.on_change": "memGraphqlVariaveis_change",
-        "frmHttp/memGraphqlVariaveis.on_complete_request": "memGraphqlVariaveis_completeRequest",
-        "frmHttp/memGraphqlVariaveis.on_suggest": "memGraphqlVariaveis_suggest",
-        "frmHttp/memHeaders.on_change": "memHeaders_change",
-        "frmHttp/memHeaders.on_complete_request": "memHeaders_completeRequest",
-        "frmHttp/memHeaders.on_suggest": "memHeaders_suggest",
-        "frmHttp/memHeadersPasta.on_change": "memHeadersPasta_change",
-        "frmHttp/memHeadersPasta.on_complete_request": "memHeadersPasta_completeRequest",
-        "frmHttp/memHeadersPasta.on_suggest": "memHeadersPasta_suggest",
-        "frmHttp/memParams.on_change": "memParams_change",
-        "frmHttp/memParams.on_complete_request": "memParams_completeRequest",
-        "frmHttp/memParams.on_suggest": "memParams_suggest",
-        "frmHttp/memPos.on_change": "memPos_change",
-        "frmHttp/memPosPasta.on_change": "memPosPasta_change",
-        "frmHttp/memPre.on_change": "memPre_change",
-        "frmHttp/memPrePasta.on_change": "memPrePasta_change",
-        "frmHttp/memRunner.on_change": "memRunner_change",
-        "frmHttp/memRunner.on_complete_request": "memRunner_completeRequest",
-        "frmHttp/memRunner.on_suggest": "memRunner_suggest",
-        "frmHttp/memTestes.on_change": "memTestes_change",
-        "frmHttp/memTestes.on_complete_request": "memTestes_completeRequest",
-        "frmHttp/memTestes.on_suggest": "memTestes_suggest",
-        "frmHttp/memVariaveisAmbiente.on_change": "memVariaveisAmbiente_change",
-        "frmHttp/memVariaveisPasta.on_change": "memVariaveisPasta_change",
-        "frmHttp/mniCopiarCurl.on_click": "mniCopiarCurl_click",
-        "frmHttp/mniDuplicar.on_click": "mniDuplicar_click",
-        "frmHttp/mniExcluir.on_click": "mniExcluir_click",
-        "frmHttp/mniMoverBaixo.on_click": "mniMoverBaixo_click",
-        "frmHttp/mniMoverCima.on_click": "mniMoverCima_click",
-        "frmHttp/mniMoverFora.on_click": "mniMoverFora_click",
-        "frmHttp/mniRenomear.on_click": "mniRenomear_click",
-        "frmHttp/mnuItem.on_popup": "mnuItem_popup",
-        "frmHttp/nbxMaxRedir.on_change": "nbxMaxRedir_change",
-        "frmHttp/nbxTimeout.on_change": "nbxTimeout_change",
-        "frmHttp/tabResposta.on_change": "tabResposta_change",
-        "frmHttp/tmrBaixar.on_timer": "tmrBaixar_timer",
-        "frmHttp/tmrGravar.on_timer": "tmrGravar_timer",
-        "frmHttp/tmrMcp.on_timer": "tmrMcp_timer",
-        "frmHttp/tmrRepetir.on_timer": "tmrRepetir_timer",
-        "frmHttp/tmrRunner.on_timer": "tmrRunner_timer",
-        "frmHttp/tmrWs.on_timer": "tmrWs_timer",
-        "frmHttp/trvColecao.on_change": "trvColecao_change",
-        "frmHttp/trvColecao.on_collapse": "trvColecao_collapse",
-        "frmHttp/trvColecao.on_dbl_click": "trvColecao_dblClick",
-        "frmHttp/trvColecao.on_expand": "trvColecao_expand",
-        "frmHttp/trvColecao.on_key_down": "trvColecao_keyDown",
-        "frmHttp/trvColecao.on_pointer_down": "trvColecao_pointerDown",
-        "frmHttp/trvColecao.on_pointer_move": "trvColecao_pointerMove",
-        "frmHttp/trvColecao.on_pointer_up": "trvColecao_pointerUp",
-        "frmIngest/btnAbrirCaminho.on_click": "btnAbrirCaminho_click",
-        "frmIngest/btnCancelar.on_click": "btnCancelar_click",
-        "frmIngest/btnCopiar.on_click": "btnCopiar_click",
-        "frmIngest/btnEscolher.on_click": "btnEscolher_click",
-        "frmIngest/btnSalvarResumo.on_click": "btnSalvarResumo_click",
-        "frmIngest/btnSalvarTexto.on_click": "btnSalvarTexto_click",
-        "frmIngest/dlgPasta.on_select": "dlgPasta_select",
-        "frmIngest/dlgSalvarResumo.on_select": "dlgSalvarResumo_select",
-        "frmIngest/dlgSalvarTexto.on_select": "dlgSalvarTexto_select",
-        "frmIngest/edtCaminho.on_key_down": "edtCaminho_keyDown",
-        "frmIngest/estVazio.on_action": "estVazio_action",
-        "frmIngest/frmIngest.on_show": "frmIngest_show",
-        "frmIngest/tmrProgresso.on_timer": "tmrProgresso_timer",
-        "frmJsonYaml/btnCopiar.on_click": "btnCopiar_click",
-        "frmJsonYaml/cmbOperacao.on_change": "cmbOperacao_change",
-        "frmJsonYaml/frmJsonYaml.on_resize": "frmJsonYaml_resize",
-        "frmJsonYaml/memEntrada.on_change": "memEntrada_change",
-        "frmJwt/btnAssinar.on_click": "btnAssinar_click",
-        "frmJwt/btnCopiar.on_click": "btnCopiar_click",
-        "frmJwt/edtSegredo.on_change": "edtSegredo_change",
-        "frmJwt/frmJwt.on_resize": "frmJwt_resize",
-        "frmJwt/memPayload.on_change": "memPayload_change",
-        "frmJwt/memToken.on_change": "memToken_change",
-        "frmPrincipal/btnFecharAjuda.on_click": "btnFecharAjuda_click",
-        "frmPrincipal/btnTema.on_click": "btnTema_click",
-        "frmPrincipal/cmdPaleta.on_select": "cmdPaleta_select",
-        "frmPrincipal/frmPrincipal.on_close": "frmPrincipal_close",
-        "frmPrincipal/frmPrincipal.on_key_down": "frmPrincipal_keyDown",
-        "frmPrincipal/frmPrincipal.on_show": "frmPrincipal_show",
-        "frmPrincipal/mcpQa.on_error": "mcpQa_error",
-        "frmPrincipal/mcpQa.on_result": "mcpQa_result",
-        "frmPrincipal/mcpQaAbrirNo.on_execute": "mcpQaAbrirNo_execute",
-        "frmPrincipal/mcpQaAvisos.on_execute": "mcpQaAvisos_execute",
-        "frmPrincipal/mcpQaCaptura.on_execute": "mcpQaCaptura_execute",
-        "frmPrincipal/mcpQaFluxos.on_execute": "mcpQaFluxos_execute",
-        "frmPrincipal/mcpQaNos.on_execute": "mcpQaNos_execute",
-        "frmPrincipal/navFerramentas.on_change": "navFerramentas_change",
-        "frmPrincipal/tmrErros.on_timer": "tmrErros_timer",
-        "frmPrincipal/tmrJanela.on_timer": "tmrJanela_timer",
-        "frmRede/btnDns.on_click": "btnDns_click",
-        "frmRede/btnMeuIp.on_click": "btnMeuIp_click",
-        "frmRede/btnPing.on_click": "btnPing_click",
-        "frmRede/btnPorta.on_click": "btnPorta_click",
-        "frmRede/edtHost.on_key_down": "edtHost_keyDown",
-        "frmRede/edtPorta.on_key_down": "edtPorta_keyDown",
-        "frmRede/frmRede.on_show": "frmRede_show",
-        "frmRede/memResultado.on_change": "memResultado_change",
-        "frmRegex/chkCaixa.on_change": "flag_change",
-        "frmRegex/chkGlobal.on_change": "flag_change",
-        "frmRegex/chkMultilinha.on_change": "flag_change",
-        "frmRegex/chkPonto.on_change": "flag_change",
-        "frmRegex/edtPadrao.on_change": "campo_change",
-        "frmRegex/edtTroca.on_change": "campo_change",
-        "frmRegex/frmRegex.on_resize": "frmRegex_resize",
-        "frmRegex/memTexto.on_change": "memTexto_change",
-        "frmRtsp/btnAoVivo.on_click": "btnAoVivo_click",
-        "frmRtsp/btnDescobrir.on_click": "btnDescobrir_click",
-        "frmRtsp/btnFoto.on_click": "btnFoto_click",
-        "frmRtsp/btnMjpeg.on_click": "btnMjpeg_click",
-        "frmRtsp/btnPtzBaixo.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzBaixo.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzCima.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzCima.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzDireita.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzDireita.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzEsquerda.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzEsquerda.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzNorDeste.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzNorDeste.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzNoroEste.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzNoroEste.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzParar.on_click": "btnPtzParar_click",
-        "frmRtsp/btnPtzSudEste.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzSudEste.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnPtzSudoEste.on_pointer_down": "btnPtz_pointer_down",
-        "frmRtsp/btnPtzSudoEste.on_pointer_up": "btnPtz_pointer_up",
-        "frmRtsp/btnRemover.on_click": "btnRemover_click",
-        "frmRtsp/btnSalvar.on_click": "btnSalvar_click",
-        "frmRtsp/btnSalvarFoto.on_click": "btnSalvarFoto_click",
-        "frmRtsp/btnTestar.on_click": "btnTestar_click",
-        "frmRtsp/chkSom.on_change": "chkSom_change",
-        "frmRtsp/cmbSalvas.on_change": "cmbSalvas_change",
-        "frmRtsp/dlgSalvarFoto.on_select": "dlgSalvarFoto_select",
-        "frmRtsp/edtUrl.on_change": "edtUrl_change",
-        "frmRtsp/edtUrl.on_key_down": "edtUrl_keyDown",
-        "frmRtsp/frmRtsp.on_resize": "frmRtsp_resize",
-        "frmRtsp/frmRtsp.on_show": "frmRtsp_show",
-        "frmRtsp/pnlVideo.on_resize": "pnlVideo_resize",
-        "frmRtsp/tmrAoVivo.on_timer": "tmrAoVivo_timer",
-        "frmRtsp/tmrProgresso.on_timer": "tmrProgresso_timer",
-        "frmRtsp/tmrVigia.on_timer": "tmrVigia_timer",
-        "frmRtsp/trkPanX.on_change": "trkZoom_change",
-        "frmRtsp/trkPanY.on_change": "trkZoom_change",
-        "frmRtsp/trkZoom.on_change": "trkZoom_change",
-        "frmRtsp/vidCamera.on_error": "vidCamera_error",
-        "frmRtsp/vidCamera.on_ready": "vidCamera_ready",
-        "frmSenha/btnCopiar.on_click": "btnCopiar_click",
-        "frmSenha/btnGerar.on_click": "btnGerar_click",
-        "frmSenha/chkMaiusculas.on_change": "opcao_change",
-        "frmSenha/chkMinusculas.on_change": "opcao_change",
-        "frmSenha/chkNumeros.on_change": "opcao_change",
-        "frmSenha/chkSemAmbiguos.on_change": "opcao_change",
-        "frmSenha/chkSimbolos.on_change": "opcao_change",
-        "frmSenha/frmSenha.on_show": "frmSenha_show",
-        "frmSenha/nbxQuantidade.on_change": "nbxTamanho_change",
-        "frmSenha/nbxTamanho.on_change": "nbxTamanho_change",
-        "frmUuid/btnCopiar.on_click": "btnCopiar_click",
-        "frmUuid/btnGerar.on_click": "btnGerar_click",
-        "frmUuid/chkMaiusculas.on_change": "formato_change",
-        "frmUuid/chkSemHifens.on_change": "formato_change",
-        "frmUuid/cmbVersao.on_change": "cmbVersao_change",
-        "frmUuid/nbxQuantidade.on_change": "nbxQuantidade_change",
-        "frmZplDpl/btnBaixo.on_click": "btnBaixo_click",
-        "frmZplDpl/btnCima.on_click": "btnCima_click",
-        "frmZplDpl/btnDireita.on_click": "btnDireita_click",
-        "frmZplDpl/btnEsquerda.on_click": "btnEsquerda_click",
-        "frmZplDpl/btnImprimir.on_click": "btnImprimir_click",
-        "frmZplDpl/btnLabelary.on_click": "btnLabelary_click",
-        "frmZplDpl/btnModelo.on_click": "btnModelo_click",
-        "frmZplDpl/cmbLinguagem.on_change": "cmbLinguagem_change",
-        "frmZplDpl/cmbTamanho.on_change": "cmbTamanho_change",
-        "frmZplDpl/edtDado.on_change": "edtDado_change",
-        "frmZplDpl/edtImpressora.on_key_down": "edtImpressora_keyDown",
-        "frmZplDpl/frmZplDpl.on_resize": "frmZplDpl_resize",
-        "frmZplDpl/frmZplDpl.on_show": "frmZplDpl_show",
-        "frmZplDpl/lstElementos.on_change": "lstElementos_change",
-        "frmZplDpl/memCodigo.on_change": "memCodigo_change"
-      },
-      "handlers": {
-        "frmBanco.btnAbrir_click": {
-          "hash": "v2:cb861e41b2565829",
-          "seen": 2
-        },
-        "frmBanco.btnAplicar_click": {
-          "hash": "v2:7da50d22ca20a6b3",
-          "seen": 1
-        },
-        "frmBanco.btnCancelarLeitura_click": {
-          "hash": "v2:74ad64d77742baf1",
-          "seen": 1
-        },
-        "frmBanco.btnCompactar_click": {
-          "hash": "v2:a48c1f7145c1251b",
-          "seen": 1
-        },
-        "frmBanco.btnConfirmaNao_click": {
-          "hash": "v2:b514d99eee98eb5d",
-          "seen": 1
-        },
-        "frmBanco.btnConfirmaNao_keyDown": {
-          "hash": "v2:929c1cf210dc2c04",
-          "seen": 1
-        },
-        "frmBanco.btnConfirmaSim_click": {
-          "hash": "v2:d08c21269e9bcf98",
-          "seen": 1
-        },
-        "frmBanco.btnConfirmaSim_keyDown": {
-          "hash": "v2:929c1cf210dc2c04",
-          "seen": 1
-        },
-        "frmBanco.btnDdl_click": {
-          "hash": "v2:0eaae91b36ce2bae",
-          "seen": 1
-        },
-        "frmBanco.btnDesfazer_click": {
-          "hash": "v2:7abbfc6152791d65",
-          "seen": 1
-        },
-        "frmBanco.btnEnquadrar_click": {
-          "hash": "v2:e880fa47b627fbfb",
-          "seen": 1
-        },
-        "frmBanco.btnEscolherSqlite_click": {
-          "hash": "v2:929659951436e585",
-          "seen": 2
-        },
-        "frmBanco.btnEsquecer_click": {
-          "hash": "v2:22d99f48bc17aaec",
-          "seen": 3
-        },
-        "frmBanco.btnExcel_click": {
-          "hash": "v2:2db9a54bbea5f45f",
-          "seen": 1
-        },
-        "frmBanco.btnExcluirTabela_click": {
-          "hash": "v2:8eed286622de9a60",
-          "seen": 2
-        },
-        "frmBanco.btnImportarSql_click": {
-          "hash": "v2:c7a917d5d273e034",
-          "seen": 2
-        },
-        "frmBanco.btnLer_click": {
-          "hash": "v2:c4c64f2c4687bca2",
-          "seen": 1
-        },
-        "frmBanco.btnMais_click": {
-          "hash": "v2:d51dd374e6860333",
-          "seen": 1
-        },
-        "frmBanco.btnMenos_click": {
-          "hash": "v2:2dbcd985f96fbc61",
-          "seen": 1
-        },
-        "frmBanco.btnNovaTabela_click": {
-          "hash": "v2:9ade6aafbeabfb9b",
-          "seen": 1
-        },
-        "frmBanco.btnNovo_click": {
-          "hash": "v2:9834386f91100ba5",
-          "seen": 2
-        },
-        "frmBanco.btnOcultar_click": {
-          "hash": "v2:971e3541e75469bf",
-          "seen": 1
-        },
-        "frmBanco.btnOrganizar_click": {
-          "hash": "v2:1d9a8eab0d1e8bea",
-          "seen": 1
-        },
-        "frmBanco.btnPdf_click": {
-          "hash": "v2:e93513d88f1b35c4",
-          "seen": 1
-        },
-        "frmBanco.btnPng_click": {
-          "hash": "v2:8f67348522443b29",
-          "seen": 1
-        },
-        "frmBanco.btnRefazer_click": {
-          "hash": "v2:1d4e0273c8e5f57a",
-          "seen": 1
-        },
-        "frmBanco.btnSalvar_click": {
-          "hash": "v2:82d54525ee275458",
-          "seen": 1
-        },
-        "frmBanco.btnSoFiltradas_click": {
-          "hash": "v2:593d7ba04defee1f",
-          "seen": 1
-        },
-        "frmBanco.btnSvg_click": {
-          "hash": "v2:6801b0ff2cd7f69c",
-          "seen": 1
-        },
-        "frmBanco.btnTodas_click": {
-          "hash": "v2:edef4e11e2b369b5",
-          "seen": 1
-        },
-        "frmBanco.btnVoltarAba_click": {
-          "hash": "v2:1b9d07ca09aa9f91",
-          "seen": 1
-        },
-        "frmBanco.chkInferidas_change": {
-          "hash": "v2:06ce8b175dbcbfb2",
-          "seen": 1
-        },
-        "frmBanco.chkPlural_change": {
-          "hash": "v2:1681617eff62aaba",
-          "seen": 1
-        },
-        "frmBanco.chkSchema_change": {
-          "hash": "v2:d8a9909a8978291a",
-          "seen": 1
-        },
-        "frmBanco.cmbSalvas_change": {
-          "hash": "v2:33db58e39677f72e",
-          "seen": 1
-        },
-        "frmBanco.cmbSchema_change": {
-          "hash": "v2:e9173635ebb987ee",
-          "seen": 1
-        },
-        "frmBanco.cmbTipo_change": {
-          "hash": "v2:1d46c3712fe6f91a",
-          "seen": 1
-        },
-        "frmBanco.controleConexao_enter": {
-          "hash": "v2:37c2039b00e41a44",
-          "seen": 1
-        },
-        "frmBanco.dlgAbrir_select": {
-          "hash": "v2:d082153996cd8b98",
-          "seen": 1
-        },
-        "frmBanco.dlgExportar_select": {
-          "hash": "v2:90492dca2e5193b9",
-          "seen": 1
-        },
-        "frmBanco.dlgImportar_select": {
-          "hash": "v2:98305baaaf0a460f",
-          "seen": 1
-        },
-        "frmBanco.dlgSqlite_select": {
-          "hash": "v2:e473f5dd409fc0f4",
-          "seen": 1
-        },
-        "frmBanco.edtBusca_change": {
-          "hash": "v2:d02e07d0236404f6",
-          "seen": 1
-        },
-        "frmBanco.edtBusca_keyDown": {
-          "hash": "v2:33e10b1f9eb95f48",
-          "seen": 1
-        },
-        "frmBanco.edtFiltro_change": {
-          "hash": "v2:e9173635ebb987ee",
-          "seen": 1
-        },
-        "frmBanco.edtNomeTabela_keyDown": {
-          "hash": "v2:cbbfaff201bd96a0",
-          "seen": 1
-        },
-        "frmBanco.edtPorta_change": {
-          "hash": "v2:4519f595daf6f09e",
-          "seen": 3
-        },
-        "frmBanco.estVazio_action": {
-          "hash": "v2:0951ebd3fe37b78a",
-          "seen": 1
-        },
-        "frmBanco.frmBanco_keyDown": {
-          "hash": "v2:3a8d960e07ab04b0",
-          "seen": 3
-        },
-        "frmBanco.frmBanco_show": {
-          "hash": "v2:33b2538c8d2876ef",
-          "seen": 2
-        },
-        "frmBanco.lstTabelas_change": {
-          "hash": "v2:74fb1962e8c0b1d9",
-          "seen": 1
-        },
-        "frmBanco.memColunas_keyDown": {
-          "hash": "v2:cbbfaff201bd96a0",
-          "seen": 1
-        },
-        "frmBanco.tmrLeitura_timer": {
-          "hash": "v2:4fe143103d0cc20c",
-          "seen": 1
-        },
-        "frmCodificar.btnCopiar_click": {
-          "hash": "v2:bca7dcbf3cfb8956",
-          "seen": 3
-        },
-        "frmCodificar.btnInverter_click": {
-          "hash": "v2:caccefc745c4aef6",
-          "seen": 2
-        },
-        "frmCodificar.cmbFormato_change": {
-          "hash": "v2:6e79b9e6f7f00f71",
-          "seen": 1
-        },
-        "frmCodificar.cmbSentido_change": {
-          "hash": "v2:6e79b9e6f7f00f71",
-          "seen": 1
-        },
-        "frmCodificar.memEntrada_change": {
-          "hash": "v2:6e79b9e6f7f00f71",
-          "seen": 1
-        },
-        "frmCodificar.memSaida_change": {
-          "hash": "v2:5bcaebf959255879",
-          "seen": 1
-        },
-        "frmCodigos.btnSalvarLote_click": {
-          "hash": "v2:b372a4e10a5eb190",
-          "seen": 1
-        },
-        "frmCodigos.btnSalvar_click": {
-          "hash": "v2:f207c1d1ce72a89e",
-          "seen": 1
-        },
-        "frmCodigos.cmbCorrecao_change": {
-          "hash": "v2:096698ad1103aa13",
-          "seen": 1
-        },
-        "frmCodigos.cmbFormato_change": {
-          "hash": "v2:732314e4d9013d4a",
-          "seen": 1
-        },
-        "frmCodigos.dlgPasta_select": {
-          "hash": "v2:bd19f18ad47e4439",
-          "seen": 1
-        },
-        "frmCodigos.dlgSalvar_select": {
-          "hash": "v2:9fbe4c31224b774f",
-          "seen": 1
-        },
-        "frmCodigos.lstLinhas_change": {
-          "hash": "v2:213f652920e04c06",
-          "seen": 3
-        },
-        "frmCodigos.memLote_change": {
-          "hash": "v2:96c8817a480c8006",
-          "seen": 1
-        },
-        "frmCron.btnCopiar_click": {
-          "hash": "v2:514344fd49bfaad7",
-          "seen": 2
-        },
-        "frmCron.cmbAtalhos_change": {
-          "hash": "v2:3d09214fa5e48133",
-          "seen": 1
-        },
-        "frmCron.edtExpressao_change": {
-          "hash": "v2:36fbe6be5da16d2f",
-          "seen": 3
-        },
-        "frmDiagram.btnAbrirCaminho_click": {
-          "hash": "v2:0eb62bbf5ce24d53",
-          "seen": 3
-        },
-        "frmDiagram.btnAvancar_click": {
-          "hash": "v2:e9843e984c737e9f",
-          "seen": 1
-        },
-        "frmDiagram.btnCancelar_click": {
-          "hash": "v2:8b06673a812de1bb",
-          "seen": 2
-        },
-        "frmDiagram.btnEscolher_click": {
-          "hash": "v2:b372a4e10a5eb190",
-          "seen": 1
-        },
-        "frmDiagram.btnPng_click": {
-          "hash": "v2:d0b3a2d72cc60be8",
-          "seen": 1
-        },
-        "frmDiagram.btnSvg_click": {
-          "hash": "v2:4d6ce4a78856cc2f",
-          "seen": 1
-        },
-        "frmDiagram.btnVisaoGeral_click": {
-          "hash": "v2:f764c98a83fbb20b",
-          "seen": 2
-        },
-        "frmDiagram.btnVoltar_click": {
-          "hash": "v2:03253b9ce19e9d83",
-          "seen": 1
-        },
-        "frmDiagram.dlgExportar_select": {
-          "hash": "v2:c90bcdf63d3f0498",
-          "seen": 2
-        },
-        "frmDiagram.dlgPasta_select": {
-          "hash": "v2:e82da42c24fabecb",
-          "seen": 2
-        },
-        "frmDiagram.edtCaminho_keyDown": {
-          "hash": "v2:917a1f2d520e7d2c",
-          "seen": 1
-        },
-        "frmDiagram.edtFiltro_change": {
-          "hash": "v2:bdb6220f526df6d2",
-          "seen": 2
-        },
-        "frmDiagram.estFiltroVazio_action": {
-          "hash": "v2:651915d4e1f61743",
-          "seen": 1
-        },
-        "frmDiagram.estVazio_action": {
-          "hash": "v2:b372a4e10a5eb190",
-          "seen": 1
-        },
-        "frmDiagram.frmDiagram_keyDown": {
-          "hash": "v2:4b895f7ac62113d6",
-          "seen": 2
-        },
-        "frmDiagram.frmDiagram_navigate": {
-          "hash": "v2:5e0821af6be67145",
-          "seen": 1
-        },
-        "frmDiagram.grfDiagrama_node_click": {
-          "hash": "v2:ae4fc277785d679f",
-          "seen": 2
-        },
-        "frmDiagram.tmrProgresso_timer": {
-          "hash": "v2:3df76baf69a9d95b",
-          "seen": 2
-        },
-        "frmDiff.btnCopiar_click": {
-          "hash": "v2:1d7d73951c301b6e",
-          "seen": 2
-        },
-        "frmDiff.chkEspacos_change": {
-          "hash": "v2:8e292afb04afc52a",
-          "seen": 1
-        },
-        "frmDiff.frmDiff_resize": {
-          "hash": "v2:434162f948262c4a",
-          "seen": 1
-        },
-        "frmDiff.memDiferenca_change": {
-          "hash": "v2:942c02f28433c020",
-          "seen": 2
-        },
-        "frmDiff.memTexto_change": {
-          "hash": "v2:8e292afb04afc52a",
-          "seen": 1
-        },
-        "frmDocumentos.btnCopiar_click": {
-          "hash": "v2:91b281e58d443ac0",
-          "seen": 2
-        },
-        "frmDocumentos.btnGerarCnpj_click": {
-          "hash": "v2:5319de8b7bd992d1",
-          "seen": 1
-        },
-        "frmDocumentos.btnGerarCpf_click": {
-          "hash": "v2:ae1f8b4d6e74c9ab",
-          "seen": 1
-        },
-        "frmDocumentos.memDocumentos_change": {
-          "hash": "v2:b3929c4a76a0a156",
-          "seen": 2
-        },
-        "frmDocumentos.memResultado_change": {
-          "hash": "v2:5bcaebf959255879",
-          "seen": 1
-        },
-        "frmFluxos.btnAceitar_click": {
-          "hash": "v2:358b8052ffb14487",
-          "seen": 3
-        },
-        "frmFluxos.btnAnterior_click": {
-          "hash": "v2:faabc09b54157bb6",
-          "seen": 1
-        },
-        "frmFluxos.btnApagarAcao_click": {
-          "hash": "v2:63a89952979daeea",
-          "seen": 2
-        },
-        "frmFluxos.btnApagarArea_click": {
-          "hash": "v2:2df4d5e2d3ea0dd3",
-          "seen": 1
-        },
-        "frmFluxos.btnApagarFluxo_click": {
-          "hash": "v2:649aa298e3a09c89",
-          "seen": 2
-        },
-        "frmFluxos.btnApagarProjeto_click": {
-          "hash": "v2:84227160ecbee7f2",
-          "seen": 2
-        },
-        "frmFluxos.btnApagarTabela_click": {
-          "hash": "v2:f6ddeb414fd34a55",
-          "seen": 2
-        },
-        "frmFluxos.btnAtualizarLog_click": {
-          "hash": "v2:ff80de825d2a3c3b",
-          "seen": 1
-        },
-        "frmFluxos.btnCriarProposta_click": {
-          "hash": "v2:3b7f76109fdb55d3",
-          "seen": 3
-        },
-        "frmFluxos.btnEnquadrar_click": {
-          "hash": "v2:c3e125c719ce5428",
-          "seen": 1
-        },
-        "frmFluxos.btnEnviarArea_click": {
-          "hash": "v2:1c31eba371a3d496",
-          "seen": 1
-        },
-        "frmFluxos.btnEscolherJson_click": {
-          "hash": "v2:a0ebf6dd95a12147",
-          "seen": 1
-        },
-        "frmFluxos.btnExemplo_click": {
-          "hash": "v2:95513818bcfdbf9a",
-          "seen": 1
-        },
-        "frmFluxos.btnImportarJson_click": {
-          "hash": "v2:113dfe5158b7f47a",
-          "seen": 1
-        },
-        "frmFluxos.btnImportar_click": {
-          "hash": "v2:e7de70aac1e2219e",
-          "seen": 4
-        },
-        "frmFluxos.btnLimparPasso_click": {
-          "hash": "v2:e7781595c71b0e4d",
-          "seen": 2
-        },
-        "frmFluxos.btnNovaAcao_click": {
-          "hash": "v2:e00575968b1e73d8",
-          "seen": 1
-        },
-        "frmFluxos.btnNovaArea_click": {
-          "hash": "v2:e261d533951e7594",
-          "seen": 2
-        },
-        "frmFluxos.btnNovaTabela_click": {
-          "hash": "v2:61a6be7894cf0e4e",
-          "seen": 1
-        },
-        "frmFluxos.btnNovoFluxo_click": {
-          "hash": "v2:3bf14d49accf3607",
-          "seen": 1
-        },
-        "frmFluxos.btnNovoProjeto_click": {
-          "hash": "v2:939340f27fb9a2ad",
-          "seen": 2
-        },
-        "frmFluxos.btnOrganizar_click": {
-          "hash": "v2:c9f204a3ffb18f29",
-          "seen": 2
-        },
-        "frmFluxos.btnProximo_click": {
-          "hash": "v2:9e1c7a9f598962d5",
-          "seen": 1
-        },
-        "frmFluxos.btnRecolherArea_click": {
-          "hash": "v2:e8eb8a9bf562e5e5",
-          "seen": 1
-        },
-        "frmFluxos.btnRecusar_click": {
-          "hash": "v2:e203011b9f23399f",
-          "seen": 3
-        },
-        "frmFluxos.btnRenomearProjeto_click": {
-          "hash": "v2:318b4873ad407a61",
-          "seen": 3
-        },
-        "frmFluxos.btnSalvarAcao_click": {
-          "hash": "v2:65c34adf05b8eeec",
-          "seen": 2
-        },
-        "frmFluxos.btnSalvarArea_click": {
-          "hash": "v2:360f77dd08b3af18",
-          "seen": 1
-        },
-        "frmFluxos.btnSalvarFluxo_click": {
-          "hash": "v2:fe0af0b51216b481",
-          "seen": 2
-        },
-        "frmFluxos.btnSalvarLayout_click": {
-          "hash": "v2:0b87f5e946133a13",
-          "seen": 1
-        },
-        "frmFluxos.btnSalvarTabela_click": {
-          "hash": "v2:6b2111356fa52643",
-          "seen": 3
-        },
-        "frmFluxos.btnTocar_click": {
-          "hash": "v2:fd956db985fa0af5",
-          "seen": 1
-        },
-        "frmFluxos.chkMcp_change": {
-          "hash": "v2:2f0e3665cee03915",
-          "seen": 1
-        },
-        "frmFluxos.cmbArea_change": {
-          "hash": "v2:7323f187ac663b49",
-          "seen": 2
-        },
-        "frmFluxos.cmbComparar_change": {
-          "hash": "v2:c24a6a1322c3306f",
-          "seen": 2
-        },
-        "frmFluxos.cmbProjeto_change": {
-          "hash": "v2:d2f70659c425dc03",
-          "seen": 1
-        },
-        "frmFluxos.cmbTipo_change": {
-          "hash": "v2:d11f29c2de043e18",
-          "seen": 1
-        },
-        "frmFluxos.cmbVisao_change": {
-          "hash": "v2:19a2eba59c6c3c0f",
-          "seen": 3
-        },
-        "frmFluxos.dlgJson_select": {
-          "hash": "v2:f0e156dd95f22695",
-          "seen": 1
-        },
-        "frmFluxos.edtBusca_change": {
-          "hash": "v2:36a4c23eebecef37",
-          "seen": 4
-        },
-        "frmFluxos.edtBusca_keyDown": {
-          "hash": "v2:57e51994673aca2f",
-          "seen": 1
-        },
-        "frmFluxos.frmFluxos_keyDown": {
-          "hash": "v2:42b2c22f9bd3b66f",
-          "seen": 1
-        },
-        "frmFluxos.frmFluxos_show": {
-          "hash": "v2:d7de9d5e5d1d095e",
-          "seen": 2
-        },
-        "frmFluxos.lstAcoes_change": {
-          "hash": "v2:e14590342bcaa06d",
-          "seen": 2
-        },
-        "frmFluxos.lstAuditoria_change": {
-          "hash": "v2:8117bd18ad9bde72",
-          "seen": 2
-        },
-        "frmFluxos.lstCampos_change": {
-          "hash": "v2:23a12cb71b7611c5",
-          "seen": 2
-        },
-        "frmFluxos.lstFluxos_change": {
-          "hash": "v2:9dc2f378e932af3f",
-          "seen": 2
-        },
-        "frmFluxos.lstPropostas_change": {
-          "hash": "v2:089ec1e60074a6fd",
-          "seen": 1
-        },
-        "frmFluxos.lstTabelas_change": {
-          "hash": "v2:3e3e8226d9e12954",
-          "seen": 2
-        },
-        "frmFluxos.tmrAnim_timer": {
-          "hash": "v2:92dc07f6f3a269b2",
-          "seen": 1
-        },
-        "frmFluxos.tmrPasso_timer": {
-          "hash": "v2:e97ecc95bfe6836e",
-          "seen": 1
-        },
-        "frmGeradores.abaSenha_show": {
-          "hash": "v2:0ad5dccebded2b95",
-          "seen": 2
-        },
-        "frmGeradores.abaUuid_show": {
-          "hash": "v2:ba652460ac753785",
-          "seen": 1
-        },
-        "frmGeradores.frmGeradores_show": {
-          "hash": "v2:ba652460ac753785",
-          "seen": 1
-        },
-        "frmHash.btnArquivo_click": {
-          "hash": "v2:806ee636661299f0",
-          "seen": 1
-        },
-        "frmHash.btnCopiar_click": {
-          "hash": "v2:d59dd3c2de9ab099",
-          "seen": 2
-        },
-        "frmHash.dlgArquivo_select": {
-          "hash": "v2:5a0eab0d9216f560",
-          "seen": 2
-        },
-        "frmHash.edtSalt_change": {
-          "hash": "v2:990b0afb4f6790ff",
-          "seen": 1
-        },
-        "frmHash.memHashes_change": {
-          "hash": "v2:5bcaebf959255879",
-          "seen": 1
-        },
-        "frmHash.memTexto_change": {
-          "hash": "v2:990b0afb4f6790ff",
-          "seen": 1
-        },
-        "frmHttp.btnAbrirResposta_click": {
-          "hash": "v2:bf46852ddc6d946d",
-          "seen": 1
-        },
-        "frmHttp.btnArquivo_click": {
-          "hash": "v2:53e68a06302ce20a",
-          "seen": 2
-        },
-        "frmHttp.btnBaixar_click": {
-          "hash": "v2:a382f532073e3567",
-          "seen": 2
-        },
-        "frmHttp.btnColarCurl_click": {
-          "hash": "v2:de8c86fef3e96559",
-          "seen": 2
-        },
-        "frmHttp.btnConfirmaNao_click": {
-          "hash": "v2:b514d99eee98eb5d",
-          "seen": 1
-        },
-        "frmHttp.btnConfirmaSim_click": {
-          "hash": "v2:976522d020c17e57",
-          "seen": 5
-        },
-        "frmHttp.btnConfirma_keyDown": {
-          "hash": "v2:c28ed8c96911d16b",
-          "seen": 1
-        },
-        "frmHttp.btnCopiarCodigo_click": {
-          "hash": "v2:2f3bbee6addec6d1",
-          "seen": 1
-        },
-        "frmHttp.btnCopiarConsole_click": {
-          "hash": "v2:bd2fa8cbdcf18fb5",
-          "seen": 1
-        },
-        "frmHttp.btnCopiarResposta_click": {
-          "hash": "v2:70d7b924c02dfeeb",
-          "seen": 4
-        },
-        "frmHttp.btnCurlCriar_click": {
-          "hash": "v2:f328d5b7b36964cd",
-          "seen": 3
-        },
-        "frmHttp.btnCurlFechar_click": {
-          "hash": "v2:9a3fa9d73fd9e787",
-          "seen": 2
-        },
-        "frmHttp.btnDuplicar_click": {
-          "hash": "v2:88a13e7192f358ee",
-          "seen": 5
-        },
-        "frmHttp.btnEnviar_click": {
-          "hash": "v2:28d1b40c67127caa",
-          "seen": 10
-        },
-        "frmHttp.btnExcluirAmbiente_click": {
-          "hash": "v2:00b3cf1d896c19ba",
-          "seen": 4
-        },
-        "frmHttp.btnExcluirVarAmbiente_click": {
-          "hash": "v2:7025d97195fd97a9",
-          "seen": 1
-        },
-        "frmHttp.btnExcluirVarGlobais_click": {
-          "hash": "v2:7f126a229ff1d283",
-          "seen": 1
-        },
-        "frmHttp.btnExcluirVarPasta_click": {
-          "hash": "v2:f889fb82a3fcb071",
-          "seen": 1
-        },
-        "frmHttp.btnExcluir_click": {
-          "hash": "v2:ba67635fb5a00724",
-          "seen": 5
-        },
-        "frmHttp.btnExportar_click": {
-          "hash": "v2:35811c491745bd91",
-          "seen": 5
-        },
-        "frmHttp.btnImportar_click": {
-          "hash": "v2:e11e900766ffbab8",
-          "seen": 3
-        },
-        "frmHttp.btnLigarScripts_click": {
-          "hash": "v2:71244db32c054649",
-          "seen": 1
-        },
-        "frmHttp.btnLimparConsole_click": {
-          "hash": "v2:219731972badf859",
-          "seen": 1
-        },
-        "frmHttp.btnLimparCookies_click": {
-          "hash": "v2:c7715066c67f0bc8",
-          "seen": 1
-        },
-        "frmHttp.btnLimparHistorico_click": {
-          "hash": "v2:63d6a71bd1f6d92e",
-          "seen": 2
-        },
-        "frmHttp.btnMenuItem_click": {
-          "hash": "v2:c22c50e025b6d4af",
-          "seen": 1
-        },
-        "frmHttp.btnNovaPasta_click": {
-          "hash": "v2:18f78849f561f1de",
-          "seen": 1
-        },
-        "frmHttp.btnNovaRequisicao_click": {
-          "hash": "v2:d1c426c9d3d85e70",
-          "seen": 1
-        },
-        "frmHttp.btnNovaVarAmbiente_click": {
-          "hash": "v2:03a42514bf457997",
-          "seen": 1
-        },
-        "frmHttp.btnNovaVarGlobais_click": {
-          "hash": "v2:fbf4358c012dd50d",
-          "seen": 1
-        },
-        "frmHttp.btnNovaVarPasta_click": {
-          "hash": "v2:9ab8835cbf0bd847",
-          "seen": 1
-        },
-        "frmHttp.btnNovoAmbiente_click": {
-          "hash": "v2:064f4b3a93e741fa",
-          "seen": 3
-        },
-        "frmHttp.btnObterToken_click": {
-          "hash": "v2:1f9ff0cbebdd426b",
-          "seen": 1
-        },
-        "frmHttp.btnRelatorio_click": {
-          "hash": "v2:3925286e7344e598",
-          "seen": 3
-        },
-        "frmHttp.btnRepetir_click": {
-          "hash": "v2:c793e3a980ff843d",
-          "seen": 1
-        },
-        "frmHttp.btnRodarRunner_click": {
-          "hash": "v2:8896220c19219dcc",
-          "seen": 5
-        },
-        "frmHttp.btnSalvarResposta_click": {
-          "hash": "v2:6fac1af94aa2f47f",
-          "seen": 5
-        },
-        "frmHttp.btnTemplateCrud_click": {
-          "hash": "v2:beabcd76265c7eb1",
-          "seen": 1
-        },
-        "frmHttp.btnWsEnviar_click": {
-          "hash": "v2:8876ecd8ac82b8b2",
-          "seen": 2
-        },
-        "frmHttp.btnWsLimpar_click": {
-          "hash": "v2:80f70cd6ab48094f",
-          "seen": 1
-        },
-        "frmHttp.cdsVarAmbiente_afterPost": {
-          "hash": "v2:221870a354e3268c",
-          "seen": 1
-        },
-        "frmHttp.cdsVarAmbiente_afterScroll": {
-          "hash": "v2:221870a354e3268c",
-          "seen": 1
-        },
-        "frmHttp.cdsVarGlobais_afterPost": {
-          "hash": "v2:51bf1607f9f9bb40",
-          "seen": 1
-        },
-        "frmHttp.cdsVarGlobais_afterScroll": {
-          "hash": "v2:51bf1607f9f9bb40",
-          "seen": 1
-        },
-        "frmHttp.cdsVarPasta_afterPost": {
-          "hash": "v2:294bdb0f1642d68a",
-          "seen": 1
-        },
-        "frmHttp.cdsVarPasta_afterScroll": {
-          "hash": "v2:294bdb0f1642d68a",
-          "seen": 1
-        },
-        "frmHttp.chkCookies_change": {
-          "hash": "v2:552b83dfbeb0ebf1",
-          "seen": 1
-        },
-        "frmHttp.chkMcp_change": {
-          "hash": "v2:2ae6bdacce4e5c3e",
-          "seen": 1
-        },
-        "frmHttp.chkProducao_change": {
-          "hash": "v2:97e924f3731ec73d",
-          "seen": 1
-        },
-        "frmHttp.chkRedirecionar_change": {
-          "hash": "v2:ab3d440a4d7b7166",
-          "seen": 1
-        },
-        "frmHttp.chkTlsInseguro_change": {
-          "hash": "v2:d6bc67b4f9db73a3",
-          "seen": 1
-        },
-        "frmHttp.chkVarTextoAmbiente_change": {
-          "hash": "v2:0b3e4f6b325bde9e",
-          "seen": 1
-        },
-        "frmHttp.chkVarTextoGlobais_change": {
-          "hash": "v2:aa31fee7df7948f0",
-          "seen": 1
-        },
-        "frmHttp.chkVarTextoPasta_change": {
-          "hash": "v2:059b6713d35fe28e",
-          "seen": 1
-        },
-        "frmHttp.cmbAmbienteEditar_change": {
-          "hash": "v2:bb9478c00883be65",
-          "seen": 1
-        },
-        "frmHttp.cmbAmbientePasta_change": {
-          "hash": "v2:0bd282f9c444d9fa",
-          "seen": 1
-        },
-        "frmHttp.cmbAmbienteReq_change": {
-          "hash": "v2:28884aabcec1ed7f",
-          "seen": 2
-        },
-        "frmHttp.cmbAmbiente_change": {
-          "hash": "v2:33baac6a0247131c",
-          "seen": 3
-        },
-        "frmHttp.cmbApiKeyOndePasta_change": {
-          "hash": "v2:d3f4443680d7b7b6",
-          "seen": 1
-        },
-        "frmHttp.cmbApiKeyOnde_change": {
-          "hash": "v2:06e2947431b0f8c3",
-          "seen": 1
-        },
-        "frmHttp.cmbAuthPasta_change": {
-          "hash": "v2:ef6c3d00aa93fc62",
-          "seen": 1
-        },
-        "frmHttp.cmbAuth_change": {
-          "hash": "v2:850c6803fa922692",
-          "seen": 2
-        },
-        "frmHttp.cmbCodigo_change": {
-          "hash": "v2:c9065794e536dfbc",
-          "seen": 1
-        },
-        "frmHttp.cmbCorpo_change": {
-          "hash": "v2:9bf467d0a99d8ece",
-          "seen": 2
-        },
-        "frmHttp.cmbExemploPasta_change": {
-          "hash": "v2:2c4fd582b15486a0",
-          "seen": 1
-        },
-        "frmHttp.cmbExemplo_change": {
-          "hash": "v2:406eaf77ed10c467",
-          "seen": 1
-        },
-        "frmHttp.cmbMetodo_change": {
-          "hash": "v2:a775fe04e8146217",
-          "seen": 4
-        },
-        "frmHttp.cmbRunnerPasso_change": {
-          "hash": "v2:019ba0971a2bbe5f",
-          "seen": 2
-        },
-        "frmHttp.cmbVarPastaAmbiente_change": {
-          "hash": "v2:08787c4f27b28096",
-          "seen": 1
-        },
-        "frmHttp.cmbVisao_change": {
-          "hash": "v2:7aaf768b11344a1a",
-          "seen": 1
-        },
-        "frmHttp.dlgArquivo_select": {
-          "hash": "v2:9f7acc961835b733",
-          "seen": 5
-        },
-        "frmHttp.dlgBaixar_select": {
-          "hash": "v2:d246907a1a156e00",
-          "seen": 1
-        },
-        "frmHttp.dlgExportar_select": {
-          "hash": "v2:002bb72870d470f0",
-          "seen": 6
-        },
-        "frmHttp.dlgImportar_select": {
-          "hash": "v2:677b138e187f9362",
-          "seen": 2
-        },
-        "frmHttp.dlgRelatorio_select": {
-          "hash": "v2:41b68e032ffee380",
-          "seen": 4
-        },
-        "frmHttp.dlgSalvarResposta_select": {
-          "hash": "v2:1fc93bdaae009933",
-          "seen": 5
-        },
-        "frmHttp.edtAuth1_change": {
-          "hash": "v2:48140927ef5572b3",
-          "seen": 2
-        },
-        "frmHttp.edtAuth2_change": {
-          "hash": "v2:14f3eb2aa29d7968",
-          "seen": 2
-        },
-        "frmHttp.edtAuthPasta1_change": {
-          "hash": "v2:62d02bed09026de9",
-          "seen": 1
-        },
-        "frmHttp.edtAuthPasta2_change": {
-          "hash": "v2:1d3bf3f7f49a0a72",
-          "seen": 1
-        },
-        "frmHttp.edtBusca_change": {
-          "hash": "v2:efaad9b09c408d16",
-          "seen": 1
-        },
-        "frmHttp.edtNomeAmbiente_change": {
-          "hash": "v2:e9c953f7079691eb",
-          "seen": 1
-        },
-        "frmHttp.edtNome_change": {
-          "hash": "v2:3203fea469ba3625",
-          "seen": 4
-        },
-        "frmHttp.edtOAuthEscopo_change": {
-          "hash": "v2:cc68f81506de5ddf",
-          "seen": 1
-        },
-        "frmHttp.edtOAuthId_change": {
-          "hash": "v2:870c26e900ccc55c",
-          "seen": 1
-        },
-        "frmHttp.edtOAuthSegredo_change": {
-          "hash": "v2:33725814aa09816b",
-          "seen": 1
-        },
-        "frmHttp.edtOAuthUrl_change": {
-          "hash": "v2:f12c8ce9045d8d0f",
-          "seen": 1
-        },
-        "frmHttp.edtProxy_change": {
-          "hash": "v2:9fb4e8bac05616eb",
-          "seen": 1
-        },
-        "frmHttp.edtRenomear_exit": {
-          "hash": "v2:da1986f0bb3454c7",
-          "seen": 1
-        },
-        "frmHttp.edtRenomear_keyDown": {
-          "hash": "v2:ad92f03c7d31ba2c",
-          "seen": 1
-        },
-        "frmHttp.edtUrl_change": {
-          "hash": "v2:e479624f99d73031",
-          "seen": 5
-        },
-        "frmHttp.edtUrl_keyDown": {
-          "hash": "v2:ad21e8df616784ca",
-          "seen": 3
-        },
-        "frmHttp.edtWsMensagem_keyDown": {
-          "hash": "v2:fbf066010bd1f1ce",
-          "seen": 1
-        },
-        "frmHttp.estResposta_action": {
-          "hash": "v2:5aba303939dc6af8",
-          "seen": 1
-        },
-        "frmHttp.frmHttp_resize": {
-          "hash": "v2:3a58e74fc1a5f8c4",
-          "seen": 8
-        },
-        "frmHttp.frmHttp_show": {
-          "hash": "v2:d0870d93a85ab6f9",
-          "seen": 5
-        },
-        "frmHttp.lstHistorico_change": {
-          "hash": "v2:8e3f6fbfcbd71bed",
-          "seen": 2
-        },
-        "frmHttp.memCorpo_change": {
-          "hash": "v2:95324fe4843de8bd",
-          "seen": 4
-        },
-        "frmHttp.memCorpo_completeRequest": {
-          "hash": "v2:b4b38bd9f4eca40b",
-          "seen": 1
-        },
-        "frmHttp.memCorpo_suggest": {
-          "hash": "v2:91edaa728b6c49cd",
-          "seen": 1
-        },
-        "frmHttp.memCurl_keyDown": {
-          "hash": "v2:f3a9f12b480e0309",
-          "seen": 1
-        },
-        "frmHttp.memGlobais_change": {
-          "hash": "v2:b87ab9d65d3dc67d",
-          "seen": 2
-        },
-        "frmHttp.memGraphqlVariaveis_change": {
-          "hash": "v2:e44a3a9558f96c5c",
-          "seen": 1
-        },
-        "frmHttp.memGraphqlVariaveis_completeRequest": {
-          "hash": "v2:c4bdedd1e7c4a02b",
-          "seen": 1
-        },
-        "frmHttp.memGraphqlVariaveis_suggest": {
-          "hash": "v2:cbe3eab22fa5dbb9",
-          "seen": 1
-        },
-        "frmHttp.memHeadersPasta_change": {
-          "hash": "v2:c5527b94e0fece6f",
-          "seen": 1
-        },
-        "frmHttp.memHeadersPasta_completeRequest": {
-          "hash": "v2:c5a4c8e63107bc83",
-          "seen": 1
-        },
-        "frmHttp.memHeadersPasta_suggest": {
-          "hash": "v2:8064be9c01e593cd",
-          "seen": 1
-        },
-        "frmHttp.memHeaders_change": {
-          "hash": "v2:9d4143d0f1a4050b",
-          "seen": 1
-        },
-        "frmHttp.memHeaders_completeRequest": {
-          "hash": "v2:5f2a213bb9857450",
-          "seen": 2
-        },
-        "frmHttp.memHeaders_suggest": {
-          "hash": "v2:be3a400b38a3417b",
-          "seen": 1
-        },
-        "frmHttp.memParams_change": {
-          "hash": "v2:ab9285d343f4cc86",
-          "seen": 2
-        },
-        "frmHttp.memParams_completeRequest": {
-          "hash": "v2:5dbb794469555289",
-          "seen": 1
-        },
-        "frmHttp.memParams_suggest": {
-          "hash": "v2:ea801a07b680c14d",
-          "seen": 1
-        },
-        "frmHttp.memPosPasta_change": {
-          "hash": "v2:d91f5b0416812f24",
-          "seen": 1
-        },
-        "frmHttp.memPos_change": {
-          "hash": "v2:4a9d48482c30a557",
-          "seen": 1
-        },
-        "frmHttp.memPrePasta_change": {
-          "hash": "v2:8afbf096797b17c1",
-          "seen": 1
-        },
-        "frmHttp.memPre_change": {
-          "hash": "v2:f9fd565006444ef4",
-          "seen": 1
-        },
-        "frmHttp.memRunner_change": {
-          "hash": "v2:0145793d44ab8ec9",
-          "seen": 2
-        },
-        "frmHttp.memRunner_completeRequest": {
-          "hash": "v2:561399b5e4d35905",
-          "seen": 1
-        },
-        "frmHttp.memRunner_suggest": {
-          "hash": "v2:a54023cd1c0542e1",
-          "seen": 1
-        },
-        "frmHttp.memTestes_change": {
-          "hash": "v2:08251c5e8aaf3f1d",
-          "seen": 1
-        },
-        "frmHttp.memTestes_completeRequest": {
-          "hash": "v2:c519ada7c3195225",
-          "seen": 1
-        },
-        "frmHttp.memTestes_suggest": {
-          "hash": "v2:9dd575cb95b96141",
-          "seen": 1
-        },
-        "frmHttp.memVariaveisAmbiente_change": {
-          "hash": "v2:89b3aae46c8ccec1",
-          "seen": 2
-        },
-        "frmHttp.memVariaveisPasta_change": {
-          "hash": "v2:85bf0c47fd189bb5",
-          "seen": 2
-        },
-        "frmHttp.mniCopiarCurl_click": {
-          "hash": "v2:4fa5085d8f001ccf",
-          "seen": 1
-        },
-        "frmHttp.mniDuplicar_click": {
-          "hash": "v2:f34717325441bdb8",
-          "seen": 1
-        },
-        "frmHttp.mniExcluir_click": {
-          "hash": "v2:ba67635fb5a00724",
-          "seen": 1
-        },
-        "frmHttp.mniMoverBaixo_click": {
-          "hash": "v2:67e711fdb9c4ea57",
-          "seen": 1
-        },
-        "frmHttp.mniMoverCima_click": {
-          "hash": "v2:8db3757bc62d56c6",
-          "seen": 1
-        },
-        "frmHttp.mniMoverFora_click": {
-          "hash": "v2:5e6ae0fdb429e458",
-          "seen": 1
-        },
-        "frmHttp.mniRenomear_click": {
-          "hash": "v2:b051e30a140773af",
-          "seen": 1
-        },
-        "frmHttp.mnuItem_popup": {
-          "hash": "v2:58beb46f3b70c29e",
-          "seen": 1
-        },
-        "frmHttp.nbxMaxRedir_change": {
-          "hash": "v2:c138cbcd805bfe48",
-          "seen": 1
-        },
-        "frmHttp.nbxTimeout_change": {
-          "hash": "v2:057d9a2ac54fe03d",
-          "seen": 1
-        },
-        "frmHttp.tabResposta_change": {
-          "hash": "v2:c9065794e536dfbc",
-          "seen": 1
-        },
-        "frmHttp.tmrBaixar_timer": {
-          "hash": "v2:13128573fb424828",
-          "seen": 1
-        },
-        "frmHttp.tmrGravar_timer": {
-          "hash": "v2:b004da631dc80695",
-          "seen": 1
-        },
-        "frmHttp.tmrMcp_timer": {
-          "hash": "v2:2b234e5ed41245c4",
-          "seen": 1
-        },
-        "frmHttp.tmrRepetir_timer": {
-          "hash": "v2:f1a03f6cacb45a9d",
-          "seen": 1
-        },
-        "frmHttp.tmrRunner_timer": {
-          "hash": "v2:493b33d5ef86f1f7",
-          "seen": 5
-        },
-        "frmHttp.tmrWs_timer": {
-          "hash": "v2:9310db2181d3dd84",
-          "seen": 3
-        },
-        "frmHttp.trvColecao_change": {
-          "hash": "v2:1f44c3a7ee7d74e0",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_collapse": {
-          "hash": "v2:ed4a41e04e379aad",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_dblClick": {
-          "hash": "v2:b051e30a140773af",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_expand": {
-          "hash": "v2:f710406d378758ae",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_keyDown": {
-          "hash": "v2:6efb0d22fb475c39",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_pointerDown": {
-          "hash": "v2:2576ec197f4a73b2",
-          "seen": 3
-        },
-        "frmHttp.trvColecao_pointerMove": {
-          "hash": "v2:5fcf673b8de37071",
-          "seen": 1
-        },
-        "frmHttp.trvColecao_pointerUp": {
-          "hash": "v2:a3f293be7a735bc0",
-          "seen": 1
-        },
-        "frmIngest.btnAbrirCaminho_click": {
-          "hash": "v2:6e66fbd42582e739",
-          "seen": 3
-        },
-        "frmIngest.btnCancelar_click": {
-          "hash": "v2:496d533e38953e4f",
-          "seen": 1
-        },
-        "frmIngest.btnCopiar_click": {
-          "hash": "v2:643e30deb6ba32e3",
-          "seen": 2
-        },
-        "frmIngest.btnEscolher_click": {
-          "hash": "v2:b372a4e10a5eb190",
-          "seen": 1
-        },
-        "frmIngest.btnSalvarResumo_click": {
-          "hash": "v2:dbb260ef6a3dbbd8",
-          "seen": 1
-        },
-        "frmIngest.btnSalvarTexto_click": {
-          "hash": "v2:a33d64496d43de90",
-          "seen": 1
-        },
-        "frmIngest.dlgPasta_select": {
-          "hash": "v2:e82da42c24fabecb",
-          "seen": 2
-        },
-        "frmIngest.dlgSalvarResumo_select": {
-          "hash": "v2:fc8dffdb4e7b6ee0",
-          "seen": 2
-        },
-        "frmIngest.dlgSalvarTexto_select": {
-          "hash": "v2:d2ce86ac0b2a7413",
-          "seen": 2
-        },
-        "frmIngest.edtCaminho_keyDown": {
-          "hash": "v2:917a1f2d520e7d2c",
-          "seen": 1
-        },
-        "frmIngest.estVazio_action": {
-          "hash": "v2:b372a4e10a5eb190",
-          "seen": 1
-        },
-        "frmIngest.frmIngest_show": {
-          "hash": "v2:aced55f5b36e439c",
-          "seen": 1
-        },
-        "frmIngest.tmrProgresso_timer": {
-          "hash": "v2:f1a8cf91dd2df4d5",
-          "seen": 2
-        },
-        "frmJsonYaml.btnCopiar_click": {
-          "hash": "v2:bca7dcbf3cfb8956",
-          "seen": 3
-        },
-        "frmJsonYaml.cmbOperacao_change": {
-          "hash": "v2:6e79b9e6f7f00f71",
-          "seen": 1
-        },
-        "frmJsonYaml.frmJsonYaml_resize": {
-          "hash": "v2:65a16579dcf413ac",
-          "seen": 1
-        },
-        "frmJsonYaml.memEntrada_change": {
-          "hash": "v2:6e79b9e6f7f00f71",
-          "seen": 1
-        },
-        "frmJwt.btnAssinar_click": {
-          "hash": "v2:30c57548cc534de3",
-          "seen": 3
-        },
-        "frmJwt.btnCopiar_click": {
-          "hash": "v2:c326d01f28a16279",
-          "seen": 2
-        },
-        "frmJwt.edtSegredo_change": {
-          "hash": "v2:5164f8e78c56b46d",
-          "seen": 2
-        },
-        "frmJwt.frmJwt_resize": {
-          "hash": "v2:ce261dea2a80d1cd",
-          "seen": 1
-        },
-        "frmJwt.memPayload_change": {
-          "hash": "v2:bdb52f1ff2fc1f0a",
-          "seen": 1
-        },
-        "frmJwt.memToken_change": {
-          "hash": "v2:7169d39324b4644d",
-          "seen": 2
-        },
-        "frmPrincipal.btnFecharAjuda_click": {
-          "hash": "v2:2cdcb98d061e84d8",
-          "seen": 1
-        },
-        "frmPrincipal.btnTema_click": {
-          "hash": "v2:a316e47168010935",
-          "seen": 2
-        },
-        "frmPrincipal.cmdPaleta_select": {
-          "hash": "v2:b9cbfc10036f5da3",
-          "seen": 4
-        },
-        "frmPrincipal.frmPrincipal_close": {
-          "hash": "v2:ea82fce5cf2d7e05",
-          "seen": 2
-        },
-        "frmPrincipal.frmPrincipal_keyDown": {
-          "hash": "v2:dadab6a5bba758cf",
-          "seen": 6
-        },
-        "frmPrincipal.frmPrincipal_show": {
-          "hash": "v2:756a07f86480aa04",
-          "seen": 8
-        },
-        "frmPrincipal.mcpQaAbrirNo_execute": {
-          "hash": "v2:e88f7e14332134a6",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQaAvisos_execute": {
-          "hash": "v2:2b99206a3341478a",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQaCaptura_execute": {
-          "hash": "v2:e9934aa45a2a621a",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQaFluxos_execute": {
-          "hash": "v2:6870178002713945",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQaNos_execute": {
-          "hash": "v2:c5ac10cac975e30d",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQa_error": {
-          "hash": "v2:f184f239bd70e5c7",
-          "seen": 1
-        },
-        "frmPrincipal.mcpQa_result": {
-          "hash": "v2:3e109ab2d6f5421e",
-          "seen": 2
-        },
-        "frmPrincipal.navFerramentas_change": {
-          "hash": "v2:09fb1d0c920bc0ee",
-          "seen": 6
-        },
-        "frmPrincipal.tmrErros_timer": {
-          "hash": "v2:4fcb12adbeed499d",
-          "seen": 1
-        },
-        "frmPrincipal.tmrJanela_timer": {
-          "hash": "v2:5418dcf53a4edb13",
-          "seen": 4
-        },
-        "frmRede.btnDns_click": {
-          "hash": "v2:c887b3574da055ff",
-          "seen": 2
-        },
-        "frmRede.btnMeuIp_click": {
-          "hash": "v2:cbcb9dc8c5c5f92c",
-          "seen": 1
-        },
-        "frmRede.btnPing_click": {
-          "hash": "v2:523735669b4223f2",
-          "seen": 3
-        },
-        "frmRede.btnPorta_click": {
-          "hash": "v2:3656ed4bd71be29e",
-          "seen": 5
-        },
-        "frmRede.edtHost_keyDown": {
-          "hash": "v2:19a668dfe11f0487",
-          "seen": 1
-        },
-        "frmRede.edtPorta_keyDown": {
-          "hash": "v2:61dffdaa7841ce7b",
-          "seen": 1
-        },
-        "frmRede.frmRede_show": {
-          "hash": "v2:aced55f5b36e439c",
-          "seen": 1
-        },
-        "frmRede.memResultado_change": {
-          "hash": "v2:f1119206b74820fa",
-          "seen": 1
-        },
-        "frmRegex.campo_change": {
-          "hash": "v2:36fbe6be5da16d2f",
-          "seen": 1
-        },
-        "frmRegex.flag_change": {
-          "hash": "v2:36fbe6be5da16d2f",
-          "seen": 1
-        },
-        "frmRegex.frmRegex_resize": {
-          "hash": "v2:b390fbdc3f6e52e5",
-          "seen": 1
-        },
-        "frmRegex.memTexto_change": {
-          "hash": "v2:36fbe6be5da16d2f",
-          "seen": 1
-        },
-        "frmRtsp.btnAoVivo_click": {
-          "hash": "v2:822db39ee54cfc4f",
-          "seen": 7
-        },
-        "frmRtsp.btnDescobrir_click": {
-          "hash": "v2:7dccebe308aadd74",
-          "seen": 4
-        },
-        "frmRtsp.btnFoto_click": {
-          "hash": "v2:003a63fa0ccc8438",
-          "seen": 5
-        },
-        "frmRtsp.btnMjpeg_click": {
-          "hash": "v2:477b33975272b569",
-          "seen": 4
-        },
-        "frmRtsp.btnPtzParar_click": {
-          "hash": "v2:e8cc4752652f5cbf",
-          "seen": 3
-        },
-        "frmRtsp.btnPtz_pointer_down": {
-          "hash": "v2:b2e21492899eb206",
-          "seen": 3
-        },
-        "frmRtsp.btnPtz_pointer_up": {
-          "hash": "v2:07be366a32c169c6",
-          "seen": 3
-        },
-        "frmRtsp.btnRemover_click": {
-          "hash": "v2:bc5e989564d393e3",
-          "seen": 2
-        },
-        "frmRtsp.btnSalvarFoto_click": {
-          "hash": "v2:405f83829c6af988",
-          "seen": 1
-        },
-        "frmRtsp.btnSalvar_click": {
-          "hash": "v2:b5dbec38e34c3104",
-          "seen": 2
-        },
-        "frmRtsp.btnTestar_click": {
-          "hash": "v2:21d5e7a74858b0e0",
-          "seen": 7
-        },
-        "frmRtsp.chkSom_change": {
-          "hash": "v2:09c16122933de209",
-          "seen": 1
-        },
-        "frmRtsp.cmbSalvas_change": {
-          "hash": "v2:ad17f96b9d42f61e",
-          "seen": 3
-        },
-        "frmRtsp.dlgSalvarFoto_select": {
-          "hash": "v2:00486c560290fe40",
-          "seen": 1
-        },
-        "frmRtsp.edtUrl_change": {
-          "hash": "v2:c40183d91ed07f1c",
-          "seen": 4
-        },
-        "frmRtsp.edtUrl_keyDown": {
-          "hash": "v2:6d5705cd33401aea",
-          "seen": 1
-        },
-        "frmRtsp.frmRtsp_resize": {
-          "hash": "v2:825ea32513a8aca4",
-          "seen": 1
-        },
-        "frmRtsp.frmRtsp_show": {
-          "hash": "v2:95b6b429cebd5e4b",
-          "seen": 2
-        },
-        "frmRtsp.pnlVideo_resize": {
-          "hash": "v2:e96de54ec63ee882",
-          "seen": 1
-        },
-        "frmRtsp.tmrAoVivo_timer": {
-          "hash": "v2:7427ce834f3f82d1",
-          "seen": 3
-        },
-        "frmRtsp.tmrProgresso_timer": {
-          "hash": "v2:adb6c007b5e147ac",
-          "seen": 1
-        },
-        "frmRtsp.tmrVigia_timer": {
-          "hash": "v2:c6db1ab88e1f740b",
-          "seen": 1
-        },
-        "frmRtsp.trkZoom_change": {
-          "hash": "v2:e96de54ec63ee882",
-          "seen": 1
-        },
-        "frmRtsp.vidCamera_error": {
-          "hash": "v2:4802da37e5225d6c",
-          "seen": 3
-        },
-        "frmRtsp.vidCamera_ready": {
-          "hash": "v2:46ee590a2e4c3a61",
-          "seen": 4
-        },
-        "frmSenha.btnCopiar_click": {
-          "hash": "v2:d92225e898a80ca7",
-          "seen": 2
-        },
-        "frmSenha.btnGerar_click": {
-          "hash": "v2:ef62756ec9ffb999",
-          "seen": 4
-        },
-        "frmSenha.frmSenha_show": {
-          "hash": "v2:5687676c30c0b2d3",
-          "seen": 1
-        },
-        "frmSenha.nbxTamanho_change": {
-          "hash": "v2:9e7f13bfa3692fde",
-          "seen": 2
-        },
-        "frmSenha.opcao_change": {
-          "hash": "v2:9e7f13bfa3692fde",
-          "seen": 2
-        },
-        "frmUuid.btnCopiar_click": {
-          "hash": "v2:737769be7067c935",
-          "seen": 2
-        },
-        "frmUuid.btnGerar_click": {
-          "hash": "v2:f2bba1a090fd1b39",
-          "seen": 2
-        },
-        "frmUuid.cmbVersao_change": {
-          "hash": "v2:4f55979f9c44f2b0",
-          "seen": 1
-        },
-        "frmUuid.formato_change": {
-          "hash": "v2:7acae31bb1aeeb62",
-          "seen": 1
-        },
-        "frmUuid.nbxQuantidade_change": {
-          "hash": "v2:4f55979f9c44f2b0",
-          "seen": 1
-        },
-        "frmZplDpl.btnBaixo_click": {
-          "hash": "v2:d89cc81b5ce80ba5",
-          "seen": 1
-        },
-        "frmZplDpl.btnCima_click": {
-          "hash": "v2:74d00ca1e70a6998",
-          "seen": 1
-        },
-        "frmZplDpl.btnDireita_click": {
-          "hash": "v2:1bdf921a88c937d5",
-          "seen": 1
-        },
-        "frmZplDpl.btnEsquerda_click": {
-          "hash": "v2:3adcbacba40e2bf8",
-          "seen": 1
-        },
-        "frmZplDpl.btnImprimir_click": {
-          "hash": "v2:ab74cbdaad225d62",
-          "seen": 4
-        },
-        "frmZplDpl.btnLabelary_click": {
-          "hash": "v2:48764824d37461dc",
-          "seen": 1
-        },
-        "frmZplDpl.btnModelo_click": {
-          "hash": "v2:069d77190b3ee74c",
-          "seen": 2
-        },
-        "frmZplDpl.cmbLinguagem_change": {
-          "hash": "v2:628f1e3f26b45bf4",
-          "seen": 6
-        },
-        "frmZplDpl.cmbTamanho_change": {
-          "hash": "v2:fd0f593b526e877b",
-          "seen": 2
-        },
-        "frmZplDpl.edtDado_change": {
-          "hash": "v2:611977ecf6d81e1e",
-          "seen": 3
-        },
-        "frmZplDpl.edtImpressora_keyDown": {
-          "hash": "v2:d8aae2c5a444ecfc",
-          "seen": 1
-        },
-        "frmZplDpl.frmZplDpl_resize": {
-          "hash": "v2:9c5e69ff50173e55",
-          "seen": 10
-        },
-        "frmZplDpl.frmZplDpl_show": {
-          "hash": "v2:aced55f5b36e439c",
-          "seen": 1
-        },
-        "frmZplDpl.lstElementos_change": {
-          "hash": "v2:eca1fe590432f834",
-          "seen": 2
-        },
-        "frmZplDpl.memCodigo_change": {
-          "hash": "v2:86fef970f0f72f47",
-          "seen": 2
-        }
-      }
-    }
-  },
-  "components": [
-    "bcdCodigo",
-    "btnAbrir",
-    "btnAbrirCaminho",
-    "btnAbrirResposta",
-    "btnAceitar",
-    "btnAnterior",
-    "btnAoVivo",
-    "btnApagarAcao",
-    "btnApagarArea",
-    "btnApagarFluxo",
-    "btnApagarProjeto",
-    "btnApagarTabela",
-    "btnAplicar",
-    "btnArquivo",
-    "btnAssinar",
-    "btnAtualizarLog",
-    "btnAvancar",
-    "btnBaixar",
-    "btnBaixo",
-    "btnCancelar",
-    "btnCancelarLeitura",
-    "btnCima",
-    "btnColarCurl",
-    "btnCompactar",
-    "btnConfirmaNao",
-    "btnConfirmaSim",
-    "btnCopiar",
-    "btnCopiarCodigo",
-    "btnCopiarConsole",
-    "btnCopiarResposta",
-    "btnCriarProposta",
-    "btnCurlCriar",
-    "btnCurlFechar",
-    "btnDdl",
-    "btnDescobrir",
-    "btnDesfazer",
-    "btnDireita",
-    "btnDns",
-    "btnDuplicar",
-    "btnEnquadrar",
-    "btnEnviar",
-    "btnEnviarArea",
-    "btnEscolher",
-    "btnEscolherJson",
-    "btnEscolherSqlite",
-    "btnEsquecer",
-    "btnEsquerda",
-    "btnExcel",
-    "btnExcluir",
-    "btnExcluirAmbiente",
-    "btnExcluirTabela",
-    "btnExcluirVarAmbiente",
-    "btnExcluirVarGlobais",
-    "btnExcluirVarPasta",
-    "btnExemplo",
-    "btnExportar",
-    "btnFecharAjuda",
-    "btnFoto",
-    "btnGerar",
-    "btnGerarCnpj",
-    "btnGerarCpf",
-    "btnImportar",
-    "btnImportarJson",
-    "btnImportarSql",
-    "btnImprimir",
-    "btnInverter",
-    "btnLabelary",
-    "btnLer",
-    "btnLigarScripts",
-    "btnLigarScriptsPasta",
-    "btnLimparConsole",
-    "btnLimparCookies",
-    "btnLimparHistorico",
-    "btnLimparPasso",
-    "btnMais",
-    "btnMenos",
-    "btnMenuItem",
-    "btnMeuIp",
-    "btnMjpeg",
-    "btnModelo",
-    "btnNovaAcao",
-    "btnNovaArea",
-    "btnNovaPasta",
-    "btnNovaRequisicao",
-    "btnNovaTabela",
-    "btnNovaVarAmbiente",
-    "btnNovaVarGlobais",
-    "btnNovaVarPasta",
-    "btnNovo",
-    "btnNovoAmbiente",
-    "btnNovoFluxo",
-    "btnNovoProjeto",
-    "btnObterToken",
-    "btnOcultar",
-    "btnOrganizar",
-    "btnPdf",
-    "btnPing",
-    "btnPng",
-    "btnPorta",
-    "btnProximo",
-    "btnPtzBaixo",
-    "btnPtzCima",
-    "btnPtzDireita",
-    "btnPtzEsquerda",
-    "btnPtzNorDeste",
-    "btnPtzNoroEste",
-    "btnPtzParar",
-    "btnPtzSudEste",
-    "btnPtzSudoEste",
-    "btnRecolherArea",
-    "btnRecusar",
-    "btnRefazer",
-    "btnRelatorio",
-    "btnRemover",
-    "btnRenomearProjeto",
-    "btnRepetir",
-    "btnRodarRunner",
-    "btnRodarScript",
-    "btnSalvar",
-    "btnSalvarAcao",
-    "btnSalvarArea",
-    "btnSalvarFluxo",
-    "btnSalvarFoto",
-    "btnSalvarLayout",
-    "btnSalvarLote",
-    "btnSalvarResposta",
-    "btnSalvarResumo",
-    "btnSalvarTabela",
-    "btnSalvarTexto",
-    "btnSoFiltradas",
-    "btnSvg",
-    "btnTema",
-    "btnTemplateCrud",
-    "btnTestar",
-    "btnTocar",
-    "btnTodas",
-    "btnVisaoGeral",
-    "btnVoltar",
-    "btnVoltarAba",
-    "btnWsEnviar",
-    "btnWsLimpar",
-    "cdsVarAmbiente",
-    "cdsVarAmbienteChave",
-    "cdsVarAmbienteDescricao",
-    "cdsVarAmbienteId",
-    "cdsVarAmbienteSecreto",
-    "cdsVarAmbienteValor",
-    "cdsVarGlobais",
-    "cdsVarGlobaisChave",
-    "cdsVarGlobaisDescricao",
-    "cdsVarGlobaisId",
-    "cdsVarGlobaisSecreto",
-    "cdsVarGlobaisValor",
-    "cdsVarPasta",
-    "cdsVarPastaChave",
-    "cdsVarPastaDescricao",
-    "cdsVarPastaId",
-    "cdsVarPastaSecreto",
-    "cdsVarPastaValor",
-    "chkCaixa",
-    "chkCookies",
-    "chkEspacos",
-    "chkGlobal",
-    "chkInferidas",
-    "chkLembrar",
-    "chkLembrarSenha",
-    "chkMaiusculas",
-    "chkMcp",
-    "chkMinusculas",
-    "chkMultilinha",
-    "chkNumeros",
-    "chkPlural",
-    "chkPonto",
-    "chkProducao",
-    "chkRedirecionar",
-    "chkSchema",
-    "chkSemAmbiguos",
-    "chkSemHifens",
-    "chkSimbolos",
-    "chkSom",
-    "chkTlsInseguro",
-    "chkVarTextoAmbiente",
-    "chkVarTextoGlobais",
-    "chkVarTextoPasta",
-    "clpArea",
-    "clpBanco",
-    "cmbAlgoritmo",
-    "cmbAmbiente",
-    "cmbAmbienteEditar",
-    "cmbAmbientePasta",
-    "cmbAmbienteReq",
-    "cmbApiKeyOnde",
-    "cmbApiKeyOndePasta",
-    "cmbArea",
-    "cmbAreaDestino",
-    "cmbAreaMae",
-    "cmbAtalhos",
-    "cmbAuth",
-    "cmbAuthPasta",
-    "cmbCodigo",
-    "cmbComparar",
-    "cmbCorpo",
-    "cmbCorrecao",
-    "cmbDialeto",
-    "cmbExemplo",
-    "cmbExemploPasta",
-    "cmbFormato",
-    "cmbLinguagem",
-    "cmbMetodo",
-    "cmbOperacao",
-    "cmbProjeto",
-    "cmbProtocoloPtz",
-    "cmbRunnerPasso",
-    "cmbSalvas",
-    "cmbSchema",
-    "cmbSentido",
-    "cmbTamanho",
-    "cmbTipo",
-    "cmbTipoDns",
-    "cmbVarPastaAmbiente",
-    "cmbVersao",
-    "cmbVisao",
-    "cmdPaleta",
-    "dlgAbrir",
-    "dlgArquivo",
-    "dlgBaixar",
-    "dlgExportar",
-    "dlgImportar",
-    "dlgJson",
-    "dlgPasta",
-    "dlgRelatorio",
-    "dlgSalvar",
-    "dlgSalvarFoto",
-    "dlgSalvarResposta",
-    "dlgSalvarResumo",
-    "dlgSalvarTexto",
-    "dlgSqlite",
-    "dsVarAmbiente",
-    "dsVarGlobais",
-    "dsVarPasta",
-    "edtArquivo",
-    "edtArquivoJson",
-    "edtAuth1",
-    "edtAuth2",
-    "edtAuthPasta1",
-    "edtAuthPasta2",
-    "edtBanco",
-    "edtBusca",
-    "edtCaminho",
-    "edtCorArea",
-    "edtDado",
-    "edtDescTabela",
-    "edtExpressao",
-    "edtFiltro",
-    "edtHost",
-    "edtImpressora",
-    "edtNome",
-    "edtNomeAcao",
-    "edtNomeAmbiente",
-    "edtNomeArea",
-    "edtNomeFluxo",
-    "edtNomeTabela",
-    "edtOAuthEscopo",
-    "edtOAuthId",
-    "edtOAuthSegredo",
-    "edtOAuthUrl",
-    "edtPadrao",
-    "edtPorta",
-    "edtPortaOnvif",
-    "edtProxy",
-    "edtQa",
-    "edtQaCaminho",
-    "edtRenomear",
-    "edtSalt",
-    "edtSegredo",
-    "edtSenha",
-    "edtTituloProposta",
-    "edtTroca",
-    "edtUrl",
-    "edtUsuario",
-    "edtWsMensagem",
-    "estFiltroVazio",
-    "estResposta",
-    "estVazio",
-    "frmBanco",
-    "frmCodificar",
-    "frmCodificarQuadro",
-    "frmCodigos",
-    "frmCodigosQuadro",
-    "frmCron",
-    "frmCronQuadro",
-    "frmDiagram",
-    "frmDiff",
-    "frmDiffQuadro",
-    "frmDocumentos",
-    "frmDocumentosQuadro",
-    "frmEtiquetas",
-    "frmFluxos",
-    "frmGeradores",
-    "frmHash",
-    "frmHashQuadro",
-    "frmHttp",
-    "frmIngest",
-    "frmJsonYaml",
-    "frmJsonYamlQuadro",
-    "frmJwt",
-    "frmJwtQuadro",
-    "frmPrincipal",
-    "frmRede",
-    "frmRegex",
-    "frmRegexQuadro",
-    "frmRtsp",
-    "frmSenha",
-    "frmSenhaQuadro",
-    "frmTexto",
-    "frmUuid",
-    "frmUuidQuadro",
-    "frmValidacao",
-    "frmZplDpl",
-    "frmZplDplQuadro",
-    "grdOAuth",
-    "grdPtz",
-    "grdVarAmbiente",
-    "grdVarGlobais",
-    "grdVarPasta",
-    "grfDiagrama",
-    "imgFoto",
-    "imgLabelary",
-    "imgResposta",
-    "lblAjuda",
-    "lblAjudaAreas",
-    "lblAjudaCampos",
-    "lblAjudaImportar",
-    "lblAjudaIndices",
-    "lblAjudaJson",
-    "lblAjudaOps",
-    "lblAjudaPassos",
-    "lblAjudaPropostas",
-    "lblAjudaTitulo",
-    "lblAtalhos",
-    "lblAuth1",
-    "lblAuth2",
-    "lblAuthHerdada",
-    "lblAuthPasta1",
-    "lblAuthPasta2",
-    "lblAuthPastaDica",
-    "lblAviso",
-    "lblBanco",
-    "lblCodigo",
-    "lblColecaoAviso",
-    "lblConexao",
-    "lblConfirma",
-    "lblConsole",
-    "lblContagem",
-    "lblCookies",
-    "lblCurl",
-    "lblDescricao",
-    "lblDescricaoFerramenta",
-    "lblDetalhe",
-    "lblDetalheInfo",
-    "lblDetalhes",
-    "lblDiagnostico",
-    "lblDica",
-    "lblDns",
-    "lblEditarAcao",
-    "lblEditarArea",
-    "lblEditarTabela",
-    "lblFaixaProd",
-    "lblForca",
-    "lblGraphqlVars",
-    "lblHistorico",
-    "lblHttp",
-    "lblImportar",
-    "lblImportarJson",
-    "lblInfo",
-    "lblLegenda",
-    "lblLegendaProposta",
-    "lblMaxRedir",
-    "lblMcp",
-    "lblMcpInfo",
-    "lblMcpRegistroTitulo",
-    "lblNomeTabela",
-    "lblNovaProposta",
-    "lblOrigem",
-    "lblPan",
-    "lblPasso",
-    "lblPasta",
-    "lblPastaAmbiente",
-    "lblPorta",
-    "lblPrevia",
-    "lblProposta",
-    "lblProximas",
-    "lblProxy",
-    "lblPtz",
-    "lblPtzEstado",
-    "lblQuantidade",
-    "lblRepetir",
-    "lblResumo",
-    "lblResumoAmbiente",
-    "lblResumoAmbientes",
-    "lblResumoAmbientesTitulo",
-    "lblResumoHistorico",
-    "lblResumoHistoricoTitulo",
-    "lblResumoPastas",
-    "lblResumoPastasTitulo",
-    "lblResumoRaiz",
-    "lblResumoRaizTitulo",
-    "lblResumoRequisicoes",
-    "lblResumoRequisicoesTitulo",
-    "lblRunner",
-    "lblRunnerAviso",
-    "lblSalvas",
-    "lblScript",
-    "lblScriptsAviso",
-    "lblScriptsAvisoPasta",
-    "lblServidor",
-    "lblSituacao",
-    "lblStatus",
-    "lblTamanho",
-    "lblTestes",
-    "lblTimeout",
-    "lblTipo",
-    "lblTitulo",
-    "lblTituloAcoes",
-    "lblTituloAreas",
-    "lblTituloAuditoria",
-    "lblTituloFerramenta",
-    "lblTituloFluxos",
-    "lblTituloJson",
-    "lblTituloPasso",
-    "lblTotal",
-    "lblUsuario",
-    "lblVarDicaAmbiente",
-    "lblVarDicaGlobais",
-    "lblVarDicaPasta",
-    "lblVarPastaAmbiente",
-    "lblZoom",
-    "lstAcoes",
-    "lstAuditoria",
-    "lstCampos",
-    "lstElementos",
-    "lstFluxos",
-    "lstHistorico",
-    "lstLinhas",
-    "lstPropostas",
-    "lstTabelas",
-    "mcpQa",
-    "mcpQaAbrirNo",
-    "mcpQaAvisos",
-    "mcpQaCaptura",
-    "mcpQaFluxos",
-    "mcpQaNos",
-    "memAntigo",
-    "memCabecalho",
-    "memCampos",
-    "memCodigo",
-    "memCodigoGerado",
-    "memColunas",
-    "memConsole",
-    "memCookies",
-    "memCorpo",
-    "memCurl",
-    "memDatas",
-    "memDetalhes",
-    "memDiagnostico",
-    "memDiferenca",
-    "memDocumentos",
-    "memEntrada",
-    "memGlobais",
-    "memGraphqlVariaveis",
-    "memHashes",
-    "memHeaders",
-    "memHeadersPasta",
-    "memHeadersResposta",
-    "memIndices",
-    "memLote",
-    "memMcpConfig",
-    "memMcpRegistro",
-    "memNovaProposta",
-    "memNovo",
-    "memOcorrencias",
-    "memOperacoes",
-    "memParams",
-    "memPassos",
-    "memPayload",
-    "memPos",
-    "memPosPasta",
-    "memPre",
-    "memPrePasta",
-    "memProposta",
-    "memProximas",
-    "memReferencia",
-    "memRelatorio",
-    "memResposta",
-    "memResultado",
-    "memResumo",
-    "memRunner",
-    "memSaida",
-    "memSaidaScript",
-    "memScript",
-    "memSenhas",
-    "memSubstituido",
-    "memTestes",
-    "memTexto",
-    "memToken",
-    "memUuids",
-    "memVariaveisAmbiente",
-    "memVariaveisPasta",
-    "mniCopiarCurl",
-    "mniDuplicar",
-    "mniExcluir",
-    "mniMoverBaixo",
-    "mniMoverCima",
-    "mniMoverFora",
-    "mniRenomear",
-    "mniSep1",
-    "mniSep2",
-    "mnuItem",
-    "navFerramentas",
-    "nbxIntervalo",
-    "nbxMaxRedir",
-    "nbxPasso",
-    "nbxPorta",
-    "nbxPortaHttp",
-    "nbxQuantidade",
-    "nbxTamanho",
-    "nbxTimeout",
-    "pilhaFerramentas",
-    "pnlAcoesColecao",
-    "pnlAcoesEditar",
-    "pnlAcoesTabelas",
-    "pnlAjuda",
-    "pnlAjudaTopo",
-    "pnlAmbiente",
-    "pnlAmbientesTopo",
-    "pnlAntes",
-    "pnlAreaCampos",
-    "pnlAuth",
-    "pnlAuth1",
-    "pnlAuth2",
-    "pnlAuthPasta1",
-    "pnlAuthPasta2",
-    "pnlAuthPastaTipo",
-    "pnlBanco",
-    "pnlBotoesAcao",
-    "pnlBotoesArea",
-    "pnlBotoesAuditoria",
-    "pnlBotoesFluxo",
-    "pnlBotoesImportar",
-    "pnlBotoesJson",
-    "pnlBotoesNovaProposta",
-    "pnlBotoesPrevia",
-    "pnlBotoesProposta",
-    "pnlBotoesTabela",
-    "pnlCabecalho",
-    "pnlCabecalhoDatas",
-    "pnlCaminho",
-    "pnlCanvas",
-    "pnlCodigo",
-    "pnlCodigoTopo",
-    "pnlColecao",
-    "pnlConfirma",
-    "pnlConsoleTopo",
-    "pnlCookiesTopo",
-    "pnlCorpo",
-    "pnlCorpoTipo",
-    "pnlCurl",
-    "pnlCurlTopo",
-    "pnlDdl",
-    "pnlDepois",
-    "pnlDesenho",
-    "pnlDetalhes",
-    "pnlDns",
-    "pnlEdicao",
-    "pnlEditarBase",
-    "pnlEditor",
-    "pnlElementos",
-    "pnlEndereco",
-    "pnlEnviarArea",
-    "pnlExpressao",
-    "pnlFaixaProd",
-    "pnlFlags",
-    "pnlGrafos",
-    "pnlGraphqlVars",
-    "pnlGrupos",
-    "pnlHistoricoTopo",
-    "pnlHost",
-    "pnlHttp",
-    "pnlLateral",
-    "pnlLote",
-    "pnlMover",
-    "pnlNome",
-    "pnlOAuth2",
-    "pnlOAuthUrl",
-    "pnlOpcoes",
-    "pnlOpcoesCaixas",
-    "pnlPadrao",
-    "pnlPaleta",
-    "pnlPartes",
-    "pnlPasso",
-    "pnlPasta",
-    "pnlPastaAmbiente",
-    "pnlPorta",
-    "pnlPortaOnvif",
-    "pnlPrevia",
-    "pnlProxy",
-    "pnlPtz",
-    "pnlRedirecionar",
-    "pnlRenomear",
-    "pnlRepetir",
-    "pnlRequisicao",
-    "pnlResposta",
-    "pnlResultados",
-    "pnlResumo",
-    "pnlResumoAmbientes",
-    "pnlResumoHistorico",
-    "pnlResumoPastas",
-    "pnlResumoRaiz",
-    "pnlResumoRequisicoes",
-    "pnlRunner",
-    "pnlRunnerTopo",
-    "pnlSalvas",
-    "pnlScriptTopo",
-    "pnlScriptsTopo",
-    "pnlScriptsTopoPasta",
-    "pnlSegredo",
-    "pnlSenha",
-    "pnlServidor",
-    "pnlStatus",
-    "pnlTamanho",
-    "pnlTextos",
-    "pnlTimeout",
-    "pnlTitulos",
-    "pnlToken",
-    "pnlTopo",
-    "pnlTrilha",
-    "pnlTroca",
-    "pnlUrl",
-    "pnlVarAmbienteAcoes",
-    "pnlVarGlobaisAcoes",
-    "pnlVarPastaAcoes",
-    "pnlVarPastaTopo",
-    "pnlVideo",
-    "pnlWorkspace",
-    "pnlWs",
-    "pnlZoom",
-    "scrAcoes",
-    "scrConexao",
-    "scrDetalhes",
-    "scrImportar",
-    "scrMcp",
-    "scrNavegacao",
-    "scrPropostas",
-    "splColecao",
-    "splDivisao",
-    "splLateral",
-    "splResposta",
-    "stoBanco",
-    "stoCameras",
-    "stoPreferencias",
-    "svgPrevia",
-    "tabAcoes",
-    "tabAmbientes",
-    "tabAssistente",
-    "tabAuth",
-    "tabAuthPasta",
-    "tabBody",
-    "tabCodificar",
-    "tabCodigo",
-    "tabCodigos",
-    "tabConexao",
-    "tabConsole",
-    "tabCookies",
-    "tabCorpoResposta",
-    "tabCron",
-    "tabDetalhes",
-    "tabDiff",
-    "tabDocumentos",
-    "tabEditar",
-    "tabFerramentas",
-    "tabGlobais",
-    "tabHash",
-    "tabHeaders",
-    "tabHeadersPasta",
-    "tabHeadersResposta",
-    "tabHistorico",
-    "tabImportar",
-    "tabJsonYaml",
-    "tabJwt",
-    "tabLateral",
-    "tabMcp",
-    "tabOpcoes",
-    "tabParams",
-    "tabPasta",
-    "tabPos",
-    "tabPosPasta",
-    "tabPre",
-    "tabPrePasta",
-    "tabPropostas",
-    "tabRegex",
-    "tabRequisicao",
-    "tabResposta",
-    "tabResumo",
-    "tabRunnerPasta",
-    "tabRunnerWorkspace",
-    "tabScriptPasta",
-    "tabScripts",
-    "tabScriptsFase",
-    "tabScriptsFasePasta",
-    "tabScriptsPasta",
-    "tabSenha",
-    "tabTabelas",
-    "tabTestes",
-    "tabUuid",
-    "tabVariaveisPasta",
-    "tabWorkspace",
-    "tabZplDpl",
-    "tmrAnim",
-    "tmrAoVivo",
-    "tmrBaixar",
-    "tmrErros",
-    "tmrFilaPosts",
-    "tmrGravar",
-    "tmrJanela",
-    "tmrLeitura",
-    "tmrMcp",
-    "tmrPasso",
-    "tmrProgresso",
-    "tmrRepetir",
-    "tmrRunner",
-    "tmrVigia",
-    "tmrWs",
-    "trkPanX",
-    "trkPanY",
-    "trkVelocidade",
-    "trkZoom",
-    "trvColecao",
-    "tstAvisos",
-    "vidCamera"
+  "handlers": [
+    "frmBanco.btnAbrir_click",
+    "frmBanco.btnAplicar_click",
+    "frmBanco.btnCancelarLeitura_click",
+    "frmBanco.btnCompactar_click",
+    "frmBanco.btnConfirmaNao_click",
+    "frmBanco.btnConfirmaNao_keyDown",
+    "frmBanco.btnConfirmaSim_click",
+    "frmBanco.btnConfirmaSim_keyDown",
+    "frmBanco.btnDdl_click",
+    "frmBanco.btnDesfazer_click",
+    "frmBanco.btnEnquadrar_click",
+    "frmBanco.btnEscolherSqlite_click",
+    "frmBanco.btnEsquecer_click",
+    "frmBanco.btnExcel_click",
+    "frmBanco.btnExcluirTabela_click",
+    "frmBanco.btnImportarSql_click",
+    "frmBanco.btnLer_click",
+    "frmBanco.btnMais_click",
+    "frmBanco.btnMenos_click",
+    "frmBanco.btnNovaTabela_click",
+    "frmBanco.btnNovo_click",
+    "frmBanco.btnOcultar_click",
+    "frmBanco.btnOrganizar_click",
+    "frmBanco.btnPdf_click",
+    "frmBanco.btnPng_click",
+    "frmBanco.btnRefazer_click",
+    "frmBanco.btnSalvar_click",
+    "frmBanco.btnSoFiltradas_click",
+    "frmBanco.btnSvg_click",
+    "frmBanco.btnTodas_click",
+    "frmBanco.btnVoltarAba_click",
+    "frmBanco.chkInferidas_change",
+    "frmBanco.chkPlural_change",
+    "frmBanco.chkSchema_change",
+    "frmBanco.cmbSalvas_change",
+    "frmBanco.cmbSchema_change",
+    "frmBanco.cmbTipo_change",
+    "frmBanco.controleConexao_enter",
+    "frmBanco.dlgAbrir_select",
+    "frmBanco.dlgExportar_select",
+    "frmBanco.dlgImportar_select",
+    "frmBanco.dlgSqlite_select",
+    "frmBanco.edtBusca_change",
+    "frmBanco.edtBusca_keyDown",
+    "frmBanco.edtFiltro_change",
+    "frmBanco.edtNomeTabela_keyDown",
+    "frmBanco.edtPorta_change",
+    "frmBanco.estVazio_action",
+    "frmBanco.frmBanco_keyDown",
+    "frmBanco.frmBanco_show",
+    "frmBanco.lstTabelas_change",
+    "frmBanco.memColunas_keyDown",
+    "frmBanco.tmrLeitura_timer",
+    "frmCodificar.btnCopiar_click",
+    "frmCodificar.btnInverter_click",
+    "frmCodificar.cmbFormato_change",
+    "frmCodificar.cmbSentido_change",
+    "frmCodificar.memEntrada_change",
+    "frmCodificar.memSaida_change",
+    "frmCodigos.btnSalvarLote_click",
+    "frmCodigos.btnSalvar_click",
+    "frmCodigos.cmbCorrecao_change",
+    "frmCodigos.cmbFormato_change",
+    "frmCodigos.dlgPasta_select",
+    "frmCodigos.dlgSalvar_select",
+    "frmCodigos.lstLinhas_change",
+    "frmCodigos.memLote_change",
+    "frmCron.btnCopiar_click",
+    "frmCron.cmbAtalhos_change",
+    "frmCron.edtExpressao_change",
+    "frmDiagram.btnAbrirCaminho_click",
+    "frmDiagram.btnAvancar_click",
+    "frmDiagram.btnCancelar_click",
+    "frmDiagram.btnEscolher_click",
+    "frmDiagram.btnPng_click",
+    "frmDiagram.btnSvg_click",
+    "frmDiagram.btnVisaoGeral_click",
+    "frmDiagram.btnVoltar_click",
+    "frmDiagram.dlgExportar_select",
+    "frmDiagram.dlgPasta_select",
+    "frmDiagram.edtCaminho_keyDown",
+    "frmDiagram.edtFiltro_change",
+    "frmDiagram.estFiltroVazio_action",
+    "frmDiagram.estVazio_action",
+    "frmDiagram.frmDiagram_keyDown",
+    "frmDiagram.frmDiagram_navigate",
+    "frmDiagram.grfDiagrama_node_click",
+    "frmDiagram.tmrProgresso_timer",
+    "frmDiff.btnCopiar_click",
+    "frmDiff.chkEspacos_change",
+    "frmDiff.frmDiff_resize",
+    "frmDiff.memDiferenca_change",
+    "frmDiff.memTexto_change",
+    "frmDocumentos.btnCopiar_click",
+    "frmDocumentos.btnGerarCnpj_click",
+    "frmDocumentos.btnGerarCpf_click",
+    "frmDocumentos.memDocumentos_change",
+    "frmDocumentos.memResultado_change",
+    "frmFluxos.btnAceitar_click",
+    "frmFluxos.btnAnterior_click",
+    "frmFluxos.btnApagarAcao_click",
+    "frmFluxos.btnApagarArea_click",
+    "frmFluxos.btnApagarFluxo_click",
+    "frmFluxos.btnApagarProjeto_click",
+    "frmFluxos.btnApagarTabela_click",
+    "frmFluxos.btnAtualizarLog_click",
+    "frmFluxos.btnCriarProposta_click",
+    "frmFluxos.btnEnquadrar_click",
+    "frmFluxos.btnEnviarArea_click",
+    "frmFluxos.btnEscolherJson_click",
+    "frmFluxos.btnExemplo_click",
+    "frmFluxos.btnImportarJson_click",
+    "frmFluxos.btnImportar_click",
+    "frmFluxos.btnLimparPasso_click",
+    "frmFluxos.btnNovaAcao_click",
+    "frmFluxos.btnNovaArea_click",
+    "frmFluxos.btnNovaTabela_click",
+    "frmFluxos.btnNovoFluxo_click",
+    "frmFluxos.btnNovoProjeto_click",
+    "frmFluxos.btnOrganizar_click",
+    "frmFluxos.btnProximo_click",
+    "frmFluxos.btnRecolherArea_click",
+    "frmFluxos.btnRecusar_click",
+    "frmFluxos.btnRenomearProjeto_click",
+    "frmFluxos.btnSalvarAcao_click",
+    "frmFluxos.btnSalvarArea_click",
+    "frmFluxos.btnSalvarFluxo_click",
+    "frmFluxos.btnSalvarLayout_click",
+    "frmFluxos.btnSalvarTabela_click",
+    "frmFluxos.btnTocar_click",
+    "frmFluxos.chkMcp_change",
+    "frmFluxos.cmbArea_change",
+    "frmFluxos.cmbComparar_change",
+    "frmFluxos.cmbProjeto_change",
+    "frmFluxos.cmbTipo_change",
+    "frmFluxos.cmbVisao_change",
+    "frmFluxos.dlgJson_select",
+    "frmFluxos.edtBusca_change",
+    "frmFluxos.edtBusca_keyDown",
+    "frmFluxos.frmFluxos_keyDown",
+    "frmFluxos.frmFluxos_show",
+    "frmFluxos.lstAcoes_change",
+    "frmFluxos.lstAuditoria_change",
+    "frmFluxos.lstCampos_change",
+    "frmFluxos.lstFluxos_change",
+    "frmFluxos.lstPropostas_change",
+    "frmFluxos.lstTabelas_change",
+    "frmFluxos.tmrAnim_timer",
+    "frmFluxos.tmrPasso_timer",
+    "frmGeradores.abaSenha_show",
+    "frmGeradores.abaUuid_show",
+    "frmGeradores.frmGeradores_show",
+    "frmHash.btnArquivo_click",
+    "frmHash.btnCopiar_click",
+    "frmHash.dlgArquivo_select",
+    "frmHash.edtSalt_change",
+    "frmHash.memHashes_change",
+    "frmHash.memTexto_change",
+    "frmHttp.btnAbrirResposta_click",
+    "frmHttp.btnArquivo_click",
+    "frmHttp.btnBaixar_click",
+    "frmHttp.btnColarCurl_click",
+    "frmHttp.btnConfirmaNao_click",
+    "frmHttp.btnConfirmaSim_click",
+    "frmHttp.btnConfirma_keyDown",
+    "frmHttp.btnCopiarCodigo_click",
+    "frmHttp.btnCopiarConsole_click",
+    "frmHttp.btnCopiarResposta_click",
+    "frmHttp.btnCurlCriar_click",
+    "frmHttp.btnCurlFechar_click",
+    "frmHttp.btnDuplicar_click",
+    "frmHttp.btnEnviar_click",
+    "frmHttp.btnExcluirAmbiente_click",
+    "frmHttp.btnExcluirVarAmbiente_click",
+    "frmHttp.btnExcluirVarGlobais_click",
+    "frmHttp.btnExcluirVarPasta_click",
+    "frmHttp.btnExcluir_click",
+    "frmHttp.btnExportar_click",
+    "frmHttp.btnImportar_click",
+    "frmHttp.btnLigarScripts_click",
+    "frmHttp.btnLimparConsole_click",
+    "frmHttp.btnLimparCookies_click",
+    "frmHttp.btnLimparHistorico_click",
+    "frmHttp.btnMenuItem_click",
+    "frmHttp.btnNovaPasta_click",
+    "frmHttp.btnNovaRequisicao_click",
+    "frmHttp.btnNovaVarAmbiente_click",
+    "frmHttp.btnNovaVarGlobais_click",
+    "frmHttp.btnNovaVarPasta_click",
+    "frmHttp.btnNovoAmbiente_click",
+    "frmHttp.btnObterToken_click",
+    "frmHttp.btnRelatorio_click",
+    "frmHttp.btnRepetir_click",
+    "frmHttp.btnRodarRunner_click",
+    "frmHttp.btnSalvarResposta_click",
+    "frmHttp.btnTemplateCrud_click",
+    "frmHttp.btnWsEnviar_click",
+    "frmHttp.btnWsLimpar_click",
+    "frmHttp.cdsVarAmbiente_afterPost",
+    "frmHttp.cdsVarAmbiente_afterScroll",
+    "frmHttp.cdsVarGlobais_afterPost",
+    "frmHttp.cdsVarGlobais_afterScroll",
+    "frmHttp.cdsVarPasta_afterPost",
+    "frmHttp.cdsVarPasta_afterScroll",
+    "frmHttp.chkCookies_change",
+    "frmHttp.chkMcp_change",
+    "frmHttp.chkProducao_change",
+    "frmHttp.chkRedirecionar_change",
+    "frmHttp.chkTlsInseguro_change",
+    "frmHttp.chkVarTextoAmbiente_change",
+    "frmHttp.chkVarTextoGlobais_change",
+    "frmHttp.chkVarTextoPasta_change",
+    "frmHttp.cmbAmbienteEditar_change",
+    "frmHttp.cmbAmbientePasta_change",
+    "frmHttp.cmbAmbienteReq_change",
+    "frmHttp.cmbAmbiente_change",
+    "frmHttp.cmbApiKeyOndePasta_change",
+    "frmHttp.cmbApiKeyOnde_change",
+    "frmHttp.cmbAuthPasta_change",
+    "frmHttp.cmbAuth_change",
+    "frmHttp.cmbCodigo_change",
+    "frmHttp.cmbCorpo_change",
+    "frmHttp.cmbExemploPasta_change",
+    "frmHttp.cmbExemplo_change",
+    "frmHttp.cmbMetodo_change",
+    "frmHttp.cmbRunnerPasso_change",
+    "frmHttp.cmbVarPastaAmbiente_change",
+    "frmHttp.cmbVisao_change",
+    "frmHttp.dlgArquivo_select",
+    "frmHttp.dlgBaixar_select",
+    "frmHttp.dlgExportar_select",
+    "frmHttp.dlgImportar_select",
+    "frmHttp.dlgRelatorio_select",
+    "frmHttp.dlgSalvarResposta_select",
+    "frmHttp.edtAuth1_change",
+    "frmHttp.edtAuth2_change",
+    "frmHttp.edtAuthPasta1_change",
+    "frmHttp.edtAuthPasta2_change",
+    "frmHttp.edtBusca_change",
+    "frmHttp.edtNomeAmbiente_change",
+    "frmHttp.edtNome_change",
+    "frmHttp.edtOAuthEscopo_change",
+    "frmHttp.edtOAuthId_change",
+    "frmHttp.edtOAuthSegredo_change",
+    "frmHttp.edtOAuthUrl_change",
+    "frmHttp.edtProxy_change",
+    "frmHttp.edtRenomear_exit",
+    "frmHttp.edtRenomear_keyDown",
+    "frmHttp.edtUrl_change",
+    "frmHttp.edtUrl_keyDown",
+    "frmHttp.edtWsMensagem_keyDown",
+    "frmHttp.estResposta_action",
+    "frmHttp.frmHttp_resize",
+    "frmHttp.frmHttp_show",
+    "frmHttp.lstHistorico_change",
+    "frmHttp.memCorpo_change",
+    "frmHttp.memCorpo_completeRequest",
+    "frmHttp.memCorpo_suggest",
+    "frmHttp.memCurl_keyDown",
+    "frmHttp.memGlobais_change",
+    "frmHttp.memGraphqlVariaveis_change",
+    "frmHttp.memGraphqlVariaveis_completeRequest",
+    "frmHttp.memGraphqlVariaveis_suggest",
+    "frmHttp.memHeadersPasta_change",
+    "frmHttp.memHeadersPasta_completeRequest",
+    "frmHttp.memHeadersPasta_suggest",
+    "frmHttp.memHeaders_change",
+    "frmHttp.memHeaders_completeRequest",
+    "frmHttp.memHeaders_suggest",
+    "frmHttp.memParams_change",
+    "frmHttp.memParams_completeRequest",
+    "frmHttp.memParams_suggest",
+    "frmHttp.memPosPasta_change",
+    "frmHttp.memPos_change",
+    "frmHttp.memPrePasta_change",
+    "frmHttp.memPre_change",
+    "frmHttp.memRunner_change",
+    "frmHttp.memRunner_completeRequest",
+    "frmHttp.memRunner_suggest",
+    "frmHttp.memTestes_change",
+    "frmHttp.memTestes_completeRequest",
+    "frmHttp.memTestes_suggest",
+    "frmHttp.memVariaveisAmbiente_change",
+    "frmHttp.memVariaveisPasta_change",
+    "frmHttp.mniCopiarCurl_click",
+    "frmHttp.mniDuplicar_click",
+    "frmHttp.mniExcluir_click",
+    "frmHttp.mniMoverBaixo_click",
+    "frmHttp.mniMoverCima_click",
+    "frmHttp.mniMoverFora_click",
+    "frmHttp.mniRenomear_click",
+    "frmHttp.mnuItem_popup",
+    "frmHttp.nbxMaxRedir_change",
+    "frmHttp.nbxTimeout_change",
+    "frmHttp.tabResposta_change",
+    "frmHttp.tmrBaixar_timer",
+    "frmHttp.tmrGravar_timer",
+    "frmHttp.tmrMcp_timer",
+    "frmHttp.tmrRepetir_timer",
+    "frmHttp.tmrRunner_timer",
+    "frmHttp.tmrWs_timer",
+    "frmHttp.trvColecao_change",
+    "frmHttp.trvColecao_collapse",
+    "frmHttp.trvColecao_dblClick",
+    "frmHttp.trvColecao_expand",
+    "frmHttp.trvColecao_keyDown",
+    "frmHttp.trvColecao_pointerDown",
+    "frmHttp.trvColecao_pointerMove",
+    "frmHttp.trvColecao_pointerUp",
+    "frmIngest.btnAbrirCaminho_click",
+    "frmIngest.btnCancelar_click",
+    "frmIngest.btnCopiar_click",
+    "frmIngest.btnEscolher_click",
+    "frmIngest.btnSalvarResumo_click",
+    "frmIngest.btnSalvarTexto_click",
+    "frmIngest.dlgPasta_select",
+    "frmIngest.dlgSalvarResumo_select",
+    "frmIngest.dlgSalvarTexto_select",
+    "frmIngest.edtCaminho_keyDown",
+    "frmIngest.estVazio_action",
+    "frmIngest.frmIngest_show",
+    "frmIngest.tmrProgresso_timer",
+    "frmJsonYaml.btnCopiar_click",
+    "frmJsonYaml.cmbOperacao_change",
+    "frmJsonYaml.frmJsonYaml_resize",
+    "frmJsonYaml.memEntrada_change",
+    "frmJwt.btnAssinar_click",
+    "frmJwt.btnCopiar_click",
+    "frmJwt.edtSegredo_change",
+    "frmJwt.frmJwt_resize",
+    "frmJwt.memPayload_change",
+    "frmJwt.memToken_change",
+    "frmPrincipal.btnFecharAjuda_click",
+    "frmPrincipal.btnTema_click",
+    "frmPrincipal.cmdPaleta_select",
+    "frmPrincipal.evtAplicativo_session_end",
+    "frmPrincipal.frmPrincipal_close",
+    "frmPrincipal.frmPrincipal_keyDown",
+    "frmPrincipal.frmPrincipal_show",
+    "frmPrincipal.mcpQaAbrirNo_execute",
+    "frmPrincipal.mcpQaAvisos_execute",
+    "frmPrincipal.mcpQaCaptura_execute",
+    "frmPrincipal.mcpQaFluxos_execute",
+    "frmPrincipal.mcpQaNos_execute",
+    "frmPrincipal.mcpQa_error",
+    "frmPrincipal.mcpQa_result",
+    "frmPrincipal.navFerramentas_change",
+    "frmPrincipal.tmrErros_timer",
+    "frmPrincipal.tmrJanela_timer",
+    "frmRede.btnDns_click",
+    "frmRede.btnMeuIp_click",
+    "frmRede.btnPing_click",
+    "frmRede.btnPorta_click",
+    "frmRede.edtHost_keyDown",
+    "frmRede.edtPorta_keyDown",
+    "frmRede.frmRede_show",
+    "frmRede.memResultado_change",
+    "frmRegex.campo_change",
+    "frmRegex.flag_change",
+    "frmRegex.frmRegex_resize",
+    "frmRegex.memTexto_change",
+    "frmRtsp.btnAoVivo_click",
+    "frmRtsp.btnDescobrir_click",
+    "frmRtsp.btnFoto_click",
+    "frmRtsp.btnMjpeg_click",
+    "frmRtsp.btnPtzParar_click",
+    "frmRtsp.btnPtz_pointer_down",
+    "frmRtsp.btnPtz_pointer_up",
+    "frmRtsp.btnRemover_click",
+    "frmRtsp.btnSalvarFoto_click",
+    "frmRtsp.btnSalvar_click",
+    "frmRtsp.btnTestar_click",
+    "frmRtsp.chkSom_change",
+    "frmRtsp.cmbSalvas_change",
+    "frmRtsp.dlgSalvarFoto_select",
+    "frmRtsp.edtUrl_change",
+    "frmRtsp.edtUrl_keyDown",
+    "frmRtsp.frmRtsp_resize",
+    "frmRtsp.frmRtsp_show",
+    "frmRtsp.pnlVideo_resize",
+    "frmRtsp.tmrAoVivo_timer",
+    "frmRtsp.tmrProgresso_timer",
+    "frmRtsp.tmrVigia_timer",
+    "frmRtsp.trkZoom_change",
+    "frmRtsp.vidCamera_error",
+    "frmRtsp.vidCamera_ready",
+    "frmSenha.btnCopiar_click",
+    "frmSenha.btnGerar_click",
+    "frmSenha.frmSenha_show",
+    "frmSenha.nbxTamanho_change",
+    "frmSenha.opcao_change",
+    "frmUuid.btnCopiar_click",
+    "frmUuid.btnGerar_click",
+    "frmUuid.cmbVersao_change",
+    "frmUuid.formato_change",
+    "frmUuid.nbxQuantidade_change",
+    "frmZplDpl.btnBaixo_click",
+    "frmZplDpl.btnCima_click",
+    "frmZplDpl.btnDireita_click",
+    "frmZplDpl.btnEsquerda_click",
+    "frmZplDpl.btnImprimir_click",
+    "frmZplDpl.btnLabelary_click",
+    "frmZplDpl.btnModelo_click",
+    "frmZplDpl.cmbLinguagem_change",
+    "frmZplDpl.cmbTamanho_change",
+    "frmZplDpl.edtDado_change",
+    "frmZplDpl.edtImpressora_keyDown",
+    "frmZplDpl.frmZplDpl_resize",
+    "frmZplDpl.frmZplDpl_show",
+    "frmZplDpl.lstElementos_change",
+    "frmZplDpl.memCodigo_change"
   ]
 }

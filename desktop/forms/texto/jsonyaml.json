@@ -23,7 +23,7 @@
             "name": "cmbOperacao",
             "align": "left",
             "width": 200,
-            "items": "JSON → YAML;YAML → JSON;Formatar JSON;Minificar JSON",
+            "items": ["JSON → YAML", "YAML → JSON", "Formatar JSON", "Minificar JSON"],
             "item_index": 0,
             "on_change": "cmbOperacao_change"
           },

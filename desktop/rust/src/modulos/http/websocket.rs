@@ -370,6 +370,7 @@ mod testes {
             proximo(&c),
             Evento::Erro("A URL do WebSocket precisa começar com ws:// ou wss://.".into())
         );
+        // O Windows insiste cerca de 2 s numa porta fechada antes de dizer que foi recusada
         let livre = TcpListener::bind("127.0.0.1:0")
             .unwrap()
             .local_addr()
@@ -378,7 +379,7 @@ mod testes {
         let c = conectar(
             &format!("ws://127.0.0.1:{livre}"),
             &[],
-            Duration::from_secs(1),
+            Duration::from_secs(4),
         );
         match proximo(&c) {
             Evento::Erro(e) => assert!(e.contains("conexão recusada"), "{e}"),

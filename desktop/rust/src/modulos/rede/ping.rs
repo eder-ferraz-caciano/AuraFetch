@@ -19,7 +19,14 @@ pub fn pingar(texto: &str, vezes: u32) -> Result<(String, Option<f64>), String> 
         ["-c", &vezes, "-W", "5"]
     };
     let rodar = |extra: &[&str]| {
-        Command::new("ping")
+        let mut comando = Command::new("ping");
+        // Sem a janela preta do console no app publicado (CREATE_NO_WINDOW)
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            comando.creation_flags(0x0800_0000);
+        }
+        comando
             .args(extra)
             .args(argumentos)
             .arg(&host)
@@ -37,8 +44,8 @@ pub fn pingar(texto: &str, vezes: u32) -> Result<(String, Option<f64>), String> 
     }
     let texto = format!(
         "{}{}",
-        String::from_utf8_lossy(&saida.stdout),
-        String::from_utf8_lossy(&saida.stderr)
+        do_console(&saida.stdout),
+        do_console(&saida.stderr)
     );
     let tempos = tempos(&texto);
     let media = (!tempos.is_empty()).then(|| tempos.iter().sum::<f64>() / tempos.len() as f64);
@@ -48,6 +55,7 @@ pub fn pingar(texto: &str, vezes: u32) -> Result<(String, Option<f64>), String> 
             "not known",
             "desconhecido",
             "could not find host",
+            "encontrar o host",
             "unknown host",
             "não conhecido",
         ]
@@ -61,6 +69,31 @@ pub fn pingar(texto: &str, vezes: u32) -> Result<(String, Option<f64>), String> 
         return Err(format!("Sem resposta de {host}.\n\n{}", texto.trim()));
     }
     Ok((texto.trim().to_string(), media))
+}
+
+// A saída de um programa de console: no Windows vem na página de código OEM (os acentos do
+// português se perderiam como UTF-8)
+#[cfg(windows)]
+fn do_console(bytes: &[u8]) -> String {
+    use windows_sys::Win32::Globalization::{CP_OEMCP, MultiByteToWideChar};
+    let Ok(tamanho) = i32::try_from(bytes.len()) else { return String::new() };
+    if tamanho == 0 {
+        return String::new();
+    }
+    // SAFETY: os ponteiros e tamanhos são dos próprios buffers; a 1ª chamada só mede
+    unsafe {
+        let n = MultiByteToWideChar(CP_OEMCP, 0, bytes.as_ptr(), tamanho, std::ptr::null_mut(), 0);
+        let mut largo = vec![0u16; usize::try_from(n).unwrap_or(0)];
+        let n = MultiByteToWideChar(CP_OEMCP, 0, bytes.as_ptr(), tamanho, largo.as_mut_ptr(), n);
+        largo.truncate(usize::try_from(n).unwrap_or(0));
+        String::from_utf16_lossy(&largo)
+    }
+}
+
+// A saída de um programa de console (UTF-8)
+#[cfg(not(windows))]
+fn do_console(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 // Os tempos "time=12.3 ms" / "tempo=12ms" / "time<1ms" de cada resposta
@@ -158,6 +191,16 @@ pub fn ms(valor: f64) -> String {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // O ping do Windows em português chega com acentos e o nome inexistente é reconhecido
+    #[cfg(windows)]
+    #[test]
+    fn ping_do_windows_sem_acento_quebrado() {
+        let (texto, _) = pingar("127.0.0.1", 1).unwrap();
+        assert!(!texto.contains('\u{FFFD}'), "{texto}");
+        let erro = pingar("nao-existe.invalid", 1).unwrap_err();
+        assert!(erro.starts_with("Nome não encontrado"), "{erro}");
+    }
 
     #[test]
     fn le_tempos_em_varios_idiomas() {

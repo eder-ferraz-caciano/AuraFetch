@@ -583,10 +583,11 @@ fn traduzir_erro_cru(erro: &str) -> String {
         || m.contains("no such host")
         || m.contains("nodename nor servname")
         || m.contains("temporary failure in name resolution")
+        || m.contains("os error 11001)")
     {
         return "não achei esse servidor pelo nome (confira o endereço e a rede).".into();
     }
-    if m.contains("refused") {
+    if m.contains("refused") || m.contains("os error 10061)") {
         return "o servidor recusou a conexão nessa porta (ele está no ar? a porta é essa?)."
             .into();
     }
@@ -618,16 +619,21 @@ fn traduzir_erro_cru(erro: &str) -> String {
 /// O nome do serviço no chaveiro do sistema.
 const SERVICO: &str = "AuraFetch Banco";
 
+// A entrada da conexão no chaveiro
+fn entrada(conexao: &Conexao) -> Result<Entry, keyring::Error> {
+    Entry::new(SERVICO, &crate::compartilhado::texto::chave_do_chaveiro(&conexao.chave()))
+}
+
 // Guarda a senha da conexão no chaveiro
 pub fn guardar_senha(conexao: &Conexao, senha: &str) -> Result<(), String> {
-    Entry::new(SERVICO, &conexao.chave())
+    entrada(conexao)
         .and_then(|e| e.set_password(senha))
         .map_err(traduzir_chaveiro)
 }
 
 // A senha guardada da conexão, se houver
 pub fn ler_senha(conexao: &Conexao) -> Result<Option<String>, String> {
-    match Entry::new(SERVICO, &conexao.chave()).and_then(|e| e.get_password()) {
+    match entrada(conexao).and_then(|e| e.get_password()) {
         Ok(senha) => Ok(Some(senha)),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(erro) => Err(traduzir_chaveiro(erro)),
@@ -637,7 +643,7 @@ pub fn ler_senha(conexao: &Conexao) -> Result<Option<String>, String> {
 // Apaga a senha guardada (sem erro quando não havia)
 // Tira a senha do chaveiro: Ok(true) se havia uma guardada, Ok(false) se não havia
 pub fn esquecer_senha(conexao: &Conexao) -> Result<bool, String> {
-    match Entry::new(SERVICO, &conexao.chave()).and_then(|e| e.delete_credential()) {
+    match entrada(conexao).and_then(|e| e.delete_credential()) {
         Ok(()) => Ok(true),
         Err(keyring::Error::NoEntry) => Ok(false),
         Err(erro) => Err(traduzir_chaveiro(erro)),
@@ -648,7 +654,11 @@ pub fn esquecer_senha(conexao: &Conexao) -> Result<bool, String> {
 fn traduzir_chaveiro(erro: keyring::Error) -> String {
     match erro {
         keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_) => {
-            "o chaveiro do sistema não está disponível (abra o GNOME Chaves ou o KWallet); a senha não foi lembrada.".into()
+            if cfg!(windows) {
+                "o Gerenciador de Credenciais do Windows não está disponível; a senha não foi lembrada.".into()
+            } else {
+                "o chaveiro do sistema não está disponível (abra o GNOME Chaves ou o KWallet); a senha não foi lembrada.".into()
+            }
         }
         outro => format!("o chaveiro recusou: {outro}"),
     }

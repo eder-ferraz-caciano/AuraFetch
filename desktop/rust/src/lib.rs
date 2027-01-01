@@ -36,6 +36,9 @@ pub fn app_de_teste() -> Result<aylis::Application, aylis::Error> {
     compartilhado::tls::instalar_provedor();
     // Os segredos do HTTP numa memória do processo, nunca no chaveiro do usuário
     modulos::http::segredos::usar_cofre(Box::new(modulos::http::segredos::Memoria::default()));
+    // No Windows o chaveiro está sempre aberto: Banco e RTSP usam o de mentira nos testes
+    #[cfg(windows)]
+    keyring::set_default_credential_builder(keyring::mock::default_credential_builder());
     modulos::http::armazenamento::usar_pasta(
         std::env::temp_dir().join(format!("aurafetch-testes-{}", std::process::id())),
     );

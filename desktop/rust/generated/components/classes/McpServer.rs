@@ -31,6 +31,18 @@ impl McpServer {
     pub fn set_port(self, ui: &mut Ui, value: i64) {
         handles::write(ui, self.id, "port", value)
     }
+    pub fn allow_network(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "allow_network").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_allow_network(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "allow_network", value)
+    }
+    pub fn require_token(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "require_token").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_require_token(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "require_token", value)
+    }
     pub fn token_env(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "token_env"))
     }

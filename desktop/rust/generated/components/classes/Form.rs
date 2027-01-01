@@ -91,6 +91,12 @@ impl Form {
     pub fn set_layer_cache(self, ui: &mut Ui, value: aylis::prelude::LayerCaching) {
         handles::write(ui, self.id, "layer_cache", PropValue::enum_value(value))
     }
+    pub fn image_quality(self, ui: &Ui) -> aylis::prelude::ImageQuality {
+        handles::read_enum::<aylis::prelude::ImageQuality>(ui, self.id, "image_quality")
+    }
+    pub fn set_image_quality(self, ui: &mut Ui, value: aylis::prelude::ImageQuality) {
+        handles::write(ui, self.id, "image_quality", PropValue::enum_value(value))
+    }
     pub fn frame_reuse_kb(self, ui: &Ui) -> i64 {
         handles::read(ui, self.id, "frame_reuse_kb").and_then(|v| v.to_i64().ok()).unwrap_or_default()
     }
@@ -217,6 +223,18 @@ impl Form {
     pub fn set_key_preview(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "key_preview", value)
     }
+    pub fn fixed_content(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "fixed_content").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_fixed_content(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "fixed_content", value)
+    }
+    pub fn fit_to_screen(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "fit_to_screen").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_fit_to_screen(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "fit_to_screen", value)
+    }
     pub fn zoom(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "zoom").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }
@@ -312,6 +330,12 @@ impl Form {
     }
     pub fn set_orientation(self, ui: &mut Ui, value: aylis::prelude::FormOrientation) {
         handles::write(ui, self.id, "orientation", PropValue::enum_value(value))
+    }
+    pub fn bidi_mode(self, ui: &Ui) -> aylis::prelude::BidiMode {
+        handles::read_enum::<aylis::prelude::BidiMode>(ui, self.id, "bidi_mode")
+    }
+    pub fn set_bidi_mode(self, ui: &mut Ui, value: aylis::prelude::BidiMode) {
+        handles::write(ui, self.id, "bidi_mode", PropValue::enum_value(value))
     }
     pub fn host(self, ui: &Ui) -> Option<ComponentId> {
         handles::read_ref(ui, self.id, "host")
@@ -433,6 +457,12 @@ impl Form {
     pub fn set_on_visibility_change(self, ui: &mut Ui, value: impl Into<String>) {
         handles::write(ui, self.id, "on_visibility_change", Into::<String>::into(value))
     }
+    pub fn on_safe_area_change(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_safe_area_change"))
+    }
+    pub fn set_on_safe_area_change(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_safe_area_change", Into::<String>::into(value))
+    }
     pub fn client_width(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "client_width").and_then(|v| v.to_f64().ok()).unwrap_or_default()
     }
@@ -541,6 +571,12 @@ impl Form {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -624,6 +660,54 @@ impl Form {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -1066,6 +1150,9 @@ impl Form {
     pub fn bring_to_front(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "bring_to_front", &[]).map(|_| ())
     }
+    pub fn finish_autofill(self, ui: &mut Ui, save: bool) -> Result<(), String> {
+        handles::try_call(ui, self.id, "finish_autofill", &[save.into()]).map(|_| ())
+    }
     pub fn set_activation_token(self, ui: &mut Ui, token: &str) -> Result<(), String> {
         handles::try_call(ui, self.id, "set_activation_token", &[PropValue::String(token.to_string())]).map(|_| ())
     }
@@ -1086,7 +1173,7 @@ impl Form {
     }
     pub fn gpu_adapters(self, ui: &mut Ui) -> Result<Vec<String>, String> {
         let v = handles::try_call(ui, self.id, "gpu_adapters", &[])?;
-        Ok(v.to_str().unwrap_or_default().split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect())
+        Ok(v.to_list().unwrap_or_default())
     }
     pub fn drop_x(self, ui: &mut Ui) -> Result<f64, String> {
         let v = handles::try_call(ui, self.id, "drop_x", &[])?;

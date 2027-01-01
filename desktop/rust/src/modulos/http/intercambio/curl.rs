@@ -62,7 +62,7 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
                 };
                 if let Some(caminho) = v.strip_prefix('@').filter(|_| p != "--form-string") {
                     let caminho = caminho.split(';').next().unwrap_or(caminho).to_string();
-                    let nome = caminho.rsplit('/').next().unwrap_or(&caminho).to_string();
+                    let nome = crate::compartilhado::arquivo::nome_do_arquivo(&caminho).to_string();
                     campo.tipo = "file".into();
                     campo.value = String::new();
                     campo.file_info = Some(ArquivoEscolhido {
@@ -152,7 +152,7 @@ pub fn de_curl(texto: &str) -> Result<Requisicao, String> {
     } else if let Some(caminho) = arquivo_do_corpo {
         r.body_type = "binary".into();
         r.binary_file = Some(ArquivoEscolhido {
-            name: caminho.rsplit('/').next().unwrap_or(&caminho).to_string(),
+            name: crate::compartilhado::arquivo::nome_do_arquivo(&caminho).to_string(),
             path: caminho,
         });
     } else if !dados.is_empty() {

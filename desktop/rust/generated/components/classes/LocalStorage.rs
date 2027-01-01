@@ -41,7 +41,7 @@ impl LocalStorage {
     }
     pub fn keys(self, ui: &mut Ui) -> Result<Vec<String>, String> {
         let v = handles::try_call(ui, self.id, "keys", &[])?;
-        Ok(v.to_str().unwrap_or_default().split(';').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect())
+        Ok(v.to_list().unwrap_or_default())
     }
     pub fn clear(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "clear", &[]).map(|_| ())
@@ -52,6 +52,18 @@ impl LocalStorage {
     }
     pub fn cache_dir(self, ui: &mut Ui) -> Result<String, String> {
         let v = handles::try_call(ui, self.id, "cache_dir", &[])?;
+        Ok(handles::text(ui, Some(v)))
+    }
+    pub fn state_dir(self, ui: &mut Ui) -> Result<String, String> {
+        let v = handles::try_call(ui, self.id, "state_dir", &[])?;
+        Ok(handles::text(ui, Some(v)))
+    }
+    pub fn content_dir(self, ui: &mut Ui) -> Result<String, String> {
+        let v = handles::try_call(ui, self.id, "content_dir", &[])?;
+        Ok(handles::text(ui, Some(v)))
+    }
+    pub fn known_folder(self, ui: &mut Ui, folder: Folder) -> Result<String, String> {
+        let v = handles::try_call(ui, self.id, "known_folder", &[PropValue::enum_value(folder)])?;
         Ok(handles::text(ui, Some(v)))
     }
 }

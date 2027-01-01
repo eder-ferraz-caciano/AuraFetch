@@ -254,7 +254,7 @@
                           0,
                           0
                         ],
-                        "items": "PostgreSQL;MySQL / MariaDB;SQL Server;SQLite",
+                        "items": ["PostgreSQL", "MySQL / MariaDB", "SQL Server", "SQLite"],
                         "item_index": 0,
                         "height": 34,
                         "on_change": "cmbTipo_change",
@@ -553,7 +553,7 @@
                       0,
                       0
                     ],
-                    "items": "Todos os schemas",
+                    "items": ["Todos os schemas"],
                     "item_index": 0,
                     "height": 34,
                     "on_change": "cmbSchema_change"
@@ -813,7 +813,7 @@
                             "class": "ComboBox",
                             "name": "cmbDialeto",
                             "align": "client",
-                            "items": "DDL PostgreSQL;DDL MySQL",
+                            "items": ["DDL PostgreSQL", "DDL MySQL"],
                             "item_index": 0
                           },
                           {

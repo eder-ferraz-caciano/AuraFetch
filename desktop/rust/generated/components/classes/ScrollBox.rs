@@ -25,11 +25,29 @@ impl ScrollBox {
     pub fn set_overscroll(self, ui: &mut Ui, value: aylis::prelude::Overscroll) {
         handles::write(ui, self.id, "overscroll", PropValue::enum_value(value))
     }
+    pub fn overscroll_start_color(self, ui: &Ui) -> aylis::prelude::Color {
+        handles::read(ui, self.id, "overscroll_start_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
+    }
+    pub fn set_overscroll_start_color(self, ui: &mut Ui, value: impl Into<handles::ColorRef>) {
+        handles::write(ui, self.id, "overscroll_start_color", Into::<handles::ColorRef>::into(value))
+    }
+    pub fn overscroll_end_color(self, ui: &Ui) -> aylis::prelude::Color {
+        handles::read(ui, self.id, "overscroll_end_color").and_then(|v| v.to_color().ok()).unwrap_or_default()
+    }
+    pub fn set_overscroll_end_color(self, ui: &mut Ui, value: impl Into<handles::ColorRef>) {
+        handles::write(ui, self.id, "overscroll_end_color", Into::<handles::ColorRef>::into(value))
+    }
     pub fn horizontal(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "horizontal").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
     pub fn set_horizontal(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "horizontal", value)
+    }
+    pub fn both(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "both").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_both(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "both", value)
     }
     pub fn pull_to_refresh(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "pull_to_refresh").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -114,6 +132,12 @@ impl ScrollBox {
     }
     pub fn set_scroll_position(self, ui: &mut Ui, value: f64) {
         handles::write(ui, self.id, "scroll_position", value)
+    }
+    pub fn scroll_x(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "scroll_x").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_scroll_x(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "scroll_x", value)
     }
     pub fn left(self, ui: &Ui) -> f64 {
         handles::read(ui, self.id, "left").and_then(|v| v.to_f64().ok()).unwrap_or_default()
@@ -211,6 +235,12 @@ impl ScrollBox {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -294,6 +324,54 @@ impl ScrollBox {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()
@@ -730,9 +808,9 @@ impl ScrollBox {
     pub fn scroll_to(self, ui: &mut Ui, component: impl Handle) -> Result<(), String> {
         handles::try_call(ui, self.id, "scroll_to", &[PropValue::Component(Some(component.id()))]).map(|_| ())
     }
-    pub fn visible_components(self, ui: &mut Ui, list: impl Handle, fully: bool) -> Result<String, String> {
+    pub fn visible_components(self, ui: &mut Ui, list: impl Handle, fully: bool) -> Result<Vec<String>, String> {
         let v = handles::try_call(ui, self.id, "visible_components", &[PropValue::Component(Some(list.id())), fully.into()])?;
-        Ok(handles::text(ui, Some(v)))
+        Ok(v.to_list().unwrap_or_default())
     }
     pub fn content_height(self, ui: &mut Ui, width: f64) -> Result<f64, String> {
         let v = handles::try_call(ui, self.id, "content_height", &[width.into()])?;

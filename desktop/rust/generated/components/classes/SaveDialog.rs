@@ -19,6 +19,12 @@ impl aylis::prelude::FromSender for SaveDialog {
 }
 
 impl SaveDialog {
+    pub fn default_ext(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "default_ext"))
+    }
+    pub fn set_default_ext(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "default_ext", Into::<String>::into(value))
+    }
     pub fn title(self, ui: &Ui) -> String {
         handles::text(ui, handles::read(ui, self.id, "title"))
     }

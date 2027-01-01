@@ -19,12 +19,22 @@ pub trait Cofre: Send + Sync {
     fn esquecer(&self, chave: &str) -> Result<(), String>;
 }
 
-/// O chaveiro do sistema (Secret Service / KWallet), serviço "AuraFetch HTTP".
+/// O chaveiro do sistema (Secret Service / KWallet; no Windows, o Gerenciador de
+/// Credenciais, dentro de [`EmPartes`]), serviço "AuraFetch HTTP".
 pub struct Chaveiro;
 
 /// Um cofre em memória (testes e app de teste: nunca toca no chaveiro do usuário).
 #[derive(Default)]
 pub struct Memoria(Mutex<HashMap<String, String>>);
+
+/// Divide valores grandes: uma credencial do Windows guarda até 2.560 bytes (1.280 unidades
+/// UTF-16), e um JWT passa disso. A entrada principal vira um índice para as partes.
+pub struct EmPartes<C>(pub C);
+
+/// O maior valor numa entrada só, em unidades UTF-16 (folga para o limite do Windows).
+const MAX_PARTE: usize = 1200;
+/// O começo do índice (caractere de controle: não aparece num segredo digitado).
+const INDICE: &str = "\u{1}partes:";
 
 static COFRE: OnceLock<Box<dyn Cofre>> = OnceLock::new();
 /// O que já foi guardado neste processo (só fala com o chaveiro quando muda).
@@ -86,6 +96,88 @@ impl Cofre for Memoria {
     }
 }
 
+// Corta o texto em partes de até `max` unidades UTF-16, sem partir um caractere
+fn cortar_partes(valor: &str, max: usize) -> Vec<String> {
+    let mut partes = vec![String::new()];
+    let mut usado = 0;
+    for c in valor.chars() {
+        if usado + c.len_utf16() > max {
+            partes.push(String::new());
+            usado = 0;
+        }
+        usado += c.len_utf16();
+        if let Some(p) = partes.last_mut() {
+            p.push(c);
+        }
+    }
+    partes
+}
+
+impl<C: Cofre> EmPartes<C> {
+    // O índice guardado: a geração (a ou b) e quantas partes
+    fn indice(&self, chave: &str) -> Result<Option<(char, usize)>, String> {
+        Ok(self.0.ler(chave)?.as_deref().and_then(ler_indice))
+    }
+
+    // Apaga as partes de uma geração (todas, mesmo se uma falhar; devolve a primeira falha)
+    fn apagar_partes(&self, chave: &str, (geracao, n): (char, usize)) -> Result<(), String> {
+        (0..n)
+            .map(|i| self.0.esquecer(&format!("{chave}#{geracao}{i}")))
+            .fold(Ok(()), |antes, r| antes.and(r))
+    }
+}
+
+// Lê o índice das partes ("a3": geração a, três partes)
+fn ler_indice(texto: &str) -> Option<(char, usize)> {
+    let resto = texto.strip_prefix(INDICE)?;
+    let geracao = resto.chars().next().filter(|g| matches!(g, 'a' | 'b'))?;
+    Some((geracao, resto[1..].parse().ok()?))
+}
+
+impl<C: Cofre> Cofre for EmPartes<C> {
+    // Grava as partes novas antes do índice: se parar no meio, o valor antigo continua inteiro
+    fn guardar(&self, chave: &str, valor: &str) -> Result<(), String> {
+        let antes = self.indice(chave)?;
+        if valor.encode_utf16().count() <= MAX_PARTE && !valor.starts_with(INDICE) {
+            self.0.guardar(chave, valor)?;
+        } else {
+            let geracao = if antes.is_some_and(|(g, _)| g == 'a') { 'b' } else { 'a' };
+            let partes = cortar_partes(valor, MAX_PARTE);
+            for (i, p) in partes.iter().enumerate() {
+                self.0.guardar(&format!("{chave}#{geracao}{i}"), p)?;
+            }
+            self.0.guardar(chave, &format!("{INDICE}{geracao}{}", partes.len()))?;
+        }
+        // O valor novo já vale: sobra de parte antiga não é erro
+        if let Some(a) = antes {
+            let _ = self.apagar_partes(chave, a);
+        }
+        Ok(())
+    }
+
+    // Junta as partes; faltando uma, é erro (nunca um segredo pela metade)
+    fn ler(&self, chave: &str) -> Result<Option<String>, String> {
+        let Some(texto) = self.0.ler(chave)? else { return Ok(None) };
+        let Some((geracao, n)) = ler_indice(&texto) else { return Ok(Some(texto)) };
+        let mut inteiro = String::new();
+        for i in 0..n {
+            inteiro += &self
+                .0
+                .ler(&format!("{chave}#{geracao}{i}"))?
+                .ok_or("o segredo está incompleto no chaveiro: digite de novo")?;
+        }
+        Ok(Some(inteiro))
+    }
+
+    // Apaga as partes e a entrada principal
+    fn esquecer(&self, chave: &str) -> Result<(), String> {
+        if let Some(i) = self.indice(chave)? {
+            self.apagar_partes(chave, i)?;
+        }
+        self.0.esquecer(chave)
+    }
+}
+
 // Troca o cofre deste processo (o app de teste usa a memória); vale só antes do primeiro uso
 pub fn usar_cofre(cofre: Box<dyn Cofre>) {
     let _ = COFRE.set(cofre);
@@ -98,6 +190,8 @@ fn cofre() -> &'static dyn Cofre {
         .get_or_init(|| {
             if cfg!(test) {
                 Box::new(Memoria::default())
+            } else if cfg!(windows) {
+                Box::new(EmPartes(Chaveiro))
             } else {
                 Box::new(Chaveiro)
             }
@@ -289,6 +383,42 @@ pub fn sem_segredos(banco: &Banco) -> Banco {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    // Um JWT grande vai e volta inteiro, em entradas que cabem no Windows, sem deixar sobra
+    #[test]
+    fn segredo_grande_em_partes() {
+        let c = EmPartes(Memoria::default());
+        let grande = "aé🔒".repeat(1500);
+        c.guardar("k", &grande).unwrap();
+        assert_eq!(c.ler("k").unwrap().as_deref(), Some(grande.as_str()));
+        assert!(c.0.0.lock().unwrap().values().all(|v| v.encode_utf16().count() <= 1280));
+        let outro = "x".repeat(3000);
+        c.guardar("k", &outro).unwrap();
+        assert_eq!(c.ler("k").unwrap().as_deref(), Some(outro.as_str()));
+        assert_eq!(c.0.0.lock().unwrap().len(), 4, "índice e três partes");
+        c.0.esquecer("k#b1").unwrap();
+        assert!(c.ler("k").is_err(), "nunca pela metade");
+        c.guardar("k", "curto").unwrap();
+        assert_eq!(c.ler("k").unwrap().as_deref(), Some("curto"));
+        assert_eq!(c.0.0.lock().unwrap().len(), 1);
+        c.guardar("k", &grande).unwrap();
+        c.esquecer("k").unwrap();
+        assert!(c.0.0.lock().unwrap().is_empty());
+    }
+
+    // O Gerenciador de Credenciais de verdade (chave só deste teste, apagada no fim)
+    #[cfg(windows)]
+    #[test]
+    fn chaveiro_do_windows_guarda_de_verdade() {
+        let c = EmPartes(Chaveiro);
+        let chave = format!("teste-{}", std::process::id());
+        let grande = "token.".repeat(1000);
+        c.guardar(&chave, &grande).unwrap();
+        let lido = c.ler(&chave);
+        c.esquecer(&chave).unwrap();
+        assert_eq!(lido.unwrap().as_deref(), Some(grande.as_str()));
+        assert_eq!(c.ler(&chave).unwrap(), None);
+    }
 
     /// Os testes dividem o cofre e o "já gravado": um por vez (gravar apaga o que não está na
     /// coleção dele, e outro teste em paralelo perderia as chaves).

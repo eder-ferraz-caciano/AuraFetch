@@ -17,7 +17,7 @@
             "class": "ComboBox",
             "name": "cmbLinguagem",
             "width": 170,
-            "items": "Zebra (ZPL);Datamax (DPL)",
+            "items": ["Zebra (ZPL)", "Datamax (DPL)"],
             "item_index": 0,
             "on_change": "cmbLinguagem_change",
             "height": 36
@@ -26,7 +26,7 @@
             "class": "ComboBox",
             "name": "cmbTamanho",
             "width": 130,
-            "items": "10 × 5 cm;10 × 8 cm;10 × 15 cm;8 × 5 cm;5 × 2,5 cm",
+            "items": ["10 × 5 cm", "10 × 8 cm", "10 × 15 cm", "8 × 5 cm", "5 × 2,5 cm"],
             "item_index": 0,
             "on_change": "cmbTamanho_change",
             "height": 36

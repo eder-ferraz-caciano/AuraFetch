@@ -126,11 +126,10 @@ fn scripts_antes_e_depois() {
 
     // Exemplos: header com a hora (antes) e extrair o id (depois)
     let itens = match h.ui.get_prop(f.cmbExemplo.id(), "items").unwrap() {
-        PropValue::String(t) => t,
+        PropValue::List(t) => t,
         outro => panic!("{outro:?}"),
     };
-    let linhas: Vec<&str> = itens.split(['\n', ';']).collect();
-    let pos = |nome: &str| linhas.iter().position(|l| l.starts_with(nome)).expect(nome) as i64;
+    let pos = |nome: &str| itens.iter().position(|l| l.starts_with(nome)).expect(nome) as i64;
     f.cmbExemplo.set_item_index(&mut h.ui, pos("Header com a hora"));
     h.settle();
     assert!(texto(&h, f.memPre.id()).contains("X-Request-Time"));
@@ -267,11 +266,6 @@ fn send_request_producao_segredo_e_prazo() {
     assert!(console.contains("via script: POST"), "{console}");
     assert!(!console.contains("SEGREDO-XYZ"), "{console}");
     assert!(console.contains("chave usada: ••••") || console.contains("chave usada: ***") || !console.contains("chave usada: S"), "{console}");
-    let itens = match h.ui.get_prop(f.lstHistorico.id(), "items") {
-        Ok(PropValue::String(t)) => t,
-        _ => String::new(),
-    };
-    let _ = itens;
     let arquivo = aura_fetch::modulos::http::armazenamento::arquivo_padrao().expect("pasta de dados");
     for _ in 0..40 {
         h.advance(0.1);

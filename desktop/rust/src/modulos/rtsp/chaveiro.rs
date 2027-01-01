@@ -33,15 +33,19 @@ pub fn esquecer(chave: &str) -> Result<(), String> {
 // #region Auxiliares
 // A entrada do chaveiro para a câmera
 fn entrada(chave: &str) -> Result<Entry, String> {
-    Entry::new(SERVICO, chave).map_err(traduzir)
+    Entry::new(SERVICO, &crate::compartilhado::texto::chave_do_chaveiro(chave)).map_err(traduzir)
 }
 
 // Os erros do chaveiro em português
 fn traduzir(erro: keyring::Error) -> String {
     match erro {
         keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_) => {
-            "o chaveiro do sistema não está disponível (instale/abra o GNOME Chaves ou o KWallet)."
-                .into()
+            if cfg!(windows) {
+                "o Gerenciador de Credenciais do Windows não está disponível.".into()
+            } else {
+                "o chaveiro do sistema não está disponível (instale/abra o GNOME Chaves ou o KWallet)."
+                    .into()
+            }
         }
         keyring::Error::NoEntry => "não há senha guardada para esta câmera.".into(),
         outro => format!("o chaveiro recusou: {outro}"),

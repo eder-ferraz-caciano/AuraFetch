@@ -19,6 +19,24 @@ impl aylis::prelude::FromSender for PopupMenu {
 }
 
 impl PopupMenu {
+    pub fn on_popup(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_popup"))
+    }
+    pub fn set_on_popup(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_popup", Into::<String>::into(value))
+    }
+    pub fn on_item_click(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_item_click"))
+    }
+    pub fn set_on_item_click(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_item_click", Into::<String>::into(value))
+    }
+    pub fn on_close(self, ui: &Ui) -> String {
+        handles::text(ui, handles::read(ui, self.id, "on_close"))
+    }
+    pub fn set_on_close(self, ui: &mut Ui, value: impl Into<String>) {
+        handles::write(ui, self.id, "on_close", Into::<String>::into(value))
+    }
     pub fn close(self, ui: &mut Ui) -> Result<(), String> {
         handles::try_call(ui, self.id, "close", &[]).map(|_| ())
     }

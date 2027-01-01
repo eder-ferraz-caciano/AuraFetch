@@ -58,7 +58,7 @@
               0,
               0
             ],
-            "items": "HS256;HS384;HS512",
+            "items": ["HS256", "HS384", "HS512"],
             "item_index": 0
           },
           {

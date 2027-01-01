@@ -37,7 +37,7 @@
               0
             ],
             "placeholder": "Exemplos prontos…",
-            "items": "Cada minuto;A cada 5 min;A cada 30 min;A cada hora;Todo dia às 9h;Seg a sex às 9h;Dia 1º à meia-noite;Domingo à meia-noite",
+            "items": ["Cada minuto", "A cada 5 min", "A cada 30 min", "A cada hora", "Todo dia às 9h", "Seg a sex às 9h", "Dia 1º à meia-noite", "Domingo à meia-noite"],
             "on_change": "cmbAtalhos_change"
           },
           {

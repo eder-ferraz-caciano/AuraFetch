@@ -1042,7 +1042,7 @@
                           0
                         ],
                         "height": 34,
-                        "items": "Só o atual;Lado a lado (como está × como vai ficar);Sobreposta",
+                        "items": ["Só o atual", "Lado a lado (como está × como vai ficar)", "Sobreposta"],
                         "item_index": 0,
                         "on_change": "cmbComparar_change"
                       },
@@ -1211,7 +1211,7 @@
                           0,
                           0
                         ],
-                        "items": "PostgreSQL;MySQL / MariaDB",
+                        "items": ["PostgreSQL", "MySQL / MariaDB"],
                         "item_index": 0,
                         "height": 34,
                         "on_change": "cmbTipo_change"

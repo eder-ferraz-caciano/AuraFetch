@@ -1,7 +1,6 @@
 {
   "aylis_project": 1,
   "name": "AuraFetch",
-  "language": "rust",
   "main_form": "frmPrincipal",
   "forms": [
     {
@@ -127,6 +126,12 @@
   ],
   "theme": "themes/aurafetch-dark.json",
   "font": "Inter",
+  "features": [
+    "db-postgres",
+    "db-mysql",
+    "db-sqlserver",
+    "db-sqlite"
+  ],
   "icons": [
     "material:account_tree",
     "material:badge",
@@ -145,12 +150,6 @@
     "material:text_fields",
     "material:token",
     "material:videocam"
-  ],
-  "features": [
-    "db-postgres",
-    "db-mysql",
-    "db-sqlserver",
-    "db-sqlite"
   ],
   "locale": "pt-BR",
   "render": {

@@ -1,4 +1,5 @@
-//! Onde a coleção fica: `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/…`),
+//! Onde a coleção fica: `$XDG_DATA_HOME/aurafetch/workspace.json` (ou `~/.local/share/…`; no
+//! Windows, `%APPDATA%\aurafetch`),
 //! só para o usuário (0600), gravado por inteiro de uma vez (arquivo temporário + rename).
 
 use std::io::Write;
@@ -22,6 +23,10 @@ pub fn pasta_dados() -> Result<PathBuf, String> {
         return Ok(pasta.clone());
     }
     let var = |nome: &str| std::env::var_os(nome).filter(|v| !v.is_empty());
+    // No Windows, %APPDATA%\aurafetch (o %LOCALAPPDATA%\aurafetch é onde o app antigo se instala)
+    #[cfg(windows)]
+    return escolher_pasta(var("AURAFETCH_DADOS"), var("APPDATA"), None);
+    #[cfg(not(windows))]
     escolher_pasta(var("AURAFETCH_DADOS"), var("XDG_DATA_HOME"), var("HOME"))
 }
 
@@ -38,7 +43,11 @@ fn escolher_pasta(
         .or_else(|| home.map(|h| PathBuf::from(h).join(".local/share")))
         .map(|base| base.join("aurafetch"))
         .ok_or_else(|| {
-            "Não sei onde gravar a coleção: HOME e XDG_DATA_HOME estão vazios (defina um deles, ou AURAFETCH_DADOS).".into()
+            if cfg!(windows) {
+                "Não sei onde gravar a coleção: APPDATA está vazio (defina-o, ou AURAFETCH_DADOS).".into()
+            } else {
+                "Não sei onde gravar a coleção: HOME e XDG_DATA_HOME estão vazios (defina um deles, ou AURAFETCH_DADOS).".into()
+            }
         })
 }
 
@@ -124,9 +133,14 @@ pub fn gravar_em_segundo_plano(
 
 // Espera as gravações pendentes (no máximo 30 s): ler, exportar e fechar veem o que foi gravado
 pub fn esperar_gravacoes() {
-    let Ok(fila) = FILA.lock() else { return };
     // Com o disco muito lento, espera mais: sair antes deixaria só o .tmp
-    let _ = LIVRE.wait_timeout_while(fila, std::time::Duration::from_secs(180), |f| f.0 > 0);
+    esperar_gravacoes_ate(std::time::Duration::from_secs(180));
+}
+
+// Espera as gravações pendentes até o prazo (o fim da sessão do Windows dá só uns 5 s)
+pub fn esperar_gravacoes_ate(prazo: std::time::Duration) {
+    let Ok(fila) = FILA.lock() else { return };
+    let _ = LIVRE.wait_timeout_while(fila, prazo, |f| f.0 > 0);
 }
 // #endregion
 
@@ -185,7 +199,7 @@ mod testes {
     #[test]
     fn sem_home_e_erro_explicito() {
         let erro = escolher_pasta(None, None, None).unwrap_err();
-        assert!(erro.contains("HOME"), "{erro}");
+        assert!(erro.contains(if cfg!(windows) { "APPDATA" } else { "HOME" }), "{erro}");
         assert_eq!(
             escolher_pasta(None, None, Some("/home/x".into())).unwrap(),
             PathBuf::from("/home/x/.local/share/aurafetch")

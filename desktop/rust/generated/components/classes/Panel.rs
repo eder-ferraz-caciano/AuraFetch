@@ -115,6 +115,30 @@ impl Panel {
     pub fn set_gradient_radial(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "gradient_radial", value)
     }
+    pub fn gradient_colors(self, ui: &Ui) -> Vec<aylis::prelude::Color> {
+        handles::read_colors(ui, self.id, "gradient_colors")
+    }
+    pub fn set_gradient_colors(self, ui: &mut Ui, value: &[aylis::prelude::Color]) {
+        handles::write(ui, self.id, "gradient_colors", handles::colors_value(value))
+    }
+    pub fn gradient_points(self, ui: &Ui) -> Vec<aylis::prelude::PointF> {
+        handles::read_points(ui, self.id, "gradient_points")
+    }
+    pub fn set_gradient_points(self, ui: &mut Ui, value: &[aylis::prelude::PointF]) {
+        handles::write(ui, self.id, "gradient_points", handles::points_value(value))
+    }
+    pub fn noise(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "noise").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_noise(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "noise", value)
+    }
+    pub fn noise_colored(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "noise_colored").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_noise_colored(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "noise_colored", value)
+    }
     pub fn stroke(self, ui: &Ui) -> aylis::prelude::Color {
         handles::read(ui, self.id, "stroke").and_then(|v| v.to_color().ok()).unwrap_or_default()
     }
@@ -235,6 +259,12 @@ impl Panel {
     pub fn set_captures_gesture(self, ui: &mut Ui, value: bool) {
         handles::write(ui, self.id, "captures_gesture", value)
     }
+    pub fn pan_on_touch(self, ui: &Ui) -> bool {
+        handles::read(ui, self.id, "pan_on_touch").and_then(|v| v.to_bool().ok()).unwrap_or_default()
+    }
+    pub fn set_pan_on_touch(self, ui: &mut Ui, value: bool) {
+        handles::write(ui, self.id, "pan_on_touch", value)
+    }
     pub fn can_focus(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "can_focus").and_then(|v| v.to_bool().ok()).unwrap_or_default()
     }
@@ -318,6 +348,54 @@ impl Panel {
     }
     pub fn set_blend_mode(self, ui: &mut Ui, value: aylis::prelude::BlendMode) {
         handles::write(ui, self.id, "blend_mode", PropValue::enum_value(value))
+    }
+    pub fn effect_invert(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_invert").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_invert(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_invert", value)
+    }
+    pub fn effect_grayscale(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_grayscale").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_grayscale(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_grayscale", value)
+    }
+    pub fn effect_sepia(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_sepia").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_sepia(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_sepia", value)
+    }
+    pub fn effect_brightness(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_brightness").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_brightness(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_brightness", value)
+    }
+    pub fn effect_contrast(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_contrast").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_contrast(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_contrast", value)
+    }
+    pub fn effect_saturation(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_saturation").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_saturation(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_saturation", value)
+    }
+    pub fn effect_hue(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_hue").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_hue(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_hue", value)
+    }
+    pub fn effect_blur(self, ui: &Ui) -> f64 {
+        handles::read(ui, self.id, "effect_blur").and_then(|v| v.to_f64().ok()).unwrap_or_default()
+    }
+    pub fn set_effect_blur(self, ui: &mut Ui, value: f64) {
+        handles::write(ui, self.id, "effect_blur", value)
     }
     pub fn cache_layer(self, ui: &Ui) -> bool {
         handles::read(ui, self.id, "cache_layer").and_then(|v| v.to_bool().ok()).unwrap_or_default()

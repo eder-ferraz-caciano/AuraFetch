@@ -18,7 +18,7 @@ path = "src/main.rs"
 [dependencies]
 # O DDL só sai de expressões e tipos lidos por um parser de SQL (nunca o texto cru)
 sqlparser = "0.64"
-aylis = { version = "0.26.0", default-features = false, features = ["data", "db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "dbcontrols", "mcp", "media", "providers", "ui", "vector"] }
+aylis = { version = "0.35.1", default-features = false, features = ["data", "db-mysql", "db-postgres", "db-sqlite", "db-sqlserver", "dbcontrols", "mcp", "media", "providers", "ui", "vector"] }
 # Varre pastas respeitando o .gitignore (Diagram e Ingest)
 ignore = "0.4"
 # Contagem de tokens do Ingest (vocabulário o200k)
@@ -51,7 +51,7 @@ base64 = "0.22"
 ureq = { version = "2", features = ["json"] }
 # Envio da tela HTTP e dos testes: `Agent::shutdown` fecha o socket no Cancelar (M5)
 ureq3 = { package = "ureq", version = "3.6", features = ["brotli"] }
-keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust", "windows-native"] }
 serde = { version = "1.0.230", features = ["derive"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-native-certs = "0.8"
@@ -84,7 +84,7 @@ qa = []
 
 # Embute forms, temas e assets no executável (e o ícone no .exe do Windows).
 [build-dependencies]
-aylis-build = { version = "0.26.0" }
+aylis-build = { version = "0.35.1" }
 
 # O Aylis e as outras dependências otimizados mesmo no modo de depuração: a rolagem e as
 # animações acompanham o monitor. O código do app continua depurável.
@@ -95,23 +95,23 @@ debug = false
 # aylis:render: o renderizador de cada plataforma (Projeto → Opções; a IDE reescreve este bloco)
 # Windows: Direct2D
 [target.'cfg(windows)'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["d2d"] }
+aylis = { version = "0.35.1", default-features = false, features = ["d2d"] }
 
 # Linux: Skia CPU
 [target.'cfg(target_os = "linux")'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["skia-cpu"] }
+aylis = { version = "0.35.1", default-features = false, features = ["skia-cpu"] }
 
 # macOS: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "macos")'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.35.1", default-features = false, features = ["skia-gpu", "skia-cpu"] }
 
 # Android: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "android")'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["skia-gpu", "skia-cpu"] }
+aylis = { version = "0.35.1", default-features = false, features = ["skia-gpu", "skia-cpu"] }
 
 # iOS: Automático (Skia GPU, senão CPU)
 [target.'cfg(target_os = "ios")'.dependencies]
-aylis = { version = "0.26.0", default-features = false, features = ["skia-metal", "skia-cpu"] }
+aylis = { version = "0.35.1", default-features = false, features = ["skia-metal", "skia-cpu"] }
 
 # aylis:render-end
 
@@ -120,6 +120,11 @@ aylis = { version = "0.26.0", default-features = false, features = ["skia-metal"
 [target.'cfg(target_os = "linux")'.dependencies.x11rb]
 version = "0.13"
 features = ["randr"]
+
+# Limites de memória, CPU e processos do script no Windows (Job Object; já vinha pelo aylis)
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61"
+features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"]
 
 # O teste do modo QA só existe com a feature `qa`
 [[test]]
