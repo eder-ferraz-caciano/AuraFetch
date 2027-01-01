@@ -2,7 +2,7 @@
 
 // #region Comandos
 /// Título e descrição de cada destino do trilho, na ordem dos itens.
-pub const CABECALHOS: [(&str, &str); 11] = [
+pub const CABECALHOS: [(&str, &str); 12] = [
     (
         "Diagram",
         "Mapa da arquitetura de um projeto local: pastas, arquivos e dependências",
@@ -38,10 +38,14 @@ pub const CABECALHOS: [(&str, &str); 11] = [
         "Fluxos",
         "Diagrama de banco por fluxo: ações, passos, o que cada uma insere/altera/consulta, propostas e MCP",
     ),
+    (
+        "Testes de API",
+        "Suítes em YAML com asserções, ambientes e relatórios; também no terminal (aura_fetch testar)",
+    ),
 ];
 
 /// (id, nome, categoria, descrição, ícone, atalho)
-pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 21] = [
+pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 22] = [
     (
         "0",
         "Diagram",
@@ -186,6 +190,14 @@ pub const FERRAMENTAS: [(&str, &str, &str, &str, &str, &str); 21] = [
         "Fluxos e ações sobre as tabelas, passo a passo, propostas e MCP",
         "route",
         "",
+    ),
+    (
+        "11",
+        "Testes de API",
+        "API",
+        "Suítes de testes: asserções, ambientes, snapshots, relatórios HTML e JUnit",
+        "fact_check",
+        "Ctrl+T",
     ),
     (
         "tema",

@@ -3,6 +3,7 @@ name = "aura_fetch"
 version = "1.0.0"
 edition = "2024"
 publish = false
+default-run = "aura_fetch"
 
 # lib: o aplicativo (forms, handlers, entradas do Android e da web).
 # bin: o executável do desktop (e do iOS).
@@ -12,6 +13,11 @@ path = "src/lib.rs"
 [[bin]]
 name = "aura_fetch"
 path = "src/main.rs"
+
+# Os comandos de terminal (o app do Windows não tem console)
+[[bin]]
+name = "aura_fetch_cli"
+path = "src/terminal.rs"
 
 # De onde vem o aylis: a chave `sdk` do projeto (o crates.io, ou uma pasta). As features
 # (dados, mídia...) são as que os forms usam; a IDE atualiza a lista a cada "Gerar código".
@@ -115,6 +121,11 @@ aylis = { version = "0.35.1", default-features = false, features = ["skia-metal"
 
 # aylis:render-end
 
+# Ctrl+C no `aura_fetch testar`: a 1ª vez roda a limpeza, a 2ª sai na hora
+[target.'cfg(unix)'.dependencies]
+signal-hook-registry = "1.4"
+libc = "0.2"
+
 # Tamanho da tela pelo X11 (RandR) quando o Aylis ainda não sabe o do monitor (fora do bloco
 # gerado pelo aylis, que reescreve as dependências de render)
 [target.'cfg(target_os = "linux")'.dependencies.x11rb]
@@ -124,9 +135,13 @@ features = ["randr"]
 # Limites de memória, CPU e processos do script no Windows (Job Object; já vinha pelo aylis)
 [target.'cfg(windows)'.dependencies.windows-sys]
 version = "0.61"
-features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"]
+features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"]
 
 # O teste do modo QA só existe com a feature `qa`
 [[test]]
 name = "http_qa_caminho"
+required-features = ["qa"]
+
+[[test]]
+name = "testes_api_qa_caminho"
 required-features = ["qa"]

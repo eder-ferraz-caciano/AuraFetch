@@ -39,7 +39,7 @@ pub fn converter(entrada: &str, operacao: Operacao) -> Result<String, String> {
             let mut valor: Value = serde_yaml::from_str(&protegido).map_err(|e| {
                 let onde = e
                     .location()
-                    .map(|l| format!(" na linha {}, coluna {}", l.line(), l.column()))
+                    .map(|l| format!(" na linha {}, coluna {}", l.line(), l.column().max(1)))
                     .unwrap_or_default();
                 format!("YAML inválido{onde}: {}", traduzir(&e.to_string()))
             })?;
@@ -261,7 +261,7 @@ fn ler_json(entrada: &str) -> Result<Value, String> {
         format!(
             "JSON inválido na linha {}, coluna {}: {}",
             e.line(),
-            e.column(),
+            e.column().max(1),
             traduzir(&e.to_string())
         )
     })

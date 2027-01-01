@@ -38,10 +38,25 @@ impl FrmPrincipal {
                 eprintln!("aurafetch[nav] ferramenta {value}");
             }
             self.pilhaFerramentas.set_tab_index(ui, value);
+            self.mostrar_no_trilho(ui, value);
             self.mostrar_cabecalho(ui, value);
             let _ = self
                 .stoPreferencias
                 .write(ui, CHAVE_FERRAMENTA, &value.to_string());
+        }
+    }
+
+    // Numa janela baixa, rola o trilho até o item aberto (por atalho ou paleta ele ficaria escondido)
+    fn mostrar_no_trilho(&self, ui: &mut Ui, indice: i64) {
+        let altura = f64::from(ALTURA_ITEM_TRILHO);
+        let topo = indice as f64 * altura;
+        let (visivel, atual) = (self.scrNavegacao.height(ui), self.scrNavegacao.scroll_position(ui));
+        // O respiro de baixo do trilho entra junto com o último item
+        let fim = topo + altura + 12.0;
+        if topo < atual {
+            self.scrNavegacao.set_scroll_position(ui, topo);
+        } else if fim > atual + visivel {
+            self.scrNavegacao.set_scroll_position(ui, fim - visivel);
         }
     }
 
@@ -73,6 +88,10 @@ impl FrmPrincipal {
         // O trilho com a altura de todos os itens: numa janela baixa, a caixa em volta rola
         let itens = self.navFerramentas.items(ui).len() as f32;
         self.navFerramentas.set_height(ui, (itens * ALTURA_ITEM_TRILHO + 24.0) as f64);
+        // Sem aviso na tela, a pilha não entra no Tab
+        if let Some(t) = ui.get_mut::<ToastStack>(self.tstAvisos.id()) {
+            t.base.set_can_focus(false);
+        }
         self.mostrar_cabecalho(ui, self.navFerramentas.item_index(ui).max(0));
         // Fora do handler: aplicar o tema mexe no botão do próprio form
         ui.poster().post(|ui| {
@@ -158,8 +177,13 @@ impl FrmPrincipal {
                 agendar_navegacao(ui, i64::from(c as u8 - b'1'), None);
                 ui.suppress_key();
             }
+            // Ctrl+0 é o Banco (a décima); Ctrl+T, os Testes de API
             Key::Char('0') if ctrl => {
                 agendar_navegacao(ui, 9, None);
+                ui.suppress_key();
+            }
+            Key::Char('t') if ctrl => {
+                agendar_navegacao(ui, CATEGORIA_TESTES_API, None);
                 ui.suppress_key();
             }
             _ => {}
@@ -322,6 +346,9 @@ impl FrmPrincipal {
     pub fn tmrJanela_timer(&mut self, ui: &mut Ui, _sender: crate::generated::Timer) {
         use crate::compartilhado::janela::{self, Ajuste};
         janela::janela_abriu();
+        // A última ferramenta reabre antes da 1ª pintura, quando a caixa ainda não sabe rolar
+        let aberta = self.navFerramentas.item_index(ui).max(0);
+        self.mostrar_no_trilho(ui, aberta);
         if !janela::caiu_para_x11() || self.data.janela_ajustada {
             self.tmrJanela.set_enabled(ui, false);
             return;
@@ -414,6 +441,72 @@ impl FrmPrincipal {
         }
         crate::modulos::http::armazenamento::esperar_gravacoes_ate(std::time::Duration::from_secs(4));
     }
+
+    /// `on_close_query`: `Err(mensagem)` recusa (o `?` repassa).
+    // Fechar a janela com a suíte não salva: não fecha, abre Testes de API e pergunta lá
+    pub fn frmPrincipal_closeQuery(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let sujo = crate::generated::FrmTestesApi::get(ui).is_some_and(|f| f.sujo());
+        let Some(tela) = ui.find_path("frmTestesApi").filter(|_| sujo) else {
+            return Ok(());
+        };
+        ui.cancel_close();
+        agendar_navegacao(ui, CATEGORIA_TESTES_API, None);
+        ui.with_form::<crate::generated::FrmTestesApi>(tela, |f, ui| {
+            f.pedir_para_fechar(ui);
+        });
+        Ok(())
+    }
+
+    /// `on_execute`: `Err(mensagem)` recusa (o `?` repassa).
+    // qa_foco: o controle com o foco do teclado (caminho, classe, texto, à vista, retângulo)
+    pub fn mcpQaFoco_execute(&mut self, ui: &mut Ui, _sender: ComponentId, _args: &EventArgs) -> Result<(), String> {
+        let raiz = ui.root_of(self.form.id());
+        let resposta = match ui.focused(raiz) {
+            None => serde_json::json!({ "foco": null }),
+            Some(id) => {
+                let r = ui.absolute_rect(id);
+                let texto = match ui.get_prop(id, "text") {
+                    Ok(aylis::prelude::PropValue::String(t)) => crate::compartilhado::texto::encurtar(&t, 80),
+                    _ => String::new(),
+                };
+                // À vista: ele e todos os pais visíveis, com tamanho
+                let mut visivel = r.is_some_and(|r| r.width > 0.0 && r.height > 0.0);
+                let mut atual = Some(id);
+                while let Some(c) = atual {
+                    visivel &= ui.control(c).is_none_or(|cb| cb.visible());
+                    atual = ui.parent(c);
+                }
+                serde_json::json!({
+                    "foco": ui.path_of(id),
+                    "classe": ui.class_name(id).unwrap_or_default(),
+                    "texto": texto,
+                    "visivel": visivel,
+                    "retangulo": r.map(|r| serde_json::json!({ "x": r.x, "y": r.y, "largura": r.width, "altura": r.height })),
+                })
+            }
+        };
+        aylis::prelude::McpTool::reply(ui, resposta);
+        Ok(())
+    }
+
+    // Tira a pilha de avisos do Tab quando o último vence (e para de conferir)
+    pub fn tmrAvisos_timer(&mut self, ui: &mut Ui, sender: crate::generated::Timer) {
+        if !crate::compartilhado::avisos::atualizar_foco(ui) {
+            sender.set_enabled(ui, false);
+        }
+    }
+
+    // Ao ganhar o foco, o Aylis rola a caixa até o topo do trilho (maior que ela): volta ao item
+    // aberto, senão o anel do foco fica fora da vista
+    pub fn navFerramentas_enter(&mut self, ui: &mut Ui, _sender: crate::generated::NavigationRail) {
+        let dono = self.form.id();
+        ui.poster().post(move |ui| {
+            ui.with_form::<FrmPrincipal>(dono, |f, ui| {
+                let indice = f.navFerramentas.item_index(ui).max(0);
+                f.mostrar_no_trilho(ui, indice);
+            });
+        });
+    }
 }
 
 // #region Navegação
@@ -458,6 +551,7 @@ fn acao_principal(ui: &mut Ui, ferramenta: i64) -> Option<ComponentId> {
             _ => None,
         },
         8 => FrmHttp::components(ui).map(|f| f.btnEnviar.id()),
+        CATEGORIA_TESTES_API => crate::generated::FrmTestesApi::components(ui).map(|f| f.btnRodarSuite.id()),
         _ => None,
     }
 }
@@ -474,6 +568,9 @@ fn acao_cancelar(ui: &mut Ui, ferramenta: i64) -> Option<ComponentId> {
         8 => FrmHttp::components(ui)
             .filter(|f| f.btnEnviar.text(ui) == "Cancelar")
             .map(|f| f.btnEnviar.id()),
+        CATEGORIA_TESTES_API => crate::generated::FrmTestesApi::components(ui)
+            .filter(|f| f.btnCancelar.visible(ui) && f.btnCancelar.enabled(ui))
+            .map(|f| f.btnCancelar.id()),
         _ => None,
     }
 }
@@ -551,6 +648,8 @@ pub fn alternar_tema(ui: &mut Ui) -> Result<(), String> {
     Ok(())
 }
 
+/// O índice dos Testes de API no trilho (o último item).
+const CATEGORIA_TESTES_API: i64 = 11;
 /// Altura de cada item do NavigationRail do Aylis (pílula, rótulo e respiro).
 const ALTURA_ITEM_TRILHO: f32 = 68.0;
 

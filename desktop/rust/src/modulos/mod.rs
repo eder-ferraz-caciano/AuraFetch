@@ -10,5 +10,6 @@ pub mod ingest;
 pub mod mcp;
 pub mod rede;
 pub mod rtsp;
+pub mod testes_api;
 pub mod texto;
 pub mod validacao;

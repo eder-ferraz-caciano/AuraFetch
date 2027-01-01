@@ -36,6 +36,7 @@ impl FrmHttp {
             "pdf" => "Visualizador",
             _ => "Abrir",
         });
+        self.btnVirarTeste.set_enabled(ui, true);
         self.data.resposta = Some(resposta);
     }
 
@@ -110,5 +111,6 @@ impl FrmHttp {
         self.btnCopiarResposta.set_enabled(ui, false);
         self.btnAbrirResposta.set_enabled(ui, false);
         self.btnSalvarResposta.set_enabled(ui, false);
+        self.btnVirarTeste.set_enabled(ui, false);
     }
 }

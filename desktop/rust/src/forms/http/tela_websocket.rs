@@ -168,6 +168,7 @@ impl FrmHttp {
         );
         self.btnCopiarResposta.set_visible(ui, !ws);
         self.btnSalvarResposta.set_visible(ui, !ws);
+        self.btnVirarTeste.set_visible(ui, !ws);
         if ws {
             self.lblStatus.set_text(
                 ui,

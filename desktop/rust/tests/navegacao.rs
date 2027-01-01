@@ -1,4 +1,4 @@
-//! Navega pelas 9 categorias de três jeitos (atalho Ctrl+1…9, paleta Ctrl+K e clique no
+//! Navega pelas categorias de três jeitos (atalho Ctrl+1…9, Ctrl+0 e Ctrl+T, paleta Ctrl+K e clique no
 //! trilho) e confere, depois de cada troca, que o app continua respondendo: a tela certa, o
 //! cabeçalho certo e um evento novo do frmPrincipal ainda roda (a paleta abre e fecha).
 
@@ -15,6 +15,8 @@ fn abrir() -> Headless {
     let mut h = aura_fetch::app_de_teste().expect("app").headless();
     h.resize(1280.0, 800.0);
     h.settle();
+    // A janela pinta antes da primeira tecla (a caixa do trilho mede o conteúdo ao pintar)
+    let _ = h.render_rgba();
     h
 }
 
@@ -64,13 +66,18 @@ fn conferir(h: &mut Headless, categoria: i64, como: &str) {
 // #endregion
 
 // #region Testes
-// Ctrl+1…9, ida e volta
+// Ctrl+1…9, Ctrl+0 (Banco) e Ctrl+T (Testes de API), ida e volta; o item aberto fica à vista
 #[test]
 fn atalhos_navegam_e_o_app_responde() {
     let mut h = abrir();
-    for categoria in (0..9).chain((0..9).rev()) {
-        ctrl(&mut h, char::from(b'1' + categoria as u8));
-        conferir(&mut h, categoria, &format!("Ctrl+{}", categoria + 1));
+    let atalhos: Vec<(i64, char)> = ('1'..='9').enumerate().map(|(i, c)| (i as i64, c)).chain([(9, '0'), (11, 't')]).collect();
+    for &(categoria, tecla) in atalhos.iter().chain(atalhos.iter().rev()) {
+        ctrl(&mut h, tecla);
+        conferir(&mut h, categoria, &format!("Ctrl+{tecla}"));
+        let p = FrmPrincipal::components(&h.ui).expect("principal");
+        let caixa = h.ui.absolute_rect(p.scrNavegacao.id()).unwrap();
+        let topo = h.ui.absolute_rect(p.navFerramentas.id()).unwrap().y + 68.0 * categoria as f32;
+        assert!(topo >= caixa.y - 1.0 && topo + 68.0 <= caixa.bottom() + 1.0, "Ctrl+{tecla}: item fora da vista: topo {topo}, caixa {caixa:?}, trilho {:?}, rolagem {}, altura {}", h.ui.absolute_rect(p.navFerramentas.id()), p.scrNavegacao.scroll_position(&h.ui), p.scrNavegacao.height(&h.ui));
     }
 }
 
@@ -100,8 +107,13 @@ fn trilho_navega_e_o_app_responde() {
         .expect("principal")
         .navFerramentas
         .id();
-    let area = h.ui.absolute_rect(trilho).expect("trilho na tela");
-    for categoria in (0..9).rev().chain(0..9) {
+    let caixa = FrmPrincipal::components(&h.ui).expect("principal").scrNavegacao;
+    let total = CABECALHOS.len() as i64;
+    for categoria in (0..total).rev().chain(0..total) {
+        // A roda do mouse leva os do fim até a vista (a janela do teste mostra uns 10)
+        caixa.set_scroll_position(&mut h.ui, if categoria > 6 { 400.0 } else { 0.0 });
+        h.settle();
+        let area = h.ui.absolute_rect(trilho).expect("trilho na tela");
         // Cada destino ocupa 68 pt a partir do topo do trilho (ícone e rótulo)
         let y = area.y + 34.0 + 68.0 * categoria as f32;
         // O trilho calcula as áreas de clique ao pintar: pinta antes, como a janela faria

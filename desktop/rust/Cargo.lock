@@ -565,6 +565,7 @@ dependencies = [
  "serde_yaml",
  "sha1",
  "sha2 0.10.9",
+ "signal-hook-registry",
  "similar",
  "sqlparser",
  "svg2pdf",

@@ -1,0 +1,192 @@
+# Suíte de exemplo contra a API do manejo-animais (Fastify), rodando em desenvolvimento.
+#   aura_fetch testar docs/exemplos/testes-api/manejo-animais.yaml --ambiente dev
+# A senha vem da variável de ambiente MANEJO_SENHA (no CI) ou do chaveiro do sistema
+# (troque por "chaveiro:manejo-dev" depois de: echo -n senha | aura_fetch segredo manejo-dev).
+# O preparo cria um animal e fecha um mês antigo; a limpeza desfaz os dois.
+nome: Manejo de animais
+descricao: Login, animais, pesagens, mês fechado (409) e permissão do funcionário (403).
+
+variaveis:
+    propriedade: "2"
+    brinco: "QA-{{$aleatorio}}"
+    mes_fechado: "2020-01"
+
+ambientes:
+    dev:
+        base: http://127.0.0.1:3333
+        email_dona: ana@fazenda.dev
+        email_funcionario: bruno@fazenda.dev
+        senha: env:MANEJO_SENHA
+    homolog:
+        base: https://homolog.exemplo.dev/api
+        email_dona: ana@fazenda.dev
+        email_funcionario: bruno@fazenda.dev
+        senha: chaveiro:manejo-homolog
+
+antes:
+    - nome: Login da dona
+      pedido:
+          metodo: POST
+          url: "{{base}}/auth/entrar"
+          corpo: { email: "{{email_dona}}", senha: "{{senha}}" }
+      espera:
+          status: 200
+          json:
+              - { caminho: $.token, tipo: string }
+              - { caminho: $.usuario.email, igual: ana@fazenda.dev }
+      extrair: { token: $.token }
+
+    - nome: Login do funcionário
+      pedido:
+          metodo: POST
+          url: "{{base}}/auth/entrar"
+          corpo: { email: "{{email_funcionario}}", senha: "{{senha}}" }
+      espera: { status: 200 }
+      extrair: { token_funcionario: $.token }
+
+    - nome: Cria o animal de teste
+      pedido:
+          metodo: POST
+          url: "{{base}}/propriedades/{{propriedade}}/animais"
+          headers: { Authorization: "Bearer {{token}}" }
+          corpo:
+              identificacao: "{{brinco}}"
+              especie: bovino
+              sexo: F
+              dataNascimento: "2019-06-01"
+              origem: Nascido na fazenda
+      espera:
+          status: 201
+          json:
+              - { caminho: $.id, tipo: integer }
+      extrair: { animal: $.id }
+
+    - nome: Fecha um mês antigo
+      pedido:
+          metodo: POST
+          url: "{{base}}/propriedades/{{propriedade}}/financeiro/fechamentos/{{mes_fechado}}"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 201
+          corpo_igual: { mes: "2020-01" }
+
+casos:
+    - nome: Sem token é 401
+      pedido: { url: "{{base}}/propriedades" }
+      espera:
+          status: 401
+          json:
+              - { caminho: $.erro, existe: true }
+
+    - nome: Lista as propriedades
+      pedido:
+          url: "{{base}}/propriedades"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 200
+          tempo_max_ms: 1500
+          headers: { Content-Type: { contem: application/json } }
+          esquema:
+              type: array
+              minItems: 1
+              items:
+                  type: object
+                  required: [id, nome, papel, totalAnimais]
+                  properties:
+                      id: { type: integer, minimum: 1 }
+                      papel: { enum: [dono, gerente, veterinario, funcionario] }
+                      totalAnimais: { type: integer, minimum: 0 }
+
+    - nome: Busca o animal pelo brinco
+      pedido:
+          url: "{{base}}/propriedades/{{propriedade}}/animais"
+          query: { busca: "{{brinco}}" }
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 2xx
+          json:
+              - { caminho: $.itens, tamanho: 1 }
+              - { caminho: "$.itens[0].identificacao", igual: "{{brinco}}" }
+              - { caminho: "$.itens[0].sexo", igual: F }
+              - { caminho: "$.itens[0].idadeMeses", maior: 12 }
+              - { caminho: "$.itens[0].criadoEm", regex: '^\d{4}-\d{2}-\d{2}T' }
+
+    - nome: Detalhe do animal
+      pedido:
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 200
+          corpo_parcial: { especie: bovino, sexo: F, status: ativo }
+
+    - nome: Lança uma pesagem de hoje
+      pedido:
+          metodo: POST
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}/pesagens"
+          headers: { Authorization: "Bearer {{token}}" }
+          corpo: { data: "{{$hoje}}", pesoKg: 412.5, confirmarPeso: true }
+      espera:
+          status: 201
+          json:
+              - { caminho: $.id, tipo: integer }
+      extrair: { pesagem: $.id }
+
+    - nome: Histórico de pesagens tem a nova
+      pedido:
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}/pesagens"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera:
+          status: 200
+          json:
+              - { caminho: $, tamanho: 1 }
+              - { caminho: "$[0].pesoKg", igual: 412.5 }
+
+    - nome: Pesagem em mês fechado é 409
+      pedido:
+          metodo: POST
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}/pesagens"
+          headers: { Authorization: "Bearer {{token}}" }
+          corpo: { data: "2020-01-15", pesoKg: 300, confirmarPeso: true }
+      espera:
+          status: 409
+          json:
+              - { caminho: $.erro, contem: fechado }
+
+    - nome: Peso negativo é 400
+      pedido:
+          metodo: POST
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}/pesagens"
+          headers: { Authorization: "Bearer {{token}}" }
+          corpo: { data: "{{$hoje}}", pesoKg: -1 }
+      espera:
+          status: 400
+
+    - nome: Funcionário não exclui animal (403)
+      pedido:
+          metodo: DELETE
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}"
+          headers: { Authorization: "Bearer {{token_funcionario}}" }
+      espera:
+          status: 403
+
+    - nome: Funcionário não vê o financeiro (403)
+      pedido:
+          url: "{{base}}/propriedades/{{propriedade}}/financeiro/fechamentos"
+          headers: { Authorization: "Bearer {{token_funcionario}}" }
+      espera:
+          status: 403
+
+depois:
+    - nome: Exclui o animal de teste
+      pedido:
+          metodo: DELETE
+          url: "{{base}}/propriedades/{{propriedade}}/animais/{{animal}}"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera: { status: 2xx }
+
+    - nome: Reabre o mês
+      pedido:
+          metodo: DELETE
+          url: "{{base}}/propriedades/{{propriedade}}/financeiro/fechamentos/{{mes_fechado}}"
+          headers: { Authorization: "Bearer {{token}}" }
+      espera: { status: 204 }

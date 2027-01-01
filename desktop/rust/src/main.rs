@@ -2,7 +2,8 @@
 // Sem console no Windows quando publicado (em desenvolvimento, a saída vai para a IDE).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// Abre o app (com --mcp-fluxos [--banco arquivo], serve só o MCP do Fluxos pelo stdio, sem janela)
+// Abre o app; "testar" e "segredo" rodam no terminal, sem janela (e --mcp-fluxos [--banco
+// arquivo] serve só o MCP do Fluxos pelo stdio)
 fn main() -> Result<(), aylis::Error> {
     // Aberto para rodar um script (processo isolado): roda e sai, sem janela
     if aura_fetch::modulos::http::script::e_filho() {
@@ -37,6 +38,10 @@ fn main() -> Result<(), aylis::Error> {
         return Ok(());
     }
     aura_fetch::compartilhado::tls::instalar_provedor();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(codigo) = aura_fetch::modulos::testes_api::linha_de_comando::executar(&args) {
+        std::process::exit(codigo);
+    }
     aura_fetch::compartilhado::janela::vigiar_abertura();
     #[cfg(unix)]
     aura_fetch::compartilhado::sinais::bloquear();

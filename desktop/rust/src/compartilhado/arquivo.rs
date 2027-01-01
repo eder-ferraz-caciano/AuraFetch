@@ -41,7 +41,7 @@ pub fn erro_gravacao(e: &std::io::Error, caminho: &str) -> String {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let nome = super::texto::valor(&pasta.to_string_lossy());
+    let nome = super::texto::caminho(&pasta.to_string_lossy());
     match e.kind() {
         ErrorKind::NotFound if !pasta.is_dir() => format!("a pasta \"{nome}\" não existe"),
         ErrorKind::NotFound | ErrorKind::PermissionDenied | ErrorKind::ReadOnlyFilesystem => {

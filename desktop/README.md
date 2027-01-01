@@ -16,9 +16,18 @@ repositório (que continua lá, sem mudanças).
 | **Geradores** (Ctrl+6) | UUID, Senha, Códigos (QR, EAN-13/8, UPC-A, Code 39/128) |
 | **Validação** (Ctrl+7) | Documentos (CPF/CNPJ…), JWT (ler e assinar), Cron |
 | **Etiquetas** (Ctrl+8) | Editor ZPL/DPL com prévia, conversão entre as linguagens, Labelary e impressão |
-| **HTTP** (Ctrl+9) | Cliente de API: coleções (workspace › pasta › requisição), ambientes e globais, auth herdada da pasta, JSON/form/multipart/binário/GraphQL, WebSocket, histórico, console, cURL ↔ requisição, snippet (cURL, fetch, Python), importar AuraFetch/React e Postman v2, Runner declarativo (passos, extrações e asserções) |
+| **HTTP** (Ctrl+9) | Cliente de API: coleções (workspace › pasta › requisição), ambientes e globais, auth herdada da pasta, JSON/form/multipart/binário/GraphQL, WebSocket, histórico, console, cURL ↔ requisição, snippet (cURL, fetch, Python), importar AuraFetch/React e Postman v2, Runner declarativo (passos, extrações e asserções), "Virar teste" (a resposta vira um caso de teste) |
+| **Testes de API** (Ctrl+T) | Suítes em YAML versionáveis: asserções (status, tempo, headers, corpo, JSONPath, JSON Schema, snapshot), ambientes com segredos no chaveiro, preparo/limpeza, relatórios HTML e JUnit, histórico, importar OpenAPI/Postman/curl e linha de comando (`aura_fetch testar`). Guia: [docs/testes-api.md](docs/testes-api.md) |
 
 Ctrl+Shift+L alterna o tema claro/escuro.
+
+### Testes de API no terminal
+
+```bash
+aura_fetch testar testes-api/ --ambiente dev --junit relatorio.xml
+```
+
+Sai com `0` quando tudo passa, `1` quando algo falha e `2` quando o comando ou a suíte estão errados. O guia completo, com o formato da suíte, está em [docs/testes-api.md](docs/testes-api.md), e o exemplo que roda contra a API do manejo-animais em [docs/exemplos/testes-api/](docs/exemplos/testes-api/).
 
 ### HTTP: dados e Runner
 

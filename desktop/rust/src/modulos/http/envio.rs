@@ -13,6 +13,18 @@ use std::time::{Duration, Instant};
 
 use super::montagem::Pedido;
 
+// O prazo para a mensagem: "300 ms", "1,5 s", "30 s"
+pub fn prazo_em_texto(prazo: Duration) -> String {
+    let ms = prazo.as_millis();
+    if ms < 1000 {
+        format!("{ms} ms")
+    } else if ms % 1000 == 0 {
+        format!("{} s", ms / 1000)
+    } else {
+        format!("{:.1} s", ms as f64 / 1000.0).replace('.', ",")
+    }
+}
+
 // #region Tipos
 /// A resposta recebida.
 #[derive(Debug, Clone, PartialEq)]
@@ -320,7 +332,7 @@ fn enviar_com(
     loop {
         let lidos = leitor.read(&mut pedaco).map_err(|e| {
             if e.kind() == std::io::ErrorKind::TimedOut {
-                return format!("Sem resposta em {} (prazo da requisição).", segundos(prazo));
+                return format!("Sem resposta em {} (prazo da requisição).", prazo_em_texto(prazo));
             }
             format!(
                 "A resposta foi interrompida: {}",
@@ -524,22 +536,12 @@ pub fn classificar(content_type: &str, corpo: &[u8]) -> &'static str {
 // #endregion
 
 // #region Auxiliares
-// O prazo em segundos, com a fração quando há (1500 ms → "1,5 s")
-fn segundos(prazo: Duration) -> String {
-    let ms = prazo.as_millis();
-    if ms % 1000 == 0 {
-        format!("{} s", ms / 1000)
-    } else {
-        format!("{:.1} s", ms as f64 / 1000.0).replace('.', ",")
-    }
-}
-
 // Falha de rede em português (sem a URL: uma URL de 120 KB virava a mensagem)
 fn erro_envio(e: &ureq3::Error, prazo: Duration) -> String {
     use ureq3::Error as E;
     let texto = crate::compartilhado::texto::encurtar(&texto_do_erro(e), 300);
     let prazo_esgotado = || {
-        format!("Sem resposta em {} (prazo da requisição).", segundos(prazo))
+        format!("Sem resposta em {} (prazo da requisição).", prazo_em_texto(prazo))
     };
     let rede = || crate::compartilhado::rede::erro_pt(&texto);
     if let Some(certificado) = crate::compartilhado::tls::erro_certificado(&texto) {

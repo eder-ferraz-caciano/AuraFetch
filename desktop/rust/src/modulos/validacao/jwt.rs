@@ -141,7 +141,7 @@ pub fn assinar(payload_json: &str, algoritmo: &str, segredo: &str) -> Result<Str
         format!(
             "o payload não é JSON válido (linha {}, coluna {}).",
             e.line(),
-            e.column()
+            e.column().max(1)
         )
     })?;
     if !payload.is_object() {

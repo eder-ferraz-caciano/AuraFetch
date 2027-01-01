@@ -21,7 +21,7 @@ pub trait Cofre: Send + Sync {
 
 /// O chaveiro do sistema (Secret Service / KWallet; no Windows, o Gerenciador de
 /// Credenciais, dentro de [`EmPartes`]), serviço "AuraFetch HTTP".
-pub struct Chaveiro;
+pub struct Chaveiro(pub &'static str);
 
 /// Um cofre em memória (testes e app de teste: nunca toca no chaveiro do usuário).
 #[derive(Default)]
@@ -46,14 +46,14 @@ const SERVICO: &str = "AuraFetch HTTP";
 impl Cofre for Chaveiro {
     // Guarda no chaveiro do sistema
     fn guardar(&self, chave: &str, valor: &str) -> Result<(), String> {
-        keyring::Entry::new(SERVICO, chave)
+        keyring::Entry::new(self.0, chave)
             .and_then(|e| e.set_password(valor))
             .map_err(|e| e.to_string())
     }
 
     // Lê do chaveiro do sistema
     fn ler(&self, chave: &str) -> Result<Option<String>, String> {
-        match keyring::Entry::new(SERVICO, chave).and_then(|e| e.get_password()) {
+        match keyring::Entry::new(self.0, chave).and_then(|e| e.get_password()) {
             Ok(v) => Ok(Some(v)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -62,7 +62,7 @@ impl Cofre for Chaveiro {
 
     // Apaga do chaveiro do sistema
     fn esquecer(&self, chave: &str) -> Result<(), String> {
-        match keyring::Entry::new(SERVICO, chave).and_then(|e| e.delete_credential()) {
+        match keyring::Entry::new(self.0, chave).and_then(|e| e.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
@@ -93,6 +93,15 @@ impl Cofre for Memoria {
     fn esquecer(&self, chave: &str) -> Result<(), String> {
         self.0.lock().map_err(|e| e.to_string())?.remove(chave);
         Ok(())
+    }
+}
+
+/// O chaveiro do sistema para um serviço (no Windows, com os segredos grandes em partes).
+pub fn chaveiro(servico: &'static str) -> Box<dyn Cofre> {
+    if cfg!(windows) {
+        Box::new(EmPartes(Chaveiro(servico)))
+    } else {
+        Box::new(Chaveiro(servico))
     }
 }
 
@@ -190,10 +199,8 @@ fn cofre() -> &'static dyn Cofre {
         .get_or_init(|| {
             if cfg!(test) {
                 Box::new(Memoria::default())
-            } else if cfg!(windows) {
-                Box::new(EmPartes(Chaveiro))
             } else {
-                Box::new(Chaveiro)
+                chaveiro(SERVICO)
             }
         })
         .as_ref()
@@ -410,7 +417,7 @@ mod testes {
     #[cfg(windows)]
     #[test]
     fn chaveiro_do_windows_guarda_de_verdade() {
-        let c = EmPartes(Chaveiro);
+        let c = EmPartes(Chaveiro(SERVICO));
         let chave = format!("teste-{}", std::process::id());
         let grande = "token.".repeat(1000);
         c.guardar(&chave, &grande).unwrap();

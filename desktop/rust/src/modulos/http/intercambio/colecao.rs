@@ -151,7 +151,7 @@ fn importar_bruto(texto: &str) -> Result<Importado, String> {
                     return Err(format!(
                         "O arquivo não é um JSON válido (linha {}, coluna {}).",
                         e.line(),
-                        e.column()
+                        e.column().max(1)
                     ));
                 }
             }

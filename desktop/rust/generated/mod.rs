@@ -79,23 +79,30 @@ pub mod banco_banco;
 #[path = "../src/forms/fluxos/fluxos.rs"]
 pub mod fluxos_fluxos;
 
+#[path = "../src/forms/testes_api/testes_api.rs"]
+pub mod testes_api_testes_api;
+
 /// Registra as classes dos forms (cada form aberto ganha a instância dele), os handlers e
 /// as classes dos pacotes de código.
 pub fn register(ui: &mut Ui) {
     ui.register_form_class("frmPrincipal", FrmPrincipal::bind);
     ui.register_handler("frmPrincipal.frmPrincipal_show", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_show));
     ui.register_handler("frmPrincipal.frmPrincipal_close", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_close));
+    ui.register_handler("frmPrincipal.frmPrincipal_closeQuery", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_closeQuery));
     ui.register_handler("frmPrincipal.frmPrincipal_keyDown", aylis::prelude::instances::form_handler(FrmPrincipal::frmPrincipal_keyDown));
     ui.register_handler("frmPrincipal.tmrJanela_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrJanela_timer));
     ui.register_handler("frmPrincipal.tmrErros_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrErros_timer));
+    ui.register_handler("frmPrincipal.tmrAvisos_timer", aylis::prelude::instances::form_handler(FrmPrincipal::tmrAvisos_timer));
     ui.register_handler("frmPrincipal.mcpQa_result", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_result));
     ui.register_handler("frmPrincipal.mcpQa_error", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQa_error));
     ui.register_handler("frmPrincipal.mcpQaCaptura_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaCaptura_execute));
     ui.register_handler("frmPrincipal.mcpQaAvisos_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaAvisos_execute));
+    ui.register_handler("frmPrincipal.mcpQaFoco_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaFoco_execute));
     ui.register_handler("frmPrincipal.mcpQaNos_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaNos_execute));
     ui.register_handler("frmPrincipal.mcpQaAbrirNo_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaAbrirNo_execute));
     ui.register_handler("frmPrincipal.mcpQaFluxos_execute", aylis::prelude::instances::form_handler(FrmPrincipal::mcpQaFluxos_execute));
     ui.register_handler("frmPrincipal.navFerramentas_change", aylis::prelude::instances::form_handler(FrmPrincipal::navFerramentas_change));
+    ui.register_handler("frmPrincipal.navFerramentas_enter", aylis::prelude::instances::form_handler(FrmPrincipal::navFerramentas_enter));
     ui.register_handler("frmPrincipal.btnTema_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnTema_click));
     ui.register_handler("frmPrincipal.cmdPaleta_select", aylis::prelude::instances::form_handler(FrmPrincipal::cmdPaleta_select));
     ui.register_handler("frmPrincipal.btnFecharAjuda_click", aylis::prelude::instances::form_handler(FrmPrincipal::btnFecharAjuda_click));
@@ -324,6 +331,7 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmHttp.btnRepetir_click", aylis::prelude::instances::form_handler(FrmHttp::btnRepetir_click));
     ui.register_handler("frmHttp.btnSalvarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnSalvarResposta_click));
     ui.register_handler("frmHttp.btnCopiarResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnCopiarResposta_click));
+    ui.register_handler("frmHttp.btnVirarTeste_click", aylis::prelude::instances::form_handler(FrmHttp::btnVirarTeste_click));
     ui.register_handler("frmHttp.btnBaixar_click", aylis::prelude::instances::form_handler(FrmHttp::btnBaixar_click));
     ui.register_handler("frmHttp.btnAbrirResposta_click", aylis::prelude::instances::form_handler(FrmHttp::btnAbrirResposta_click));
     ui.register_handler("frmHttp.cmbVisao_change", aylis::prelude::instances::form_handler(FrmHttp::cmbVisao_change));
@@ -517,4 +525,38 @@ pub fn register(ui: &mut Ui) {
     ui.register_handler("frmFluxos.chkMcp_change", aylis::prelude::instances::form_handler(FrmFluxos::chkMcp_change));
     ui.register_handler("frmFluxos.btnAtualizarLog_click", aylis::prelude::instances::form_handler(FrmFluxos::btnAtualizarLog_click));
     ui.register_handler("frmFluxos.lstAuditoria_change", aylis::prelude::instances::form_handler(FrmFluxos::lstAuditoria_change));
+    ui.register_form_class("frmTestesApi", FrmTestesApi::bind);
+    ui.register_handler("frmTestesApi.frmTestesApi_show", aylis::prelude::instances::form_handler(FrmTestesApi::frmTestesApi_show));
+    ui.register_handler("frmTestesApi.frmTestesApi_resize", aylis::prelude::instances::form_handler(FrmTestesApi::frmTestesApi_resize));
+    ui.register_handler("frmTestesApi.frmTestesApi_keyDown", aylis::prelude::instances::form_handler(FrmTestesApi::frmTestesApi_keyDown));
+    ui.register_handler("frmTestesApi.tmrDisco_timer", aylis::prelude::instances::form_handler(FrmTestesApi::tmrDisco_timer));
+    ui.register_handler("frmTestesApi.tmrExecucao_timer", aylis::prelude::instances::form_handler(FrmTestesApi::tmrExecucao_timer));
+    ui.register_handler("frmTestesApi.dlgPasta_select", aylis::prelude::instances::form_handler(FrmTestesApi::dlgPasta_select));
+    ui.register_handler("frmTestesApi.dlgImportar_select", aylis::prelude::instances::form_handler(FrmTestesApi::dlgImportar_select));
+    ui.register_handler("frmTestesApi.dlgRelatorio_select", aylis::prelude::instances::form_handler(FrmTestesApi::dlgRelatorio_select));
+    ui.register_handler("frmTestesApi.btnAbrirPasta_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnAbrirPasta_click));
+    ui.register_handler("frmTestesApi.cmbAmbiente_change", aylis::prelude::instances::form_handler(FrmTestesApi::cmbAmbiente_change));
+    ui.register_handler("frmTestesApi.btnRodarTudo_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarTudo_click));
+    ui.register_handler("frmTestesApi.btnCancelar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnCancelar_click));
+    ui.register_handler("frmTestesApi.btnSujoSalvar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoSalvar_click));
+    ui.register_handler("frmTestesApi.btnSujoDescartar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoDescartar_click));
+    ui.register_handler("frmTestesApi.btnSujoCancelar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSujoCancelar_click));
+    ui.register_handler("frmTestesApi.btnNovaSuite_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnNovaSuite_click));
+    ui.register_handler("frmTestesApi.btnImportar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnImportar_click));
+    ui.register_handler("frmTestesApi.btnSegredo_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSegredo_click));
+    ui.register_handler("frmTestesApi.edtSegredoValor_keyDown", aylis::prelude::instances::form_handler(FrmTestesApi::edtSegredoValor_keyDown));
+    ui.register_handler("frmTestesApi.btnSegredoGuardar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSegredoGuardar_click));
+    ui.register_handler("frmTestesApi.btnSegredoFechar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSegredoFechar_click));
+    ui.register_handler("frmTestesApi.trvSuites_change", aylis::prelude::instances::form_handler(FrmTestesApi::trvSuites_change));
+    ui.register_handler("frmTestesApi.pnlAcoesSuite_resize", aylis::prelude::instances::form_handler(FrmTestesApi::pnlAcoesSuite_resize));
+    ui.register_handler("frmTestesApi.btnSalvar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnSalvar_click));
+    ui.register_handler("frmTestesApi.btnRodarSuite_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarSuite_click));
+    ui.register_handler("frmTestesApi.btnRodarCaso_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnRodarCaso_click));
+    ui.register_handler("frmTestesApi.memSuite_change", aylis::prelude::instances::form_handler(FrmTestesApi::memSuite_change));
+    ui.register_handler("frmTestesApi.memSuite_keyDown", aylis::prelude::instances::form_handler(FrmTestesApi::memSuite_keyDown));
+    ui.register_handler("frmTestesApi.btnExportar_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnExportar_click));
+    ui.register_handler("frmTestesApi.btnAceitarSnapshot_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnAceitarSnapshot_click));
+    ui.register_handler("frmTestesApi.btnCopiarResultado_click", aylis::prelude::instances::form_handler(FrmTestesApi::btnCopiarResultado_click));
+    ui.register_handler("frmTestesApi.trvResultado_change", aylis::prelude::instances::form_handler(FrmTestesApi::trvResultado_change));
+    ui.register_handler("frmTestesApi.lstHistorico_change", aylis::prelude::instances::form_handler(FrmTestesApi::lstHistorico_change));
 }

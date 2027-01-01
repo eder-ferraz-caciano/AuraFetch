@@ -202,7 +202,6 @@
         14,
         7
       ],
-      "transition": "fast",
       "hover": {
         "fill": "primary_hover"
       },
@@ -211,7 +210,7 @@
       },
       "focused": {
         "border": [
-          "focus_ring",
+          "text",
           2
         ]
       },
@@ -235,6 +234,12 @@
       },
       "pressed": {
         "fill": "hover_overlay"
+      },
+      "focused": {
+        "border": [
+          "primary",
+          2
+        ]
       }
     },
     "Button.ghost": {
@@ -250,6 +255,12 @@
       },
       "pressed": {
         "fill": "hover_overlay"
+      },
+      "focused": {
+        "border": [
+          "primary",
+          2
+        ]
       }
     },
     "Button.danger": {
@@ -260,6 +271,12 @@
       },
       "pressed": {
         "fill": "danger_pressed"
+      },
+      "focused": {
+        "border": [
+          "primary",
+          2
+        ]
       }
     },
     "CodeEditor": {
@@ -279,6 +296,25 @@
         "border": [
           "primary",
           1
+        ]
+      }
+    },
+    "CheckBox": {
+      "focused": {
+        "border": [
+          "primary",
+          2
+        ]
+      },
+      "border": [
+        "text_muted",
+        2
+      ],
+      "checked": {
+        "fill": "primary",
+        "border": [
+          "primary",
+          2
         ]
       }
     }

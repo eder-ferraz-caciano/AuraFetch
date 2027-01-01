@@ -7,7 +7,7 @@ use aylis::prelude::*;
 pub const AJUDA: &str = "\
 EM TODO O APP
 Ctrl+K — buscar ferramenta ou comando
-Ctrl+1 … Ctrl+9 — abrir a ferramenta do trilho
+Ctrl+1 … Ctrl+9 — abrir a ferramenta do trilho · Ctrl+0 — Banco · Ctrl+T — Testes de API
 Ctrl+Enter — ação principal da tela (Enviar, Gerar, Ping, Testar)
 Esc — fechar o painel aberto ou cancelar o que está rodando
 Ctrl+Shift+L — tema claro ou escuro

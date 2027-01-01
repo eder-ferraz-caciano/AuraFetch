@@ -1,0 +1,639 @@
+{
+  "aylis": 1,
+  "root": {
+    "class": "Form",
+    "name": "frmTestesApi",
+    "caption": "Testes de API",
+    "width": 1000,
+    "height": 700,
+    "padding": 8,
+    "on_show": "frmTestesApi_show",
+    "on_resize": "frmTestesApi_resize",
+    "children": [
+      {
+        "class": "Timer",
+        "name": "tmrDisco",
+        "interval": 2000,
+        "enabled": true,
+        "on_timer": "tmrDisco_timer"
+      },
+      {
+        "class": "Timer",
+        "name": "tmrExecucao",
+        "interval": 150,
+        "enabled": false,
+        "on_timer": "tmrExecucao_timer"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgPasta",
+        "title": "Pasta das suítes de teste",
+        "kind": "folder",
+        "on_select": "dlgPasta_select"
+      },
+      {
+        "class": "OpenDialog",
+        "name": "dlgImportar",
+        "title": "Importar casos (OpenAPI, Swagger, Postman, Insomnia ou curl)",
+        "filter": "OpenAPI, coleção ou curl|*.json;*.yaml;*.yml;*.txt;*.sh|Todos|*.*",
+        "on_select": "dlgImportar_select"
+      },
+      {
+        "class": "SaveDialog",
+        "name": "dlgRelatorio",
+        "title": "Salvar o relatório",
+        "filter": "HTML|*.html|JUnit XML|*.xml",
+        "file_name": "relatorio-testes.html",
+        "on_select": "dlgRelatorio_select"
+      },
+      {
+        "class": "Clipboard",
+        "name": "clpArea"
+      },
+      {
+        "class": "FlowLayout",
+        "name": "pnlBarra",
+        "align": "top",
+        "auto_size": true,
+        "gap": 8,
+        "line_gap": 6,
+        "v_align": "center",
+        "children": [
+          {
+            "class": "Button",
+            "name": "btnAbrirPasta",
+            "text": "Abrir pasta…",
+            "height": 34,
+            "on_click": "btnAbrirPasta_click",
+            "width": 140,
+            "icon": "material:folder_open",
+            "hint": "Pasta com as suítes (.yaml, .yml, .json) — normalmente dentro do projeto testado"
+          },
+          {
+            "class": "ComboBox",
+            "name": "cmbAmbiente",
+            "width": 160,
+            "items": ["Sem ambiente"],
+            "item_index": 0,
+            "hint": "Ambiente das suítes (dev, homolog…): as variáveis dele valem nos casos",
+            "on_change": "cmbAmbiente_change",
+            "height": 34
+          },
+          {
+            "class": "Button",
+            "name": "btnRodarTudo",
+            "text": "Rodar tudo",
+            "height": 34,
+            "on_click": "btnRodarTudo_click",
+            "width": 130,
+            "icon": "material:play_arrow",
+            "hint": "Roda todas as suítes da pasta (F5)",
+            "enabled": false
+          },
+          {
+            "class": "Button",
+            "name": "btnCancelar",
+            "text": "Cancelar",
+            "height": 34,
+            "on_click": "btnCancelar_click",
+            "width": 120,
+            "icon": "material:stop",
+            "style": "secondary",
+            "enabled": false
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkPararNaFalha",
+            "text": "Parar na falha",
+            "width": 136,
+            "hint": "Para na primeira falha (a limpeza das suítes roda)",
+            "height": 34
+          },
+          {
+            "class": "CheckBox",
+            "name": "chkParalelo",
+            "text": "Suítes em paralelo",
+            "width": 166,
+            "hint": "Até 4 suítes ao mesmo tempo; dentro da suíte a ordem é a do arquivo",
+            "height": 34
+          }
+        ]
+      },
+      {
+        "class": "Label",
+        "name": "lblResumo",
+        "align": "top",
+        "height": 28,
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "text": "",
+        "show_mnemonic": false
+      },
+      {
+        "class": "Panel",
+        "name": "pnlSujo",
+        "align": "top",
+        "height": 44,
+        "visible": false,
+        "style": "card",
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "padding": [
+          8,
+          6,
+          8,
+          6
+        ],
+        "children": [
+          {
+            "class": "Panel",
+            "name": "pnlSujoBotoes",
+            "align": "right",
+            "width": 342,
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnSujoSalvar",
+                "text": "Salvar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoSalvar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnSujoDescartar",
+                "text": "Descartar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoDescartar_click",
+                "style": "ghost"
+              },
+              {
+                "class": "Button",
+                "name": "btnSujoCancelar",
+                "text": "Cancelar",
+                "align": "left",
+                "width": 110,
+                "height": 32,
+                "margins": [
+                  6,
+                  0,
+                  0,
+                  0
+                ],
+                "on_click": "btnSujoCancelar_click",
+                "style": "ghost"
+              }
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblSujo",
+            "align": "client",
+            "text": "",
+            "show_mnemonic": false
+          }
+        ]
+      },
+      {
+        "class": "Panel",
+        "name": "pnlSuites",
+        "align": "left",
+        "width": 300,
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "FlowLayout",
+            "name": "pnlAcoesSuites",
+            "align": "top",
+            "auto_size": true,
+            "gap": 6,
+            "line_gap": 6,
+            "v_align": "center",
+            "children": [
+              {
+                "class": "Button",
+                "name": "btnNovaSuite",
+                "text": "Suíte",
+                "height": 34,
+                "on_click": "btnNovaSuite_click",
+                "width": 88,
+                "icon": "material:note_add",
+                "hint": "Nova suíte na pasta",
+                "enabled": false
+              },
+              {
+                "class": "Button",
+                "name": "btnImportar",
+                "text": "Importar",
+                "height": 34,
+                "on_click": "btnImportar_click",
+                "width": 108,
+                "icon": "material:download",
+                "hint": "Cria uma suíte de um OpenAPI/Swagger, Postman, Insomnia ou curl",
+                "enabled": false
+              },
+              {
+                "class": "Button",
+                "name": "btnSegredo",
+                "text": "Segredo",
+                "height": 34,
+                "on_click": "btnSegredo_click",
+                "width": 116,
+                "icon": "material:key",
+                "style": "secondary",
+                "hint": "Guarda um segredo no chaveiro do sistema (use chaveiro:nome na suíte)"
+              }
+            ]
+          },
+          {
+            "class": "Panel",
+            "name": "pnlSegredo",
+            "align": "top",
+            "height": 150,
+            "visible": false,
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "children": [
+              {
+                "class": "Edit",
+                "name": "edtSegredoNome",
+                "align": "top",
+                "height": 34,
+                "placeholder": "Nome (ex.: manejo-dev)"
+              },
+              {
+                "class": "Edit",
+                "name": "edtSegredoValor",
+                "align": "top",
+                "height": 34,
+                "password": true,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "placeholder": "Valor (fica só no chaveiro do sistema)",
+                "on_key_down": "edtSegredoValor_keyDown"
+              },
+              {
+                "class": "Label",
+                "name": "lblSegredoAviso",
+                "align": "top",
+                "height": 22,
+                "text": "",
+                "show_mnemonic": false,
+                "margins": [
+                  0,
+                  4,
+                  0,
+                  0
+                ]
+              },
+              {
+                "class": "Button",
+                "name": "btnSegredoGuardar",
+                "text": "Guardar no chaveiro",
+                "align": "left",
+                "width": 180,
+                "height": 34,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "icon": "material:lock",
+                "on_click": "btnSegredoGuardar_click"
+              },
+              {
+                "class": "Button",
+                "name": "btnSegredoFechar",
+                "text": "Fechar",
+                "align": "left",
+                "width": 90,
+                "height": 34,
+                "style": "ghost",
+                "margins": [
+                  6,
+                  6,
+                  0,
+                  0
+                ],
+                "on_click": "btnSegredoFechar_click"
+              }
+            ]
+          },
+          {
+            "class": "TreeView",
+            "name": "trvSuites",
+            "align": "client",
+            "margins": [
+              0,
+              8,
+              0,
+              0
+            ],
+            "item_height": 28,
+            "on_change": "trvSuites_change"
+          },
+          {
+            "class": "Edit",
+            "name": "edtQaCaminho",
+            "align": "bottom",
+            "height": 36,
+            "visible": false,
+            "placeholder": "QA: caminho para Abrir pasta/Importar/Exportar sem diálogo",
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ]
+          },
+          {
+            "class": "Label",
+            "name": "lblPasta",
+            "align": "bottom",
+            "height": 40,
+            "wrap": true,
+            "margins": [
+              0,
+              6,
+              0,
+              0
+            ],
+            "text": "",
+            "show_mnemonic": false
+          }
+        ]
+      },
+      {
+        "class": "Splitter",
+        "name": "splSuites",
+        "align": "left",
+        "width": 6,
+        "margins": [
+          8,
+          6,
+          0,
+          0
+        ]
+      },
+      {
+        "class": "EmptyState",
+        "name": "estVazio",
+        "align": "client",
+        "icon": "material:fact_check",
+        "title": "Abra a pasta das suítes",
+        "text": "As suítes são arquivos YAML no repositório do projeto testado: cada caso tem a requisição e o que se espera dela. Abra a pasta (ou crie uma suíte nova nela) para começar. No terminal: aura_fetch testar pasta --ambiente dev."
+      },
+      {
+        "class": "TabControl",
+        "name": "tabConteudo",
+        "align": "client",
+        "visible": false,
+        "margins": [
+          0,
+          6,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "class": "TabItem",
+            "name": "tabSuite",
+            "caption": "Suíte",
+            "children": [
+              {
+                "class": "FlowLayout",
+                "name": "pnlAcoesSuite",
+                "align": "top",
+                "auto_size": true,
+                "gap": 6,
+                "line_gap": 6,
+                "v_align": "center",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnSalvar",
+                    "text": "Salvar",
+                    "height": 34,
+                    "on_click": "btnSalvar_click",
+                    "width": 100,
+                    "icon": "material:save",
+                    "hint": "Grava a suíte (Ctrl+S)",
+                    "enabled": false
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnRodarSuite",
+                    "text": "Rodar suíte",
+                    "height": 34,
+                    "on_click": "btnRodarSuite_click",
+                    "width": 170,
+                    "icon": "material:play_arrow",
+                    "style": "secondary",
+                    "enabled": false
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnRodarCaso",
+                    "text": "Rodar caso",
+                    "height": 34,
+                    "on_click": "btnRodarCaso_click",
+                    "width": 150,
+                    "icon": "material:play_arrow",
+                    "style": "secondary",
+                    "hint": "Roda só o caso escolhido na árvore (o preparo e a limpeza rodam)",
+                    "enabled": false
+                  },
+                  {
+                    "class": "Label",
+                    "name": "lblEditor",
+                    "width": 360,
+                    "height": 34,
+                    "text": "",
+                    "show_mnemonic": false
+                  }
+                ],
+                "on_resize": "pnlAcoesSuite_resize"
+              },
+              {
+                "class": "CodeEditor",
+                "name": "memSuite",
+                "align": "client",
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "syntax": "yaml",
+                "line_numbers": true,
+                "minimap": false,
+                "placeholder": "A suíte em YAML: nome, ambientes, antes, casos e depois.",
+                "on_change": "memSuite_change",
+                "on_key_down": "memSuite_keyDown"
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabResultado",
+            "caption": "Resultado",
+            "children": [
+              {
+                "class": "FlowLayout",
+                "name": "pnlAcoesResultado",
+                "align": "top",
+                "auto_size": true,
+                "gap": 6,
+                "line_gap": 6,
+                "v_align": "center",
+                "children": [
+                  {
+                    "class": "Button",
+                    "name": "btnExportar",
+                    "text": "Salvar relatório…",
+                    "height": 34,
+                    "on_click": "btnExportar_click",
+                    "width": 170,
+                    "icon": "material:description",
+                    "hint": "HTML (abre no navegador) ou JUnit XML (CI)",
+                    "enabled": false
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnAceitarSnapshot",
+                    "text": "Aceitar snapshots",
+                    "height": 34,
+                    "on_click": "btnAceitarSnapshot_click",
+                    "width": 180,
+                    "icon": "material:done_all",
+                    "style": "secondary",
+                    "hint": "Roda de novo gravando as respostas de agora como snapshot",
+                    "enabled": false
+                  },
+                  {
+                    "class": "Button",
+                    "name": "btnCopiarResultado",
+                    "text": "Copiar",
+                    "height": 34,
+                    "on_click": "btnCopiarResultado_click",
+                    "width": 100,
+                    "icon": "material:content_copy",
+                    "style": "secondary",
+                    "enabled": false
+                  }
+                ]
+              },
+              {
+                "class": "TreeView",
+                "name": "trvResultado",
+                "align": "left",
+                "width": 380,
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "item_height": 26,
+                "on_change": "trvResultado_change"
+              },
+              {
+                "class": "Splitter",
+                "name": "splResultado",
+                "align": "left",
+                "width": 6,
+                "margins": [
+                  6,
+                  6,
+                  0,
+                  0
+                ]
+              },
+              {
+                "class": "CodeEditor",
+                "name": "memDetalhe",
+                "align": "client",
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "read_only": true,
+                "line_numbers": false,
+                "minimap": false,
+                "syntax": "text",
+                "placeholder": "Escolha um caso ou uma asserção à esquerda: aqui aparecem o esperado × obtido, o diff e o pedido e a resposta inteiros."
+              }
+            ]
+          },
+          {
+            "class": "TabItem",
+            "name": "tabHistorico",
+            "caption": "Histórico",
+            "children": [
+              {
+                "class": "Label",
+                "name": "lblHistorico",
+                "align": "top",
+                "height": 28,
+                "text": "As últimas execuções (a tela e o terminal). Escolha uma para ver o resultado.",
+                "show_mnemonic": false
+              },
+              {
+                "class": "ListBox",
+                "name": "lstHistorico",
+                "align": "client",
+                "margins": [
+                  0,
+                  6,
+                  0,
+                  0
+                ],
+                "on_change": "lstHistorico_change"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "on_key_down": "frmTestesApi_keyDown"
+  }
+}
