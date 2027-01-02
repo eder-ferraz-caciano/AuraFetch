@@ -97,7 +97,8 @@ const COLORIDO: u32 = 150;
 // #endregion
 
 // #region Testes
-// O defeito existe: sem a ponte, o quadro-chave perdido deixa a tela cinza
+// O controle: sem a ponte, o quadro-chave perdido deixa a tela cinza. Um libav mais novo (visto no
+// GStreamer 1.28.10) já disfarça a perda sozinho: aí não há defeito a mostrar
 #[test]
 fn sem_a_emenda_a_tela_fica_cinza() {
     let camera = Camera {
@@ -109,6 +110,10 @@ fn sem_a_emenda_a_tela_fica_cinza() {
         return;
     };
     let sem_cor = cores.iter().filter(|c| **c < COLORIDO).count();
+    if sem_cor == 0 {
+        eprintln!("este decodificador disfarça a perda sem a ponte ({} quadros)", cores.len());
+        return;
+    }
     assert!(
         sem_cor > 20 && cores.iter().min() < Some(&30),
         "esperava a tela cinza: {cores:?}"

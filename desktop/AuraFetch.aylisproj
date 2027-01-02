@@ -157,6 +157,22 @@
     "material:videocam"
   ],
   "locale": "pt-BR",
+  "publish": {
+    "app_name": "AuraFetch",
+    "version_from_cargo": true,
+    "product_name": "AuraFetch Desktop",
+    "description": "Ferramentas de desenvolvimento: HTTP, testes de API, câmeras, banco e fluxos",
+    "icon": "empacotamento/linux/aurafetch.png",
+    "publisher": "AuraFetch",
+    "windows": {
+      "files": [
+        "runtime/windows/aura_fetch_cli.exe",
+        "LICENSE",
+        "NOTICE"
+      ],
+      "app_user_model_id": "AuraFetch.Desktop"
+    }
+  },
   "render": {
     "windows": "d2d",
     "linux": "cpu",

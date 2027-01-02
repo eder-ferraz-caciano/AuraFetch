@@ -54,3 +54,6 @@ desktop/.mcp.json
 docs/qa/QA-testes-api-*.md
 docs/qa/QA-deteccao-*.md
 docs/qa/QA-h265-*.md
+
+# Executáveis copiados para o instalador do Windows (gerar-instalador.ps1)
+desktop/runtime/

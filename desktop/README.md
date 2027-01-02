@@ -99,6 +99,15 @@ instalar (esses comandos são seus, com sudo):
 sudo dnf install ./empacotamento/linux/saida/aurafetch-1.0.0-1.fc45.x86_64.rpm
 ```
 
+No Windows, o instalador `.msi` (o aplicativo e o `aura_fetch_cli` para o terminal) sai com:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File empacotamento\windows\gerar-instalador.ps1 -Saida C:\saida
+```
+
+Precisa do pacote WiX (`aylis-tool packages install wix`) e do projeto confiado no Aylis. Sem certificado,
+o Windows mostra "editor desconhecido" ao instalar.
+
 ```bash
 sudo dnf install gstreamer1-plugin-libav
 ```
